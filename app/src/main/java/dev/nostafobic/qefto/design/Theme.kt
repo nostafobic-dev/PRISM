@@ -17,7 +17,6 @@ val LocalContentColor = compositionLocalOf { LightPalette.ink }
 val LocalTextStyle = compositionLocalOf { TextStyle.Default }
 val LocalQeftoTypography = staticCompositionLocalOf { QeftoTypography.default() }
 val LocalGlassStyle = compositionLocalOf { GlassStyle.Default }
-val LocalSpectrum = compositionLocalOf { true }
 
 /**
  * Root of QEFTO's design system. There is no Material theme underneath: every control is drawn
@@ -25,7 +24,6 @@ val LocalSpectrum = compositionLocalOf { true }
  */
 @Composable
 fun QeftoTheme(
-    spectrum: Boolean = true,
     glass: GlassStyle = GlassStyle.Default,
     /** Dark theme. Null follows the phone's setting. Used when no [look] is given. */
     dark: Boolean? = null,
@@ -54,34 +52,11 @@ fun QeftoTheme(
         LocalContentColor provides palette.ink,
         LocalGlassStyle provides shownGlass,
         LocalEffects provides effects,
-        LocalSpectrum provides spectrum,
         LocalIndication provides PressIndication,
         // QEFTO's own pull at the top of pages instead of Android's stretch.
         androidx.compose.foundation.LocalOverscrollFactory provides QeftoOverscrollFactory,
         content = content,
     )
-}
-
-/**
- * 2.1.0 rc3 list part 7 (N-339): [content] drawn on a card. In a theme whose cards are light on a dark page
- * ([QeftoPalette.cards]) it takes the cards' colours: dark words, the cards' wells and lines and status colours; the
- * colour words were given in (the content colour, the text style's) becomes the same role on the card ([onCard]).
- * Anywhere else, and inside a card already, it changes nothing. Cards, pop-ups, menus, the tab bar, chips and fields
- * put their content in it; a [glass] surface only draws the card.
- */
-@Composable
-fun OnCard(content: @Composable () -> Unit) {
-    val page = LocalPalette.current
-    val cards = page.cards
-    if (cards == null) content() else {
-        val text = LocalTextStyle.current
-        CompositionLocalProvider(
-            LocalPalette provides cards,
-            LocalContentColor provides page.onCard(LocalContentColor.current),
-            LocalTextStyle provides text.copy(color = page.onCard(text.color)),
-            content = content,
-        )
-    }
 }
 
 /** Shorthand accessors: `Qefto.type.title`, `Qefto.glass`. */
@@ -90,8 +65,6 @@ object Qefto {
         @Composable @ReadOnlyComposable get() = LocalQeftoTypography.current
     val glass: GlassStyle
         @Composable @ReadOnlyComposable get() = LocalGlassStyle.current
-    val spectrum: Boolean
-        @Composable @ReadOnlyComposable get() = LocalSpectrum.current
     val content: Color
         @Composable @ReadOnlyComposable get() = LocalContentColor.current
     val palette: QeftoPalette

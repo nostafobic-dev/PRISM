@@ -89,6 +89,15 @@ Newest first.
 - You → Style → Effects → Basic: the page turns plain. Balanced brings the weave back.
 - The first full-screen video after a fresh install: the hint shows alone, then the buttons.
 
+### Part 4 · web pages and cleanup (the checkup)
+
+**The hub's web pages:** eleven changes wait for your yes or no (`docs/redesign/part4-picks/`). None of them is in yet.
+
+**Cleanup, nothing to see:** code that nothing used any more is out: eleven leftovers, everything that drew light cards on dark pages (no theme has had them since rc15), and settings on buttons and pages that no longer did anything. Media3 is written down as 1.9.0, the version Qefto already shipped with.
+
+**Test this**
+- Nothing should look or feel different. If a card, a pop-up, a button or a night theme's colours look off anywhere, tell me where.
+
 ## 2.1.0-rc16 · 2026-12-21 · test build
 
 **Every choice filled with the theme's colour (your screenshots of You → Style: "why some new option's selection ui are different? There's only white border … make them all same")**

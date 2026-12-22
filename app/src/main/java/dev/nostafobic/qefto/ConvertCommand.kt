@@ -9,13 +9,11 @@ data class MediaProbe(
     val hasAudio: Boolean,
     val durationMs: Long,
     val audioStreams: Int = if (hasAudio) 1 else 0,
-    val subtitleStreams: Int = 0,
     /** Stream index of embedded cover art, or -1. */
     val coverStream: Int = -1,
     val sampleRate: Int = 0,
     val width: Int = 0,
     val height: Int = 0,
-    val audioCodec: String = "",
     val videoCodec: String = "",
 ) {
     companion object {
@@ -23,8 +21,8 @@ data class MediaProbe(
         fun fromFfprobe(json: String): MediaProbe {
             val root = JSONObject(json)
             val streams = root.optJSONArray("streams")
-            var video = false; var audio = 0; var subtitles = 0; var cover = -1
-            var rate = 0; var w = 0; var h = 0; var aCodec = ""; var vCodec = ""
+            var video = false; var audio = 0; var cover = -1
+            var rate = 0; var w = 0; var h = 0; var vCodec = ""
             for (i in 0 until (streams?.length() ?: 0)) {
                 val stream = streams!!.getJSONObject(i)
                 val attached = stream.optJSONObject("disposition")?.optInt("attached_pic") == 1
@@ -32,13 +30,12 @@ data class MediaProbe(
                     "video" -> if (attached) { if (cover < 0) cover = stream.optInt("index", i) } else if (!video) {
                         video = true; w = stream.optInt("width"); h = stream.optInt("height"); vCodec = stream.optString("codec_name")
                     }
-                    "audio" -> { if (audio == 0) { rate = stream.optString("sample_rate").toIntOrNull() ?: 0; aCodec = stream.optString("codec_name") }; audio++ }
-                    "subtitle" -> subtitles++
+                    "audio" -> { if (audio == 0) rate = stream.optString("sample_rate").toIntOrNull() ?: 0; audio++ }
                 }
             }
             val seconds = root.optJSONObject("format")?.optString("duration")?.toDoubleOrNull() ?: 0.0
-            return MediaProbe(video, audio > 0, (seconds * 1000).toLong().coerceAtLeast(0), audio, subtitles, cover,
-                rate, w, h, aCodec, vCodec)
+            return MediaProbe(video, audio > 0, (seconds * 1000).toLong().coerceAtLeast(0), audio, cover,
+                rate, w, h, vCodec)
         }
     }
 }

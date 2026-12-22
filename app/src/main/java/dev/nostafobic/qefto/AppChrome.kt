@@ -698,14 +698,14 @@ private fun SideHint(done: () -> Unit) {
             Modifier.windowInsetsPadding(dev.nostafobic.qefto.design.steadyStatusBars).padding(start = QeftoSpace.l, end = QeftoSpace.l, top = 72.dp).widthIn(max = 360.dp)
                 .glass(RoundedCornerShape(QeftoRadius.card), Qefto.glass, raised = false).padding(QeftoSpace.l),
             verticalArrangement = Arrangement.spacedBy(QeftoSpace.s),
-        ) { dev.nostafobic.qefto.design.OnCard {
+        ) {
             QeftoText("Turn Qefto's sides", style = Qefto.type.headline)
             Note("Hold the Qefto logo to see all four sides: Media, Hub, Cloud and Files. Keep your finger down, slide onto one and let go. A tap only reminds you to hold.")
             // N-344: a tip's small button.
             androidx.compose.runtime.CompositionLocalProvider(dev.nostafobic.qefto.design.LocalButtonSize provides dev.nostafobic.qefto.design.ButtonSize.Tip) {
                 GlassButton("Got it", done, kind = ButtonKind.Primary)
             }
-        }}
+        }
     }
 }
 
@@ -892,7 +892,7 @@ private fun AccountCard(profile: CloudProfile?, problem: CloudProblem?, side: Si
     val opens = profile != null && problem != CloudProblem.SignedOut
     val corner = RoundedCornerShape(QeftoSpace.m)
     Column(Modifier.fillMaxWidth().sectionSurface(dev.nostafobic.qefto.design.sectionShape()).padding(QeftoSpace.l),
-        verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) { dev.nostafobic.qefto.design.OnCard {
+        verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
         Row(Modifier.fillMaxWidth().then(if (opens) Modifier.clip(corner).qeftoClickable(label = "Account and cloud settings", shape = corner, onClick = cloudSettings) else Modifier),
             horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
             Avatar(profile, 56.dp, problem, ring = if (accounts.size > 1) accountColour(cloud.accountId) else null)
@@ -942,7 +942,7 @@ private fun AccountCard(profile: CloudProfile?, problem: CloudProblem?, side: Si
                     style = Qefto.type.label, color = QeftoColors.Muted, maxLines = 1)
             }
         }
-    }}
+    }
 }
 
 /** rc16: "Connected", with the cloud in the theme's success colour (the word says it, not the colour alone). */

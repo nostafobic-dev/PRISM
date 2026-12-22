@@ -29,29 +29,21 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.qefto.design.HostGrotesk
-import dev.nostafobic.qefto.design.LocalContentColor
-import dev.nostafobic.qefto.design.OnCard
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoLooks
-import dev.nostafobic.qefto.design.QeftoPalette
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.QeftoTheme
 import dev.nostafobic.qefto.design.SectionCard
 import dev.nostafobic.qefto.design.SurfaceKind
 import dev.nostafobic.qefto.design.Textures
-import dev.nostafobic.qefto.design.card
 import dev.nostafobic.qefto.design.Oklab
-import dev.nostafobic.qefto.design.mark
-import dev.nostafobic.qefto.design.onCard
 import dev.nostafobic.qefto.ui.shell.Destination
 import dev.nostafobic.qefto.ui.shell.Side
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -68,10 +60,8 @@ import kotlin.math.abs
  * theme, only add these … you name them"; N-339). rc19's seven night themes went (removed_features/night-themes-2.1.0/,
  * a phone wearing one opens in Dark with Dark's icon); the owner's five sets came as Orchid, Cobalt, Espresso, Radar and
  * Jade, so night has six like the day. Each is three exact colours: the page (60 %), cards and others (30 %) and the
- * buttons (10 %). The cards are light on a dark or deep page, so what's drawn on a card takes the cards' own colours
- * ([QeftoPalette.cards], [OnCard]), and a bold fill that doesn't stand 3:1 from what's under it was edged (Q8 A; since
- * the owner's rc5 list, item 4, nothing is edged and [QeftoPalette.accentEdge] only picks the readable mark). The calmer
- * night (the owner after rc14, N-359, N-361): no light cards; cards are a step of the page, the bold colour toned.
+ * buttons (10 %). The calmer night (the owner after rc14, N-359, N-361): no light cards; cards are a step of the page,
+ * the bold colour toned (what drew the light cards went with the checkup's D2).
  * Pictures: rc3list7-<theme>-<page>.png, rc3list7-intro-<theme>.png, rc3list7-gallery.png, rc3list7-card-<theme>.png.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -143,7 +133,6 @@ class Rc3List7Test {
             assertTrue("$key: the bold colour's hue kept ($turn°)", turn < 4.0)
             assertTrue("$key: toned, calmer than the owner's", Oklab.chroma(p.accent) < Oklab.chroma(bold))
             assertEquals("$key gallery colours", listOf(p.background, p.ink, p.accent), look.swatches.map { it.second })
-            assertNull("$key has no light cards", p.cards)
         }
     }
 
@@ -166,47 +155,7 @@ class Rc3List7Test {
             // The buttons: the selection's words on the bold colour, the main button's on its off-white.
             assertTrue("$n words on the bold colour", contrast(p.onAccent, p.accent) >= 4.5f)
             assertTrue("$n words on the main button", contrast(p.onPrimaryFill, p.primaryFill) >= 4.5f)
-            // Nothing needs an edge or a readable shade any more: a progress fill is the bold colour.
-            assertNull("$n needs no edge", p.accentEdge)
-            assertEquals("$n a progress fill", p.accent, p.mark)
         }
-    }
-
-    /** The calmer night (N-361): no theme has light cards, so [onCard] hands every colour back as it is. */
-    @Test fun noThemeHasLightCardsAndOnCardChangesNothing() {
-        QeftoLooks.all.forEach { look ->
-            val p = look.palette
-            assertNull("${look.name} has one palette", p.cards)
-            assertSame(p, p.card)
-            listOf(p.ink, p.muted, p.fault, p.accent, Color(0xFF123456)).forEach { assertEquals(look.name, it, p.onCard(it)) }
-        }
-    }
-
-    @Test fun onCardChangesNothingNow() {
-        var outside: Pair<QeftoPalette, Color>? = null
-        var inside: Pair<QeftoPalette, Color>? = null
-        var twice: QeftoPalette? = null
-        var plain: Pair<QeftoPalette, QeftoPalette>? = null
-        compose.setContent {
-            QeftoTheme(look = QeftoLooks.Orchid) {
-                outside = Qefto.palette to LocalContentColor.current
-                OnCard {
-                    inside = Qefto.palette to LocalContentColor.current
-                    OnCard { twice = Qefto.palette }
-                }
-            }
-            QeftoTheme(look = QeftoLooks.Linen) {
-                val before = Qefto.palette
-                OnCard { plain = before to Qefto.palette }
-            }
-        }
-        compose.waitForIdle()
-        // The calmer night (N-361): Orchid's cards are a step of its page, so OnCard changes nothing there either.
-        val p = QeftoLooks.Orchid.palette
-        assertEquals(p to p.ink, outside)
-        assertEquals(p to p.ink, inside)
-        assertSame(p, twice)
-        assertEquals("no light cards: nothing changes", plain!!.first, plain!!.second)
     }
 
     // ---- The retired seven ------------------------------------------------------------------------------------------
@@ -273,12 +222,12 @@ class Rc3List7Test {
         fun hex(c: Color) = "#%06x".format(c.toArgb() and 0xFFFFFF)
         assertTrue(orchid.contains("--ground:#2d1238")); assertTrue(orchid.contains("--card:${hex(p.surface)}")); assertTrue(orchid.contains("--accent:${hex(p.accent)}"))
         assertTrue(orchid.contains("--well:${hex(p.well)}"))
-        assertFalse("no card scope", orchid.contains(WebThemes.CARD_ELEMENTS))
+        assertFalse("no card scope", orchid.contains(".mast,.glass,dialog"))
         assertFalse("no edge", orchid.contains("border-color"))
         val cobalt = WebThemes.css(QeftoLooks.Cobalt, rules)
         assertTrue(cobalt.contains("--ground:#14151c"))
         assertFalse(cobalt.contains("border-color"))
-        listOf(QeftoLooks.Zest, QeftoLooks.Linen).forEach { assertFalse(it.name, WebThemes.css(it, rules).contains(WebThemes.CARD_ELEMENTS)) }
+        listOf(QeftoLooks.Zest, QeftoLooks.Linen).forEach { assertFalse(it.name, WebThemes.css(it, rules).contains(".mast,.glass,dialog")) }
     }
 
     // ---- Pictures ----------------------------------------------------------------------------------------------------

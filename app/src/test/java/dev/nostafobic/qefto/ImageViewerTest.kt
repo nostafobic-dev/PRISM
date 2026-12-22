@@ -46,7 +46,7 @@ class ImageViewerTest {
         var removed = ""
         compose.setContent {
             QeftoTheme(dark = false) {
-                Box(Modifier.fillMaxSize().qeftoField(true)) { ImageViewer(state) }
+                Box(Modifier.fillMaxSize().qeftoField()) { ImageViewer(state) }
             }
         }
         compose.mainClock.autoAdvance = false
@@ -70,7 +70,7 @@ class ImageViewerTest {
         val fx = dev.nostafobic.qefto.design.FlyFx()
         compose.setContent {
             QeftoTheme(dark = false) {
-                Box(Modifier.fillMaxSize().qeftoField(true)) {
+                Box(Modifier.fillMaxSize().qeftoField()) {
                     Box(Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(40.dp).size(56.dp)
                         .then(dev.nostafobic.qefto.design.FlyTargetForTest(fx, "tab:x")))
                     dev.nostafobic.qefto.design.FlyFxHost(fx)

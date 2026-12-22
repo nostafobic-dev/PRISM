@@ -209,7 +209,7 @@ class Beta80Test {
     @Test fun theSafeOffersThePinPadOnAPhoneThatDoesntKnowIt() {
         compose.setContent {
             QeftoTheme(look = QeftoLooks.of("jade")) {
-                Box(Modifier.fillMaxSize().qeftoField(true)) { QeftoPage { SafeGate(Cloud.get(compose.activity), SafePhase.Locked()) } }
+                Box(Modifier.fillMaxSize().qeftoField()) { QeftoPage { SafeGate(Cloud.get(compose.activity), SafePhase.Locked()) } }
             }
         }
         compose.waitUntil(5_000) { shows("Enter the Safe's password") }
@@ -227,7 +227,7 @@ class Beta80Test {
         compose.setContent {
             QeftoTheme(look = QeftoLooks.of("jade")) {
                 CompositionLocalProvider(LocalToast provides toast) {
-                    Box(Modifier.fillMaxSize().qeftoField(true)) { QeftoPage { UnlockStep(Cloud.get(compose.activity), "That passphrase doesn't open the cloud.") } }
+                    Box(Modifier.fillMaxSize().qeftoField()) { QeftoPage { UnlockStep(Cloud.get(compose.activity), "That passphrase doesn't open the cloud.") } }
                 }
             }
         }

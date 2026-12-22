@@ -78,7 +78,7 @@ class Beta81Test {
         var links by mutableStateOf(listOf(VpnLink(WARP_NAME, "172.16.0.2", internet = true)))
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            QeftoTheme(spectrum = true, glass = GlassStyle(), dark = true) {
+            QeftoTheme(glass = GlassStyle(), dark = true) {
                 QeftoScaffold(Side.Hub, Destination.Hub, listOf(GlassTab("hub", "Hub", R.drawable.ic_hub)), {}, ToastState(), TitleCollapse(), {}, {}) { _ ->
                     RemotePage(HubSnapshot(running = true, urls = listOf("http://192.168.1.20:7743", "http://172.16.0.2:7743")), back = {},
                         findVpns = { links })

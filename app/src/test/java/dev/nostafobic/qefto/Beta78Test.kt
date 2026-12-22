@@ -311,7 +311,7 @@ class Beta78Test {
     }
 
     private fun shell(content: @androidx.compose.runtime.Composable () -> Unit) = compose.setContent {
-        dev.nostafobic.qefto.design.QeftoTheme(spectrum = true, glass = dev.nostafobic.qefto.design.GlassStyle()) {
+        dev.nostafobic.qefto.design.QeftoTheme(glass = dev.nostafobic.qefto.design.GlassStyle()) {
             dev.nostafobic.qefto.ui.shell.QeftoScaffold(dev.nostafobic.qefto.ui.shell.Side.Cloud, Destination.CloudSettings,
                 listOf(dev.nostafobic.qefto.design.GlassTab("cloud-settings", "Settings", R.drawable.ic_settings)), {},
                 dev.nostafobic.qefto.design.ToastState(), dev.nostafobic.qefto.ui.shell.TitleCollapse(), {}, {}) { _ -> content() }
@@ -361,7 +361,7 @@ class Beta78Test {
         val toast = dev.nostafobic.qefto.design.ToastState()
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            dev.nostafobic.qefto.design.QeftoTheme(spectrum = true, glass = dev.nostafobic.qefto.design.GlassStyle()) {
+            dev.nostafobic.qefto.design.QeftoTheme(glass = dev.nostafobic.qefto.design.GlassStyle()) {
                 androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(24.dp)) {
                     dev.nostafobic.qefto.design.RollingText("$count of 3,400", style = dev.nostafobic.qefto.design.Qefto.type.title)
                     dev.nostafobic.qefto.design.GlassToastHost(toast)

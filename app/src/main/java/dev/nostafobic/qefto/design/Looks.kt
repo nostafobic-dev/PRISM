@@ -245,8 +245,7 @@ object QeftoLooks {
      * these … you name them"; N-332, N-339): Obsidian, Velvet, Tide, Aurora, Indigo, Cognac and Slate went
      * (removed_features/night-themes-2.1.0/); the owner's five sets came, so night has six like the day.
      * 2.1.0 calmer night plan part 2 (the owner after rc14: the light cards and bright colours "hurt the eyes in a dark
-     * environment"; "Unslop with the darker Cobalt page (unslop strict)"; N-359, N-361): no light cards any more
-     * ([QeftoPalette.cards] null, so [OnCard] changes nothing at night). Each set keeps its page (Cobalt's is now the strict
+     * environment"; "Unslop with the darker Cobalt page (unslop strict)"; N-359, N-361): no light cards any more. Each set keeps its page (Cobalt's is now the strict
      * look's near-black navy); cards and the tab bar are one step above it in its own hue ([QeftoPalette.surface]),
      * buttons, fields, chips and icon wells one more ([QeftoPalette.well]), solid, with a hairline and no shadow
      * ([glass], [buttonSurface]); the bold colour is toned (its hue, HCT chroma at most 40, tone 80) and kept to the

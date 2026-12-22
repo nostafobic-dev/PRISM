@@ -204,7 +204,7 @@ class Part2Test {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             QeftoTheme(dark = true) {
-                Box(Modifier.fillMaxSize().qeftoField(true)) {
+                Box(Modifier.fillMaxSize().qeftoField()) {
                     Row(Modifier.align(Alignment.TopEnd).padding(QeftoSpace.l), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s),
                         verticalAlignment = Alignment.CenterVertically) { JobsMark(jobs.value, ui) }
                     JobsLayer(jobs.value, ui, Destination.Download) { opened = it }
@@ -245,7 +245,7 @@ class Part2Test {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             QeftoTheme(dark = true) {
-                Box(Modifier.fillMaxSize().qeftoField(true)) {
+                Box(Modifier.fillMaxSize().qeftoField()) {
                     Row(Modifier.align(Alignment.TopEnd).padding(QeftoSpace.l)) { JobsMark(jobs.value, ui) }
                     JobsLayer(jobs.value, ui, Destination.Cloud) { }
                 }
@@ -278,7 +278,7 @@ class Part2Test {
         val ui = JobsUi()
         compose.setContent {
             QeftoTheme(dark = false) {
-                Box(Modifier.fillMaxSize().qeftoField(true)) {
+                Box(Modifier.fillMaxSize().qeftoField()) {
                     Row(Modifier.align(Alignment.TopEnd).padding(QeftoSpace.l)) { JobsMark(jobs, ui) }
                     JobsLayer(jobs, ui, Destination.Files) { }
                 }
@@ -298,7 +298,7 @@ class Part2Test {
         val ui = HubMarkUi()
         compose.setContent {
             QeftoTheme(dark = true) {
-                Box(Modifier.fillMaxSize().qeftoField(true)) {
+                Box(Modifier.fillMaxSize().qeftoField()) {
                     Row(Modifier.align(Alignment.TopEnd).padding(QeftoSpace.l)) { HubIndicator(ui) { } }
                     HubWindow(ui, emptyList()) { }
                 }
@@ -332,7 +332,7 @@ class Part2Test {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             QeftoTheme(dark = true) {
-                Box(Modifier.fillMaxSize().qeftoField(true)) {
+                Box(Modifier.fillMaxSize().qeftoField()) {
                     Row(Modifier.align(Alignment.TopEnd).padding(QeftoSpace.l)) { HubIndicator(ui) { opened = Destination.Hub } }
                     HubWindow(ui, emptyList()) { opened = it }
                 }
@@ -356,7 +356,7 @@ class Part2Test {
     // --- About ------------------------------------------------------------------------------------------------------------
 
     @Test fun aboutHasTheSolanaAddressWithItsWarning() {
-        compose.setContent { QeftoTheme { Box(Modifier.fillMaxSize().qeftoField(true)) { QeftoPage { AboutCards() } } } }
+        compose.setContent { QeftoTheme { Box(Modifier.fillMaxSize().qeftoField()) { QeftoPage { AboutCards() } } } }
         compose.onNodeWithText(About.SOLANA_ADDRESS).assertExists()
         compose.onNodeWithText("Send only on Solana. Coins sent on another network can be lost.").assertExists()
         compose.onNodeWithText(About.BSC_ADDRESS).assertExists()

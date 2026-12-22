@@ -85,7 +85,6 @@ import dev.nostafobic.qefto.design.GlassProgress
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoIcon
-import dev.nostafobic.qefto.design.QeftoMotion
 import dev.nostafobic.qefto.design.QeftoRadius
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoSystemBars
@@ -259,9 +258,9 @@ class WatchActivity : ComponentActivity() {
         val id = item.optString("id")
         val thumb by produceState<Bitmap?>(null, id) { value = loadThumb(client.thumb(id)) }
         val audio = item.optBoolean("audio") || item.optString("mime").startsWith("audio/")
-        Row(Modifier.entrance().fillMaxWidth().qeftoClickable(label = "Play ${item.optString("name")}", depth = QeftoMotion.PressDepthLarge, shape = shape, onClick = play)
+        Row(Modifier.entrance().fillMaxWidth().qeftoClickable(label = "Play ${item.optString("name")}", shape = shape, onClick = play)
             .glass(shape, Qefto.glass).padding(QeftoSpace.s),
-            horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) { dev.nostafobic.qefto.design.OnCard {
+            horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(width = 84.dp, height = 56.dp).clip(RoundedCornerShape(14.dp)).background(QeftoColors.Well), contentAlignment = Alignment.Center) {
                 val image = thumb
                 if (image != null) Image(remember(image) { image.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -274,7 +273,7 @@ class WatchActivity : ComponentActivity() {
                     if (item.optBoolean("subtitles")) "Subtitles" else null).joinToString(" · ").ifBlank { if (audio) "Audio" else "Video" })
             }
             QeftoIcon(R.drawable.ic_play, null, size = 20.dp, tint = QeftoColors.White)
-        }}
+        }
     }
 
     /**

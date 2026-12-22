@@ -49,7 +49,7 @@ class FileSelectionTest {
     @Test fun selectionLooksRight() {
         compose.setContent {
             QeftoTheme(dark = false) {
-                Box(Modifier.fillMaxSize().qeftoField(true)) {
+                Box(Modifier.fillMaxSize().qeftoField()) {
                     Column(Modifier.padding(QeftoSpace.l), verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
                         Box(Modifier.fillMaxWidth().height(56.dp)) { SelectionTop(2, 5_400_000, all = false, close = {}, toggleAll = {}) }
                         FileRow(PhoneFile("/x/Grab", "Grab", 12, 0, folder = true), false, true, false, {})
@@ -82,7 +82,7 @@ class FileSelectionTest {
         }
         compose.setContent {
             QeftoTheme(dark = false) {
-                Box(Modifier.fillMaxSize().qeftoField(true)) {
+                Box(Modifier.fillMaxSize().qeftoField()) {
                     val selected = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateListOf("t1", "t2", "t5") }
                     val state = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
                     val scope = androidx.compose.runtime.rememberCoroutineScope()

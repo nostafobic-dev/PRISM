@@ -169,9 +169,6 @@ object WatchTrust {
         val chain = seen ?: throw IOException("Couldn't reach ${link.hostPort}. Check that both phones are on the same Wi-Fi.")
         sha256(chain.last())
     }
-
-    /** "AB:CD:…" in lines of eight, as QEFTO shows it on the host's Connect page. */
-    fun pretty(hex: String): List<String> = hex.uppercase().chunked(2).chunked(8).map { it.joinToString(":") }
 }
 
 /**

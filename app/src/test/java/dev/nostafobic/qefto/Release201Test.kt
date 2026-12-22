@@ -66,7 +66,7 @@ class Release201Test {
     @Test fun passwordStepOffersForgotAlwaysAndBackOnlyAfterAWrongPassword() {
         val phase = androidx.compose.runtime.mutableStateOf(CloudPhase.Password("MyNameMyName!"))
         compose.setContent {
-            QeftoTheme { Box(Modifier.fillMaxSize().qeftoField(true)) { QeftoPage { PasswordStep(Cloud.get(compose.activity), phase.value) } } }
+            QeftoTheme { Box(Modifier.fillMaxSize().qeftoField()) { QeftoPage { PasswordStep(Cloud.get(compose.activity), phase.value) } } }
         }
         compose.onNodeWithText("Forgot password?").assertExists()
         compose.onNodeWithText("Back").assertDoesNotExist()
@@ -176,7 +176,7 @@ class Release201Test {
     // --- 13: About --------------------------------------------------------------------------------------------------
 
     @Test fun lookAtAbout() {
-        compose.setContent { QeftoTheme { Box(Modifier.fillMaxSize().qeftoField(true)) { QeftoPage { AboutCards() } } } }
+        compose.setContent { QeftoTheme { Box(Modifier.fillMaxSize().qeftoField()) { QeftoPage { AboutCards() } } } }
         compose.onNodeWithText(About.BINANCE_PAY_ID).assertExists()
         compose.onNodeWithText(About.BSC_ADDRESS).assertExists()
         compose.onNodeWithText("Telegram ↗").assertExists()

@@ -42,7 +42,6 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import dev.nostafobic.qefto.design.SENT_HOLD_MS
-import dev.nostafobic.qefto.design.mark
 import dev.nostafobic.qefto.design.qeftoFx
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
@@ -393,7 +392,7 @@ private fun SendBarPill(modifier: Modifier = Modifier, content: @Composable andr
             .glassShadow(SendPill, 18.dp, 6.dp, Color(0x2E000000))
             .glass(SendPill, Qefto.glass, raised = false).then(modifier).padding(6.dp),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically,
-    ) { dev.nostafobic.qefto.design.OnCard { content() } }
+    ) { content() }
 }
 
 private val SendPill = RoundedCornerShape(50)
@@ -435,7 +434,7 @@ internal fun SendFollowBar(state: SendState, retry: (() -> Unit)?, hide: () -> U
     val target = if (state.kind == SendKind.Sent) 1f else state.progress
     val shown = animateFloatAsState(target, dev.nostafobic.qefto.design.progressSpring(target), label = "Sending")
     val track = QeftoColors.Well
-    val mark = Qefto.palette.mark
+    val mark = Qefto.palette.accent
     SendBarPill(
         Modifier
             // The progress line, read in draw: a step forward redraws it, nothing recomposes for it.

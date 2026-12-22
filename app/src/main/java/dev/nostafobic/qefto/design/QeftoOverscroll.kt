@@ -105,8 +105,7 @@ fun PullToRefresh(onRefresh: suspend () -> Unit, content: @Composable () -> Unit
  * title colour, then its other colours, else the text colour.
  */
 internal fun pullMarkColor(palette: QeftoPalette): Color =
-    // 2.1.0 rc3 list part 7: [mark] first, the bold colour or (Cobalt's pink on its blue) the shade of it that reads.
-    listOf(palette.mark, palette.accent, palette.title, palette.violet, palette.blue, palette.orange, palette.rose)
+    listOf(palette.accent, palette.title, palette.violet, palette.blue, palette.orange, palette.rose)
         .firstOrNull { contrastRatio(it, palette.background) >= 3f } ?: palette.ink
 
 /**

@@ -106,7 +106,7 @@ class Rc3List5Test {
             key(look.key) {
                 QeftoTheme(look = look) {
                     CompositionLocalProvider(LocalTipAnchors provides anchors) {
-                        Box(Modifier.fillMaxSize().qeftoField(true)) {
+                        Box(Modifier.fillMaxSize().qeftoField()) {
                             Box(Modifier.padding(start = QeftoSpace.l, end = QeftoSpace.l, top = 140.dp).fillMaxWidth().height(132.dp)
                                 .tipAnchor("files.storage", RoundedCornerShape(28.dp)).background(QeftoColors.Surface, RoundedCornerShape(28.dp)))
                             GlassTabBar(tabs, "files", {}, Modifier.align(Alignment.BottomCenter).padding(24.dp).fillMaxWidth())

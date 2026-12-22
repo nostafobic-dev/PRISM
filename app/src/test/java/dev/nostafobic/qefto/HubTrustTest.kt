@@ -63,7 +63,7 @@ class HubTrustTest {
         val tls = authority()
         val snapshot = HubSnapshot(running = true, ready = true, urls = listOf("http://192.168.1.23:7743"), fingerprint = tls.fingerprint)
         compose.setContent {
-            QeftoTheme(spectrum = true, glass = GlassStyle()) {
+            QeftoTheme(glass = GlassStyle()) {
                 QeftoScaffold(dev.nostafobic.qefto.ui.shell.Side.Hub, dev.nostafobic.qefto.ui.shell.Destination.Hub, listOf(GlassTab("hub", "Hub", R.drawable.ic_hub)), {}, ToastState(), dev.nostafobic.qefto.ui.shell.TitleCollapse(), {}, {}) { _ ->
                     BrowserSetupPage(snapshot, viewModel()) {}
                 }

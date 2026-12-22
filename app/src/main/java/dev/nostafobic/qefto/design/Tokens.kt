@@ -59,56 +59,7 @@ data class QeftoPalette(
      */
     val primaryFill: Color = accent,
     val onPrimaryFill: Color = onAccent,
-    /**
-     * 2.1.0 rc3 list part 7 (N-339): set where the bold fill alone doesn't stand 3:1 from what's under it (the owner's bold
-     * colours on light cards, Q8 A, N-332). It was drawn as a thin edge round the main button, the chosen tab and a toggle
-     * that's on; since the owner's rc5 list (item 4, N-343) nothing draws it, and it only says that a mark that is only a
-     * colour takes the readable shade ([mark], `safeKey`). Null: the bold colour reads on its own. Since the calmer night
-     * plan (N-361) no theme sets it: every toned night accent reads on its page and cards.
-     */
-    val accentEdge: Color? = null,
-    /**
-     * 2.1.0 rc3 list part 7 (N-339): a theme whose cards are light on a dark page (the owner's night sets: "cards and
-     * others" 30 %). This palette is the page's ([surface] is the card colour, so every card, pop-up, menu, chip and field
-     * is drawn in it); what's drawn on a card takes [cards] ([OnCard], [onCard]). Null: one palette serves both. Since the
-     * calmer night plan (N-361) no theme sets it (the night sets' cards are a step of the page, not light); the machinery
-     * stays, a no-op, so the screens that put their content in [OnCard] need no change.
-     */
-    val cards: QeftoPalette? = null,
 )
-
-/**
- * 2.1.0 rc3 list part 7 (N-339): the bold colour as a mark that is only a colour (a progress bar's or a slider's fill):
- * the bold colour, or where it doesn't stand out on its own ([QeftoPalette.accentEdge] set), [QeftoPalette.blue], the
- * shade of it that reads.
- */
-val QeftoPalette.mark: Color get() = if (accentEdge != null) blue else accent
-
-/** 2.1.0 rc3 list part 7: the colours of what's drawn on a card in this theme (its [QeftoPalette.cards], or itself). */
-val QeftoPalette.card: QeftoPalette get() = cards ?: this
-
-/**
- * 2.1.0 rc3 list part 7 (N-339): [c], a colour of this (page's) palette, as the same role on its light cards: a tint
- * worked out on the page and handed to a control drawn on a card (an icon button's, a chip's words). Colours that are no
- * role of the page's, and every colour in a theme without [QeftoPalette.cards], come back as they are. The bold colour as
- * a mark becomes the cards' [QeftoPalette.blue] (a shade that reads on them); as a fill it isn't passed through here.
- */
-fun QeftoPalette.onCard(c: Color): Color {
-    val k = cards ?: return c
-    return when (c) {
-        ink -> k.ink
-        secondary -> k.secondary
-        muted -> k.muted
-        faint -> k.faint
-        blue, accent -> k.blue
-        success -> k.success
-        fault -> k.fault
-        caution -> k.caution
-        line -> k.line
-        well -> k.well
-        else -> c
-    }
-}
 
 val LightPalette = QeftoPalette(
     dark = false,

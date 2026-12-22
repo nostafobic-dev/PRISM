@@ -128,7 +128,7 @@ class Beta77Test {
     }
 
     private fun browser(prefs: Preferences = Preferences()) = compose.setContent {
-        QeftoTheme(spectrum = true, glass = GlassStyle()) {
+        QeftoTheme(glass = GlassStyle()) {
             QeftoScaffold(Side.Files, Destination.Files, listOf(GlassTab("files", "Browse", R.drawable.ic_folder)), {}, ToastState(), TitleCollapse(), {}, {}) { _ ->
                 PhoneBrowser(prefs, "Browse", "Everything on this phone, by kind and by folder.")
             }
@@ -314,7 +314,7 @@ class Beta77Test {
             AlbumCard("food", "Food & drinks", 41, "f") { cover(Color.rgb(200, 120, 40)) },
             AlbumCard("screenshots", "Screenshots", 388, "s", null))
         compose.setContent {
-            QeftoTheme(spectrum = true, glass = GlassStyle()) {
+            QeftoTheme(glass = GlassStyle()) {
                 QeftoScaffold(Side.Cloud, Destination.Cloud, listOf(GlassTab("cloud", "Files", R.drawable.ic_cloud)), {}, ToastState(), TitleCollapse(), {}, {}) { _ ->
                     AlbumsPage(PhotoAlbums.Work.Ready(3), cards, "in your cloud", {}, {}, {}, {}, {})
                 }

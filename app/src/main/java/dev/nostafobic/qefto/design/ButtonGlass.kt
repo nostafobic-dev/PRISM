@@ -246,16 +246,10 @@ fun Modifier.buttonFeedback(press: ButtonPress, shape: Shape, ink: Color, touch:
  * go: it draws its own shadow outside and everything else inside [shape].
  */
 fun Modifier.buttonSurface(tone: ButtonTone, shape: Shape, press: ButtonPress? = null, enabled: Boolean = true, live: Boolean = false,
-    /**
-     * 2.1.0 rc3 list part 7 (N-339): a control that borrows the card's colour (icon buttons, pill buttons, chips) is
-     * glass in the card's colours even on the dark page of a light-card theme; its words take [onCard].
-     */
-    card: Boolean = false,
     /** Accent only: false where the caller draws its own shadow (the FAB's). */
     raised: Boolean = true): Modifier =
     if (tone == ButtonTone.Plain) this else composed {
-        val page = LocalPalette.current
-        val p = if (card) page.card else page
+        val p = LocalPalette.current
         val fx = LocalEffects.current
         // N-341: below High the light and the shadow stay where they are while held; only the press tint and ripple move.
         val held: () -> Float = if (fx.heldDepth) { { press?.held?.value ?: 0f } } else NotHeld
@@ -274,13 +268,9 @@ fun Modifier.buttonSurface(tone: ButtonTone, shape: Shape, press: ButtonPress? =
         val plate = when {
             onGlass -> Color.Transparent
             night -> p.well
-            // 2.1.0 rc3 list part 7: on the dark page of a light-card theme the page's raised dark, so its light words read.
-            p.cards != null -> p.well
             else -> p.surface
         }
         val share = when {
-            // A light card's colour over the dark page stays solid: any share of it mixes to a muddy tone (N-339).
-            card && page.cards != null -> 1f
             night -> 1f
             frost != null -> BUTTON_FROST_LIVE
             weave && !texture -> BUTTON_FROST_BASIC

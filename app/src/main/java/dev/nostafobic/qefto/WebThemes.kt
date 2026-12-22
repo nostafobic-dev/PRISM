@@ -67,26 +67,7 @@ internal object WebThemes {
         display.forEach { fontFace("QEFTO $name Display", it) }
         text.forEach { fontFace("QEFTO $name Text", it) }
         append(":root{").append(vars(look, name)).append(texture(look.key)).append("}\n").append(rules.trim()).append("\n").append(TEXTURE_LAYER)
-        look.palette.cards?.let { append(cardScope(it)) }
     }
-
-    /**
-     * 2.1.0 rc3 list part 7 (N-339): a theme whose cards are light on a dark page ([dev.nostafobic.qefto.design.QeftoPalette.cards]).
-     * The pages' cards ([CARD_ELEMENTS]) take the card colour from --card; inside them the colour variables are the cards'
-     * own, so every rule that reads --ink, --muted, --well … there draws the cards' dark words, wells and lines, as the
-     * app does inside a card ([dev.nostafobic.qefto.design.OnCard]).
-     */
-    internal fun cardScope(c: dev.nostafobic.qefto.design.QeftoPalette): String =
-        "/* Qefto: on this theme's light cards, the cards' own colours (2.1.0). */\n$CARD_ELEMENTS{" + listOf(
-            "--ink" to hex(c.ink), "--muted" to hex(c.muted), "--dim" to hex(c.faint), "--title" to hex(c.ink),
-            "--well" to hex(c.well), "--line" to hex(c.line), "--edge" to hex(c.line), "--error" to hex(c.fault), "--mint" to hex(c.success),
-            "--caution" to hex(c.caution), "--lit" to hex(c.blue), "--silver" to hex(c.ink), "--faint" to hex(c.faint), "--fault" to hex(c.fault),
-            "--cyan" to hex(c.blue), "--violet" to hex(c.ink), "color" to "var(--ink)",
-        ).joinToString(";") { (k, v) -> "$k:$v" } + "}\n::file-selector-button{color:${hex(c.ink)}}\n"
-
-    /** 2.1.0 rc3 list part 7: the hub pages' elements drawn in the card colour (themed.css: --card, --surface). */
-    internal const val CARD_ELEMENTS = ".mast,.glass,dialog,.empty,.rail,.tile"
-
 
     /**
      * rc18 (N-286): the theme's texture behind the pages: the theme's page with its texture as the app shows it

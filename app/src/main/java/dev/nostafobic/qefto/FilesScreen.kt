@@ -1,8 +1,5 @@
 package dev.nostafobic.qefto
 
-import dev.nostafobic.qefto.design.card
-import dev.nostafobic.qefto.design.mark
-import dev.nostafobic.qefto.design.OnCard
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
@@ -92,7 +89,6 @@ import dev.nostafobic.qefto.design.Note
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoIcon
-import dev.nostafobic.qefto.design.QeftoMotion
 import dev.nostafobic.qefto.design.QeftoRadius
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
@@ -361,16 +357,15 @@ private fun StorageCard(used: Long, total: Long) {
     val target = if (total > 0) used.toFloat() / total else 0f
     val fill = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(target) { delay(120); fill.animateTo(target, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = 120f)) }
-    // 2.1.0 rc3 list part 7: on a light card, the cards' colours; the bar's fill the bold colour's shade that reads there.
-    val p = dev.nostafobic.qefto.design.Qefto.palette.card
+    val p = dev.nostafobic.qefto.design.Qefto.palette
     // beta79 (owner chose the Cloud card's new look for this one too): the theme's own tones.
     Column(
         Modifier.entrance().fillMaxWidth().tipAnchor("files.storage", RoundedCornerShape(QeftoRadius.card)).then(Modifier.toneCard(RoundedCornerShape(QeftoRadius.card))).padding(QeftoSpace.xl),
         verticalArrangement = Arrangement.spacedBy(QeftoSpace.s),
-    ) { OnCard {
+    ) {
         QeftoText("Phone storage", style = Qefto.type.callout, color = p.muted)
         dev.nostafobic.qefto.design.RollingText("${Formatter.formatShortFileSize(context, used)} used", style = Qefto.type.title, color = p.ink)
-        val accent = p.mark
+        val accent = p.accent
         Box(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(p.well).drawBehind {
             val w = size.width * fill.value.coerceIn(0f, 1f)
             if (w > 0f) drawRoundRect(accent, size = androidx.compose.ui.geometry.Size(w, size.height),
@@ -378,7 +373,7 @@ private fun StorageCard(used: Long, total: Long) {
         })
         QeftoText("${Formatter.formatShortFileSize(context, (total - used).coerceAtLeast(0))} free of ${Formatter.formatShortFileSize(context, total)}",
             style = Qefto.type.caption, color = p.muted)
-    } }
+    }
 }
 
 /**
@@ -1503,11 +1498,10 @@ private fun AppRow(app: InstalledApp, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(QeftoRadius.tile)
     val icon by produceState<Bitmap?>(null, app.pkg) { value = AppBackup.icon(context, app) }
     Row(
-        Modifier.entrance().fillMaxWidth().qeftoClickable(label = "${app.label}, ${if (selected) "picked" else "not picked"}",
-            depth = QeftoMotion.PressDepthLarge, shape = shape, onClick = onClick)
-            .clip(shape).background(Qefto.palette.card.let { if (selected) it.well else it.surface }, shape).padding(QeftoSpace.s),
+        Modifier.entrance().fillMaxWidth().qeftoClickable(label = "${app.label}, ${if (selected) "picked" else "not picked"}", shape = shape, onClick = onClick)
+            .clip(shape).background(Qefto.palette.let { if (selected) it.well else it.surface }, shape).padding(QeftoSpace.s),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically,
-    ) { OnCard {
+    ) {
         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
             val image = icon
             if (image != null) dev.nostafobic.qefto.design.FadeInImage(image, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
@@ -1521,7 +1515,7 @@ private fun AppRow(app: InstalledApp, selected: Boolean, onClick: () -> Unit) {
         Box(Modifier.size(26.dp).clip(CircleShape).background(if (selected) QeftoColors.Accent else QeftoColors.Well), contentAlignment = Alignment.Center) {
             if (selected) QeftoIcon(R.drawable.ic_check, null, size = 16.dp, tint = QeftoColors.OnAccent)
         }
-    }}
+    }
 }
 
 // -------------------------------------------------------------------------------------------------

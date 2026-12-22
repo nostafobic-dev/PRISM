@@ -1,6 +1,5 @@
 package dev.nostafobic.qefto
 
-import dev.nostafobic.qefto.design.card
 import android.graphics.Bitmap
 import android.text.format.Formatter
 import androidx.annotation.DrawableRes
@@ -66,7 +65,6 @@ import dev.nostafobic.qefto.design.Note
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoIcon
-import dev.nostafobic.qefto.design.QeftoMotion
 import dev.nostafobic.qefto.design.QeftoRadius
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
@@ -162,7 +160,7 @@ internal fun ExplorerRow(name: String, detail: String, @DrawableRes icon: Int, f
     marks: @Composable RowScope.() -> Unit = {}) {
     val spot = LocalCardSpot.current
     val shape = spot?.shape ?: RoundedCornerShape(QeftoRadius.tile)
-    val hairline = Qefto.palette.card.let { if (it.dark) it.ink.copy(alpha = dev.nostafobic.qefto.design.NIGHT_HAIRLINE) else it.line }
+    val hairline = Qefto.palette.let { if (it.dark) it.ink.copy(alpha = dev.nostafobic.qefto.design.NIGHT_HAIRLINE) else it.line }
     // beta22: a picked row sank a touch and its check popped in on a bouncy spring. N-350 (the owner: no squish on cards
     // and rows): the row keeps its size and its check grows in on the buttons' curve, without overshooting.
     val pick by androidx.compose.animation.core.animateFloatAsState(if (selecting && selected) 1f else 0f,
@@ -170,10 +168,10 @@ internal fun ExplorerRow(name: String, detail: String, @DrawableRes icon: Int, f
     val label = if (selecting) "$name, ${if (selected) "selected" else "not selected"}" else if (folder) "Open folder $name" else name
     Row(
         (if (spot == null) Modifier.entrance() else Modifier).fillMaxWidth()
-            .then(if (onLongClick != null) Modifier.qeftoCombinedClickable(label = label, longLabel = "Select", depth = QeftoMotion.PressDepthLarge,
+            .then(if (onLongClick != null) Modifier.qeftoCombinedClickable(label = label, longLabel = "Select",
                 shape = shape, onLongClick = onLongClick, onClick = onClick)
-                else Modifier.qeftoClickable(label = label, depth = QeftoMotion.PressDepthLarge, shape = shape, onClick = onClick))
-            .clip(shape).background(Qefto.palette.card.let { if (selected) it.well else it.surface }, shape)
+                else Modifier.qeftoClickable(label = label, shape = shape, onClick = onClick))
+            .clip(shape).background(Qefto.palette.let { if (selected) it.well else it.surface }, shape)
             .then(if (spot == null) Modifier.padding(QeftoSpace.s) else Modifier.drawBehind {
                 // From the words to the edge, so the previews' column stays clear.
                 val from = (QeftoSpace.m * 2 + CARD_PREVIEW).toPx()
@@ -181,7 +179,7 @@ internal fun ExplorerRow(name: String, detail: String, @DrawableRes icon: Int, f
                     androidx.compose.ui.geometry.Size(size.width - from, 1.dp.toPx()))
             }.heightIn(min = CARD_ROW).padding(horizontal = QeftoSpace.m, vertical = QeftoSpace.s)),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically,
-    ) { dev.nostafobic.qefto.design.OnCard {
+    ) {
         val preview by produceState<Bitmap?>(null, thumbKey) { if (thumb != null) value = thumb() }
         Box(Modifier.size(if (spot == null) 48.dp else CARD_PREVIEW).then(if (bounds != null) Modifier.onGloballyPositioned { bounds(it.boundsInRoot()) } else Modifier)
             .clip(RoundedCornerShape(if (spot == null) 14.dp else 12.dp)).background(QeftoColors.Well), contentAlignment = Alignment.Center) {
@@ -210,7 +208,7 @@ internal fun ExplorerRow(name: String, detail: String, @DrawableRes icon: Int, f
                 OpeningBar(opening, Modifier.padding(top = 3.dp))
             } else if (detail.isNotEmpty()) Note(detail, modifier = Modifier.semantics { contentDescription = description })
         }
-    }}
+    }
 }
 
 /** The selection's actions (beta22), in the tab bar's place and look. */
@@ -223,9 +221,9 @@ internal fun SelectionBar(enabled: Boolean, keys: List<SelectionKey>) {
             .glassShadow(pill, 18.dp, 6.dp, Color(0x2E000000))
             .glass(pill, Qefto.glass, raised = false).padding(6.dp),
         verticalAlignment = Alignment.CenterVertically,
-    ) { dev.nostafobic.qefto.design.OnCard {
+    ) {
         keys.forEach { ActionKey(it.icon, it.label, enabled, it.danger, it.onClick) }
-    }}
+    }
 }
 
 @Composable
@@ -274,10 +272,10 @@ internal fun KindGrid(items: List<KindItem>) {
 internal fun KindTile(title: String, detail: String, @DrawableRes icon: Int, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(QeftoRadius.tile)
     Row(
-        modifier.entrance().heightIn(min = KIND_TILE_HEIGHT).qeftoClickable(label = "Open $title", shape = shape, lift = true, onClick = onClick)
+        modifier.entrance().heightIn(min = KIND_TILE_HEIGHT).qeftoClickable(label = "Open $title", shape = shape, onClick = onClick)
             .glass(shape, Qefto.glass, button = true).padding(horizontal = KIND_TILE_SIDE, vertical = QeftoSpace.m),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically,
-    ) { dev.nostafobic.qefto.design.OnCard {
+    ) {
         Box(Modifier.size(KIND_WELL).clip(CircleShape).background(QeftoColors.Well), contentAlignment = Alignment.Center) {
             QeftoIcon(icon, null, size = 20.dp, tint = QeftoColors.White)
         }
@@ -285,7 +283,7 @@ internal fun KindTile(title: String, detail: String, @DrawableRes icon: Int, mod
             QeftoText(title, style = Qefto.type.headline, maxLines = 2)
             dev.nostafobic.qefto.design.RollingText(detail)
         }
-    }}
+    }
 }
 
 /**
@@ -325,7 +323,7 @@ internal val KIND_TILE_CHROME = KIND_TILE_SIDE * 2 + KIND_WELL + QeftoSpace.m
 internal fun PlaceRow(@DrawableRes icon: Int, title: String, detail: String?, onClick: () -> Unit) {
     val shape = RoundedCornerShape(QeftoRadius.tile - 6.dp)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 60.dp).qeftoClickable(label = "Open $title", depth = QeftoMotion.PressDepthLarge, shape = shape, onClick = onClick)
+        Modifier.fillMaxWidth().heightIn(min = 60.dp).qeftoClickable(label = "Open $title", shape = shape, onClick = onClick)
             .padding(horizontal = QeftoSpace.s),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -398,7 +396,7 @@ internal fun MenuRow(@DrawableRes icon: Int, text: String, onClick: () -> Unit) 
 @Composable
 internal fun MenuRow(@DrawableRes icon: Int, text: String, danger: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(QeftoRadius.control)
-    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).qeftoClickable(label = text, depth = QeftoMotion.PressDepthLarge, shape = shape, onClick = onClick)
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).qeftoClickable(label = text, shape = shape, onClick = onClick)
         .padding(horizontal = QeftoSpace.s),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
         QeftoIcon(icon, null, size = 20.dp, tint = if (danger) QeftoColors.Fault else QeftoColors.Silver)

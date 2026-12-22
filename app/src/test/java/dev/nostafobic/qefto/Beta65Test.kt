@@ -78,8 +78,7 @@ class Beta65ThemesTest {
         QeftoLooks.all.filter { it.themed }.forEach { look ->
             val p = look.palette
             // Body text on cards, button labels and the hero card read comfortably; on the bare page at least for titles.
-            // 2.1.0 rc3 list part 7: on a light card in a dark theme, the cards' own words ([QeftoPalette.cards]).
-            assertTrue("${look.name} ink on cards", contrast((p.cards ?: p).ink, p.surface) >= 4.5)
+            assertTrue("${look.name} ink on cards", contrast(p.ink, p.surface) >= 4.5)
             assertTrue("${look.name} button labels", contrast(p.onAccent, p.accent) >= 4.5)
             assertTrue("${look.name} hero", contrast(p.onHero, p.hero) >= 4.5)
             assertTrue("${look.name} titles", contrast(p.title, p.background) >= 3.0)

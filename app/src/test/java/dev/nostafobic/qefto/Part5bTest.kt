@@ -177,7 +177,7 @@ class Part5bTest {
     private fun kit(look: QeftoLook, name: String) {
         compose.setContent {
             QeftoTheme(look = look) {
-                Column(Modifier.fillMaxSize().qeftoField(true).padding(QeftoSpace.l).padding(top = 40.dp), verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
+                Column(Modifier.fillMaxSize().qeftoField().padding(QeftoSpace.l).padding(top = 40.dp), verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
                     TipCard(Tips.of("backup")!!, Tips.of("backup")!!.text, {}, {}, {})
                     TipCard(Tips.of("seek")!!, Tips.of("seek")!!.text, {}, {}, {})
                     TipCard(Tips.moments.single { it.id == "backupOn" }, Tips.moments.single { it.id == "backupOn" }.text, {}, {}, {})
@@ -203,7 +203,7 @@ class Part5bTest {
         compose.setContent {
             QeftoTheme(look = QeftoLooks.Linen) {
                 CompositionLocalProvider(LocalTipAnchors provides anchors) {
-                    Box(Modifier.fillMaxSize().qeftoField(true)) {
+                    Box(Modifier.fillMaxSize().qeftoField()) {
                         Box(Modifier.offset(32.dp, 160.dp).size(240.dp, 96.dp).tipAnchor("spot").background(QeftoColors.Surface, RoundedCornerShape(24.dp)))
                         TipLayer(anchors, bubble, null, onBubbleDone = { bubble = null }, onWalk = {})
                     }
@@ -226,7 +226,7 @@ class Part5bTest {
         compose.setContent {
             QeftoTheme(look = QeftoLooks.Linen) {
                 CompositionLocalProvider(LocalTipAnchors provides anchors) {
-                    Box(Modifier.fillMaxSize().qeftoField(true)) {
+                    Box(Modifier.fillMaxSize().qeftoField()) {
                         Box(Modifier.offset(24.dp, 120.dp).size(300.dp, 110.dp).tipAnchor("a").background(QeftoColors.Surface, RoundedCornerShape(28.dp)))
                         Box(Modifier.align(Alignment.BottomEnd).padding(24.dp).size(64.dp).tipAnchor("c").background(QeftoColors.Surface, RoundedCornerShape(32.dp)))
                         TipLayer(anchors, null, walk, onBubbleDone = {}, onWalk = { walk = it })

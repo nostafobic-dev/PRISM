@@ -104,7 +104,7 @@ class Beta60RemoteTest {
         RemoteAccess.save(app, RemoteAccess.Settings(vpn = true))
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            QeftoTheme(spectrum = true, glass = GlassStyle(), dark = true) {
+            QeftoTheme(glass = GlassStyle(), dark = true) {
                 QeftoScaffold(dev.nostafobic.qefto.ui.shell.Side.Hub, dev.nostafobic.qefto.ui.shell.Destination.Hub,
                     listOf(GlassTab("hub", "Hub", R.drawable.ic_hub)), {}, ToastState(), dev.nostafobic.qefto.ui.shell.TitleCollapse(), {}, {}) { _ ->
                     RemotePage(HubSnapshot(running = false), back = {}, findVpns = { listOf(VpnLink("Tailscale", "100.107.221.58")) })

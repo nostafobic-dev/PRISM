@@ -32,11 +32,9 @@ import dev.nostafobic.qefto.design.QeftoLooks
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.QeftoTheme
 import dev.nostafobic.qefto.design.SectionCard
-import dev.nostafobic.qefto.design.mark
 import dev.nostafobic.qefto.ui.shell.Destination
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -128,9 +126,6 @@ class CalmNightTest {
     @Test fun noLightCardsAndStepsAboveThePage() {
         night.forEach { key ->
             val p = QeftoLooks.of(key).palette
-            assertNull("$key has no light cards", p.cards)
-            assertNull("$key needs no edge", p.accentEdge)
-            assertEquals("$key: a progress fill is the accent", p.accent, p.mark)
             // A step above the page, and the well a step above the card; Jade's (a mid-tone page) step down the same way.
             val way = if (key == "jade") -1f else 1f
             val page = tone(p.background); val card = tone(p.surface); val well = tone(p.well)
@@ -160,7 +155,7 @@ class CalmNightTest {
                     assertTrue("$key: $what on its $where ${contrast(c, back)}", contrast(c, back) >= 4.5f)
                 }
                 if (where != "card") assertTrue("$key: control outline on its $where", contrast(p.faint, back) >= 3f)
-                assertTrue("$key: a colour mark on its $where", contrast(p.mark, back) >= 3f)
+                assertTrue("$key: a colour mark on its $where", contrast(p.accent, back) >= 3f)
             }
             assertTrue("$key: words on the accent", contrast(p.onAccent, p.accent) >= 4.5f)
             assertTrue("$key: words on the main button", contrast(p.onPrimaryFill, p.primaryFill) >= 7f)

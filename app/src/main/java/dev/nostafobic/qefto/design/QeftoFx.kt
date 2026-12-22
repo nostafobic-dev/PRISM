@@ -36,11 +36,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.max
 
-/** The four QEFTO motion moments (docs/DESIGN.md). */
-enum class FxKind { Bloom, Sweep, Success, Failure }
+/** QEFTO's motion moments (docs/DESIGN.md). */
+enum class FxKind { Sweep, Success, Failure }
 
 /**
- * Plays short qefto-light effects on one element: refraction bloom (toggle on), light sweep
+ * Plays short qefto-light effects on one element: a light sweep
  * (feature start), prismatic success sweep and a failure's red shimmer (rc7: without the sideways shake). Each lasts at most
  * 450 ms. With reduced motion only a brief fade of light plays and nothing moves.
  */
@@ -53,7 +53,6 @@ class QeftoFx internal constructor(
     internal val progress = Animatable(1f)
     internal var kind by mutableStateOf(FxKind.Sweep)
 
-    fun bloom() = play(FxKind.Bloom, 300, null)
     // beta35: the sweep is slower and eases in and out, so it glides across instead of flashing.
     fun start() = play(FxKind.Sweep, 750, null)
     fun success() = play(FxKind.Success, 650, HapticFeedbackConstants.CONFIRM)
@@ -164,16 +163,6 @@ private fun DrawScope.effect(fx: QeftoFx, p: QeftoPalette, blend: BlendMode, spe
         val w = size.width
         val h = size.height
         when (fx.kind) {
-            FxKind.Bloom -> {
-                val r = max(w, h) * (0.2f + 0.9f * t)
-                drawRect(
-                    Brush.radialGradient(
-                        spectrum.map { it.copy(alpha = (if (p.dark) 0.32f else 0.16f) * fade) } + Color.Transparent,
-                        center = Offset(w / 2, h / 2), radius = r,
-                    ),
-                    blendMode = blend,
-                )
-            }
             FxKind.Sweep, FxKind.Success -> {
                 val band = max(w, h) * 0.45f
                 val x = -band + (w + band * 2) * t

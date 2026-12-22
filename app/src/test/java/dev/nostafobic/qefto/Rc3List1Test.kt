@@ -54,7 +54,7 @@ class Rc3List1Test {
     // --- 1: About ---------------------------------------------------------------------------------------------------
 
     @Test fun aboutHasTheOwnersLogoAndWords() {
-        compose.setContent { QeftoTheme { Box(Modifier.fillMaxSize().qeftoField(true)) { QeftoPage { AboutCards() } } } }
+        compose.setContent { QeftoTheme { Box(Modifier.fillMaxSize().qeftoField()) { QeftoPage { AboutCards() } } } }
         compose.onNodeWithText("Hi, I'm Farhan").assertExists()
         compose.onNodeWithText("AKA ISeeBlueZz · I made Qefto").assertExists()
         assertTrue(About.BIO, About.BIO.startsWith("I'm currently 19. "))
@@ -71,7 +71,7 @@ class Rc3List1Test {
         compose.setContent {
             QeftoTheme {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.3f)) {
-                    Box(Modifier.width(328.dp).qeftoField(true)) { QeftoPage { AboutCards() } }
+                    Box(Modifier.width(328.dp).qeftoField()) { QeftoPage { AboutCards() } }
                 }
             }
         }

@@ -80,13 +80,6 @@ fun Modifier.glass(shape: Shape, style: GlassStyle = GlassStyle.Default, solid: 
     // before) and a well is a thin film of the ink, so nothing solid sits on the glass.
     if (LocalOnGlass.current && !solid) return@composed if (well) Modifier.clip(shape).background(p.well, shape) else Modifier.clip(shape)
     val card = raised && !well
-    // 2.1.0 rc3 list part 7 (N-339): light cards on a dark page are the owner's colour, solid (over the dark page any
-    // share of it would mix to a muddy tone), lit like a light theme's card and set on the page with the dark shadow.
-    // Controls that only borrow the card's colour are a plain block of it. What's on them takes [OnCard].
-    p.cards?.let { cards ->
-        if (!well) return@composed if (card) Modifier.raisedCard(shape, cards, 1f, CARD_SHADOW_DARK)
-            else Modifier.clip(shape).background(cards.surface, shape)
-    }
     // The calmer night plan (the owner after rc14: the night sets' light cards "hurt the eyes in a dark environment"; N-359,
     // N-361): at night every card, tile and control is solid, a step of the page ([nightBlock]), as unslop draws depth on
     // dark: no shadow, no sheen, no weave through it (Dark's cards let it through at [CARD_FILL_DARK] until then).
@@ -132,9 +125,8 @@ internal const val NIGHT_HAIRLINE = 0.08f
  * page. The bold themes' cards ([SurfaceKind.Flat]) are made the same way, nearly solid. [fill] is how much of the card's
  * colour covers the page: 1 for solid cards (menus, dialogs, notices), so their words read over anything.
  */
-private fun Modifier.raisedCard(shape: Shape, p: QeftoPalette, fill: Float,
-    shadow: Color = if (p.dark) CARD_SHADOW_DARK else CARD_SHADOW_LIGHT): Modifier = this
-    .glassShadow(shape, CARD_SHADOW_BLUR, CARD_SHADOW_DROP, shadow)
+private fun Modifier.raisedCard(shape: Shape, p: QeftoPalette, fill: Float): Modifier = this
+    .glassShadow(shape, CARD_SHADOW_BLUR, CARD_SHADOW_DROP, if (p.dark) CARD_SHADOW_DARK else CARD_SHADOW_LIGHT)
     .clip(shape)
     .background(p.surface.copy(alpha = fill), shape)
     .drawWithCache {
@@ -253,8 +245,6 @@ fun GlassChip(
     tint: Color = QeftoColors.Silver,
     leading: (@Composable () -> Unit)? = null,
 ) {
-    // 2.1.0 rc3 list part 7: the chip is the card's colour, so its words take the card's colours.
-    val ink = Qefto.palette.onCard(tint)
     Row(
         modifier
             .heightIn(min = 28.dp)
@@ -263,10 +253,8 @@ fun GlassChip(
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        OnCard {
-            leading?.invoke()
-            QeftoText(text, style = Qefto.type.caption, color = ink, maxLines = 1)
-        }
+        leading?.invoke()
+        QeftoText(text, style = Qefto.type.caption, color = tint, maxLines = 1)
     }
 }
 
@@ -279,10 +267,9 @@ fun StatusDot(color: Color, modifier: Modifier = Modifier) {
 /**
  * The page behind every screen: the palette's page colour, flat. It used to be an ambient light field, two faint
  * spectrum glows on Dark (blue at the left, rose lower right) painted into a small bitmap; 2.1.0 part 2 (N2, N-326:
- * "remove the glows") took them out, so Light, Dark and the named themes all lie on a still page of one colour and
- * [spectrum] no longer changes it (kept so callers stay as they are).
+ * "remove the glows") took them out, so Light, Dark and the named themes all lie on a still page of one colour.
  */
-fun Modifier.qeftoField(@Suppress("UNUSED_PARAMETER") spectrum: Boolean): Modifier = composed {
+fun Modifier.qeftoField(): Modifier = composed {
     val p = LocalPalette.current
     Modifier.drawBehind { drawRect(p.background) }
 }

@@ -231,14 +231,12 @@ class Rc5List2Test {
             assertTrue("$k: the page shows its weave ($off)", off > 100)
             compose.mainClock.advanceTimeBy(30_000)
             assertTrue("$k: still", first.sameAs(shot()))
-            // The five sets' light cards are solid (Q3: the page only).
-            val cards = p.cards ?: continue
+            // The cards are solid (Q3: the weave on the page only).
             val box = compose.onNodeWithTag("card").fetchSemanticsNode().boundsInRoot
             var weave = 0; var all = 0
-            // Under its sheen (the top half: Glass.kt's raisedCard).
             for (y in (box.top + box.height * 0.55f).toInt() until (box.bottom - 30 * px).toInt() step 7)
-                for (x in (box.left + 30 * px).toInt() until (box.right - 30 * px).toInt() step 7) { all++; if (!near(first.getPixel(x, y), cards.surface.toArgb(), 2)) weave++ }
-            assertEquals("$k: the light card is its own colour, no weave ($weave of $all)", 0, weave)
+                for (x in (box.left + 30 * px).toInt() until (box.right - 30 * px).toInt() step 7) { all++; if (!near(first.getPixel(x, y), p.surface.toArgb(), 2)) weave++ }
+            assertEquals("$k: the card is its own colour, no weave ($weave of $all)", 0, weave)
         }
     }
 }

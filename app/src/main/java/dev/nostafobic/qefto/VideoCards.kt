@@ -45,7 +45,6 @@ import dev.nostafobic.qefto.design.Note
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoIcon
-import dev.nostafobic.qefto.design.QeftoMotion
 import dev.nostafobic.qefto.design.QeftoRadius
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
@@ -97,9 +96,9 @@ internal fun VideoTile(title: String, note: String, thumb: ImageBitmap?, modifie
             Box(Modifier.padding(top = 10.dp).fillMaxWidth().aspectRatio(16f / 9)
                 .graphicsLayer { val s = 1f - 0.08f * pick; scaleX = s; scaleY = s }
                 .clip(shape)
-                .then(if (onHold != null) Modifier.qeftoCombinedClickable(label = label, longLabel = longLabel, depth = QeftoMotion.PressDepthLarge,
+                .then(if (onHold != null) Modifier.qeftoCombinedClickable(label = label, longLabel = longLabel,
                     shape = shape, onLongClick = onHold, onClick = onClick)
-                    else Modifier.qeftoClickable(label = label, depth = QeftoMotion.PressDepthLarge, shape = shape, onClick = onClick))
+                    else Modifier.qeftoClickable(label = label, shape = shape, onClick = onClick))
                 .then(if (selected != null) Modifier.semantics { stateDescription = if (selected) "Selected" else "Not selected" } else Modifier)
                 .glass(shape, GlassStyle.Tinted), contentAlignment = Alignment.Center) {
                 QeftoIcon(R.drawable.ic_video, null, tint = QeftoColors.Muted)
@@ -189,7 +188,7 @@ internal fun ContinueCard(item: LibraryItem, modifier: Modifier, load: (suspend 
     val shape = RoundedCornerShape(QeftoRadius.media)
     Column(modifier.entrance(), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9).clip(shape)
-            .qeftoClickable(label = "Continue $title", depth = QeftoMotion.PressDepthLarge, shape = shape, onClick = onClick)
+            .qeftoClickable(label = "Continue $title", shape = shape, onClick = onClick)
             .semantics { contentDescription = "Continue $title" }
             .glass(shape, GlassStyle.Tinted), contentAlignment = Alignment.Center) {
             thumb?.let { dev.nostafobic.qefto.design.FadeInImage(it, Modifier.fillMaxSize()) }

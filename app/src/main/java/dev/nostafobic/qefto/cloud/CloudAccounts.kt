@@ -228,16 +228,6 @@ object CloudAccounts {
         return later != id
     }
 
-    /** Puts the accounts in [order] (ids; any missing keep their place at the end). */
-    fun reorder(context: Context, order: List<String>) {
-        load(context)
-        synchronized(this) {
-            val list = idsState.value
-            idsState.value = order.filter { it in list }.distinct() + list.filter { it !in order }
-            prefs(context).edit().putString("ids", idsState.value.joinToString(",")).apply()
-        }
-    }
-
     /**
      * QEFTO started (rc32): the account on screen resumes; any other account resumes only when it has uploads to carry
      * on (its folder backup wakes it itself, N-306).

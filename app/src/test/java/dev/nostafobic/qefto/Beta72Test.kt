@@ -65,7 +65,7 @@ class Beta72Test {
         var got: Pair<List<File>, List<File>>? = null
         var closed = 0
         compose.setContent {
-            QeftoTheme(spectrum = true, glass = GlassStyle()) {
+            QeftoTheme(glass = GlassStyle()) {
                 QeftoScaffold(dev.nostafobic.qefto.ui.shell.Side.Cloud, dev.nostafobic.qefto.ui.shell.Destination.Cloud,
                     listOf(GlassTab("cloud", "Files", R.drawable.ic_cloud)), {}, ToastState(), dev.nostafobic.qefto.ui.shell.TitleCollapse(), {}, {}) { _ ->
                     PhoneBrowser(Preferences(), "Upload", "To Docs. Tap files to pick them, or hold a folder to send all of it.",

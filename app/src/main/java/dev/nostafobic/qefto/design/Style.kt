@@ -40,8 +40,7 @@ enum class MotionStyle(
     val entranceRiseDp: Float,
     /** The ring around a released control. */
     val pulseMs: Int,
-    /** An icon's pop: where it starts and how it springs back. */
-    val popFrom: Float,
+    /** How an icon's pop springs back. */
     val popDamping: Float,
     val popStiffness: Float,
     /** Pages sliding side by side. */
@@ -52,11 +51,11 @@ enum class MotionStyle(
     val tabStiffness: Float,
 ) {
     Classic("classic", "Classic", "Qefto's own: quick and smooth",
-        1f, 1_600f, 1f, 520f, 45, 1f, 300f, 18f, 460, 0.82f, 1f, 520f, 1f, 340f, 1f, 420f),
+        1f, 1_600f, 1f, 520f, 45, 1f, 300f, 18f, 460, 1f, 520f, 1f, 340f, 1f, 420f),
     Calm("calm", "Calm", "Slower and softer",
-        0.55f, 900f, 1f, 240f, 75, 1f, 140f, 12f, 720, 0.94f, 1f, 240f, 1f, 190f, 1f, 200f),
+        0.55f, 900f, 1f, 240f, 75, 1f, 140f, 12f, 720, 1f, 240f, 1f, 190f, 1f, 200f),
     Crisp("crisp", "Crisp", "Fast and precise",
-        0.8f, 2_600f, 1f, 1_000f, 26, 1f, 650f, 10f, 300, 0.9f, 1f, 900f, 1f, 620f, 1f, 820f);
+        0.8f, 2_600f, 1f, 1_000f, 26, 1f, 650f, 10f, 300, 1f, 900f, 1f, 620f, 1f, 820f);
 
     fun <T> release(): FiniteAnimationSpec<T> = spring(dampingRatio = releaseDamping, stiffness = releaseStiffness)
     fun <T> press(): FiniteAnimationSpec<T> = spring(dampingRatio = 1f, stiffness = pressStiffness)
@@ -69,7 +68,6 @@ enum class MotionStyle(
     fun fineRelease(): SpringSpec<Float> = fineSpring(releaseDamping, releaseStiffness)
     fun finePress(): SpringSpec<Float> = fineSpring(1f, pressStiffness)
     fun fineEntrance(): SpringSpec<Float> = fineSpring(entranceDamping, entranceStiffness)
-    fun finePop(): SpringSpec<Float> = fineSpring(popDamping, popStiffness)
     fun finePage(): SpringSpec<Float> = fineSpring(pageDamping, pageStiffness)
     fun fineTab(): SpringSpec<Float> = fineSpring(tabDamping, tabStiffness)
 

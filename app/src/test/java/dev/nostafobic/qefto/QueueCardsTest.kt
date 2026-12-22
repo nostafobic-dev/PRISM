@@ -66,7 +66,7 @@ class QueueCardsTest {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             val jobs by store.downloads.collectAsState()
-            QeftoTheme(spectrum = true, glass = GlassStyle()) {
+            QeftoTheme(glass = GlassStyle()) {
                 QeftoScaffold(dev.nostafobic.qefto.ui.shell.Side.Media, dev.nostafobic.qefto.ui.shell.Destination.Queue, listOf(GlassTab("queue", "Queue", R.drawable.ic_queue)), {}, ToastState(), dev.nostafobic.qefto.ui.shell.TitleCollapse(), {}, {}) { _ ->
                     QueueScreen(jobs, store, {}, { _, _ -> }, start = filter)
                 }

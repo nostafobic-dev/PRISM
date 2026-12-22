@@ -63,10 +63,8 @@ class Beta67Test {
             // Solid-card themes keep notes on their cards; the page only needs to be legible (3:1). Elsewhere cards
             // are glass over the page, so both count.
             val page = if (look.surface == SurfaceKind.Flat) 3f else 4.5f
-            // 2.1.0 rc3 list part 7 (N-339): a theme with light cards on a dark page has the cards' own status colours.
-            val k = p.cards ?: p
-            listOf(Triple("success", p.success, k.success), Triple("caution", p.caution, k.caution), Triple("fault", p.fault, k.fault)).forEach { (role, c, onCard) ->
-                assertTrue("${look.name} $role on cards: ${contrast(onCard, k.surface)}", contrast(onCard, k.surface) >= 4.5f)
+            listOf("success" to p.success, "caution" to p.caution, "fault" to p.fault).forEach { (role, c) ->
+                assertTrue("${look.name} $role on cards: ${contrast(c, p.surface)}", contrast(c, p.surface) >= 4.5f)
                 assertTrue("${look.name} $role on the page: ${contrast(c, p.background)}", contrast(c, p.background) >= page)
                 // Not mistaken for the theme's titles or buttons (rc19: Kiln, whose clay allowed no other red, is gone).
                 assertTrue("${look.name} $role vs title", distance(c, p.title) > 0.18f)

@@ -44,7 +44,6 @@ import dev.nostafobic.qefto.design.QeftoRadius
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.buttonSurface
-import dev.nostafobic.qefto.design.card
 import dev.nostafobic.qefto.design.meniscus
 import dev.nostafobic.qefto.design.qeftoClickable
 import dev.nostafobic.qefto.design.rememberReducedMotion
@@ -118,13 +117,13 @@ private fun Header(label: String, chosen: String) = dev.nostafobic.qefto.design.
 @Composable
 private fun Frame(chosen: Boolean, modifier: Modifier, description: String, onClick: () -> Unit, shape: Shape = ChipShape,
     content: @Composable (Color) -> Unit) {
-    val ink by animateColorAsState(if (chosen) QeftoColors.OnAccent else Qefto.palette.card.ink, label = "Chosen")
+    val ink by animateColorAsState(if (chosen) QeftoColors.OnAccent else Qefto.palette.ink, label = "Chosen")
     Box(
         modifier
             .qeftoClickable(label = description, shape = shape, onClick = onClick)
             .semantics { selected = chosen; contentDescription = description }
             .padding(3.dp)
-            .buttonSurface(if (chosen) ButtonTone.Chosen else ButtonTone.Glass, shape, card = true),
+            .buttonSurface(if (chosen) ButtonTone.Chosen else ButtonTone.Glass, shape),
         contentAlignment = Alignment.Center,
     ) { content(ink) }
 }

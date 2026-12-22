@@ -247,8 +247,7 @@ fun Modifier.chromeGlass(shape: Shape, tint: Color? = null): Modifier = composed
     if (p.dark) return@composed this.nightBlock(shape, p, tint ?: p.surface)
     val frost = rememberFrost(blur = CHROME_BLUR, saturation = CHROME_VIVID) ?: return@composed this.glass(shape, Qefto.glass, raised = false)
     val wash = (tint ?: p.surface).let { it.copy(alpha = chromeWash(p) * it.alpha) }
-    // 2.1.0 rc3 list part 7: a light card's colour over a dark page is lit like a light theme's.
-    val (top, bottom) = chromeRim(p.card)
+    val (top, bottom) = chromeRim(p)
     this.frostPin(frost).drawWithCache {
         val path = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
         val rim = Brush.verticalGradient(listOf(top, bottom))
@@ -266,14 +265,7 @@ internal const val CHROME_VIVID = 1.5f
 internal val CHROME_RIM = 1.dp
 
 /** How much of the theme's colour lies over the blur on floating chrome: thinner than rc5's [FROST_LIVE]. */
-internal fun chromeWash(p: QeftoPalette): Float = if (p.cards != null) CHROME_WASH_CARDS else if (p.dark) 0.6f else 0.64f
-
-/**
- * 2.1.0 rc3 list part 7 (N-339): a light-card theme's floating chrome (the tab bar, the mini player): its card colour over
- * the blurred dark page, nearly solid, so it reads as the card colour and its dark words read (thinner, the dark page
- * mixes it to a grey).
- */
-internal const val CHROME_WASH_CARDS = 0.9f
+internal fun chromeWash(p: QeftoPalette): Float = if (p.dark) 0.6f else 0.64f
 
 /** The chrome's hairline of light: top and bottom colours. */
 internal fun chromeRim(p: QeftoPalette): Pair<Color, Color> =

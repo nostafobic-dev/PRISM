@@ -77,7 +77,6 @@ import dev.nostafobic.qefto.design.EmptyState
 import dev.nostafobic.qefto.design.GlassButton
 import dev.nostafobic.qefto.design.GlassChip
 import dev.nostafobic.qefto.design.GlowDot
-import dev.nostafobic.qefto.design.QeftoMotion
 import dev.nostafobic.qefto.design.qeftoClickable
 import dev.nostafobic.qefto.design.GlassDialog
 import dev.nostafobic.qefto.design.GlassDivider
@@ -557,12 +556,12 @@ private fun Tile(title: String, detail: String, icon: Int, modifier: Modifier, w
     Box(
         // rc27 (owner: compact box-shaped buttons): a wide tile is as tall as a kind tile, its words beside its icon.
         modifier.entrance().heightIn(min = if (wide) KIND_TILE_HEIGHT else 132.dp)
-            .qeftoClickable(label = "Open $title", depth = QeftoMotion.PressDepthLarge, shape = shape, onClick = onClick)
+            .qeftoClickable(label = "Open $title", shape = shape, onClick = onClick)
             .glass(shape, Qefto.glass, button = true)
             .padding(if (wide) androidx.compose.foundation.layout.PaddingValues(horizontal = KIND_TILE_SIDE, vertical = QeftoSpace.m)
                 else androidx.compose.foundation.layout.PaddingValues(QeftoSpace.l))
             .semantics { contentDescription = "$title. $detail" },
-    ) { dev.nostafobic.qefto.design.OnCard {
+    ) {
         if (wide) Row(Modifier.align(Alignment.CenterStart), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m),
             verticalAlignment = Alignment.CenterVertically) {
             IconWell(icon)
@@ -586,7 +585,7 @@ private fun Tile(title: String, detail: String, icon: Int, modifier: Modifier, w
                 Note(detail)
             }
         }
-    }}
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

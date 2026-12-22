@@ -155,7 +155,7 @@ class Rc30Test {
                 Column {
                     // A size no other test uses, so the count starts from nothing.
                     repeat(4) { Box(Modifier.size(213.dp, 77.dp).glass(RoundedCornerShape(QeftoRadius.card))) }
-                    Box(Modifier.testTag("lift").size(219.dp, 71.dp).qeftoClickable(shape = RoundedCornerShape(QeftoRadius.card), lift = true) {})
+                    Box(Modifier.testTag("lift").size(219.dp, 71.dp).qeftoClickable(shape = RoundedCornerShape(QeftoRadius.card)) {})
                 }
             }
         }

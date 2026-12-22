@@ -44,7 +44,7 @@ internal data class HubSnapshot(
 
 /** Immutable view of a [FileOffer] so changes are detected by value. */
 internal data class OfferRow(val id: String, val name: String, val size: Long, val fromId: String, val fromName: String,
-    val toId: String, val toName: String, val status: String, val offset: Long = 0, val saved: String = "", val saveError: String = "",
+    val toName: String, val status: String, val offset: Long = 0, val saved: String = "", val saveError: String = "",
     val auto: Boolean = false)
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -77,7 +77,7 @@ internal class HubViewModel(app: Application, private val saved: SavedStateHandl
             peers = hub.access.peers().filter { it.id != "host" },
             files = hub.library.list("host").filter { it.owner == null },
             offers = hub.library.offered("host").map {
-                OfferRow(it.id, it.name, it.size, it.from.id, it.from.name, it.to.id, it.to.name, it.status, it.offset, it.saved, it.saveError, it.auto)
+                OfferRow(it.id, it.name, it.size, it.from.id, it.from.name, it.to.name, it.status, it.offset, it.saved, it.saveError, it.auto)
             },
             fingerprint = hub.tls?.fingerprint.orEmpty(),
             broadcastTitle = broadcast?.title.orEmpty(),

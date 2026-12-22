@@ -57,17 +57,12 @@ import kotlinx.coroutines.launch
 
 /**
  * Motion spec for touch (docs/DESIGN.md → Interaction). The press "squish" and its springs; N-350: nothing presses
- * with them any more (cards and rows tint as buttons do). The depths stay for the callers that still name them, and
- * the springs for the motion styles' tests.
+ * with them any more (cards and rows tint as buttons do). The depth and the springs
+ * stay for the motion styles ([MotionStyle.depth]) and their tests.
  */
 object QeftoMotion {
     /** How far a pressed control sinks: buttons and chips. */
     const val PressDepth = 0.955f
-    /**
-     * Large surfaces (tiles, cards, rows) sink less, or they feel heavy. rc6 (owner's item 10, N-251: "everything
-     * tappable squishes"): deeper than beta22's 0.982, which a finger over a card hid.
-     */
-    const val PressDepthLarge = 0.97f
     /**
      * Going down is quick and critically damped… (beta70: from the chosen motion style, You → Style). rc30: both settle
      * to FINE_SETTLE: with Compose's 0.01 a 0.97 press stopped its bounce back a third of the way into it and jumped.
@@ -148,16 +143,16 @@ object QeftoHaptics {
 
 /*
  * N-350 (the owner after rc8: "remove the squish on cards and rows", after a before/after preview): the liquid press is
- * gone. Cards, rows and tiles sank to [QeftoMotion.PressDepth]/[QeftoMotion.PressDepthLarge] under the finger and
+ * gone. Cards, rows and tiles sank to [QeftoMotion.PressDepth] under the finger and
  * sprang back past their size (rc6's "everything tappable squishes", N-251), and a lifting card's shadow rose under it
  * (beta78). They now answer as the buttons do since N-340: [buttonFeedback]'s tint and ripple from the finger, in the
  * card's words colour, and nothing changes size or casts a new shadow.
  */
 
-/** The ripple's and tint's colour on a card or row: the card's words (on the night sets' light cards, their dark words). */
+/** The ripple's and tint's colour on a card or row: the words' colour. */
 @Composable
 @ReadOnlyComposable
-private fun pressInk(): Color = LocalPalette.current.card.ink
+private fun pressInk(): Color = LocalPalette.current.ink
 
 /**
  * QEFTO's clickable: the buttons' press (a tint and a ripple from the finger, [buttonFeedback]; N-350: no squish) + a light
@@ -168,17 +163,10 @@ fun Modifier.qeftoClickable(
     enabled: Boolean = true,
     role: Role = Role.Button,
     label: String? = null,
-    /** N-350: no longer used (nothing sinks); kept so the callers that set it needn't change. */
-    @Suppress("UNUSED_PARAMETER") depth: Float = QeftoMotion.PressDepth,
     /** rc6: a light tick on the tap ([QeftoHaptics.tapped]); off only where something else answers the finger. */
     haptic: Boolean = true,
     /** The visible surface's shape, so the press tint stays inside it even when the clip comes later in the chain. */
     shape: Shape = RectangleShape,
-    /**
-     * beta78 (owner: "cards lift slightly on press"): a card's shadow deepened under the finger; rc6 (N-251) made it sink
-     * as well. N-350: neither; no longer used, kept so the callers that set it needn't change.
-     */
-    @Suppress("UNUSED_PARAMETER") lift: Boolean = false,
     /** rc10: the press stream, when the caller draws its own feedback too (the notice buttons' glow). */
     interactions: MutableInteractionSource? = null,
     onClick: () -> Unit,
@@ -200,8 +188,6 @@ fun Modifier.qeftoClickable(
 fun Modifier.qeftoCombinedClickable(
     label: String? = null,
     longLabel: String? = null,
-    /** N-350: no longer used (nothing sinks); kept so the callers that set it needn't change. */
-    @Suppress("UNUSED_PARAMETER") depth: Float = QeftoMotion.PressDepth,
     shape: Shape = RectangleShape,
     onLongClick: () -> Unit,
     onClick: () -> Unit,

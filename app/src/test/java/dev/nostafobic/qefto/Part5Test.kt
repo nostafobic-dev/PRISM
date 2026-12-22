@@ -185,7 +185,7 @@ class Part5Test {
         )
         compose.setContent {
             QeftoTheme(look = QeftoLooks.Dark) {
-                Column(Modifier.fillMaxSize().qeftoField(true).padding(QeftoSpace.l), verticalArrangement = Arrangement.spacedBy(QeftoSpace.l)) {
+                Column(Modifier.fillMaxSize().qeftoField().padding(QeftoSpace.l), verticalArrangement = Arrangement.spacedBy(QeftoSpace.l)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
                         VideoTile("Holiday in Sylhet", "1.2 GB · 2 days ago", null, Modifier.weight(1f), corner = "12:04", backedUp = true, onClick = {}, onHold = null)
                         VideoTile("Screen recording", "48 MB · Today", null, Modifier.weight(1f), corner = "0:31", onClick = {}, onHold = null)
@@ -219,7 +219,7 @@ class Part5Test {
         compose.setContent {
             CompositionLocalProvider(LocalImageViewer provides state) {
                 QeftoTheme(dark = false) {
-                    Box(Modifier.fillMaxSize().qeftoField(true)) {
+                    Box(Modifier.fillMaxSize().qeftoField()) {
                         val grid = rememberLazyGridState()
                         val scope = rememberCoroutineScope()
                         val touch = remember { MediaGridTouch(grid, scope).also(touchOut) }
@@ -397,7 +397,7 @@ class Part5Test {
     @Test fun aGestureTipSaysGotIt() {
         compose.setContent {
             QeftoTheme(dark = false) {
-                Box(Modifier.fillMaxSize().qeftoField(true).padding(QeftoSpace.l)) {
+                Box(Modifier.fillMaxSize().qeftoField().padding(QeftoSpace.l)) {
                     TipCard(Tips.of("seek")!!, Tips.of("seek")!!.text, {}, {}, {}, Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 120.dp))
                 }
             }

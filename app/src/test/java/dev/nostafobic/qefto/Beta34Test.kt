@@ -68,7 +68,7 @@ class Beta34Test {
     private fun explorer(name: String, dark: Boolean) {
         compose.setContent {
             QeftoTheme(dark = dark) {
-                Box(Modifier.fillMaxSize().qeftoField(true)) {
+                Box(Modifier.fillMaxSize().qeftoField()) {
                     QeftoLazyPage {
                         item { LargeTitle("Cloud Explorer", "6 items · 421 MB", onBack = {}) }
                         item {
@@ -92,7 +92,7 @@ class Beta34Test {
     @Test fun filesExplorerForComparison() {
         compose.setContent {
             QeftoTheme(dark = true) {
-                Box(Modifier.fillMaxSize().qeftoField(true)) {
+                Box(Modifier.fillMaxSize().qeftoField()) {
                     QeftoLazyPage {
                         item { LargeTitle("Internal storage", "6 items · 421 MB", onBack = {}) }
                         item { SortBar(FileSort("date", true), {}, false, {}, {}) }

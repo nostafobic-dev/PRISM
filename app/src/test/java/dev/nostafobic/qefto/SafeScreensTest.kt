@@ -36,7 +36,7 @@ class SafeScreensTest {
 
     /** Telegram sign-in's phone step with the country button, and the country list (beta21). */
     @Test fun phoneStep() {
-        compose.setContent { QeftoTheme { Box(Modifier.fillMaxSize().qeftoField(true)) { QeftoPage { PhoneStep(Cloud.get(compose.activity), "") } } } }
+        compose.setContent { QeftoTheme { Box(Modifier.fillMaxSize().qeftoField()) { QeftoPage { PhoneStep(Cloud.get(compose.activity), "") } } } }
         capture("sign-in-phone")
         compose.onNodeWithContentDescription("Country:", substring = true).performClick()
         capture("sign-in-countries")
@@ -49,7 +49,7 @@ class SafeScreensTest {
     private fun password(name: String, dark: Boolean) {
         compose.setContent {
             QeftoTheme(dark = dark) {
-                Box(Modifier.fillMaxSize().qeftoField(true)) {
+                Box(Modifier.fillMaxSize().qeftoField()) {
                     QeftoPage { PasswordStep(Cloud.get(compose.activity), dev.nostafobic.qefto.cloud.CloudPhase.Password("MyNameMyName!")) }
                 }
             }
@@ -66,7 +66,7 @@ class SafeScreensTest {
     private fun home(name: String, dark: Boolean) {
         compose.setContent {
             QeftoTheme(dark = dark) {
-                Box(Modifier.fillMaxSize().qeftoField(true)) {
+                Box(Modifier.fillMaxSize().qeftoField()) {
                     // beta34: the home like the Files side's: the cloud's card, the Safe, Kinds and Places.
                     CloudHomeContent("ISeeBlueZz", 128, 6, "2.4 GB",
                         mapOf("photos" to (74 to (420L shl 20)), "videos" to (22 to (1_380L shl 20)), "audio" to (21 to (310L shl 20)), "docs" to (11 to (40L shl 20))),
@@ -80,7 +80,7 @@ class SafeScreensTest {
     private fun shoot(name: String, phase: SafePhase) {
         compose.setContent {
             QeftoTheme {
-                Box(Modifier.fillMaxSize().qeftoField(true)) {
+                Box(Modifier.fillMaxSize().qeftoField()) {
                     QeftoPage { SafeGate(Cloud.get(compose.activity), phase) }
                 }
             }

@@ -42,7 +42,6 @@ import dev.nostafobic.qefto.design.GlassQuality
 import dev.nostafobic.qefto.design.GlassStyle
 import dev.nostafobic.qefto.design.LocalFrostedField
 import dev.nostafobic.qefto.design.QeftoLooks
-import dev.nostafobic.qefto.design.QeftoMotion
 import dev.nostafobic.qefto.design.QeftoRadius
 import dev.nostafobic.qefto.design.QeftoTheme
 import dev.nostafobic.qefto.design.Textures
@@ -107,7 +106,6 @@ class Rc26UiTest {
     // where its rising shadow fell now checks that none rises.
     @Test fun aHeldCardCastsNoNewShadow() {
         val look = mutableStateOf("orchid")
-        val lift = mutableStateOf(true)
         val source = MutableInteractionSource()
         val shape = RoundedCornerShape(QeftoRadius.tile)
         // Battery saver, so nothing but the press changes (it held the aurora's moving light still until 2.1.0 part 2).
@@ -119,47 +117,41 @@ class Rc26UiTest {
                 QeftoTheme(look = QeftoLooks.of(look.value), glass = GlassStyle(quality = GlassQuality.Backdrop)) {
                     Box(Modifier.fillMaxSize().qeftoBackdrop(field)) {
                         CompositionLocalProvider(LocalFrostedField provides field) {
-                            // The same sink either way, so the only difference held is the lift's shadow.
                             Box(Modifier.padding(top = 300.dp, start = 24.dp, end = 24.dp).fillMaxWidth().height(240.dp)
-                                .qeftoClickable(shape = shape, lift = lift.value, depth = QeftoMotion.PressDepthLarge, interactions = source) {}
+                                .qeftoClickable(shape = shape, interactions = source) {}
                                 .glass(shape))
                         }
                     }
                 }
             }
         }
-        /** The card held down, with or without its lift. */
-        fun held(theme: String, lifted: Boolean): Bitmap {
-            compose.runOnIdle { lift.value = lifted }
+        /** The card held down. */
+        fun held(theme: String): Bitmap {
             compose.mainClock.advanceTimeBy(500)
             val press = PressInteraction.Press(Offset(100f, 100f))
             compose.runOnIdle { source.tryEmit(press) }
             compose.mainClock.advanceTimeBy(800)
-            val picture = shoot(if (lifted) "rc26-lift-$theme-held" else "rc26-lift-$theme-flat")
+            val picture = shoot("rc26-lift-$theme-held")
             compose.runOnIdle { source.tryEmit(PressInteraction.Release(press)) }
             compose.mainClock.advanceTimeBy(1_000)
             return picture
         }
         for (theme in listOf("orchid", "linen", "matcha")) {
             Textures.load(context.applicationContext, theme)
-            // The lift is set before the card is made, as in the app (it never changes on a card).
-            compose.runOnIdle { lift.value = true; look.value = theme }
+            compose.runOnIdle { look.value = theme }
+            compose.waitForIdle()
             compose.mainClock.advanceTimeBy(1_500)
-            val lifted = held(theme, lifted = true)
-            val letGo = shoot()
-            val flat = held(theme, lifted = false)
             val resting = shoot("rc26-lift-$theme-rest")
+            val held = held(theme)
+            val letGo = shoot()
             fun area(b: Bitmap, top: Int, bottom: Int, left: Int = 60, right: Int = 351) = brightness(b, left, top, right, bottom)
-            // Inside: the card's middle, well within it even once it has sunk. The lift mustn't darken it.
-            val inside = area(flat, 360, 480, 80, 331) - area(lifted, 360, 480, 80, 331)
-            assertTrue("$theme: nothing darker shows inside the held card (${"%.2f".format(inside)})", abs(inside) < 1.0)
             // Outside, just below it: the page as it is at rest (rc26's lift darkened it by 1.5 levels or more).
-            val below = area(resting, 542, 556) - area(lifted, 542, 556)
+            val below = area(resting, 542, 556) - area(held, 542, 556)
             assertTrue("$theme: no shadow rises below the held card (${"%.2f".format(below)})", abs(below) < 0.5)
             // Let go, it's gone.
             val back = area(letGo, 542, 556) - area(resting, 542, 556)
             assertTrue("$theme: let go, the shadow is gone (${"%.2f".format(back)})", abs(back) < 0.5)
-            println("rc26 lift $theme: inside ${"%.2f".format(inside)}, below ${"%.2f".format(below)}, after ${"%.2f".format(back)}")
+            println("rc26 lift $theme: below ${"%.2f".format(below)}, after ${"%.2f".format(back)}")
         }
     }
 

@@ -168,7 +168,7 @@ class Rc28Test {
         val phase = mutableStateOf<SafePhase>(SafePhase.Locked())
         compose.setContent {
             QeftoTheme(look = QeftoLooks.of("dark")) {
-                Box(Modifier.fillMaxSize().qeftoField(true)) { QeftoPage { SafeGate(Cloud.get(compose.activity), phase.value) } }
+                Box(Modifier.fillMaxSize().qeftoField()) { QeftoPage { SafeGate(Cloud.get(compose.activity), phase.value) } }
             }
         }
         // This phone hasn't opened the Safe with a PIN yet, so it shows the keyboard first; the owner picks the pad.

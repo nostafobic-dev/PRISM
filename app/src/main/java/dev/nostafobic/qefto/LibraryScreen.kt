@@ -50,7 +50,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.foundation.lazy.items
-import dev.nostafobic.qefto.design.QeftoMotion
 import dev.nostafobic.qefto.design.qeftoClickable
 import dev.nostafobic.qefto.design.ButtonKind
 import dev.nostafobic.qefto.design.EmptyState
@@ -547,12 +546,12 @@ private fun LibraryRow(item: LibraryItem, onOpen: () -> Unit, onShare: () -> Uni
     Row(
         Modifier.entrance().fillMaxWidth()
             .then(if (onHold != null) Modifier.qeftoCombinedClickable(label = if (selected != null) "${item.name}, ${if (selected) "selected" else "not selected"}" else if (item.playable) "Play" else "Open",
-                longLabel = "Select", depth = QeftoMotion.PressDepthLarge, shape = shape, onLongClick = onHold, onClick = onOpen)
-                else Modifier.qeftoClickable(label = if (item.playable) "Play" else "Open", depth = QeftoMotion.PressDepthLarge, shape = shape, onClick = onOpen))
+                longLabel = "Select", shape = shape, onLongClick = onHold, onClick = onOpen)
+                else Modifier.qeftoClickable(label = if (item.playable) "Play" else "Open", shape = shape, onClick = onOpen))
             .glass(shape, Qefto.glass)
             .padding(QeftoSpace.m),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically,
-    ) { dev.nostafobic.qefto.design.OnCard {
+    ) {
         Box(Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).glass(RoundedCornerShape(14.dp), GlassStyle.Tinted), contentAlignment = Alignment.Center) {
             QeftoIcon(when (item.kind) {
                 LibraryKind.Video -> R.drawable.ic_video
@@ -572,5 +571,5 @@ private fun LibraryRow(item: LibraryItem, onOpen: () -> Unit, onShare: () -> Uni
                 DateUtils.getRelativeTimeSpanString(item.modified).toString()).joinToString(" · "))
         }
         if (selected == null) GlassIconButton(R.drawable.ic_link, "Share ${item.name}", onShare, tint = QeftoColors.Muted)
-    }}
+    }
 }

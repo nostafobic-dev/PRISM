@@ -29,7 +29,6 @@ import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoTheme
 import dev.nostafobic.qefto.design.qeftoBackdrop
 import dev.nostafobic.qefto.design.safeKey
-import dev.nostafobic.qefto.design.card
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -146,8 +145,7 @@ class Design1Test {
             compose.waitForIdle()
             val bitmap = shot("design1-safe-$key")
             val box = compose.onNodeWithTag("safe").fetchSemanticsNode().boundsInRoot
-            // 2.1.0 rc3 list part 7: a night set's card is light: what's on it takes its cards' colours.
-            val p = QeftoLooks.of(key).palette.card
+            val p = QeftoLooks.of(key).palette
             // Below the card's top sheen, the fill is one colour from left to right (the gradient ran left to right).
             val y = (box.top + box.height * 0.82f).toInt()
             val left = bitmap.getPixel((box.left + box.width * 0.30f).toInt(), y)

@@ -55,7 +55,6 @@ import dev.nostafobic.qefto.design.Note
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoIcon
-import dev.nostafobic.qefto.design.QeftoMotion
 import dev.nostafobic.qefto.design.QeftoRadius
 import dev.nostafobic.qefto.design.QeftoSheet
 import dev.nostafobic.qefto.design.QeftoSpace
@@ -202,7 +201,7 @@ internal fun AccountRow(id: String, shown: Boolean, onClick: () -> Unit) {
     val name = profile?.name?.ifBlank { null } ?: if (profile == null) "Not signed in" else "Telegram account"
     Row(
         Modifier.fillMaxWidth().heightIn(min = CHOICE_ROW_HEIGHT)
-            .qeftoClickable(role = Role.RadioButton, label = name, depth = QeftoMotion.PressDepthLarge, shape = shape, onClick = onClick)
+            .qeftoClickable(role = Role.RadioButton, label = name, shape = shape, onClick = onClick)
             .semantics { selected = shown }
             .padding(horizontal = QeftoSpace.s, vertical = QeftoSpace.xs),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m),

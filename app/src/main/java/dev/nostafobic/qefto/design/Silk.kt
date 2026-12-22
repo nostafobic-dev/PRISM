@@ -22,7 +22,7 @@ import androidx.compose.ui.layout.positionInRoot
  */
 fun Modifier.qeftoBackdrop(frosted: FrostedField? = null): Modifier = composed {
     val texture = rememberTexture()
-    val field = Modifier.qeftoField(LocalSpectrum.current)
+    val field = Modifier.qeftoField()
     if (texture == null) return@composed field
     val origin = remember { arrayOf(Offset.Zero) }
     field.onGloballyPositioned { origin[0] = it.positionInRoot() }.drawWithCache {

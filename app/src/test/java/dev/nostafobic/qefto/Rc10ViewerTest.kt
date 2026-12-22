@@ -67,7 +67,7 @@ class Rc10ViewerTest {
         compose.setContent {
             CompositionLocalProvider(LocalImageViewer provides state) {
                 QeftoTheme(dark = false) {
-                    Box(Modifier.fillMaxSize().qeftoField(true)) {
+                    Box(Modifier.fillMaxSize().qeftoField()) {
                         val gridState = rememberLazyGridState()
                         val touch = rememberMediaGridTouch(gridState, rememberCoroutineScope(), padding).also(touchOut)
                         ViewerFollow(touch)

@@ -155,9 +155,7 @@ fun GlassTabBar(
             // rc11.1 (owner's shot: a box inside the glass): a shadow outside the bar only, as the bar is see-through.
             .glassShadow(pill, 18.dp, 6.dp, Color(0x2E000000))
             .chromeGlass(pill))
-        // 2.1.0 rc3 list part 7 (N-339): the bar is the card's colour, so its icons and words take the card's colours.
         // The bold pill has no edge (the owner's rc5 list, item 4).
-        OnCard {
         Row(
             Modifier
                 .fillMaxSize()
@@ -271,7 +269,6 @@ fun GlassTabBar(
                         style = words, maxLines = 1, tint = { tint.value })
                 }
             }
-        }
         }
     }
 }

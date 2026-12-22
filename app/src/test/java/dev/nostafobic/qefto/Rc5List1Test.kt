@@ -35,7 +35,6 @@ import dev.nostafobic.qefto.design.GlassTab
 import dev.nostafobic.qefto.design.GlassTabBar
 import dev.nostafobic.qefto.design.GlassToggle
 import dev.nostafobic.qefto.design.LocalTipAnchors
-import dev.nostafobic.qefto.design.OnCard
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoLook
 import dev.nostafobic.qefto.design.QeftoLooks
@@ -45,7 +44,6 @@ import dev.nostafobic.qefto.design.TipAnchors
 import dev.nostafobic.qefto.design.tipAnchor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -108,11 +106,9 @@ class Rc5List1Test {
                         GlassButton("Unlock", {}, Modifier.fillMaxWidth().testTag("page"), kind = ButtonKind.Primary)
                         Box(Modifier.padding(top = 24.dp).testTag("pageToggle")) { GlassToggle(true, {}) }
                         Box(Modifier.padding(top = 24.dp).fillMaxWidth().background(QeftoColors.Surface).padding(24.dp)) {
-                            OnCard {
-                                Column {
-                                    GlassButton("Unlock", {}, Modifier.fillMaxWidth().testTag("card"), kind = ButtonKind.Primary)
-                                    Box(Modifier.padding(top = 24.dp).testTag("cardToggle")) { GlassToggle(true, {}) }
-                                }
+                            Column {
+                                GlassButton("Unlock", {}, Modifier.fillMaxWidth().testTag("card"), kind = ButtonKind.Primary)
+                                Box(Modifier.padding(top = 24.dp).testTag("cardToggle")) { GlassToggle(true, {}) }
                             }
                         }
                     }
@@ -124,11 +120,9 @@ class Rc5List1Test {
             compose.mainClock.advanceTimeBy(1_000)
             val b = shot()
             save(b, "rc5list1-edge-${look.key}")
-            // The calmer night (N-361): no light cards and no edge flag; the main button is the off-white primary fill,
+            // The calmer night (N-361): the main button is the off-white primary fill,
             // the switch the toned bold colour.
             val palette = look.palette
-            assertNull("${look.key}: no light cards", palette.cards)
-            assertNull("${look.key}: no edge needed", palette.accentEdge)
             val accent = palette.primaryFill.toArgb()
             val main = compose.onNodeWithTag(where).fetchSemanticsNode().boundsInRoot
             // Inside the button's top edge, over its middle: the bold colour itself (the 1.5 dp edge was there; the

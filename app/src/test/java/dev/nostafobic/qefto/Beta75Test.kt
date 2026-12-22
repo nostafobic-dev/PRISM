@@ -44,7 +44,7 @@ class Beta75Test {
 
     @Test fun remoteAccessShowsTailscaleOnly() {
         compose.setContent {
-            QeftoTheme(spectrum = true, glass = GlassStyle()) {
+            QeftoTheme(glass = GlassStyle()) {
                 QeftoScaffold(dev.nostafobic.qefto.ui.shell.Side.Hub, dev.nostafobic.qefto.ui.shell.Destination.Hub,
                     listOf(GlassTab("hub", "Hub", R.drawable.ic_hub)), {}, ToastState(), dev.nostafobic.qefto.ui.shell.TitleCollapse(), {}, {}) { _ ->
                     RemotePage(HubSnapshot(running = true), back = {}, findVpns = { listOf(VpnLink("Tailscale", "100.107.221.58")) })

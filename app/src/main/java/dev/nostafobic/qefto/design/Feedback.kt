@@ -48,11 +48,6 @@ import kotlinx.coroutines.launch
  * that pop a tick (or shake a cross).
  */
 
-/**
- * How far beta27's tap ring grew past its control (2.1.0 buttons, N-340: the ring is gone); containers that clip still
- * leave this much room around their controls, which keeps their layout as it was.
- */
-val PulseOutset = 10.dp
 /** Room a clipping container (a scroll area) leaves around its content (beta53: for the tap rings, gone in 2.1.0). */
 val PulseRoom = 12.dp
 

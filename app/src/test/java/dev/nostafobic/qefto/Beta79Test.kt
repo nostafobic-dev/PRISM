@@ -192,7 +192,7 @@ class Beta79Test {
         dev.nostafobic.qefto.files.PhoneFiles.accessCheck = { true }
         val toast = ToastState()
         compose.setContent {
-            QeftoTheme(spectrum = true, glass = GlassStyle()) {
+            QeftoTheme(glass = GlassStyle()) {
                 QeftoScaffold(Side.Files, Destination.FilesClean, listOf(GlassTab("clean", "Clean", R.drawable.ic_clean)), {}, toast, TitleCollapse(), {}, {}) { _ ->
                     FilesScreen(GrabStore.get(compose.activity), Preferences(), Destination.FilesClean) {}
                 }
@@ -223,7 +223,7 @@ class Beta79Test {
         var again = 0
         var foldersFor: String? = null
         compose.setContent {
-            QeftoTheme(spectrum = true, glass = GlassStyle()) {
+            QeftoTheme(glass = GlassStyle()) {
                 QeftoScaffold(Side.Files, Destination.Files, listOf(GlassTab("files", "Browse", R.drawable.ic_folder)), {}, ToastState(), TitleCollapse(), {}, {}) { _ ->
                     AlbumsEditPage(mapOf("documents" to 3, trip to 12), {}, side = "phone", onFolders = { foldersFor = it }, onSortAgain = { again++ })
                 }
