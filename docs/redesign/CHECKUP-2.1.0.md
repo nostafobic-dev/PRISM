@@ -136,12 +136,21 @@ change, one by one. The owner decides which go in; nothing visible is changed be
    https://claude.ai/artifact/NWkRWepZQMt3WnuNpfdesB (private to the owner). Nothing visible has changed on `main`.
    - **Where the code is:** each change is real code on the branch `claude/busy-goodall-61iaq9`, commits named "Demo E…". Cherry-pick
      only what the owner picks onto `main`. Leave `CheckupPart3Demo.kt` (it draws the pictures) on the branch.
-   - **More than one commit:** E4 `595ad54` `3bdeba1`; E6 `fa343d3` `3dbe9c9`; E7 `060e500` `0c4ed0f`; E13 `0d47dd0` `75fffbd`;
+   - **More than one commit:** E4 `595ad54` `3bdeba1`; E6 `fa343d3` `3dbe9c9`; E7 `060e500` `0c4ed0f`; E10 `5bc976a` `c7e132f`; E13 `0d47dd0` `75fffbd`;
      E22 `42dc7ac` `6f220fd`. E11 is only a sketch, with no code.
    - **E13 without E4** conflicts in `CloudFolderPages.kt`: keep `main`'s side and turn `else "Folder"` into `else ""` in both rows.
    - **E13a–d share one commit:** if the owner picks only some, take the others out by hand.
-   - **Old tests to follow a pick:** E10: the player tests that expect the buttons on the first full screen (`Beta41Test`, `Beta43Test`,
-     `Beta44Test`, `Beta46Test`, `Beta47Test`); E7: `Beta59Test`. The branch's suite was still running when this was written.
+   - **Old tests to follow a pick** (the branch's full suite: 1041 tests, 37 failures; 26 were E10's, 20 of them because it hid the
+     buttons in upright videos too, fixed in `c7e132f`; `Beta90Test`'s Up next wait passed on the rerun):
+     - E1: `CalmNightScreensTest.aFieldsHintReadsAtNight`. E7: `Beta59Test.theHubTabJoinsAnotherHubWhenOff`,
+       `Design3Test.theHubCardHasOneFilledButton`. E8: `Beta79Test.lookAgain…` (the first search has no notice now; Look again keeps it).
+     - E10 (full screen, first hint): `Beta46Test.lockedFullScreen`, `Beta79Test.subtitlesRise…`,
+       `Rc10PlayerTest.fullScreenIsTheWideVideosButtonAgain`, `Rc24Test.theMenuHasAmbientMode…`, `Rc3List2Test.sidewaysTheNote…` and
+       `previousAndNextTake…`: mark the hint as seen first.
+     - E12: `Rc5List2Test.theNightThemesHaveRc22sTextureAgain`. E13b: `Part5bTest` (Linen, Orchid; "All set!").
+     - E20: `Beta94Test.theGlassTabBarNeverSqueezesAnIcon` pins 50 dp tabs (N-225); icons keep their 22 dp, tabs go down to 44.
+     - E22: `CheckupPart2Test.balancedBlursTheScrollEdgeOnce…` measures under a 64 dp bar on a short screen, where it's 48 now.
+     - `CheckupPart3Demo.cloud` fails when another cloud test runs before it; alone it passes.
 4. **Web and cleanup:** demos of A2 and E14–E19 first, then what the owner picks; D1–D3 and D6 aren't visible.
 
 B6, D4 and D5 only if the owner wants them.
