@@ -111,6 +111,8 @@ class Rc26UiTest {
         // Battery saver, so nothing but the press changes (it held the aurora's moving light still until 2.1.0 part 2).
         shadowOf(context.getSystemService(android.os.PowerManager::class.java)).setIsPowerSaveMode(true)
         compose.mainClock.autoAdvance = false
+        // The first theme's weave before its page: loaded in the background, it could miss the first picture.
+        Textures.load(context.applicationContext, look.value)
         compose.setContent {
             key(look.value) {
                 val field = remember { FrostedField() }

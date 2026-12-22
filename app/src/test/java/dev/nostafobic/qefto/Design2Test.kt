@@ -94,6 +94,8 @@ class Design2Test {
     @Test fun theNightPagesHoldStill() {
         var name by mutableStateOf("dark")
         compose.mainClock.autoAdvance = false
+        // The first theme's weave before its page: loaded in the background, it could miss the first picture.
+        Textures.load(RuntimeEnvironment.getApplication(), "dark")
         compose.setContent { key(name) { QeftoTheme(look = QeftoLooks.of(name)) { Box(Modifier.fillMaxSize().qeftoBackdrop()) } } }
         for (k in night) {
             Textures.load(RuntimeEnvironment.getApplication(), k)

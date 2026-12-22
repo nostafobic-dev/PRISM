@@ -6,8 +6,9 @@ QEFTO keeps people's files, Telegram sessions and encryption keys, so security p
 
 | Version | Security fixes |
 |---|---|
-| 2.0.x (stable) | ✅ Yes |
-| 2.0.0 release candidates (`-rc…`) and betas | ❌ No. Please update to the latest stable release |
+| 2.1.x (stable) | ✅ Yes |
+| 2.0.x (when Qefto was called PRISM) | ❌ No. Please [move to Qefto](INSTALL.md#coming-from-prism) |
+| Release candidates (`-rc…`) and betas | ❌ No. Please update to the latest stable release |
 | 1.x (V1.2.0) | ❌ No |
 
 ## Reporting a problem
