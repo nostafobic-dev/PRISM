@@ -166,7 +166,9 @@ class Rc8Test {
         assertTrue(js.contains("by(\"plain-note-close\").addEventListener(\"click\", hide)"))
         assertTrue(js.contains("if (!note.hidden) setTimeout(hide, 5000)"))
         // It floats over the page instead of pushing it down.
-        assertTrue(File(hub, "hub.css").readText().contains(".plain-note{position:fixed;"))
+        assertTrue(File(hub, "hub.css").readText().contains(".dock{position:fixed;"))
+        assertTrue("in the dock with the page's messages (checkup part 4, A2)",
+            Regex("class=\"dock\">\\s*<p id=\"plain-note\".*?</p>\\s*<div id=\"toast\"", RegexOption.DOT_MATCHES_ALL).containsMatchIn(index))
     }
 
     @Test fun theWebPagesAreSizedByTheScreenNotInPixels() {

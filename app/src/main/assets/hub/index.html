@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#f2f1ee" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#050507" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0b0b0d" media="(prefers-color-scheme: dark)">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; media-src 'self' blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
   <title>Qefto · Local Hub</title>
@@ -24,14 +24,18 @@
     </div>
   </header>
   <!-- beta71 (N-161): shown on plain http:// (Wi-Fi, hotspot); hub.js decides. rc8: for 5 seconds, or until its ×. -->
+  <!-- checkup part 4 (A2): the note and the page's messages share one place at the bottom, one above the other. -->
+  <div class="dock">
   <p id="plain-note" class="plain-note" role="note" hidden><span><strong>Not encrypted.</strong> Others on this network could see what you send and share. For private files, use the Qefto app on your phone: it always encrypts.</span><button type="button" id="plain-note-close" class="icon-button" aria-label="Dismiss">×</button></p>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+  </div>
 
   <main id="main" tabindex="-1">
     <section id="gate" class="gate">
       <div class="intro">
-        <h1>Your local hub<span>.</span></h1>
+        <div class="art" aria-hidden="true"><img src="./brand.png" alt=""></div>
+        <h1>Your local hub</h1>
         <p>Pair this browser with Qefto on your Android device to send files, share text and links, and watch broadcasts.</p>
-        <div class="art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit orbit-three"></div><div class="light-line"></div><img src="./brand.png" alt=""></div>
       </div>
       <div class="glass pairing">
         <div class="card-head"><span class="tool-icon icon-key" aria-hidden="true"></span><h2>Pair this device</h2></div>
@@ -70,7 +74,7 @@
             <h2>Send a file</h2>
             <label for="recipient">Recipient</label><select id="recipient" required></select>
             <div id="offer-local-row"><label for="send-file">File</label><input id="send-file" type="file" required></div>
-            <button type="submit" class="silver">Create offer</button>
+            <button type="submit" class="silver">Send</button>
             <p id="offer-progress" class="form-message" role="status" hidden></p>
           </form>
           <!-- beta53 (owner): only what this device is sending right now; received files have their own Receive page. -->
@@ -111,7 +115,6 @@
   </main>
   <dialog id="player"><div class="dialog-head"><h2 id="player-title">Playback</h2><button type="button" id="player-close" class="icon-button" aria-label="Close player">×</button></div><div id="player-body"></div><p id="player-status" class="hint" role="status" hidden></p></dialog>
   <dialog id="credential-dialog"><div class="dialog-head"><h2 id="credential-title">One-time code</h2><button type="button" id="credential-close" class="icon-button" aria-label="Close">×</button></div><p id="credential-name" class="hint"></p><div id="credential-value" class="credential"></div></dialog>
-  <div id="toast" role="status" aria-live="polite" hidden></div>
   <noscript><p class="no-script">Enable JavaScript in this browser to pair with your phone.</p></noscript>
 </body>
 </html>

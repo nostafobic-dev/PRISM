@@ -135,7 +135,14 @@ by("device-name").value = defaultDevice(); wireCode(by("pair-code"));
 // or at once with its ×.
 {const note = by("plain-note");
  note.hidden = !plainLink();
- const hide = () => { if (note.hidden || note.classList.contains("gone")) return; note.classList.add("gone"); setTimeout(() => { note.hidden = true; }, 320); };
+ const hide = () => { if (note.hidden || note.classList.contains("gone")) return; note.classList.add("gone"); setTimeout(leave, 320); };
+ // Checkup part 4 (A2): a message above the note glides down into the room it leaves.
+ const leave = () => {
+   const toast = by("toast"), from = toast.getBoundingClientRect().top;
+   note.hidden = true;
+   if (toast.hidden || matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+   toast.animate([{transform:"translateY(" + (from - toast.getBoundingClientRect().top) + "px)"},{transform:"none"}],{duration:220,easing:"cubic-bezier(.2,.8,.2,1)"});
+ };
  by("plain-note-close").addEventListener("click", hide);
  if (!note.hidden) setTimeout(hide, 5000);}
 // A QEFTO phone's Receive QR code carries its pairing code (beta11): fill it in, then drop it from the address bar.

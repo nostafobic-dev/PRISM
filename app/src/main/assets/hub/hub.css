@@ -1,12 +1,11 @@
 @font-face{font-family:"Host Grotesk";src:url("./host-grotesk.woff2") format("woff2");font-weight:300 800;font-display:swap}
 @font-face{font-family:"QEFTO Inlay";src:url("./wordmark.woff") format("woff");font-weight:400;font-display:swap}
-:root{color-scheme:dark;--ground:#030405;--surface:#101115;--ink:#f7f8fb;--muted:#b1b4bb;--dim:#91959d;--line:rgba(231,237,254,.17);--edge:rgba(240,244,255,.31);--error:#ffb7ae;--mint:#a8e5cf;--radius:1.4375rem;font:16px/1.5 "Host Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-optical-sizing:auto;scroll-padding:1rem}
+:root{color-scheme:dark;--ground:#0b0b0d;--surface:#101115;--ink:#f7f8fb;--muted:#b1b4bb;--dim:#91959d;--line:rgba(231,237,254,.17);--edge:rgba(240,244,255,.31);--error:#ffb7ae;--mint:#a8e5cf;--radius:1.4375rem;font:16px/1.5 "Host Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-optical-sizing:auto;scroll-padding:1rem}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;min-height:100%;background:var(--ground);color:var(--ink)}
 body{min-height:100dvh;isolation:isolate}
-body:before{content:"";position:fixed;z-index:-1;inset:0;pointer-events:none;background:radial-gradient(ellipse at 83% 0,rgba(162,177,202,.095),transparent 38%),radial-gradient(ellipse at 2% 48%,rgba(128,140,154,.055),transparent 24%)}
-h1,h2,h3,p{margin:0}h1,h2,h3{font-weight:590;text-wrap:balance}h1,h2{letter-spacing:-.052em}h2{font-size:1.46rem;line-height:1.15}h3{font-size:1.05rem;line-height:1.35;letter-spacing:-.022em}
+h1,h2,h3,p{margin:0}h1,h2,h3{font-weight:590;text-wrap:balance}h1,h2{letter-spacing:-.03em}h2{font-size:1.46rem;line-height:1.15}h3{font-size:1.05rem;line-height:1.35;letter-spacing:-.022em}
 button,input,select,textarea{font:inherit;color:inherit}
 button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 a{color:inherit;text-decoration-thickness:1px;text-underline-offset:0.25rem}
@@ -32,18 +31,13 @@ main:focus,h1:focus{outline:0}
 .connection.offline i{background:#e6b081}
 .gate,.workspace{max-width:78.75rem;margin:0 auto;padding-inline:clamp(1.25rem,5vw,4.375rem)}
 .gate{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(19.375rem,.8fr);gap:clamp(1.75rem,7vw,6.75rem);align-items:center;min-height:min(51.875rem,calc(100dvh - 4.9375rem));padding-block:clamp(2rem,7vh,4.75rem)}
-.intro{position:relative;align-self:stretch;display:flex;flex-direction:column;justify-content:center}
-.intro h1,.page-head h1{font-size:clamp(3.2rem,7.9vw,7rem);line-height:.96;font-weight:570;letter-spacing:-.072em}
-.intro h1 span{color:#b1b6c2}
+/* Checkup part 4 (E19a, the owner): on a computer the mark first, the title right after it, the words under the title. */
+.intro{position:relative;align-self:stretch;display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;align-items:center;column-gap:1.25rem}
+.intro h1,.page-head h1{font-size:clamp(3.2rem,7.9vw,7rem);line-height:.96;font-weight:570;letter-spacing:-.03em}
 .intro>p,.page-head p{color:var(--muted);font-size:clamp(1rem,1.55vw,1.16rem);line-height:1.55;letter-spacing:-.015em}
-.intro>p{max-width:37ch;margin-top:1.05rem}
-.art{height:clamp(10rem,21vw,17.5rem);position:relative;isolation:isolate;display:grid;place-items:center;overflow:hidden;margin:1rem 0 0;mask-image:linear-gradient(90deg,transparent,#000 8%,#000 94%,transparent)}
-.art:before{content:"";inset:8% -8% -10%;position:absolute;background:radial-gradient(ellipse closest-side at 49% 75%,#9bb4d32f,transparent 73%),radial-gradient(ellipse closest-side at 60% 84%,#d4a4b31c,transparent 60%);z-index:-2}
-.art img{position:absolute;inset:0;margin:auto;width:auto;height:62%;aspect-ratio:1;max-width:100%;filter:invert(1) drop-shadow(0 0.875rem 1.625rem #0009)}
-.orbit{position:absolute;height:21%;width:87%;border:1px solid #b9c5d232;border-left-color:#d5b4b239;border-bottom-color:#e8e6ed52;left:7%;top:64%;border-radius:50%;transform:rotate(-8deg);z-index:-1;box-shadow:inset 0 -.7px 0.125rem #fff2,0 0.25rem 0.1875rem #000}
-.orbit-two{width:80%;left:8%;top:69%;height:19%;border-bottom-color:#b0d3cf33}
-.orbit-three{width:71%;left:12%;top:74%;height:17%;opacity:.50}
-.light-line{position:absolute;left:12%;right:23%;top:73%;height:1px;transform:rotate(-8deg);background:linear-gradient(90deg,transparent,#cfd7ef 40%,#b6b3ca88,transparent);box-shadow:0 0 1.25rem 1px #bbcdea4d;z-index:-1}
+.intro>p{grid-column:2;max-width:37ch;margin-top:1.05rem}
+/* Checkup part 4 (E19a): the mark alone, as tall as the title's line (its rings, line and glow are gone). */
+.art img{display:block;width:auto;height:clamp(3.25rem,5.6vw,5.25rem);aspect-ratio:1;filter:invert(1)}
 .glass,dialog{position:relative;background:linear-gradient(146deg,rgba(47,51,59,.88),rgba(19,21,25,.91) 32%,rgba(12,13,16,.96) 78%,rgba(29,30,36,.94)) padding-box,linear-gradient(146deg,#89919b88,#81879335 26%,#dce0e943 62%,#d9dfe76d) border-box;border:1px solid transparent;border-radius:var(--radius);box-shadow:inset 0 1px 0 #ffffff0b,0 0.875rem 2.75rem #0006;backdrop-filter:blur(1.375rem)}
 .pairing,.panel,dialog{padding:clamp(1.1875rem,3vw,2.0625rem)}
 .pairing{overflow:hidden}
@@ -74,13 +68,13 @@ input:not([type=checkbox]),select{width:100%;min-height:2.875rem;border:1px soli
 input::placeholder{color:#8d929b;opacity:1}
 input.code-input{font-weight:580;letter-spacing:.21em;font-variant-numeric:tabular-nums}
 .code-input::placeholder{letter-spacing:.025em;font-weight:420}
-select{appearance:none;background-image:linear-gradient(45deg,transparent 47%,#aeb4bd 48% 64%,transparent 66%),linear-gradient(135deg,transparent 35%,#aeb4bd 36% 53%,transparent 54%);background-position:calc(100% - 1rem) 53%,calc(100% - 0.6875rem) 53%;background-size:0.375rem 0.375rem;background-repeat:no-repeat;padding-right:2.125rem}
+select{appearance:none;background-image:linear-gradient(45deg,transparent 47%,currentColor 48% 64%,transparent 66%),linear-gradient(135deg,transparent 35%,currentColor 36% 53%,transparent 54%);background-position:calc(100% - 1rem) 53%,calc(100% - 0.6875rem) 53%;background-size:0.375rem 0.375rem;background-repeat:no-repeat;padding-right:2.125rem}
 input[type=file]{font-size:.88rem;overflow:hidden;text-overflow:ellipsis}
 ::file-selector-button{font:inherit;background:#252930;color:var(--ink);border:1px solid var(--edge);border-radius:0.375rem;padding:.2rem .5rem;margin-right:.7rem;cursor:pointer}
 button.silver,button.neutral,a.neutral,.icon-button{min-height:2.6875rem;padding:.56rem 1rem;border-radius:0.6875rem;font-size:.91rem;font-weight:570;line-height:1.3;letter-spacing:-.015em;text-decoration:none;display:inline-flex;justify-content:center;align-items:center;text-align:center;transition:box-shadow .15s,transform .15s}
-.silver{background:linear-gradient(171deg,#f8fbff 0%,#e7ebef 20%,#c1c6cf 58%,#dbe1e8 83%,#f4f6f9 100%);color:#12151a;border:1px solid #eef1f8;box-shadow:inset 0 1px 0 #fff,0 0.125rem 0.3125rem #0007;font-synthesis:none}
-.neutral,.icon-button{background:linear-gradient(158deg,#32363c,#15171b 72%);border:1px solid var(--edge);color:#f1f3f6;box-shadow:inset 0 1px #ffffff10}
-button.silver:hover:not(:disabled),button.neutral:hover:not(:disabled),a.neutral:hover,.icon-button:hover{box-shadow:inset 0 1px 0 #fff5,0 0 0 1px #e1e8ff52}
+/* Checkup part 4 (E14): solid, in the app's own Dark (Tokens.kt, DarkPalette). */
+.silver{background:#f4f4f7;color:#0e0e10;border:1px solid #f4f4f7;font-synthesis:none}
+.neutral,.icon-button{background:#242428;border:1px solid #2a2a2f;color:#f4f4f7}
 button.silver:active:not(:disabled),button.neutral:active:not(:disabled){transform:translateY(1px)}
 .wide{width:100%}.pairing button[type=submit],.panel button[type=submit],dialog form button[type=submit]{margin-top:1.2rem}
 .form-message{margin-top:.8rem;overflow-wrap:anywhere}
@@ -88,8 +82,8 @@ button.silver:active:not(:disabled),button.neutral:active:not(:disabled){transfo
 .workspace{display:grid;grid-template-columns:11rem minmax(0,1fr);gap:clamp(1.5rem,4vw,4.5rem);align-items:start;padding-top:clamp(1.6875rem,5.5vw,4.25rem);padding-bottom:5rem}
 .rail{position:sticky;top:1.375rem;display:flex;flex-direction:column;gap:0.25rem;padding:.4rem;background:linear-gradient(146deg,#181b20b0,#0a0b0ec9);border:1px solid var(--line);border-radius:1.0625rem}
 .rail button{display:flex;align-items:center;gap:0.75rem;padding:.76rem .85rem;color:#bcc1c9;background:transparent;border:1px solid transparent;font-size:.93rem;font-weight:510;letter-spacing:-.015em;text-align:left;border-radius:0.6875rem;white-space:nowrap}
-.rail button[aria-current=page]{background:linear-gradient(163deg,#43484f,#1c1e23 82%);border:1px solid #e2e7f335;color:#fff;box-shadow:inset 0 1px #ffffff18,0 0.1875rem 0.3125rem #0005}
 .rail button:hover{color:#fff}
+.rail button[aria-current=page]{background:#f4f4f7;border:1px solid #f4f4f7;color:#0e0e10}
 .content,.pane,.split>*{min-width:0}
 .page-head{padding-bottom:clamp(1.375rem,3vw,2.1875rem)}
 .page-head h1{font-size:clamp(2.85rem,6.8vw,5.2rem)}
@@ -140,13 +134,16 @@ progress::-moz-progress-bar{background:#d0dbe8;border-radius:0.375rem}
 .broadcast-glyph:after{width:1.375rem;height:1.375rem}
 .broadcast-glyph i{width:0.4375rem;height:0.4375rem;background:currentColor}
 .live-panel .actions{margin-top:1rem}
+/* Checkup part 4 (E19): the icon starts where the words do. */
+.live-panel .broadcast-glyph{width:2.25rem;margin:0 0 .75rem}
+.live-panel .broadcast-glyph i{inset:0;margin:auto;width:.5rem;height:.5rem;transform:none}
 #live-media,#player video{display:block;max-height:65vh;max-width:100%;width:100%;object-fit:contain;background:#050607}
 #player audio,#player video{width:100%}
 dialog{width:min(90vw,35.625rem);max-height:88dvh;max-width:calc(100% - 1.5rem);color:var(--ink);box-shadow:0 1.25rem 6.25rem #000d;overflow:auto}
 dialog::backdrop{background:#000c;backdrop-filter:blur(0.3125rem)}
 .dialog-head{justify-content:space-between;flex-wrap:nowrap;margin-bottom:.65rem}
 .dialog-head h2{font-size:1.25rem;overflow-wrap:anywhere}
-#toast{position:fixed;bottom:max(1.125rem,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);max-width:min(92vw,36.875rem);width:max-content;border:1px solid var(--edge);color:#f4f6f8;background:#22262ef5;border-radius:0.6875rem;padding:.65rem 1rem;box-shadow:0 0.625rem 1.875rem #0009;font-size:.9rem;z-index:4;overflow-wrap:anywhere}
+#toast{max-width:min(100%,36.875rem);width:max-content;border:1px solid var(--edge);color:#f4f6f8;background:#22262ef5;border-radius:0.6875rem;padding:.65rem 1rem;box-shadow:0 0.625rem 1.875rem #0009;font-size:.9rem;overflow-wrap:anywhere}
 #toast.error{border-color:#d79992;color:#ffe0dc}
 .no-script{padding:1rem;text-align:center}
 @media(max-width:800px),(orientation:portrait) and (pointer:coarse){
@@ -162,11 +159,11 @@ dialog::backdrop{background:#000c;backdrop-filter:blur(0.3125rem)}
   .mini-mark{width:2.125rem;height:2.125rem}
   .connection{font-size:.78rem;gap:.3rem;max-width:33%}
   .gate{grid-template-columns:1fr;min-height:0;padding-top:clamp(1.5rem,5vw,2.1875rem);padding-bottom:2.5rem;gap:1.25rem}
-  .intro{min-height:6.5rem;padding-right:clamp(5.625rem,24vw,8.875rem)}
+  .intro{display:flex;flex-direction:column;align-items:stretch;justify-content:center;min-height:6.5rem;padding-right:clamp(5.625rem,24vw,8.875rem)}
   .intro h1{font-size:clamp(2.35rem,8.5vw,3.7rem)}
   .intro>p{font-size:.93rem;line-height:1.45;margin-top:.55rem}
-  .art{position:absolute;right:-0.3125rem;top:0;bottom:0;width:clamp(5.625rem,24vw,8.875rem);height:auto;min-height:5rem;margin:0}
-  .art img{height:64%;max-height:6.5rem}
+  .art{position:absolute;right:0;top:0;bottom:0;display:grid;align-items:center}
+  .art img{height:4.5rem}
   .workspace{display:block;padding-top:0}
   .rail{position:relative;top:auto;flex-direction:row;overflow:auto;margin:0 -0.25rem 1.5rem;padding:.45rem 0.125rem;border-radius:0;border:0;border-bottom:1px solid var(--line);gap:.17rem;background:none;scrollbar-width:thin}
   .rail button{flex:none;padding:.5rem .65rem;min-height:2.4375rem;font-size:.87rem;gap:.35rem}
@@ -188,38 +185,32 @@ dialog::backdrop{background:#000c;backdrop-filter:blur(0.3125rem)}
   .split{gap:.48rem}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
-@media(forced-colors:active){.silver,.neutral,.glass,.rail button,.tool-icon,.segmented,.broadcast-field{border:1px solid CanvasText}.rail button[aria-current=page]{outline:0.125rem solid Highlight}.intro h1 span{color:CanvasText}}
+@media(forced-colors:active){.silver,.neutral,.glass,.rail button,.tool-icon,.segmented,.broadcast-field{border:1px solid CanvasText}.rail button[aria-current=page]{outline:0.125rem solid Highlight}}
 .broadcast-field{width:100%;max-width:100%;min-width:0;grid-template-columns:minmax(0,1fr)}
 @media(max-width:380px) and (pointer:fine){.broadcast-field{aspect-ratio:auto;min-height:10rem}#live-idle{padding:.85rem}}
 
 /* ---- Liquid Glass tokens, shared with the app and the broadcast player (docs/DESIGN.md) ---- */
 :root{
-  --intensity:.55;
-  --glass-alpha:calc(.42 + .44 * var(--intensity));
-  --glass-fill:linear-gradient(135deg,rgba(46,47,54,var(--glass-alpha)),rgba(19,20,25,calc(var(--glass-alpha) * .94)) 45%,rgba(10,10,13,var(--glass-alpha)) 70%,rgba(30,31,36,calc(var(--glass-alpha) * .96)));
-  --glass-rim:linear-gradient(135deg,rgba(231,236,248,.62),rgba(77,80,96,.28) 35%,rgba(63,66,73,.12) 65%,rgba(109,115,132,.5));
-  --glass-blur:blur(1.25rem) saturate(160%);
   --radius:1.75rem;
 }
-/* Spectrum light field: gives the glass something to refract. */
-body:before{background:
-  radial-gradient(ellipse at 92% -4%,rgba(194,148,251,.15),transparent 42%),
-  radial-gradient(ellipse at -10% 40%,rgba(130,224,255,.11),transparent 38%),
-  radial-gradient(ellipse at 105% 80%,rgba(255,128,171,.09),transparent 36%)}
-/* Only the header, the main panels and dialogs blur what is behind them (GPU budget). */
-.mast{margin:0.625rem;border:0;border-radius:62.4375rem;background:var(--glass-fill);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);position:sticky;top:0.625rem;z-index:5}
-.glass,dialog{background:var(--glass-fill) padding-box,var(--glass-rim) border-box;-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}
-/* List rows: lighter fill, no backdrop blur. */
-.row.glass{background:rgba(22,23,28,.72) padding-box,var(--glass-rim) border-box;-webkit-backdrop-filter:none;backdrop-filter:none;border-radius:1.375rem}
-.rail{border-radius:1.375rem;background:var(--glass-fill)}
+.mast{margin:0.625rem;border:1px solid #2a2a2f;border-radius:62.4375rem;background:#17171a;-webkit-backdrop-filter:none;backdrop-filter:none;position:sticky;top:0.625rem;z-index:5}
+/* Checkup part 4 (E14): plain Dark's cards are solid with a hairline, as the app's own (Tokens.kt, DarkPalette). */
+.glass,dialog{background:#17171a;border:1px solid #2a2a2f;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.pairing:before{background:none}
+.row.glass{border-radius:1.375rem}
+.rail{border-radius:1.375rem;background:#17171a;border-color:#2a2a2f}
+.tool-icon,.tile-icon{background:#242428;border-color:transparent;box-shadow:none}
+input:not([type=checkbox]),select{background-color:#242428;border-color:#2a2a2f;box-shadow:none}
+::file-selector-button{background:#0b0b0d;border-color:#2a2a2f}
+.empty,.credential{background:#17171a;border-color:#2a2a2f}
+#toast{background:#242428;border-color:#2a2a2f}
 /* Content-sized controls: a short label gets a small button. */
 button,.button{width:auto;border-radius:1.125rem;min-height:2.75rem}
 .button{display:inline-flex;align-items:center;justify-content:center;padding:0 1.25rem;font-weight:620;text-decoration:none}
 .wide{width:100%}
 .actions{flex-wrap:wrap;gap:.5rem}
-.broadcast-glyph.on i{background:conic-gradient(from 200deg,#ff80ab,#c294fb,#82e0ff,#a7e9ac,#ff80ab)}
+.broadcast-glyph.on i{background:#ff4d6d;border-color:#ff4d6d}
 #broadcast-live{display:grid;gap:.6rem;justify-items:start}
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--glass-alpha:.93}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 /* beta71 (N-161): the plain-HTTP warning under the header. Warm caution tone; the words carry the meaning. */
@@ -227,7 +218,10 @@ button,.button{width:auto;border-radius:1.125rem;min-height:2.75rem}
 .plain-note strong{font-weight:650;color:#ffe4c9}
 
 /* Shared clipboard */
-textarea{width:100%;min-height:5.5rem;border-radius:1.125rem;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.35);padding:0.75rem 0.875rem;resize:vertical}
+/* Checkup part 4 (E15): the list touched the form; the same room as under Send's, and no extra room over the first label. */
+#clips{margin-top:1rem}
+#clip-form>label:first-child{margin-top:0}
+textarea{width:100%;min-height:5.5rem;border-radius:1.125rem;border:1px solid #2a2a2f;background:#242428;padding:0.75rem 0.875rem;resize:vertical}
 .clip-text{white-space:pre-wrap;word-break:break-word;color:var(--ink);margin:.35rem 0 .6rem}
 
 /* beta08 (N-37): the light look to match the app. Devices in dark mode keep the dark look above. */
@@ -235,20 +229,15 @@ textarea{width:100%;min-height:5.5rem;border-radius:1.125rem;border:1px solid rg
 :root{color-scheme:light;--ground:#f2f1ee;--surface:#fff;--ink:#0e0e10;--muted:#6f6e6a;--dim:#8a8984;--line:#e6e5e0;--edge:#e2e1dc;--error:#c43d3d;--mint:#2e9e57}
 html,body{background:#f2f1ee;color:#0e0e10}
 body{background:#f2f1ee}
-body:before{background:none}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-color:#0e0e10}
 .skip{background:#0e0e10;color:#fff}
-.mast{background:rgba(242,241,238,.88);border-bottom:1px solid #e6e5e0;backdrop-filter:blur(0.875rem)}
+.mast{background:rgba(242,241,238,.88);border:0;border-bottom:1px solid #e6e5e0;backdrop-filter:blur(0.875rem)}
 .mini-mark img{filter:none}
-.art img{filter:drop-shadow(0 0.875rem 1.625rem #0e0e1024)}
+.art img{filter:none}
 .product,.connection{color:#55544f}
 .plain-note{background:#fbf0e3;border-color:#e6c49f;color:#6a4720}
 .plain-note strong{color:#4f3313}
 .brand-divider{background:#d9d8d3}
-.intro h1 span{color:#8a8984}
-.art:before{background:none}
-.orbit,.orbit-two{border-color:#d9d8d3;color:#d9d8d3;box-shadow:none}
-.light-line{background:linear-gradient(90deg,transparent,#0e0e10,transparent);box-shadow:none}
 .glass,dialog,.row.glass{background:#fff;border:1px solid transparent;box-shadow:0 1px 0.125rem rgba(0,0,0,.04);backdrop-filter:none;-webkit-backdrop-filter:none}
 dialog{color:#0e0e10;box-shadow:0 1.5rem 3.75rem rgba(0,0,0,.18)}
 dialog::backdrop{background:rgba(20,20,22,.28);backdrop-filter:blur(0.375rem)}
@@ -257,7 +246,8 @@ dialog::backdrop{background:rgba(20,20,22,.28);backdrop-filter:blur(0.375rem)}
 label,legend{color:#55544f}
 .optional,.hint,.form-message{color:#7a7974}
 .form-message.error,.fault{color:#c43d3d}
-input:not([type=checkbox]),select,textarea{background:#fff;border:1px solid #e6e5e0;box-shadow:none;color:#0e0e10}
+/* background-color: a whole `background` took the picker's arrow away (checkup part 4, E24). */
+input:not([type=checkbox]),select,textarea{background-color:#fff;border:1px solid #e6e5e0;box-shadow:none;color:#0e0e10}
 input::placeholder,textarea::placeholder{color:#a6a5a0}
 ::file-selector-button{background:#ecebe7;border:0;color:#0e0e10}
 .silver{background:#0e0e10;border-color:#0e0e10;color:#fff;box-shadow:none}
@@ -286,7 +276,7 @@ progress::-moz-progress-bar{background:#0e0e10;border:0}
 .otp{position:relative;height:3.625rem}
 .otp-input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:1rem;letter-spacing:0;text-transform:uppercase;caret-color:transparent;z-index:1}
 .otp-boxes{display:flex;align-items:center;gap:0.375rem;height:100%}
-.otp-boxes span{flex:1;height:100%;display:grid;place-items:center;border-radius:0.75rem;background:rgba(0,0,0,.3);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);font-size:1.4rem;font-weight:650;font-variant-numeric:tabular-nums;transition:box-shadow .2s,transform .2s}
+.otp-boxes span{flex:1;height:100%;display:grid;place-items:center;border-radius:0.75rem;background:#242428;box-shadow:inset 0 0 0 1px #2a2a2f;font-size:1.4rem;font-weight:650;font-variant-numeric:tabular-nums;transition:box-shadow .2s,transform .2s}
 .otp-boxes span.filled{box-shadow:inset 0 0 0 1px rgba(255,255,255,.34);animation:box-in .3s cubic-bezier(.3,1.5,.6,1)}
 .otp-boxes i{width:0.625rem;height:0.125rem;border-radius:0.125rem;background:rgba(255,255,255,.35);flex:none}
 .otp.focused .otp-boxes span.current{box-shadow:inset 0 0 0 1.5px currentColor,0 0 0 0.25rem rgba(127,127,127,.15)}
@@ -318,9 +308,11 @@ button:active:not(:disabled),a.button:active,.button:active,[role=button]:active
 @keyframes badge-in{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
 /* The highlight under the current page slides between pages: fast to leave, a soft settle where it lands. */
 .rail-glow{position:absolute;left:0;top:0;width:0;height:0;border-radius:0.6875rem;pointer-events:none;z-index:0;
-  background:linear-gradient(163deg,#43484f,#1c1e23 82%);border:1px solid #e2e7f335;box-shadow:inset 0 1px #ffffff18,0 0.1875rem 0.3125rem #0005;opacity:0}
+  background:#f4f4f7;border:1px solid #f4f4f7;opacity:0}
 .rail-glow.ready{opacity:1;transition:transform .38s cubic-bezier(.2,.9,.25,1.12),width .32s cubic-bezier(.2,.8,.2,1),height .32s cubic-bezier(.2,.8,.2,1),opacity .2s}
 .rail.has-glow button[aria-current=page]{background:transparent;border-color:transparent;box-shadow:none}
+.rail button[aria-current=page] .nav-icon{color:inherit}
+.rail button[aria-current=page] .nav-badge{background:#0e0e10;color:#fff}
 /* A page you open rises in; new rows slide in one after another; a row that only changed stays put. */
 .pane:not([hidden]){animation:pane-in .42s cubic-bezier(.2,.8,.2,1) both}
 @keyframes pane-in{from{opacity:0;transform:translateY(0.625rem)}to{opacity:1;transform:none}}
@@ -403,7 +395,6 @@ body{display:flow-root}
 .mini-mark{width:2.1rem;height:2.1rem}
 .gate{min-height:min(48rem,calc(100svh - 5.25rem));padding-block:clamp(1rem,4vh,2.75rem)}
 .intro h1{font-size:clamp(2.6rem,5vw,4.6rem)}
-.art{height:clamp(7rem,14vw,12rem)}
 .workspace{padding-top:clamp(1rem,3.5vh,2.5rem);padding-bottom:2rem}
 .page-head{padding-bottom:clamp(.8rem,2.2vh,1.4rem)}
 .page-head h1{font-size:clamp(2.1rem,3.3vw,3.1rem)}
@@ -433,14 +424,26 @@ button.silver,button.neutral,a.neutral{min-height:2.55rem}
   .card-head{margin-bottom:.4rem}
   .tool-icon{width:2.2rem;height:2.2rem}
 }
+/* Checkup part 4 (E17): on a touch screen everything you tap is at least 44 px high, drawn at the size of a 393 px-wide
+   phone (rem: a page the browser zooms keeps the same share of the screen). With a mouse the buttons stay as they were. */
+@media (pointer:coarse){
+  :root{--tap:3.6rem}
+  button.silver,button.neutral,a.neutral,a.button,.button,.row .actions>*,.live-banner .button,.rail>button,input:not([type=checkbox]),select{min-height:var(--tap)}
+  .icon-button,.actions .icon-button,.live-banner .icon-button{width:var(--tap);min-height:var(--tap)}
+}
+@media (orientation:portrait) and (pointer:coarse){:root{--tap:2.8rem}}
 /* rc8 (owner): "Not encrypted" floats at the bottom instead of pushing the page down; it goes by itself after 5
    seconds (hub.js), or at once with its ×. */
-.plain-note{position:fixed;z-index:3;left:50%;bottom:max(.9rem,env(safe-area-inset-bottom));transform:translateX(-50%);
-  width:min(40rem,calc(100% - 1.5rem));margin:0;display:flex;align-items:center;gap:.6rem;padding:.5rem .5rem .5rem .95rem;
+/* Checkup part 4 (A2): a message (a file waiting) covered the note, which is there for 5 seconds only. The two share the
+   dock: the note at the bottom, the message above it; the message comes down once the note has gone (hub.js). */
+.dock{position:fixed;z-index:4;left:0;right:0;bottom:max(.9rem,env(safe-area-inset-bottom));width:min(40rem,calc(100% - 1.5rem));margin-inline:auto;
+  display:flex;flex-direction:column-reverse;align-items:center;gap:.5rem;pointer-events:none}
+.dock>*{pointer-events:auto}
+.plain-note{width:100%;margin:0;display:flex;align-items:center;gap:.6rem;padding:.5rem .5rem .5rem .95rem;
   font-size:.84rem;line-height:1.4;background:#2a231d;box-shadow:0 .6rem 1.8rem #0007;transition:opacity .3s,transform .3s}
-.plain-note.gone{opacity:0;transform:translate(-50%,.6rem)}
+.plain-note.gone{opacity:0;transform:translateY(.6rem)}
 .plain-note>span{flex:1;min-width:0}
-.plain-note .icon-button{width:2.2rem;min-height:2.2rem;border-radius:50%;font-size:1.2rem}
+.plain-note .icon-button{width:var(--tap,2.2rem);min-height:var(--tap,2.2rem);border-radius:50%;font-size:1.2rem}
 /* 2.1.0 rc3 list (owner, 2026-12-19): the floating band above is dark brown; by day it kept that band under Light's
    brown words (1.9:1). Light's own cream band again: its words 7.4:1, the bold ones 10.3:1. */
 @media (prefers-color-scheme: light){.plain-note{background:#fbf0e3;box-shadow:0 .6rem 1.8rem #0002}}

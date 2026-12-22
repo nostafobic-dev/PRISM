@@ -8,7 +8,8 @@
 // text colour in every theme. 2.1.0 part 4 (N9): every page's text is Host Grotesk, loaded (the plain pages' own
 // host-grotesk.woff2, a theme's /font/theme_host_grotesk_*.ttf). 2.1.0 rc3 list: the "Not encrypted" note's words on its
 // band, 4.5:1 in every look. The calmer night (N-361, N-362): a night set's cards are solid, without a shadow, and its
-// main button off-white with dark words. Pictures go to the out folder.
+// main button off-white with dark words. Checkup part 4 (E19a): where the mark, the title and the words stand. Pictures go
+// to the out folder.
 //
 //   ./gradlew … :app:testDebugUnitTest --tests '*Rc18TextureTest*'   (once, to write the themes)
 //   node tools/hub/theme-check.mjs [out-dir]
@@ -118,6 +119,21 @@ for (const [key, scheme] of runs) {
       else ok(look && first === "Host Grotesk" && look.text.loaded.some((f) => f.replace(/"/g, "").startsWith("Host Grotesk")),
         `${tag}: the text is Host Grotesk (${first}; loaded ${[...new Set(look?.text.loaded)].join(", ")})`);
       ok(look && look.buttonBottom <= look.height, `${tag}: pairing fits without scrolling (${Math.round(look?.buttonBottom)} of ${look?.height})`);
+      // Checkup part 4 (E19a, the owner): on a computer the mark first, the title right after it on one line, the words
+      // under the title; on a phone the mark stays at the right of both.
+      const intro = await page.evaluate(() => {
+        const box = (s) => document.querySelector(s).getBoundingClientRect();
+        const words = document.createRange(); words.selectNodeContents(document.querySelector(".intro h1"));
+        return {art: box(".intro .art img"), title: words.getBoundingClientRect(), text: box(".intro>p"), card: box(".pairing"),
+          lines: new Set([...words.getClientRects()].map((r) => Math.round(r.top))).size};
+      });
+      const middle = (r) => r.top + r.height / 2;
+      if (name === "desktop") ok(intro.art.right < intro.title.left && intro.title.left - intro.art.right < 32 && intro.lines === 1 &&
+        Math.abs(middle(intro.art) - middle(intro.title)) <= 3 && intro.title.right < intro.card.left &&
+        Math.abs(intro.text.left - intro.title.left) <= 3 && intro.text.top >= intro.art.bottom,
+        `${tag}: the mark, the title right after it, the words under the title (${JSON.stringify(intro)})`);
+      else ok(intro.art.left >= intro.title.right && intro.art.left >= intro.text.right && intro.text.top >= intro.title.bottom - 2 && intro.lines === 1,
+        `${tag}: the mark at the right of the words (${JSON.stringify(intro)})`);
       await page.screenshot({path: path.join(out, `${key}-${name}${reducedMotion === "reduce" ? "-reduced" : ""}.png`)});
       // 2.1.0 rc3 list (owner, 2026-12-19): the floating "Not encrypted" note's words at 4.5:1 on its band (by day it kept
       // the night's dark band under Light's brown words). Shown for the check, whatever its 5 seconds did.

@@ -173,7 +173,7 @@ export function createTransfers(api) {
   function statusText(item, mine) {
     const status = statusOf(item);
     if (waiting(status)) return mine ? "Waiting for them to accept" : "Wants to send you this";
-    if (done(status)) return "Verified by host";
+    if (done(status)) return "Checked";
     if (active(status)) return mine ? "Sending" : bytes(Number(item.offset || 0)) + " of " + bytes(Number(item.size));
     return ({declined:"Declined",expired:"Expired",failed:"Failed",cancelled:"Cancelled",canceled:"Cancelled"})[status] || status;
   }
@@ -223,10 +223,10 @@ export function createTransfers(api) {
         tile.controls.append(button("Play", () => showPlayer(item.name, path, item.mime.startsWith("audio/"))));
       }
       if (/^[a-fA-F0-9]{64}$/.test(item.sha256 || "")) {
-        tile.controls.append(button("Verify bytes", async () => {
+        tile.controls.append(button("Check again", async () => {
           const hash = await digest({url:path});
-          if (hash !== item.sha256.toLowerCase()) throw Error("File integrity check failed.");
-          notify("SHA-256 verified on this device.");
+          if (hash !== item.sha256.toLowerCase()) throw Error("This copy isn't the same as the original. Save it again.");
+          notify("Checked on this device. It's the same file.");
         }));
       }
     }
