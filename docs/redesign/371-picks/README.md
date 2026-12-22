@@ -16,7 +16,10 @@ The owner's list of 2026-12-22, after testing 2.1.0 (370), and two additions the
 | 7 when a video ends | The next video in the folder plays, as now |
 | 7 with songs in the broadcast | "All videos"; "All files" only if there are songs in it |
 | APK | One, when all parts are done |
-| 13 and 14 (`tips.html`) | **Not in yet**: tip motion (A suggested), a tap beside a tip (Got it lights up, suggested), the daily card (same rule, suggested), Playback like the demo (suggested) |
+| 13 Tip motion | **A**: they grow out of what they point at |
+| 13 A tap beside a tip | Closes nothing; Got it (or Next) lights up for a moment, so it doesn't feel frozen |
+| 13 Daily tip card | The same rule: only its buttons close it |
+| 14 Playback | Yes, like the demo |
 
 Everything under "Cause" was read from the code and the owner's recordings. "To confirm" means it wasn't proven yet: write a failing test first.
 
