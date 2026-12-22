@@ -1,6 +1,6 @@
 # Qefto 2.1.0 release notes
 
-**2.1.0** (versionCode 369), 2026-12-22. Compared with **2.0.0** (versionCode 351).
+**2.1.0** (versionCode 370), 2026-12-22. Compared with **2.0.0** (versionCode 351).
 
 **PRISM is now Qefto.** Same app, same signature, new name and a new package (`dev.nostafobic.qefto`), so Qefto installs beside PRISM 2.0.0 instead of over it: sign in to Telegram again and set it up again. Your cloud stays as it is: Qefto opens the "PRISM Cloud" channel with the same passphrase and renames it "Qefto Cloud". A phone still on PRISM can't join a Qefto hub (it's told to install Qefto), and the other way round.
 
@@ -87,7 +87,7 @@ Qefto 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **The Safe's fingerprint unlock is off until you turn it on** (Safe settings → Unlock with fingerprint). Opening the Safe with its PIN or password no longer turns it on.
 - **Video player:** Back from a video closes it without the song screen flashing, and the page you came from no longer shows beside a sideways video when ⋯ opens.
 - **Cloud → Backup:** one **Backing up** card (it was two, Backing up and Transfers), slimmer, and every file the backup still has to send listed under Waiting, each with its own Stop.
-- **Tips** no longer show over the side picker or a pop-up after you've moved on, and the spotlight fits the tab or card exactly.
+- **Tips** no longer show over the side picker or a pop-up after you've moved on, and the spotlight fits the tab or card exactly. A stray tap just as a tip appears no longer closes it.
 - **Media → Save location:** Pick a folder is gone (Custom path does the same). Choosing the top of internal storage or an SD card saves into a Qefto folder there.
 - **The side picker** no longer switches sides when you hold the logo and let go without sliding, and it opens and folds quickly again.
 - **You → About:** the person icon's head is whole again.
@@ -99,7 +99,7 @@ Download `QEFTO-2.1.0-arm64-v8a.apk` (or the universal APK if you're not sure) a
 
 ## Check your download
 
-SHA-256 of each APK of **2.1.0** (versionCode 369).
+SHA-256 of each APK of **2.1.0** (versionCode 370).
 
 | File | SHA-256 |
 |---|---|

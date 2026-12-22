@@ -5,16 +5,21 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -435,6 +440,14 @@ internal data class TipWalk(val id: String, val steps: List<TipStep>, val at: In
     fun next(): TipWalk? = if (at + 1 < steps.size) copy(at = at + 1) else null
 }
 
+/** Whether the keyboard is up; changes only as it comes and goes, not with every frame it moves. */
+@Composable
+internal fun rememberKeyboardUp(): State<Boolean> {
+    val ime = WindowInsets.ime
+    val density = LocalDensity.current
+    return remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
+}
+
 /**
  * The layer over the app for the spotlight and the floating tips (2.0.1 part 5b), at the window's corner so the spots'
  * places line up. A step whose spot isn't on screen is passed over; a floating tip goes when its spot does.
@@ -443,8 +456,10 @@ internal data class TipWalk(val id: String, val steps: List<TipStep>, val at: In
 internal fun TipLayer(anchors: TipAnchors, bubble: PageTip?, walk: TipWalk?, onBubbleDone: () -> Unit, onWalk: (TipWalk?) -> Unit,
     quiet: Boolean = true) {
     // 2.1.0 (owner after rc13, a walk's Queue tip over the sides menu): a tip waits, out of sight, while something else is
-    // over the app (the sides menu, a pop-up, the hub's or the jobs' window), and shows again once it's gone.
-    if (!quiet) return
+    // over the app (the sides menu, a pop-up, the hub's or the jobs' window; the keyboard, N-369), and shows again once
+    // it's gone.
+    val typing by rememberKeyboardUp()
+    if (!quiet || typing) return
     // 2.1.0 (owner after rc13): its spot is measured again while whatever holds it still moves (TipAnchors.refresh).
     (walk?.let { it.steps[it.at].anchor } ?: bubble?.step?.anchor)?.let { androidx.compose.runtime.key(it) { FollowTipSpot(anchors, it) } }
     if (walk != null) {

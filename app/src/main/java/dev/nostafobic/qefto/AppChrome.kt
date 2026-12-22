@@ -8,7 +8,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -81,6 +80,7 @@ import dev.nostafobic.qefto.design.ErrorNote
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.accountRing
+import dev.nostafobic.qefto.design.blockTouches
 import dev.nostafobic.qefto.design.swipeShown
 import dev.nostafobic.qefto.design.swipeToSwitch
 import dev.nostafobic.qefto.design.QeftoIcon
@@ -275,7 +275,9 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
     // the theme grow, You, the tour or the picture viewer is up.
     fun tipCovered() = you || tour || viewer.open || sides.open || sides.visible || jobsUi.open || hubUi.open ||
         themeGrow.running || dev.nostafobic.qefto.design.SheetStack.showing
-    fun tipQuiet() = tipsOn == true && !tipCovered() && !playing && prefs.toured && prefs.sideHint
+    // 2.1.0 (370, N-369): nor while the keyboard is up (a stray tap in the link box), which would cover a tip over the tabs.
+    val typing = rememberKeyboardUp()
+    fun tipQuiet() = tipsOn == true && !tipCovered() && !typing.value && !playing && prefs.toured && prefs.sideHint
     LaunchedEffect(Unit) {
         if (!Tips.considerOnce()) return@LaunchedEffect
         val launch = Tips.launched(context)
@@ -681,21 +683,29 @@ internal fun YouButton(profile: CloudProfile?, problem: CloudProblem?, onClick: 
     }
 }
 
-/** Shown once, after the tour: how turning sides works, pointing at the logo. */
+/**
+ * Shown once, after the tour: how turning sides works, pointing at the logo. 2.1.0 (370, N-369): nothing on it answers
+ * until it's in sight (a tap in the half second before it was drawn closed it for good), and a tap beside it closes it a
+ * moment after that, as the spotlight's.
+ */
 @Composable
 private fun SideHint(done: () -> Unit) {
     val arrive = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(500); arrive.animateTo(1f, tween(260)) }
     val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "Hint").animateFloat(1f, 1.18f,
         androidx.compose.animation.core.infiniteRepeatable(tween(700), androidx.compose.animation.core.RepeatMode.Reverse), label = "Pulse")
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = arrive.value }.background(Color.Black.copy(alpha = 0.45f))
-        .clickable(remember { MutableInteractionSource() }, null, onClick = done)) {
+    val closable = dev.nostafobic.qefto.design.rememberTipClosable(arrive)
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = arrive.value }.blockTouches { arrive.value < 1f }) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))
+            .blockTouches { !closable.value }.pointerInput(Unit) { detectTapGestures { done() } })
         Box(Modifier.windowInsetsPadding(dev.nostafobic.qefto.design.steadyStatusBars).padding(start = QeftoSpace.l, top = QeftoSpace.s).size(48.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }
             .background(QeftoColors.Surface, CircleShape), contentAlignment = Alignment.Center) {
             dev.nostafobic.qefto.design.QeftoSideGlyph({ 0f }, { 0f }, Modifier.size(32.dp))
         }
         Column(
             Modifier.windowInsetsPadding(dev.nostafobic.qefto.design.steadyStatusBars).padding(start = QeftoSpace.l, end = QeftoSpace.l, top = 72.dp).widthIn(max = 360.dp)
+                // Taps on the card stay on it, as on the spotlight's bubble.
+                .pointerInput(Unit) { detectTapGestures { } }
                 .glass(RoundedCornerShape(QeftoRadius.card), Qefto.glass, raised = false).padding(QeftoSpace.l),
             verticalArrangement = Arrangement.spacedBy(QeftoSpace.s),
         ) {

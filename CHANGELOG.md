@@ -4,13 +4,17 @@ Newest first.
 
 ## 2.1.0 · 2026-12-22 · final, waiting for your test
 
-The app of 2.1.0-rc17 with one correction, under its final version number. If your test finds nothing, this same APK is the one to release. Everything new since PRISM 2.0.0 is in `release_note.md`.
+The app of 2.1.0-rc17 with two corrections, under its final version number (build 370; 369, which you tested, had the first one only). If your test finds nothing, this same APK is the one to release. Everything new since PRISM 2.0.0 is in `release_note.md`.
 
 **Fixed**
 - **Privacy policy:** six lines still sent you to the old Settings tabs ("Cloud → Settings"); they say You → Settings now. Only the directions changed, so Qefto doesn't ask you to agree again.
+- **A stray tap no longer makes a first-run tip vanish** (370). The first tip ("Turn Qefto's sides") already took taps for half a second before it was drawn, so a tap in that moment closed it for good; the walk through each side could be closed the same way as it came up. Now taps do nothing while a tip fades in, its own buttons work as soon as it's in, and a tap on the empty space round it (for the walk, Back too) closes it half a second later. From a tip's first sight that's about 0.8 seconds in all.
+- **Tips wait for the keyboard** (370): a tap in the link box just before the walk began left its tip hidden behind the keyboard. It comes once the keyboard closes.
 
 **Test this**
-- It installs over rc17, and your data stays. You → About Qefto says 2.1.0 (369).
+- It installs over 369, and your data stays. You → About Qefto says 2.1.0 (370).
+- **Tips:** the first tip needs a fresh start (clear Qefto's data or reinstall: that signs you out of Cloud and removes your settings). Agree to the privacy policy, then tap about on the page as the tip comes: it stays. Wait a second and tap the empty space: it closes. The same for the walk after it, which you can see without a fresh start: You → Tips → Show the walks again.
+- The same walk, but tap the link box right after closing You: the tip comes once the keyboard is gone.
 - You → About Qefto → Privacy: the directions for folder backup, accounts, albums and what the player remembers lead to the right place.
 - Everything under 2.1.0-rc17 below: each of its four parts has a **Test this**.
 - One round of the everyday things: download a video, play it, upload to and open from Cloud, a folder backup, send a file over the Hub to a phone and to a browser, the Safe, app lock.

@@ -32,9 +32,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -59,11 +61,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -75,6 +79,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.qefto.R
+import kotlinx.coroutines.delay
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -162,6 +167,42 @@ fun rememberTipAppear(): Animatable<Float, AnimationVector1D> {
     val reduced = rememberReducedMotion()
     LaunchedEffect(Unit) { appear.animateTo(1f, if (reduced) snap() else tween(280, easing = FastOutSlowInEasing)) }
     return appear
+}
+
+/**
+ * 2.1.0 (370), the owner after 369: a tap meant for the page, made just as a tip came up, closed the tip before it was
+ * read (N-369). How long a tip that covers the page has to have been fully in sight before a tap beside it (or Back)
+ * closes it: longer than a tap already on its way takes to land, short enough (under a second with the fade in) that the
+ * screen never feels stuck.
+ */
+const val TIP_GUARD_MS = 500L
+
+/**
+ * Whether a tap beside a tip may close it yet ([TIP_GUARD_MS] after [appear] is done). The time counts only while QEFTO
+ * is what's in front: under Android's notification question, on the first run, nobody has seen the tip yet.
+ */
+@Composable
+fun rememberTipClosable(appear: Animatable<Float, AnimationVector1D>): State<Boolean> {
+    val closable = remember { mutableStateOf(false) }
+    val inFront = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(inFront) {
+        closable.value = false
+        if (!inFront) return@LaunchedEffect
+        while (appear.value < 1f) androidx.compose.runtime.withFrameNanos { }
+        delay(TIP_GUARD_MS)
+        closable.value = true
+    }
+    return closable
+}
+
+/** While [blocked], touches stop here: nothing in this element hears them, nor a finger put down then and lifted later. */
+fun Modifier.blockTouches(blocked: () -> Boolean): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            if (blocked()) event.changes.forEach { it.consume() }
+        }
+    }
 }
 
 private fun Modifier.tipAppear(appear: () -> Float) = graphicsLayer {
@@ -401,21 +442,24 @@ fun spotlightHole(target: Rect, shape: Shape, direction: LayoutDirection, densit
 /**
  * A coachmark: the screen dims but for [target] (root coordinates), cut out in its own [shape] ([tipAnchor]'s), with no
  * line or glow round it (the owner's rc5 list, item 3), and a bubble says what it is. Step dots when there are several
- * [steps]; Skip (and Back, or a tap on the dim) ends it, Next goes on.
+ * [steps]; Next goes on, Skip ends it, and so do Back and a tap on the dim once it has been in sight for a moment
+ * ([rememberTipClosable]). Nothing on it answers while it fades in.
  */
 @Composable
 fun TipSpotlight(target: Rect, step: Int, steps: Int, title: String, text: String, onNext: () -> Unit, onSkip: () -> Unit,
     kind: TipKind = TipKind.Feature, keepClear: Dp = 0.dp, shape: Shape = SpotShape) {
     val appear = rememberTipAppear()
+    val closable = rememberTipClosable(appear)
     val accent = QeftoColors.Accent
     val density = LocalDensity.current
     val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
     val hole = remember(target, shape, direction, density) { spotlightHole(target, shape, direction, density) }
     val clear = remember(target, density) { with(density) { target.inflate(SPOTLIGHT_GAP.toPx()) } }
-    BackHandler { onSkip() }
-    Box(Modifier.fillMaxSize().semantics { paneTitle = "Guide" }) {
+    BackHandler { if (closable.value) onSkip() }
+    Box(Modifier.fillMaxSize().semantics { paneTitle = "Guide" }.blockTouches { appear.value < 1f }) {
         Canvas(Modifier.fillMaxSize()
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; alpha = appear.value }
+            .blockTouches { !closable.value }
             .pointerInput(Unit) { detectTapGestures { onSkip() } }) {
             drawRect(Color.Black.copy(alpha = SPOTLIGHT_DIM))
             drawPath(hole, Color.Black, blendMode = BlendMode.Clear)
