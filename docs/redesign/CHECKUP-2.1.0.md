@@ -11,7 +11,9 @@ frame rates on a real low-spec phone are still unknown.
 ## Results
 
 - **Tests:** the full suite passes: 1,000 tests, 0 failures, 1 skipped (it needs live YouTube). `Beta88Test`, which failed in rc16's run because of real-time waits under load, passed; it can still fail on a busy computer.
-- **Lint and the optimized build:** still running when this was first saved.
+- **Lint and the optimized build** pass (arm64 APK 71 MB, not sent: it's rc16 unchanged).
+- **What the APK is made of:** FFmpeg 31 MB, Python 12, Telegram's engine 9, QEFTO's code with its libraries 6, the photo
+  model 5, yt-dlp 3. So removing code can't make the app noticeably smaller.
 
 ## A. Fix first
 
