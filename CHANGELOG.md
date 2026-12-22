@@ -91,7 +91,7 @@ Newest first.
 
 ### Part 4 · web pages and cleanup (the checkup)
 
-**The hub's web pages:** eleven changes wait for your yes or no (`docs/redesign/part4-picks/`). None of them is in yet.
+**The hub's web pages:** you said yes to all eleven changes (`docs/redesign/part4-picks/`), with the pairing page's logo first on a computer. They go in next; none of them is in yet.
 
 **Cleanup, nothing to see:** code that nothing used any more is out: eleven leftovers, everything that drew light cards on dark pages (no theme has had them since rc15), and settings on buttons and pages that no longer did anything. Media3 is written down as 1.9.0, the version Qefto already shipped with.
 

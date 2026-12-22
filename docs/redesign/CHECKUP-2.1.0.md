@@ -154,16 +154,24 @@ change, one by one. The owner decides which go in; nothing visible is changed be
      - E20: `Beta94Test.theGlassTabBarNeverSqueezesAnIcon` pins 50 dp tabs (N-225); icons keep their 22 dp, tabs go down to 44.
      - E22: `CheckupPart2Test.balancedBlursTheScrollEdgeOnce…` measures under a 64 dp bar on a short screen, where it's 48 now.
      - `CheckupPart3Demo.cloud` fails when another cloud test runs before it; alone it passes.
-4. **Web and cleanup:** D1–D3 and D6 aren't visible and go straight in. A2 and E14–E19 **wait for the owner's picks**
-   (2026-12-22): the page with every picture is [part4-picks/](part4-picks/README.md) (also
+4. **Web and cleanup:** D1–D3 and D6 aren't visible and go straight in. For A2 and E14–E19 the owner said **yes to all
+   eleven** (2026-12-22: A2, E14a, E14b, E15, E16a, E16b, E17, E18, E19a, E19b, E24), with one change to E19a (below); **not on `main` yet**. The page with every picture is [part4-picks/](part4-picks/README.md) (also
    https://claude.ai/artifact/Mh9P9nLSRHXHH7aHmu3KiD, private to the account that made it). E14 and E19 are split in two (a, b). Two are
    new: E16b ("Check again" in place of "Verify bytes") and E24 (the recipient list lost its arrow in Light and in the themes).
    - **Where the code is:** the branch `claude/funny-faraday-zxuysx`, one commit per change, named "Demo A2…", "Demo E…". Cherry-pick
-     only the picks onto `main`, in the branch's order. A2, E14a, E16a, E16b, E17 and E24 also apply alone; E14b, E15, E18,
+     all eleven onto `main`, in the branch's order (checked 2026-12-22 against M407: together they merge without a conflict). On their own A2, E14a, E16a, E16b, E17 and E24 apply too; E14b, E15, E18,
      E19a (`hub.css`) and E19b (`themed.css`) can conflict with the lines next to them: keep both sides. E14b needs E14a.
    - **Checked with all eleven in:** `tools/hub/theme-check.mjs` and `send-check.mjs` pass; pairing and Send fit without scrolling at
      390×844 and 328×600; the message's slide (A2) measured, and at once with reduced motion. 88 unit tests of
      the touched areas pass on the branch, `Rc8Test` (it follows A2 in its commit) and `Rc18TextureTest` among them. Not on a phone.
+   - **E19a, the owner's change** (their words): "One little fix: in E19a, the positioning and the texts in the desktop mode feels a little odd. So, here's the plan: First logo, right after logo, the Bold text: "Your local hub", and under that, that remaining texts."
+     On the branch the desktop page has the title, the text, then the logo under them. Read as: on a computer the logo comes first, "Your
+     local hub" stands beside it on the same line, and the text ("Pair this browser with Qefto…") goes under the title. The words stay
+     as they are, and so does the phone's layout (the note is about desktop). In `index.html` `.art` comes after the text now, so it
+     moves first in `.intro`; the phone's rules place it on their own. This version hasn't been drawn yet: look at it at 1280, 1400
+     and 1920 px, at 660 to 900 px (the phone's layout starts at 650; between, the two columns are narrow and
+     the title may not fit beside the logo), on the phone sizes, in Light, Dark and a theme with a wide title
+     font, and send the owner a picture of it with the report.
    - **After the picks:** the two checks again, `*Rc8Test*` and `*Rc18TextureTest*`, a test for the picks, then the full suite.
 
 B6, D4 and D5 only if the owner wants them.

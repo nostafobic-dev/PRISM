@@ -1,6 +1,6 @@
 # Qefto web page picks (checkup part 4)
 
-Before and after pictures of 11 changes to the pages a browser opens from the phone's hub. **None of them is in the app yet.** The owner says yes or no to each one, and only the yeses go into `main`. The pictures are of the real pages with a stand-in hub and made-up names and files.
+Before and after pictures of 11 changes to the pages a browser opens from the phone's hub. **None of them is in the app yet.** The owner answered on 2026-12-22: **yes to all 11**, with one change to E19a: on a computer the logo first, “Your local hub” right after it, and the rest of the text under that (the pictures of E19a below are from before this change). The pictures are of the real pages with a stand-in hub and made-up names and files.
 
 E16b and E24 weren't in the checkup: E16b goes with E16a, and E24 is a bug found while taking the pictures.
 
