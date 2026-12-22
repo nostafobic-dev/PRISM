@@ -89,14 +89,31 @@ Newest first.
 - You → Style → Effects → Basic: the page turns plain. Balanced brings the weave back.
 - The first full-screen video after a fresh install: the hint shows alone, then the buttons.
 
-### Part 4 · web pages and cleanup (the checkup)
+### Part 4 · web pages and cleanup (the checkup): your picks
 
-**The hub's web pages:** you said yes to all eleven changes (`docs/redesign/part4-picks/`), with the pairing page's logo first on a computer. They go in next; none of them is in yet.
+**The hub's web pages** (what a browser opens from Local Hub), all eleven you picked
+- **Pairing page:** the rings, the line of light and the grey full stop are gone. On a computer the logo is on top, "Your local hub" right under it and the text under that, all in the middle, as you marked it. A phone keeps the logo at the right of the words.
+- **Dark** is a flat page with solid cards, tabs, fields and buttons, in the app's own Dark colours; the chosen tab is off-white with dark words. The player page has the flat page and solid main buttons too, and keeps its glass.
+- **The "Not encrypted" note** is no longer covered: a message about a waiting file sits above it, and slides down once the note has gone.
+- **Plain words:** "Send" in place of "Create offer", "Checked" in place of "Verified by host", "Check again" in place of "Verify bytes".
+- **On touch screens** buttons, tabs, fields and the × are big enough for a finger. With a mouse nothing changes.
+- Titles' letters don't touch any more.
+
+**Fixed**
+- The recipient list shows its arrow again in Light and in the themes.
+- Clipboard: the form and the first item no longer touch.
+- The Broadcast card's icon starts where its words do, and its dot is one colour while a broadcast is on.
 
 **Cleanup, nothing to see:** code that nothing used any more is out: eleven leftovers, everything that drew light cards on dark pages (no theme has had them since rc15), and settings on buttons and pages that no longer did anything. Media3 is written down as 1.9.0, the version Qefto already shipped with.
 
 **Test this**
-- Nothing should look or feel different. If a card, a pop-up, a button or a night theme's colours look off anywhere, tell me where.
+- Local Hub on, then open its address on a computer: the logo is above "Your local hub", with the text under it. Try Light, Dark and a theme (Cobalt's title takes two lines).
+- The same address on a phone: pairing fits without scrolling, and the logo is at the right, as before.
+- Pair, then from another device send this browser a file while the "Not encrypted" note shows: both can be read, and the message comes down after the note.
+- Send, Receive and Clipboard on a phone: Copy, Open, Save and Check again are easy to hit. Check again on a received file says it's the same file.
+- Send: the recipient list has its arrow, in Light and in a theme.
+- Start a broadcast: the dot on the Broadcast card is one colour.
+- In the app nothing should look or feel different from the cleanup. If a card, a pop-up, a button or a night theme's colours look off anywhere, tell me where.
 
 ## 2.1.0-rc16 · 2026-12-21 · test build
 

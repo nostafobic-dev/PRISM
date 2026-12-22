@@ -155,7 +155,7 @@ change, one by one. The owner decides which go in; nothing visible is changed be
      - E22: `CheckupPart2Test.balancedBlursTheScrollEdgeOnce…` measures under a 64 dp bar on a short screen, where it's 48 now.
      - `CheckupPart3Demo.cloud` fails when another cloud test runs before it; alone it passes.
 4. **Web and cleanup:** D1–D3 and D6 aren't visible and go straight in. For A2 and E14–E19 the owner said **yes to all
-   eleven** (2026-12-22: A2, E14a, E14b, E15, E16a, E16b, E17, E18, E19a, E19b, E24), with one change to E19a (below); **not on `main` yet**. The page with every picture is [part4-picks/](part4-picks/README.md) (also
+   eleven** (2026-12-22: A2, E14a, E14b, E15, E16a, E16b, E17, E18, E19a, E19b, E24), with one change to E19a (below); **done** (2026-12-22, N-368, not built yet). The rest of this item is how it was handed over. The page with every picture is [part4-picks/](part4-picks/README.md) (also
    https://claude.ai/artifact/Mh9P9nLSRHXHH7aHmu3KiD, private to the account that made it). E14 and E19 are split in two (a, b). Two are
    new: E16b ("Check again" in place of "Verify bytes") and E24 (the recipient list lost its arrow in Light and in the themes).
    - **Where the code is:** the branch `claude/funny-faraday-zxuysx`, one commit per change, named "Demo A2…", "Demo E…". Cherry-pick
@@ -172,6 +172,9 @@ change, one by one. The owner decides which go in; nothing visible is changed be
      and 1920 px, at 660 to 900 px (the phone's layout starts at 650; between, the two columns are narrow and
      the title may not fit beside the logo), on the phone sizes, in Light, Dark and a theme with a wide title
      font, and send the owner a picture of it with the report.
+   - **E19a as built (the owner, on seeing it beside the logo):** "don't put the text next to the logo. It doesn't seem good. The text will
+     be placed right bottom of the logo", with a box drawn over the middle of the title. So: the logo on top, the title right under it,
+     then the text, on one middle line. The phone is unchanged. The reading above (side by side) is not what they wanted.
    - **After the picks:** the two checks again, `*Rc8Test*` and `*Rc18TextureTest*`, a test for the picks, then the full suite.
 
 B6, D4 and D5 only if the owner wants them.

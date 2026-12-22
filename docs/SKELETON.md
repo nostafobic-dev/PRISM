@@ -165,7 +165,7 @@ HubService (foreground service) ── owns ──> HubRuntime (routes: state/ac
 
 Check pages with `python3 -m http.server` in that folder + Playwright (Chromium is preinstalled), both colour schemes;
 `node tools/hub/send-check.mjs` checks browser sending; `node tools/hub/big-send-check.mjs` sends a sparse 9 GiB file (rc17);
-`node tools/hub/theme-check.mjs` checks the textures on the pages at three sizes (rc18; run `*Rc18TextureTest*` first).
+`node tools/hub/theme-check.mjs` checks the textures on the pages at three sizes (rc18; run `*Rc18TextureTest*` first) and where the pairing page's mark, title and text stand (N-368). `CheckupWebPicksTest` keeps the rules of the owner's eleven picks (N-368: the dock with the note and the messages, Dark's solid cards, the plain words, finger-sized targets, the mark first, the picker's arrow).
 
 **Links out:** Files (Send's explorer uses `Explorer.kt` + `files/PhoneFiles.kt`), Media (`MediaEngine` FFmpeg for
 broadcast tracks; `PlayerActivity`/`PlaybackService` inside `WatchActivity`), frame (`HubIndicator`/`HubWindow` in `HubMark.kt`, its transfers on the hub mark only (`Jobs.kt` `hubJobs`, kept out of the jobs mark by `markedJobs`),

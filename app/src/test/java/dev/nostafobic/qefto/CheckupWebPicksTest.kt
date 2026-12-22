@@ -69,10 +69,10 @@ class CheckupWebPicksTest {
         val intro = index.substringAfter("<div class=\"intro\">").substringBefore("<div class=\"glass pairing\">")
         assertTrue(intro.indexOf("class=\"art\"") < intro.indexOf("<h1>Your local hub</h1>"))
         assertTrue(intro.indexOf("<h1>") < intro.indexOf("<p>Pair this browser"))
-        // A computer: two columns, the words under the title. A phone: as before, the mark at the right.
-        assertTrue(Regex("\\.intro\\{[^}]*display:grid;grid-template-columns:auto minmax\\(0,1fr\\)").containsMatchIn(css))
-        assertTrue(css.contains(".intro>p{grid-column:2;"))
-        assertTrue(css.contains("  .intro{display:flex;flex-direction:column;"))
+        // A computer: one under the other on a middle line. A phone: as before, the mark at the right.
+        assertTrue(Regex("\\.intro\\{[^}]*flex-direction:column;justify-content:center;align-items:center;text-align:center\\}").containsMatchIn(css))
+        assertTrue(css.contains("  .intro{align-items:stretch;text-align:start;"))
+        assertTrue(Regex("  \\.art\\{position:absolute;right:0;[^}]*margin:0\\}").containsMatchIn(css))
         for (old in listOf("orbit", "light-line")) assertFalse(old, index.contains(old) || css.contains(old) || themed.contains(old))
     }
 
@@ -82,8 +82,10 @@ class CheckupWebPicksTest {
     }
 
     @Test fun theRecipientListKeepsItsArrow() {
-        // A whole `background` on a select takes away the arrow drawn as its background image.
-        for ((name, text) in listOf("hub.css" to css, "themed.css" to themed)) {
+        // After the rule that draws the arrow, a whole `background` on a select would take it away.
+        val arrow = "select{appearance:none;background-image:"
+        assertTrue(css.contains(arrow))
+        for ((name, text) in listOf("hub.css" to css.substringAfter(arrow), "themed.css" to themed)) {
             val rules = Regex("([^{}]*)\\{([^}]*)\\}").findAll(text).filter { Regex("(^|,)\\s*select(,|$)").containsMatchIn(it.groupValues[1].trim()) }.toList()
             assertTrue(name, rules.isNotEmpty())
             for (rule in rules) assertFalse("$name: ${rule.value.trim()}", Regex("(^|;)\\s*background:").containsMatchIn(rule.groupValues[2]))

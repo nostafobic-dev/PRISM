@@ -119,20 +119,20 @@ for (const [key, scheme] of runs) {
       else ok(look && first === "Host Grotesk" && look.text.loaded.some((f) => f.replace(/"/g, "").startsWith("Host Grotesk")),
         `${tag}: the text is Host Grotesk (${first}; loaded ${[...new Set(look?.text.loaded)].join(", ")})`);
       ok(look && look.buttonBottom <= look.height, `${tag}: pairing fits without scrolling (${Math.round(look?.buttonBottom)} of ${look?.height})`);
-      // Checkup part 4 (E19a, the owner): on a computer the mark first, the title right after it on one line, the words
-      // under the title; on a phone the mark stays at the right of both.
+      // Checkup part 4 (E19a, the owner): on a computer the mark on top, the title right under it (on one line; Cobalt's
+      // wide font takes two), then the words, all on one middle line; on a phone the mark stays at the right of both.
       const intro = await page.evaluate(() => {
         const box = (s) => document.querySelector(s).getBoundingClientRect();
         const words = document.createRange(); words.selectNodeContents(document.querySelector(".intro h1"));
         return {art: box(".intro .art img"), title: words.getBoundingClientRect(), text: box(".intro>p"), card: box(".pairing"),
           lines: new Set([...words.getClientRects()].map((r) => Math.round(r.top))).size};
       });
-      const middle = (r) => r.top + r.height / 2;
-      if (name === "desktop") ok(intro.art.right < intro.title.left && intro.title.left - intro.art.right < 32 && intro.lines === 1 &&
-        Math.abs(middle(intro.art) - middle(intro.title)) <= 3 && intro.title.right < intro.card.left &&
-        Math.abs(intro.text.left - intro.title.left) <= 3 && intro.text.top >= intro.art.bottom,
-        `${tag}: the mark, the title right after it, the words under the title (${JSON.stringify(intro)})`);
-      else ok(intro.art.left >= intro.title.right && intro.art.left >= intro.text.right && intro.text.top >= intro.title.bottom - 2 && intro.lines === 1,
+      const middle = (r) => r.left + r.width / 2;
+      if (name === "desktop") ok(intro.title.top >= intro.art.bottom && intro.title.top - intro.art.bottom < 40 && intro.lines <= (key === "cobalt" ? 2 : 1) &&
+        intro.text.top >= intro.title.bottom - 4 && [intro.title, intro.text].every((r) => Math.abs(middle(r) - middle(intro.art)) <= 3) &&
+        intro.title.right < intro.card.left,
+        `${tag}: the mark, the title under it, then the words, on one middle line (${JSON.stringify(intro)})`);
+      else ok(intro.art.left >= intro.title.right && intro.art.left >= intro.text.right && intro.text.top >= intro.title.bottom - 2,
         `${tag}: the mark at the right of the words (${JSON.stringify(intro)})`);
       await page.screenshot({path: path.join(out, `${key}-${name}${reducedMotion === "reduce" ? "-reduced" : ""}.png`)});
       // 2.1.0 rc3 list (owner, 2026-12-19): the floating "Not encrypted" note's words at 4.5:1 on its band (by day it kept

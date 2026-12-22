@@ -31,13 +31,15 @@ main:focus,h1:focus{outline:0}
 .connection.offline i{background:#e6b081}
 .gate,.workspace{max-width:78.75rem;margin:0 auto;padding-inline:clamp(1.25rem,5vw,4.375rem)}
 .gate{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(19.375rem,.8fr);gap:clamp(1.75rem,7vw,6.75rem);align-items:center;min-height:min(51.875rem,calc(100dvh - 4.9375rem));padding-block:clamp(2rem,7vh,4.75rem)}
-/* Checkup part 4 (E19a, the owner): on a computer the mark first, the title right after it, the words under the title. */
-.intro{position:relative;align-self:stretch;display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;align-items:center;column-gap:1.25rem}
+/* Checkup part 4 (E19a, the owner): on a computer the mark on top, the title right under it, then the words, all on one
+   middle line. A phone keeps the mark at the right of the words. */
+.intro{position:relative;align-self:stretch;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
 .intro h1,.page-head h1{font-size:clamp(3.2rem,7.9vw,7rem);line-height:.96;font-weight:570;letter-spacing:-.03em}
 .intro>p,.page-head p{color:var(--muted);font-size:clamp(1rem,1.55vw,1.16rem);line-height:1.55;letter-spacing:-.015em}
-.intro>p{grid-column:2;max-width:37ch;margin-top:1.05rem}
-/* Checkup part 4 (E19a): the mark alone, as tall as the title's line (its rings, line and glow are gone). */
-.art img{display:block;width:auto;height:clamp(3.25rem,5.6vw,5.25rem);aspect-ratio:1;filter:invert(1)}
+.intro>p{max-width:37ch;margin-top:1.05rem;text-wrap:balance}
+/* Checkup part 4 (E19a): the mark alone (its rings, line and glow are gone). */
+.art{margin:0 0 1.25rem}
+.art img{display:block;width:auto;height:6rem;aspect-ratio:1;filter:invert(1)}
 .glass,dialog{position:relative;background:linear-gradient(146deg,rgba(47,51,59,.88),rgba(19,21,25,.91) 32%,rgba(12,13,16,.96) 78%,rgba(29,30,36,.94)) padding-box,linear-gradient(146deg,#89919b88,#81879335 26%,#dce0e943 62%,#d9dfe76d) border-box;border:1px solid transparent;border-radius:var(--radius);box-shadow:inset 0 1px 0 #ffffff0b,0 0.875rem 2.75rem #0006;backdrop-filter:blur(1.375rem)}
 .pairing,.panel,dialog{padding:clamp(1.1875rem,3vw,2.0625rem)}
 .pairing{overflow:hidden}
@@ -159,10 +161,10 @@ dialog::backdrop{background:#000c;backdrop-filter:blur(0.3125rem)}
   .mini-mark{width:2.125rem;height:2.125rem}
   .connection{font-size:.78rem;gap:.3rem;max-width:33%}
   .gate{grid-template-columns:1fr;min-height:0;padding-top:clamp(1.5rem,5vw,2.1875rem);padding-bottom:2.5rem;gap:1.25rem}
-  .intro{display:flex;flex-direction:column;align-items:stretch;justify-content:center;min-height:6.5rem;padding-right:clamp(5.625rem,24vw,8.875rem)}
+  .intro{align-items:stretch;text-align:start;min-height:6.5rem;padding-right:clamp(5.625rem,24vw,8.875rem)}
   .intro h1{font-size:clamp(2.35rem,8.5vw,3.7rem)}
-  .intro>p{font-size:.93rem;line-height:1.45;margin-top:.55rem}
-  .art{position:absolute;right:0;top:0;bottom:0;display:grid;align-items:center}
+  .intro>p{font-size:.93rem;line-height:1.45;margin-top:.55rem;text-wrap:wrap}
+  .art{position:absolute;right:0;top:0;bottom:0;display:grid;align-items:center;margin:0}
   .art img{height:4.5rem}
   .workspace{display:block;padding-top:0}
   .rail{position:relative;top:auto;flex-direction:row;overflow:auto;margin:0 -0.25rem 1.5rem;padding:.45rem 0.125rem;border-radius:0;border:0;border-bottom:1px solid var(--line);gap:.17rem;background:none;scrollbar-width:thin}
