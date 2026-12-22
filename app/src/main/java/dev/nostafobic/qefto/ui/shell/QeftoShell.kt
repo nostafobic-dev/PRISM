@@ -38,7 +38,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.composed
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.nostafobic.qefto.design.BackdropHost
 import dev.nostafobic.qefto.design.shadowSafeFade
 import dev.nostafobic.qefto.design.GlassTab
@@ -63,9 +66,17 @@ import dev.nostafobic.qefto.design.ToastState
 import dev.nostafobic.qefto.design.qeftoField
 import dev.nostafobic.qefto.design.rememberReducedMotion
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.math.sign
 
-private val TopBarHeight = 56.dp
+/**
+ * The checkup's E22: on a short screen the top bar, the title and its line took 30–38 % of the height before any content.
+ * There the bar is 48 dp, 8 dp from the page (16 elsewhere), the title a fifth smaller and the side's name on one line.
+ */
+@Composable
+internal fun shortScreen(): Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 700
+
+private val TopBarHeight: androidx.compose.ui.unit.Dp @Composable get() = if (shortScreen()) 48.dp else 56.dp
 private val GlassClearance = 66.dp + QeftoSpace.l + QeftoSpace.s
 /** beta70: room above the tab bar for pages and the mini player; the Meniscus bar's ball stands 22 dp higher. */
 private val TabBarClearance: androidx.compose.ui.unit.Dp
@@ -113,11 +124,13 @@ fun QeftoScaffold(
     instantTurn: () -> Boolean = { false },
     /** 2.0.1 part 5 (item 12): a tip, rising above the tab bar (and the mini player) while the page has no bars of its own. */
     tip: (@Composable (Modifier) -> Unit)? = null,
+    /** N-367: the tab lit in the bar: [selected], or the tab a page that isn't one (Settings) was opened over. */
+    lit: Destination = selected,
     content: @Composable (Destination) -> Unit,
 ) {
     val bottom = dev.nostafobic.qefto.design.steadyNavigationBars.asPaddingValues().calculateBottomPadding()
     val top = dev.nostafobic.qefto.design.steadyStatusBars.asPaddingValues().calculateTopPadding()
-    val contentTop = top + TopBarHeight + QeftoSpace.l + QeftoSpace.s
+    val contentTop = top + TopBarHeight + QeftoSpace.l + if (shortScreen()) 0.dp else QeftoSpace.s
     // beta21: the mini player sits above the tab bar, so pages end above it too.
     val miniRoom = if (mini != null) MiniRoom else 0.dp
     val padding = PaddingValues(start = QeftoSpace.l, end = QeftoSpace.l, top = contentTop, bottom = bottom + TabBarClearance + QeftoSpace.l + miniRoom)
@@ -186,7 +199,7 @@ fun QeftoScaffold(
                     }
                 } }
             },
-            chrome = { Chrome(tabs, selected.route, onSelect, toast, topStart, topEnd, mini, bars, notices, tip) },
+            chrome = { Chrome(tabs, lit.route, onSelect, toast, topStart, topEnd, mini, bars, notices, tip) },
         )
     }
 }
@@ -305,11 +318,33 @@ private fun BoxScope.Chrome(
             // beta70: the tab bar chosen in You → Style.
             if (custom != null) custom()
             else if (dev.nostafobic.qefto.design.LocalBarStyle.current == dev.nostafobic.qefto.design.BarStyle.Meniscus)
-                dev.nostafobic.qefto.design.MeniscusTabBar(tabs = tabs, selected = selected, onSelect = onSelect, modifier = Modifier.fillMaxWidth())
-            else GlassTabBar(tabs = tabs, selected = selected, onSelect = onSelect, modifier = Modifier.fillMaxWidth())
+                dev.nostafobic.qefto.design.MeniscusTabBar(tabs = tabs, selected = selected, onSelect = onSelect, modifier = Modifier.tabBarWidth(tabs.size))
+            else GlassTabBar(tabs = tabs, selected = selected, onSelect = onSelect, modifier = Modifier.tabBarWidth(tabs.size))
         }
     }
 }
+
+/**
+ * N-367 (the owner: with Settings gone, three tabs leave "so much empty space between each buttons … make them shorter"):
+ * a bar of three tabs is as wide as keeps them about as far apart as four are in the full one, in the middle; four or
+ * more fill the width. Turning to a side with another number of tabs, it eases to its new width with the turn. The
+ * chosen tab's name takes part of it, so that part grows with larger text. The width is read while laying out.
+ */
+private fun Modifier.tabBarWidth(count: Int): Modifier = composed {
+    val short = androidx.compose.animation.core.animateFloatAsState(if (count <= 3) 1f else 0f,
+        if (rememberReducedMotion()) snap() else spring(dampingRatio = 1f, stiffness = 230f), label = "Tab bar width")
+    layout { bar, c ->
+        val full = c.maxWidth
+        val three = (THREE_TABS_ROOM.toPx() + THREE_TABS_NAME.toPx() * 6f).roundToInt().coerceAtMost(full)
+        val width = (full + (three - full) * short.value).roundToInt()
+        val placed = bar.measure(c.copy(minWidth = width, maxWidth = width))
+        layout(full, placed.height) { placed.place((full - width) / 2, 0) }
+    }
+}
+
+/** A three-tab bar's icons, their room and the gaps; and the size its longest name is set in, about six of it wide. */
+private val THREE_TABS_ROOM = 214.dp
+private val THREE_TABS_NAME = 15.sp
 
 /** 2.0.1: a side turning away is fully faded at 1 / [FACE_FADE] of its travel (rc22 left it at 10 % to the end). */
 internal const val FACE_FADE = 1.45f

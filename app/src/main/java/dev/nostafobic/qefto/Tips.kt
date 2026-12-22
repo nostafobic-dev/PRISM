@@ -209,7 +209,7 @@ internal object Tips {
      * backup first goes on. (Warnings live in their pages, as inline cards: low storage on Files' home.)
      */
     val moments: List<Tip> = listOf(
-        Tip("backupOn", "All set!", "New files in the folders you turned on go to your cloud by themselves, each only once.",
+        Tip("backupOn", "Backup is on", "New files in the folders you turned on go to your cloud by themselves, each only once.",
             "", null, kind = TipKind.Success),
     )
 

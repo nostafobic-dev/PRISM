@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.clip
@@ -134,7 +135,19 @@ fun GlassTabBar(
     }?.key
     val accent = QeftoColors.Accent
     val night = Qefto.palette.dark
-    Box(modifier.height(68.dp)) {
+    BoxWithConstraints(modifier.height(68.dp)) {
+        // The checkup's E20: five tabs on a narrow phone with larger text left "Bro…" of the chosen tab's name. The tabs
+        // stand closer until the longest name fits; a name that still doesn't is left out, never cut.
+        val words = Qefto.type.label.copy(fontSize = 15.sp)
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val bar = maxWidth
+        val names = remember(tabs.map { it.label }, words, density) {
+            tabs.associate { it.label to with(density) { measurer.measure(it.label, words, maxLines = 1).size.width.toDp() } }
+        }
+        val longest = names.values.maxOrNull() ?: 0.dp
+        val fit = TabFits.firstOrNull { it.forName(bar, tabs.size) >= longest } ?: TabFits.last()
+        val nameRoom = fit.forName(bar, tabs.size)
         // The bar's glass, on its own: glass() clips to the bar, and the pill must be free to grow past it. rc7 (owner:
         // frosted glass "isn't a good idea", only the notification keeps it): the bar was solid again. rc11 (owner:
         // "increase this blur effect in tab bar too"): frosted, the page blurred through the theme's colour.
@@ -204,7 +217,7 @@ fun GlassTabBar(
                         // new lit one, given what was left, squeezed its icon and its pill clipped it round. A tab is never
                         // narrower than its icon and padding (for a moment it reaches over its neighbour instead), and
                         // inside it the label is what gives way.
-                        .requiredWidthIn(min = TabIcon + (if (active) TabPadLit else TabPad) * 2)
+                        .requiredWidthIn(min = TabIcon + (if (active) fit.lit else fit.quiet) * 2)
                         // 2.0.1 part 5b: a tip can point at a tab (TipKit.kt). The owner's rc5 list (item 3): measured
                         // where the lit pill is ([places]), in the pill's shape, so a spotlight's hole is that pill.
                         .tipAnchor("tab:${tab.key}", pill)
@@ -225,8 +238,8 @@ fun GlassTabBar(
                             indication = null,
                         )
                         .animateContentSize(motion.tab())
-                        .padding(horizontal = if (active) TabPadLit else TabPad),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        .padding(horizontal = if (active) fit.lit else fit.quiet),
+                    horizontalArrangement = Arrangement.spacedBy(TabGap),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // beta22: the chosen tab's icon dipped and sprang back; beta78/rc25 it popped and settled. N-354 (2.1.0, no
@@ -254,8 +267,8 @@ fun GlassTabBar(
                         } else labelIn.snapTo(if (active) 1f else 0f)
                         labelSeen[0] = true
                     }
-                    if (active) QeftoText(tab.label, Modifier.weight(1f, fill = false).graphicsLayer { alpha = labelIn.value },
-                        style = Qefto.type.label.copy(fontSize = 15.sp), maxLines = 1, tint = { tint.value })
+                    if (active && names.getValue(tab.label) <= nameRoom) QeftoText(tab.label, Modifier.weight(1f, fill = false).graphicsLayer { alpha = labelIn.value },
+                        style = words, maxLines = 1, tint = { tint.value })
                 }
             }
         }
@@ -317,10 +330,16 @@ internal class PillEdges {
     }
 }
 
-/** rc25: a tab's icon, and the least room around it ([GlassTabBar]'s tabs never get narrower than both). */
+/** rc25: a tab's icon, and between it and the chosen tab's name. */
 private val TabIcon = 22.dp
-private val TabPad = 14.dp
-private val TabPadLit = 18.dp
+private val TabGap = 8.dp
+/** The room on each side of a quiet tab's icon and of the lit tab ([GlassTabBar]'s tabs never get narrower than icon and room). */
+private class TabFit(val quiet: Dp, val lit: Dp) {
+    /** What's left for the lit tab's name in a bar [width] wide with [count] tabs (6 dp at each end). */
+    fun forName(width: Dp, count: Int): Dp = width - 12.dp - (TabIcon + quiet * 2) * (count - 1) - TabIcon - TabGap - lit * 2
+}
+/** Roomiest first; the second keeps a quiet tab 48 dp wide, the last 44. */
+private val TabFits = listOf(TabFit(14.dp, 18.dp), TabFit(13.dp, 14.dp), TabFit(11.dp, 12.dp))
 /** rc25: the lit tab's label waits until its pill has grown most of the way, then fades in. */
 private const val LABEL_DELAY_MS = 110L
 private const val LABEL_FADE_MS = 150

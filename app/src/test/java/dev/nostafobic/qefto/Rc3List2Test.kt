@@ -114,7 +114,7 @@ class Rc3List2Test {
         assertEquals(listOf(IconStyle.Qefto, IconStyle.Light, IconStyle.Fill), IconStyle.entries.toList())
         val res = File("src/main/res/drawable").takeIf { it.isDirectory } ?: File("app/src/main/res/drawable")
         val ph = res.list().orEmpty().filter { it.startsWith("ph_") }
-        assertEquals("light and fill for each mapped icon", 2 * 107, ph.size)
+        assertEquals("light and fill for each mapped icon", 2 * 108, ph.size)
         assertTrue(ph.all { it.startsWith("ph_light_") || it.startsWith("ph_fill_") })
         val tools = File("../tools/icons/phosphor.py").takeIf { it.isFile } ?: File("tools/icons/phosphor.py")
         assertTrue("the generator makes only those", tools.readText().contains("styles = [\"light\", \"fill\"]"))
@@ -143,6 +143,8 @@ class Rc3List2Test {
     }
 
     @Test fun previousAndNextTakeTheSkipButtonsPlaceUprightAndInFullScreen() {
+        // The checkup's E10 (N-367): full screen's first swipe hint hides the buttons; it has been seen here.
+        compose.activity.getSharedPreferences("qefto.player", 0).edit().putInt("zoneIntro", ZONE_INTRO_TIMES).commit()
         val actions = Recorder()
         var full by androidx.compose.runtime.mutableStateOf(false)
         compose.setContent {
@@ -281,6 +283,8 @@ class Rc3List2Test {
 
     @Config(qualifiers = "w891dp-h411dp-xxhdpi")
     @Test fun sidewaysTheNoteSitsBesideTheTime() {
+        // The checkup's E10 (N-367): full screen's first swipe hint hides the buttons; it has been seen here.
+        compose.activity.getSharedPreferences("qefto.player", 0).edit().putInt("zoneIntro", ZONE_INTRO_TIMES).commit()
         compose.setContent {
             QeftoTheme(look = QeftoLooks.Dark) {
                 Box(Modifier.fillMaxSize()) {

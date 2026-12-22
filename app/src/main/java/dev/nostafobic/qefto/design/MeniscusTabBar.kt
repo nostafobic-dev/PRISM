@@ -160,9 +160,6 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
         Canvas(Modifier.fillMaxSize().frostPin(frost)) {
             val bx = x.value
             val ball = colourAt(bx)
-            // The glow under the bar, where the ball is (by day).
-            if (!night) drawCircle(Brush.radialGradient(listOf(ball.copy(alpha = 0.32f), Color.Transparent), Offset(bx, top + barH), ballR * 3.2f),
-                ballR * 3.2f, Offset(bx, top + barH))
             val shape = meniscus(width, top, barH, bx, ballR)
             if (frost != null) {
                 drawFrost(frost, shape, bar.copy(alpha = MENISCUS_WASH))
@@ -218,9 +215,8 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
                 }
                 .size(BallSize)
                 .graphicsLayer {
-                    val c = colourAt(x.value)
+                    // The checkup's E13: a plain shadow by day, as at night; it had the ball's colour, over a glow of it.
                     shadowElevation = 10.dp.toPx(); shape = CircleShape; clip = true
-                    if (!night) { ambientShadowColor = c; spotShadowColor = c }
                 }
                 .drawBehind { drawRect(colourAt(x.value)) },
             contentAlignment = Alignment.Center,

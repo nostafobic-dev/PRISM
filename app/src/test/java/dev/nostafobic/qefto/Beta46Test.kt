@@ -98,6 +98,8 @@ class Beta46Test {
     }
 
     @Test fun lockedFullScreen() {
+        // The checkup's E10 (N-367): full screen's first swipe hint hides the buttons; it has been seen here.
+        compose.activity.getSharedPreferences("qefto.player", 0).edit().putInt("zoneIntro", ZONE_INTRO_TIMES).commit()
         show(fullscreen = true)
         lock()
         shoot("player-video-locked-full")

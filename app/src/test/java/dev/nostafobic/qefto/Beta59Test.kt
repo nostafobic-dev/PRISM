@@ -274,6 +274,10 @@ class Beta59Test {
         app(Destination.Hub)
         settle(800)
         compose.onNodeWithText("Join a hub").assertExists()
+        // The checkup's E7 (N-367): the name and the code unfold when wanted.
+        compose.onNodeWithText("Pairing code").assertDoesNotExist()
+        compose.onNodeWithText("Type it instead").performClick()
+        settle(800)
         compose.onNodeWithText("Pairing code").assertExists()
         shoot("beta59-hub-join")
     }

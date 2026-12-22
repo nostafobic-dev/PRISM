@@ -83,11 +83,11 @@ internal fun PhoneFolderPage(title: String, intro: PageIntro, chosen: Set<String
             val list = folders
             when {
                 // beta89 (owner): rows shaped like folders stand in while they load.
-                list == null -> items(6, key = { "loading-$it" }) { dev.nostafobic.qefto.design.SkeletonRow(it) }
+                list == null -> cardSkeleton(6)
                 list.isEmpty() -> item(key = "none") { EmptyState(R.drawable.ic_folder, "No folders inside", "Choose this folder, or go back up.") }
-                else -> items(list, key = { it.path }) { folder ->
-                    Box(Modifier.animateItem()) {
-                        ExplorerRow(folder.name, if (folder.path in chosen) chosenLabel else "Folder", R.drawable.ic_folder, folder = true,
+                else -> cardItems(list, key = { it.path }) { folder ->
+                    Box {
+                        ExplorerRow(folder.name, if (folder.path in chosen) chosenLabel else "", R.drawable.ic_folder, folder = true,
                             selecting = false, selected = false, onClick = { at = folder.path }) {
                             if (folder.path in chosen) QeftoIcon(R.drawable.ic_check, chosenLabel, size = 14.dp, tint = QeftoColors.Success)
                         }
@@ -125,10 +125,10 @@ internal fun CloudFolderPage(cloud: Cloud, title: String, intro: PageIntro, chos
                 else GlassButton("Use ${index?.get(id)?.name.orEmpty()}", { pick(path) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_albums, kind = ButtonKind.Primary)
             }
             if (folders.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_folder, "No folders inside", if (top) "Make folders in your cloud first." else "Choose this folder, or go back up.") }
-            else items(folders, key = { it.id }) { folder ->
-                Box(Modifier.animateItem()) {
+            else cardItems(folders, key = { it.id }) { folder ->
+                Box {
                     val inUse = pathOf(folder.id) in chosen
-                    ExplorerRow(folder.name, if (inUse) "Fills this album" else "Folder", R.drawable.ic_folder, folder = true,
+                    ExplorerRow(folder.name, if (inUse) "Fills this album" else "", R.drawable.ic_folder, folder = true,
                         selecting = false, selected = false, onClick = { at = folder.id }) {
                         if (inUse) QeftoIcon(R.drawable.ic_check, "Fills this album", size = 14.dp, tint = QeftoColors.Success)
                     }

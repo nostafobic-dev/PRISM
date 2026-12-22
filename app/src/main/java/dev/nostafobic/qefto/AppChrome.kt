@@ -111,10 +111,10 @@ import dev.nostafobic.qefto.ui.shell.TitleCollapse
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-/** Which tab each side was last left on, as "side:route|side:route". */
-private fun recall(memory: String, side: Side): Destination? =
+/** Which tab each side was last left on, as "side:route|side:route". N-367: never Settings, which an older build could have saved. */
+internal fun recall(memory: String, side: Side): Destination? =
     memory.split('|').firstNotNullOfOrNull { entry -> entry.split(':').takeIf { it.size == 2 && it[0] == side.key }?.get(1) }
-        ?.let(Destination::fromRoute)?.takeIf { it.side == side }
+        ?.let(Destination::fromRoute)?.takeIf { it.side == side && it.tab }
 
 private fun memorize(memory: String, page: Destination): String =
     (memory.split('|').filter { it.isNotBlank() && !it.startsWith(page.side.key + ":") } + "${page.side.key}:${page.route}").joinToString("|")
@@ -214,9 +214,14 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
     val marked = remember(jobs) { markedJobs(jobs) }
     val jobsUi = remember { JobsUi() }
     val hubUi = remember { HubMarkUi() }
+    // N-367: Settings is a page over the side's tabs: [under] is the tab it's over (lit in the bar, and where Back goes).
+    val under = if (page.tab) page else recall(memory, side) ?: side.home
+    var section by rememberSaveable { mutableStateOf(side) }
     fun go(to: Destination) {
+        if (!to.tab) section = to.side
         if (to == page) return
-        memory = memorize(memory, to)
+        if (page.tab) memory = memorize(memory, page)
+        if (to.tab) memory = memorize(memory, to)
         collapse.progress = 0f
         route = to.route
     }
@@ -240,7 +245,7 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
         }
     }
     // Back: a side's own tabs first, then back to the Media side, then out of QEFTO.
-    BackHandler(page != side.home || side != Side.Media) { if (page != side.home) go(side.home) else turn(Side.Media) }
+    BackHandler(page != side.home || side != Side.Media) { if (!page.tab) go(under) else if (page != side.home) go(side.home) else turn(Side.Media) }
     LaunchedEffect(route) { FrameStats.section(route) }
     val play: (Uri, String) -> Unit = { uri, name -> PlayerActivity.open(context, listOf(uri), listOf(name)) }
 
@@ -373,6 +378,7 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
             QeftoScaffold(
                 side = side,
                 selected = page,
+                lit = under,
                 tabs = tabs,
                 onSelect = { go(Destination.fromRoute(it)) },
                 toast = toast,
@@ -431,12 +437,13 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
                         // 2.1.0 rc3 list, part 2 (owner's item 9): videos from the Library play the Library, then the phone's.
                         PlayerActivity.open(context, items.map { it.uri }, items.map { it.name }, index)
                     }
-                    Destination.MediaSettings -> MediaSettingsScreen(store, prefs)
-                    Destination.Hub, Destination.HubShare, Destination.HubBroadcast, Destination.HubSettings ->
+                    Destination.MediaSettings, Destination.HubSettings, Destination.CloudSettings, Destination.FilesSettings ->
+                        SettingsPage(store, prefs, section, { section = it; collapse.progress = 0f }, ::go, back = { go(under) }, requestNotifications)
+                    Destination.Hub, Destination.HubShare, Destination.HubBroadcast ->
                         HubScreen(store, prefs, current, ::go, requestNotifications)
-                    Destination.Cloud, Destination.CloudSearch, Destination.CloudBackup, Destination.CloudSettings ->
+                    Destination.Cloud, Destination.CloudSearch, Destination.CloudBackup ->
                         CloudScreen(prefs, current, ::go)
-                    Destination.Files, Destination.FilesSearch, Destination.FilesClean, Destination.FilesApps, Destination.FilesSettings ->
+                    Destination.Files, Destination.FilesSearch, Destination.FilesClean, Destination.FilesApps ->
                         FilesScreen(store, prefs, current, ::go)
                 }
             }
@@ -453,6 +460,7 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
         }
         androidx.compose.runtime.CompositionLocalProvider(LocalThemeGrow provides themeGrow) {
             if (you) YouSheet(store, prefs, profile, problem, side, { you = false },
+                settings = { you = false; go(side.settings) },
                 cloudSettings = { you = false; go(Destination.CloudSettings) },
                 connect = { you = false; go(Destination.Cloud) },
                 showTour = { you = false; tour = true })
@@ -591,7 +599,7 @@ private fun SideButton(side: Side, page: Destination, menu: SidesMenuState, quie
                 val p = swap.value
                 alpha = (1f - p * 2f).coerceIn(0f, 1f); translationY = -8.dp.toPx() * p
             }) {
-                QeftoWordmark(fontSize = 11.sp, color = QeftoColors.Muted)
+                if (!dev.nostafobic.qefto.ui.shell.shortScreen()) QeftoWordmark(fontSize = 11.sp, color = QeftoColors.Muted)
                 androidx.compose.animation.AnimatedContent(hint, transitionSpec = {
                     (androidx.compose.animation.fadeIn(tween(160)) + androidx.compose.animation.slideInVertically { it / 2 }) togetherWith
                         (androidx.compose.animation.fadeOut(tween(120)) + androidx.compose.animation.slideOutVertically { -it / 2 })
@@ -780,12 +788,12 @@ internal fun Avatar(profile: CloudProfile?, size: Dp, problem: CloudProblem? = n
  * You: the Telegram account, and the settings that belong to all of QEFTO (look, privacy, about).
  *
  * rc16 (owner, with an example picture: "I like the way it is organised. Each separate section"): each part is its own
- * card ([SectionCard]): the account, Themes, App icon, Style (with Vibration), App lock, About QEFTO, then the last
+ * card ([SectionCard]): the account, Settings (N-367), Themes, App icon, Style (with Vibration), App lock, About QEFTO, then the last
  * error report and the beta log when there are any.
  */
 @Composable
 internal fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile?, problem: CloudProblem?, side: Side, dismiss: () -> Unit,
-    cloudSettings: () -> Unit, connect: () -> Unit, showTour: () -> Unit) {
+    cloudSettings: () -> Unit, connect: () -> Unit, showTour: () -> Unit, settings: () -> Unit = {}) {
     var privacy by remember { mutableStateOf(false) }
     var guide by remember { mutableStateOf(false) }
     var about by remember { mutableStateOf(false) }
@@ -795,7 +803,7 @@ internal fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfil
     GlassDialog(dismiss, "You", actions = {
         GlassButton("Done", dismiss, kind = if (accountAsks(profile, problem, side)) ButtonKind.Secondary else ButtonKind.Primary)
     }, sectioned = true, scroll = scroll) {
-        YouCards(store, prefs, profile, problem, side, cloudSettings, connect, showTour, { privacy = true }, background = { guide = true }, showAbout = { about = true })
+        YouCards(store, prefs, profile, problem, side, cloudSettings, connect, showTour, { privacy = true }, background = { guide = true }, showAbout = { about = true }, settings = settings)
     }
     if (privacy) PrivacyDialog { privacy = false }
     if (about) AboutDialog { about = false }
@@ -805,8 +813,10 @@ internal fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfil
 /** rc16: You's cards, in order (apart from the pop-up, so a test can see them all at once). */
 @Composable
 internal fun YouCards(store: GrabStore, prefs: Preferences, profile: CloudProfile?, problem: CloudProblem?, side: Side, cloudSettings: () -> Unit,
-    connect: () -> Unit, showTour: () -> Unit, showPrivacy: () -> Unit, background: () -> Unit, showAbout: () -> Unit = {}) {
+    connect: () -> Unit, showTour: () -> Unit, showPrivacy: () -> Unit, background: () -> Unit, showAbout: () -> Unit = {}, settings: () -> Unit = {}) {
     AccountCard(profile, problem, side, cloudSettings, connect, background)
+    // N-367: the one Settings page, opened at the side you're on.
+    SectionCard("Settings", detail = "For Media, Hub, Cloud and Files", icon = R.drawable.ic_settings, onClick = settings)
     // beta65 (owner): the theme presets.
     SectionCard("Themes", detail = "One for the day, one for the night.", icon = R.drawable.ic_palette) { ThemeGallery(store, prefs) }
     // beta85 (owner): an app icon to match a theme, and Restore default icon.
@@ -863,8 +873,8 @@ internal fun YouCards(store: GrabStore, prefs: Preferences, profile: CloudProfil
  * rc16: You's first card: the account's photo, name and handle, how the cloud is (connected, or its problem, with
  * Reconnect), what's in it, and the way to its settings. Fixed from the owner's example: no storage bar (QEFTO Cloud
  * has no quota, so "12.4 / 50 GB" would be made up; it says what's stored instead), one status (the chip, no online dot
- * beside it), and the whole top row is the link to the settings (beta26: not on the Cloud side, whose Settings tab is
- * that page), with its chevron, instead of a caption that looks like a link.
+ * beside it), and the whole top row is the link to the settings (on every side since
+ * N-367: the Cloud side has no Settings tab any more), with its chevron, instead of a caption that looks like a link.
  */
 /** Whether You's account card shows a filled button: Reconnect, Connect Telegram or Log in again. */
 private fun accountAsks(profile: CloudProfile?, problem: CloudProblem?, side: Side): Boolean =
@@ -879,7 +889,7 @@ private fun AccountCard(profile: CloudProfile?, problem: CloudProblem?, side: Si
     val phase by cloud.phase.collectAsState()
     val version by cloud.version.collectAsState()
     val usage = remember(version, phase, profile) { if (profile == null) null else cloud.engine?.index?.usage() }
-    val opens = side != Side.Cloud && profile != null && problem != CloudProblem.SignedOut
+    val opens = profile != null && problem != CloudProblem.SignedOut
     val corner = RoundedCornerShape(QeftoSpace.m)
     Column(Modifier.fillMaxWidth().sectionSurface(dev.nostafobic.qefto.design.sectionShape()).padding(QeftoSpace.l),
         verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) { dev.nostafobic.qefto.design.OnCard {

@@ -44,6 +44,9 @@ val LocalPagePadding = compositionLocalOf { PaddingValues(16.dp) }
 /** Something a tab shows right under its page title, such as the switch between a tab's two views. */
 val LocalPageHeader = compositionLocalOf<(@Composable () -> Unit)?> { null }
 
+/** N-367: where a page opened over a tab goes back to (Settings): its title gets the back button unless it has its own. */
+val LocalPageBack = compositionLocalOf<(() -> Unit)?> { null }
+
 /** A scrolling page of grouped sections. Its title hands over to the top bar as it scrolls away. */
 @Composable
 fun QeftoPage(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
@@ -141,10 +144,11 @@ fun LargeTitle(title: String, summary: String? = null, onBack: (() -> Unit)? = n
     val header = LocalPageHeader.current
     Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
-            if (onBack != null) GlassIconButton(R.drawable.ic_chevron_back, "Back", onBack)
+            val back = onBack ?: LocalPageBack.current
+            if (back != null) GlassIconButton(R.drawable.ic_chevron_back, "Back", back)
             // 2.1.0 part 3 (N4, N-330): sentence case and the text colour in every theme (beta65 set some in capitals and
             // in the theme's second colour, `palette.title`, which the opening still uses).
-            QeftoText(title, style = Qefto.type.largeTitle, color = Qefto.palette.ink,
+            QeftoText(title, style = Qefto.type.largeTitle.let { if (shortScreen()) it.copy(fontSize = it.fontSize * 0.8f, lineHeight = it.lineHeight * 0.8f) else it }, color = Qefto.palette.ink,
                 modifier = Modifier.weight(1f).semantics { heading() })
             trailing?.invoke()
         }

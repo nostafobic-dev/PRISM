@@ -96,7 +96,8 @@ class Beta94Test {
     }
 
     @Test fun theGlassTabBarNeverSqueezesAnIcon() {
-        // Five tabs with a long lit label on a narrow phone: the quiet tabs keep their full width (22 dp icon + 28 dp).
+        // Five tabs with a long lit label on a narrow phone: the quiet tabs keep their 22 dp icon and a tap's
+        // room round it (44 dp at the least since the checkup's E20, N-367; 50 where the longest name fits).
         val tabs = listOf(GlassTab("hub", "Hub", R.drawable.ic_hub), GlassTab("share", "Share", R.drawable.ic_share),
             GlassTab("broadcast", "Broadcast to everyone", R.drawable.ic_cast), GlassTab("files", "Files", R.drawable.ic_folder),
             GlassTab("settings", "Settings", R.drawable.ic_settings))
@@ -107,7 +108,7 @@ class Beta94Test {
         val density = context.resources.displayMetrics.density
         for (key in listOf("Hub", "Share", "Files", "Settings")) {
             val width = compose.onNodeWithContentDescription(key).fetchSemanticsNode().boundsInRoot.width / density
-            assertTrue("$key is $width dp wide", width >= 49.5f)
+            assertTrue("$key is $width dp wide", width >= 43.5f)
         }
     }
 

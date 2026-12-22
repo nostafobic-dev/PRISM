@@ -12,6 +12,11 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -422,6 +427,8 @@ private fun JoinForm(onReady: (Boolean) -> Unit) {
     // The fingerprint from a scanned QR code, kept while the address it came with stays unchanged.
     var scannedCa by rememberSaveable { mutableStateOf<String?>(null) }
     val link = PhoneLink.parse(address)
+    // The checkup's E7: scanning is the way in; the address and the code open when they're wanted.
+    var typing by rememberSaveable { mutableStateOf(false) }
     val scanner = rememberQrScanner(onText = { text ->
         val scanned = PhoneLink.parse(text)
         if (scanned == null || scanned.ca == null) toast.show("That QR code isn't a Qefto hub's pairing code.")
@@ -436,11 +443,25 @@ private fun JoinForm(onReady: (Boolean) -> Unit) {
         val connecting = s is PhoneSend.State.Connecting
         val filled = link != null && code.length == 8
         LaunchedEffect(filled) { onReady(filled) }
-        dev.nostafobic.qefto.design.ButtonRow {
-            // 2.1.0 part 3 (N5): not filled; the card's one filled button is Start, or Connect once the form is ready.
-            GlassButton("Scan QR code", scanner.camera, Modifier.weight(1f), icon = R.drawable.ic_scan, enabled = !connecting)
-            GlassButton("Screenshot", scanner.picture, Modifier.weight(1f), icon = R.drawable.ic_image, enabled = !connecting)
+        val form = typing || address.isNotEmpty() || code.isNotEmpty()
+        // 2.1.0 part 3 (N5): not filled; the card's one filled button is Start, or Connect once the form is ready.
+        GlassButton("Scan QR code", scanner.camera, Modifier.fillMaxWidth(), icon = R.drawable.ic_scan, enabled = !connecting)
+        // N-367 (the owner: "without a animation, it won't feel seamless"): the form unfolds under the two buttons while
+        // Type it instead fades out and Screenshot takes its place, all on one spring. No gap of its own when closed.
+        Column {
+        val reduced = dev.nostafobic.qefto.design.rememberReducedMotion()
+        val opened = animateFloatAsState(if (form) 1f else 0f, if (reduced) snap() else spring(dampingRatio = 1f, stiffness = FORM_STIFFNESS), label = "Join form")
+        // Gone once it has faded, for TalkBack too.
+        val gone by remember { androidx.compose.runtime.derivedStateOf { opened.value >= 1f } }
+        GivingWay({ opened.value }) {
+            GlassButton("Screenshot", scanner.picture, icon = R.drawable.ic_image, kind = ButtonKind.Quiet, enabled = !connecting)
+            if (!gone) GlassButton("Type it instead", { typing = true }, icon = R.drawable.ic_keyboard, kind = ButtonKind.Quiet, enabled = !connecting && !form)
         }
+        AnimatedVisibility(form,
+            enter = if (reduced) EnterTransition.None else expandVertically(spring(dampingRatio = 1f, stiffness = FORM_STIFFNESS), expandFrom = Alignment.Top) + fadeIn(tween(220, delayMillis = 60)),
+            exit = if (reduced) ExitTransition.None else shrinkVertically(spring(dampingRatio = 1f, stiffness = FORM_STIFFNESS), shrinkTowards = Alignment.Top) + fadeOut(tween(120)),
+            label = "Join form") {
+        Column(Modifier.padding(top = QeftoSpace.m), verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
         GlassField(address, { address = it.trim().take(120); scannedCa = null }, Modifier.fillMaxWidth(), label = "Name or address", placeholder = "${HubName.NAME} or 192.168.1.5",
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false), isError = address.length > 6 && link == null)
         GlassField(code, { code = it.uppercase().filter { c -> c in 'A'..'Z' || c in '0'..'9' }.take(8) }, Modifier.fillMaxWidth(),
@@ -452,6 +473,41 @@ private fun JoinForm(onReady: (Boolean) -> Unit) {
         }, Modifier.fillMaxWidth(), icon = R.drawable.ic_link, kind = ButtonKind.Primary,
             // beta79 (owner): the main button of a form is greyed out until its fields are filled.
             enabled = link != null && code.length == 8 && !connecting)
+        }}
+        }
+        if (s is PhoneSend.State.Failed && !form) ErrorNote(s.message)
+    }
+}
+
+/** N-367: how stiff the join form's opening is: the spring the hub's own card opens on, about a third of a second. */
+private const val FORM_STIFFNESS = 380f
+
+/**
+ * N-367: two buttons side by side, the second giving way as [away] goes from 0 to 1: it fades while the first one grows
+ * over its place. Where their icons and words don't fit side by side (a small phone, larger text) they stand one under
+ * the other, so neither loses its icon. [away] is read while laying out and drawing only.
+ */
+@Composable
+private fun GivingWay(away: () -> Float, content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content, Modifier.fillMaxWidth()) { ways, c ->
+        val first = ways[0]
+        val second = ways.getOrNull(1)
+        val t = if (second == null) 1f else away().coerceIn(0f, 1f)
+        val gap = QeftoSpace.s.roundToPx()
+        val width = c.maxWidth
+        val half = (width - gap) / 2
+        val stacked = second != null && maxOf(first.maxIntrinsicWidth(c.maxHeight), second.maxIntrinsicWidth(c.maxHeight)) > half
+        fun wide(w: Int) = androidx.compose.ui.unit.Constraints(minWidth = w, maxWidth = w)
+        val a = first.measure(wide(if (stacked) width else (half + (width - half) * t).toInt()))
+        // Always measured while it's here: its width was asked for above, and one asked but never measured keeps asking the
+        // row to measure again, for ever.
+        val b = second?.measure(wide(if (stacked) width else half))
+        val under = if (stacked && b != null) (b.height * (1f - t)).toInt() else 0
+        layout(width, a.height + under) {
+            // The first one last, so it takes the taps where it has grown over the other.
+            b?.placeWithLayer(if (stacked) 0 else width - half, if (stacked) a.height else 0) { alpha = (1f - away() * 2f).coerceIn(0f, 1f) }
+            a.place(0, 0)
+        }
     }
 }
 

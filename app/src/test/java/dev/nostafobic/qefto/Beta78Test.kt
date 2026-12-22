@@ -137,7 +137,8 @@ class Beta78Test {
         assertTrue("back on Broadcast", shows("Go live"))
         compose.onRoot().performTouchInput { swipe(Offset(width * 0.8f, height * 0.6f), Offset(width * 0.2f, height * 0.6f), 220) }
         settle()
-        assertFalse("Broadcast → Clipboard, not Watch", shows("Go live") || shows("Connect to a hub first"))
+        // Broadcast is the last tab since Settings left the bar (N-367): it stays, on the view it was on.
+        assertTrue("still Broadcast, on Watch", shows("Go live") && shows("Connect to a hub first"))
     }
 
     @Test fun draggingTheSwitchChangesTheViewButNotTheTab() {
@@ -226,15 +227,16 @@ class Beta78Test {
     }
 
     @Test fun theGlassBarsPillStretchesAsItTravelsAndADragAlongTheBarSwitches() {
-        app(Destination.Download)
-        val first = tab("Download")
+        // The Files side: four tabs, the full bar (a side with three has a shorter one since N-367, so its pill travels less).
+        app(Destination.Files)
+        val first = tab("Browse")
         val y = ((first.top + first.bottom) / 2f).toInt()
         val rest = frame()
         val pill = rest.getPixel(((first.left + first.right) / 2f).toInt(), y - 30)
         val restWidth = run(rest, y - 30, pill)
         val frames = mutableListOf(rest)
-        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Settings")).fetchSemanticsNodes().let { assertTrue(it.isNotEmpty()) }
-        compose.onNode(androidx.compose.ui.test.hasContentDescription("Settings") and
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Apps")).fetchSemanticsNodes().let { assertTrue(it.isNotEmpty()) }
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("Apps") and
             androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
         var widest = 0
         repeat(9) {
@@ -246,24 +248,25 @@ class Beta78Test {
         frames += frame()
         sheet(frames, "beta78-glass-pill", top = (first.top - 20f) / rest.height, height = (first.height + 40f) / rest.height)
         // On its way the pill is far longer than a resting one: its leading edge runs ahead, the trailing edge follows.
-        assertTrue("widest $widest vs resting $restWidth", widest > restWidth * 1.25f)
+        // (1.25 when it ran from Download to Settings; Apps is a shorter name than Browse, so the pill also narrows on its way.)
+        assertTrue("widest $widest vs resting $restWidth", widest > restWidth * 1.15f)
 
-        // Drag along the bar from Settings back to the second tab: it shows each tab it passes, and chooses on letting go.
-        val settings = tab("Settings"); val queue = tab("Queue")
+        // Drag along the bar from Apps back to the second tab: it shows each tab it passes, and chooses on letting go.
+        val apps = tab("Apps"); val search = tab("Search")
         val dragFrames = mutableListOf<Bitmap>()
         compose.onRoot().performTouchInput {
-            down(Offset((settings.left + settings.right) / 2f, (settings.top + settings.bottom) / 2f))
+            down(Offset((apps.left + apps.right) / 2f, (apps.top + apps.bottom) / 2f))
             val steps = 10
-            val dx = ((queue.left + queue.right) / 2f - (settings.left + settings.right) / 2f) / steps
+            val dx = ((search.left + search.right) / 2f - (apps.left + apps.right) / 2f) / steps
             repeat(steps) { moveBy(Offset(dx, 0f), 30) }
         }
         compose.mainClock.advanceTimeBy(200); compose.waitForIdle()
         dragFrames += frame()
-        assertTrue("before letting go: still on Settings", shows("Where downloads go"))
+        assertTrue("before letting go: still on Apps", shows("Back up your apps' install files"))
         compose.onRoot().performTouchInput { up() }
         settle()
         dragFrames += frame()
-        assertTrue("let go over Queue: Queue", shows("Track progress and open saved files"))
+        assertTrue("let go over Search: Search", !shows("Back up your apps' install files") && shows("Allow access to your files"))
         sheet(dragFrames, "beta78-glass-drag", top = (first.top - 20f) / rest.height, height = (first.height + 40f) / rest.height)
     }
 
@@ -277,7 +280,7 @@ class Beta78Test {
         val rest = frame()
         val restRun = ballRun(rest, rowY)
         val frames = mutableListOf(rest)
-        compose.onNode(androidx.compose.ui.test.hasContentDescription("Settings") and
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("Library") and
             androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
         var longest = 0
         val runs = mutableListOf(ballExtent(rest, rowY))
@@ -304,7 +307,7 @@ class Beta78Test {
         val endWidth = ballExtent(end, rowY)
         val restWidth = ballExtent(rest, rowY)
         assertTrue("it landed round again: $endWidth vs $restWidth", kotlin.math.abs(endWidth - restWidth) <= restWidth * 0.08f + 2)
-        assertTrue(shows("Where downloads go"))
+        assertTrue(shows("Videos and songs"))
     }
 
     private fun shell(content: @androidx.compose.runtime.Composable () -> Unit) = compose.setContent {

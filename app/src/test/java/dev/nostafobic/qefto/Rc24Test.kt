@@ -124,6 +124,8 @@ class Rc24Test {
     }
 
     @Test fun theMenuHasAmbientModeButNoZoomToFill() {
+        // The checkup's E10 (N-367): full screen's first swipe hint hides the buttons; it has been seen here.
+        compose.activity.getSharedPreferences("qefto.player", 0).edit().putInt("zoneIntro", ZONE_INTRO_TIMES).commit()
         player(fullscreen = true, playing = false)
         compose.mainClock.advanceTimeBy(500)
         compose.onNodeWithContentDescription("Playback options").performClick()

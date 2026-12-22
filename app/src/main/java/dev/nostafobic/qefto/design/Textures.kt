@@ -217,6 +217,9 @@ object Textures {
 
     fun cached(key: String): LoadedTexture? = loaded?.takeIf { it.key == key }
 
+    /** N-367: nothing draws it at Basic effects, so its memory is given back. */
+    fun letGo() { synchronized(making) { loaded = null } }
+
     /** The theme's texture for a screen of [density], made once and kept until another theme's (or another density's) is. */
     fun load(context: Context, key: String, density: Float = context.resources.displayMetrics.density): LoadedTexture? {
         val t = of(key) ?: return null
@@ -234,12 +237,12 @@ object Textures {
 /**
  * The current theme's texture, or null while it's made (a moment, as the theme comes on) and for themes without one.
  * N-366: a theme never starts with the last one's texture (a day theme's weave showed on a night page until its own was
- * ready).
+ * ready). N-367: none at Basic effects ([Effects.weave]).
  */
 @Composable
 fun rememberTexture(): LoadedTexture? {
     val key = LocalLook.current.key
-    if (Textures.of(key) == null) return null
+    if (Textures.of(key) == null || !LocalEffects.current.weave) return null
     val context = LocalContext.current.applicationContext
     val density = LocalDensity.current.density
     var texture by remember(key) { mutableStateOf(Textures.cached(key)) }

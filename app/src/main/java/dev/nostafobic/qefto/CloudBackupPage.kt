@@ -111,7 +111,7 @@ internal fun TransfersSummary(list: List<CloudTransfer>, status: CameraBackup.St
                 Note(when {
                     backingUp -> "${status.uploaded} uploaded · ${queue.size} to go"
                     active.isNotEmpty() -> "$finished of ${list.size} done"
-                    else -> status.message.ifBlank { "Camera roll and folder backups report here. Set them up in Settings and on Files." }
+                    else -> status.message.ifBlank { "Folder backups report here. Set them up in You › Settings › Cloud." }
                 })
             }
             // rc34 (N-308): every account's; the folder backup's pass stops with them.
@@ -381,7 +381,7 @@ internal fun FolderBackupPanel(addFolder: () -> Unit) {
     val onScreen = rememberShownCloud()
     var choosing by remember { mutableStateOf<String?>(null) }
     fun toggle(path: String, on: Boolean) {
-        // 2.0.1 part 5b: the first folder turned on gets the "All set!" tip, once (Tips.moments).
+        // 2.0.1 part 5b: the first folder turned on gets the "Backup is on" tip, once (Tips.moments).
         if (on && !settings.active) Tips.say(context, "backupOn")
         update(if (on) settings.withFolder(path, onScreen.accountId) else settings.withoutFolder(path))
         if (on) { CameraBackup.runNow(context); toast.show("${java.io.File(path).name} will be backed up" + if (accounts.size > 1) " to ${onScreen.named}" else "") }

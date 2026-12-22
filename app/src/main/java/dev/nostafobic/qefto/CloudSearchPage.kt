@@ -141,9 +141,9 @@ internal fun CloudSearchPage(cloud: Cloud, prefs: Preferences, openFolder: (acco
             results.isEmpty() -> item(key = "none") { EmptyState(R.drawable.ic_search, "No matches", "Nothing in your cloud${if (all) "s" else ""} is called anything like \"$text\".") }
             else -> {
             item(key = "count") { Note("${results.size} match${if (results.size == 1) "" else "es"}") }
-            items(results, key = { it.first.accountId + ":" + it.second.id }) { (owner, node) ->
-                // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
-                Box(Modifier.animateItem().dragSelectable(drag, owner.accountId + ":" + node.id)) {
+            // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
+            cardItems(results, key = { it.first.accountId + ":" + it.second.id }) { (owner, node) ->
+                Box(Modifier.dragSelectable(drag, owner.accountId + ":" + node.id)) {
                 // beta34: the explorer's row, with where it is as the second line (like the Files side's search).
                 // rc33: from all accounts, the account first. rc38: holding a result picks it (it opened its folder).
                 val where = owner.location(CloudSpace.Cloud, node)

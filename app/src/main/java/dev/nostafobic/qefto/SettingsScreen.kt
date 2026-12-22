@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -48,13 +49,36 @@ import dev.nostafobic.qefto.design.SectionCard
 import dev.nostafobic.qefto.design.ToggleRow
 import dev.nostafobic.qefto.design.liveBlurSupported
 import dev.nostafobic.qefto.ui.shell.LargeTitle
+import dev.nostafobic.qefto.ui.shell.LocalPageBack
 import dev.nostafobic.qefto.ui.shell.PageIntro
 import dev.nostafobic.qefto.ui.shell.QeftoPage
+import dev.nostafobic.qefto.ui.shell.Side
+import dev.nostafobic.qefto.ui.shell.SubTabs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.roundToInt
+
+/**
+ * The one Settings page (the checkup's E11, N-367): the four sides' settings behind one switch, opened from You over the
+ * tab you were on ([back] returns there). [section] is the side whose settings show; choosing another doesn't turn the
+ * app to that side. Cloud's still ask to connect first when it isn't, as its tab did.
+ */
+@Composable
+internal fun SettingsPage(store: GrabStore, prefs: Preferences, section: Side, onSection: (Side) -> Unit, go: (dev.nostafobic.qefto.ui.shell.Destination) -> Unit,
+    back: () -> Unit, notifications: () -> Unit) {
+    CompositionLocalProvider(LocalPageBack provides back) {
+        SubTabs(Side.entries.map { it to it.title }, section, onSection) { side ->
+            when (side) {
+                Side.Media -> MediaSettingsScreen(store, prefs)
+                Side.Hub -> HubScreen(store, prefs, side.settings, go, notifications)
+                Side.Cloud -> CloudScreen(prefs, side.settings, go)
+                Side.Files -> FilesScreen(store, prefs, side.settings, go)
+            }
+        }
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

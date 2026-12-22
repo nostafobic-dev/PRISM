@@ -417,7 +417,7 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
             }
             item(key = "search", contentType = "search") {
                 Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
-                    GlassField(query, { query = it }, Modifier.weight(1f), placeholder = "Search", leading = R.drawable.ic_scan)
+                    GlassField(query, { query = it }, Modifier.weight(1f), placeholder = "Search", leading = R.drawable.ic_search)
                     if (playable.size > 1) GlassButton("Play all", { onPlay(playable, 0) }, icon = R.drawable.ic_play, kind = ButtonKind.Primary)
                 }
             }

@@ -140,6 +140,8 @@ class Beta79Test {
 
     @Config(qualifiers = "w891dp-h411dp-xxhdpi")
     @Test fun subtitlesRiseOnlyToJustAboveTheSeekBar() {
+        // The checkup's E10 (N-367): full screen's first swipe hint hides the buttons; it has been seen here.
+        compose.activity.getSharedPreferences("qefto.player", 0).edit().putInt("zoneIntro", ZONE_INTRO_TIMES).commit()
         val queue = listOf("a.mp4", "b.mp4", "c.mp4").mapIndexed { i, n -> QueueEntry(Uri.parse("content://media/$i"), n) }
         val actions = object : PlayerActions {
             override fun playPause() {}
@@ -199,8 +201,9 @@ class Beta79Test {
         compose.onNodeWithText("Duplicates").performClick()
         compose.waitUntil(5_000) { shows("Find duplicates") }
         compose.onNodeWithText("Find duplicates").performClick()
-        compose.waitUntil(10_000) { toast.current?.text == "No duplicates found" }
-        compose.waitUntil(5_000) { shows("Every file on this phone is one of a kind.") }
+        compose.waitUntil(10_000) { shows("Every file on this phone is one of a kind.") }
+        // The checkup's E8 (N-367): the page says it; the toast only answers Look again.
+        assertTrue("no toast the first time", toast.current == null)
         // Look again: the result stays on screen while it looks (it used to vanish and come back), and the toast says so.
         toast.dismiss()
         compose.mainClock.autoAdvance = false

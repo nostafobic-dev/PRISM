@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.alpha
@@ -286,10 +287,32 @@ fun GlassButton(
 }
 
 @Composable
-private fun ButtonLabel(text: String, @DrawableRes icon: Int?, content: Color, kind: ButtonKind) {
-    if (icon != null) QeftoIcon(icon, null, size = if (kind == ButtonKind.Chip) 16.dp else 18.dp, tint = content)
-    QeftoText(text, style = if (kind == ButtonKind.Chip) Qefto.type.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-        else Qefto.type.label, color = content, maxLines = 1)
+private fun ButtonLabel(text: String, @DrawableRes icon: Int?, content: Color, kind: ButtonKind) = IconAndWord(
+    icon, text, content, if (kind == ButtonKind.Chip) Qefto.type.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) else Qefto.type.label,
+    side = if (kind == ButtonKind.Chip) 16.dp else 18.dp, gap = if (kind == ButtonKind.Chip) QeftoSpace.xs + 2.dp else QeftoSpace.s)
+
+/**
+ * A button's icon beside its word. Where the two don't fit (a narrow phone, larger text), the word alone: "Scan QR …"
+ * said less than the icon it stood beside (the checkup's E21).
+ */
+@Composable
+internal fun IconAndWord(@DrawableRes icon: Int?, word: String, color: Color, style: androidx.compose.ui.text.TextStyle, side: Dp, gap: Dp) {
+    if (icon == null) { QeftoText(word, style = style, color = color, maxLines = 1); return }
+    androidx.compose.ui.layout.Layout(content = {
+        QeftoIcon(icon, null, size = side, tint = color)
+        QeftoText(word, style = style, color = color, maxLines = 1)
+    }) { (iconPart, wordPart), c ->
+        val between = gap.roundToPx()
+        val glyph = iconPart.measure(androidx.compose.ui.unit.Constraints())
+        val fits = glyph.width + between + wordPart.maxIntrinsicWidth(c.maxHeight) <= c.maxWidth
+        val before = if (fits) glyph.width + between else 0
+        val label = wordPart.measure(androidx.compose.ui.unit.Constraints(maxWidth = if (c.hasBoundedWidth) c.maxWidth - before else c.maxWidth))
+        val h = maxOf(c.minHeight, glyph.height, label.height)
+        layout(maxOf(c.minWidth, before + label.width), h) {
+            if (fits) glyph.place(0, ((h - glyph.height) / 2f).roundToInt())
+            label.place(before, ((h - label.height) / 2f).roundToInt())
+        }
+    }
 }
 
 /**
@@ -794,7 +817,6 @@ fun GlassSelect(
 ) {
     var open by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(QeftoRadius.control)
-    val view = LocalView.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp)) {
         QeftoText(label, style = Qefto.type.caption, color = QeftoColors.Muted)
         Box {
@@ -802,6 +824,8 @@ fun GlassSelect(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     .qeftoClickable(enabled, Role.DropdownList, "Choose $label", QeftoMotion.PressDepthLarge, shape = shape) { open = true }
                     .glass(shape, Qefto.glass, raised = false, control = true)
+                    // The checkup's E2: by day a picker has the text field's outline (at night [nightBlock]'s hairline).
+                    .then(if (Qefto.palette.dark) Modifier else Modifier.border(1.dp, QeftoColors.Line, shape))
                     .padding(horizontal = QeftoSpace.m),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -812,30 +836,36 @@ fun GlassSelect(
                         modifier = Modifier.graphicsLayer { rotationZ = 90f })
                 }
             }
-            // rc5 (owner's item 7): the choices on the slide-up frosted sheet, titled by the field.
-            if (open) QeftoSheet({ open = false }, label) {
-                Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
-                    items.forEach { (key, title) ->
-                        val active = key == value
-                        // rc6 (owner's item 10) squished a choice under the finger; N-350: it tints and ripples as the
-                        // buttons do, and keeps its size.
-                        val press = remember { MutableInteractionSource() }
-                        val option = RoundedCornerShape(16.dp)
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = MinTouch).clip(option)
-                                .then(if (active) Modifier.background(QeftoColors.Well) else Modifier)
-                                .buttonFeedback(rememberButtonPress(press), option, QeftoColors.White)
-                                .selectable(active, role = Role.RadioButton, interactionSource = press, indication = null) {
-                                    QeftoHaptics.select(view); open = false; onChoice(key)
-                                }
-                                .padding(horizontal = QeftoSpace.m),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s),
-                        ) {
-                            QeftoText(title, Modifier.weight(1f), style = Qefto.type.body, maxLines = 1)
-                            if (active) QeftoIcon(dev.nostafobic.qefto.R.drawable.ic_check, null, size = 18.dp, tint = QeftoColors.Cyan)
+            if (open) ChoiceSheet(label, value, items, { open = false }, onChoice)
+        }
+    }
+}
+
+/** A choice from a short list, on the slide-up sheet (rc5, owner's item 7), the one in use ticked. [GlassSelect] and the lists' sort use it. */
+@Composable
+internal fun ChoiceSheet(title: String, value: String, items: List<Pair<String, String>>, close: () -> Unit, onChoice: (String) -> Unit) {
+    val view = LocalView.current
+    QeftoSheet(close, title) {
+        Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
+            items.forEach { (key, name) ->
+                val active = key == value
+                // rc6 (owner's item 10) squished a choice under the finger; N-350: it tints and ripples as the
+                // buttons do, and keeps its size.
+                val press = remember { MutableInteractionSource() }
+                val option = RoundedCornerShape(16.dp)
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = MinTouch).clip(option)
+                        .then(if (active) Modifier.background(QeftoColors.Well) else Modifier)
+                        .buttonFeedback(rememberButtonPress(press), option, QeftoColors.White)
+                        .selectable(active, role = Role.RadioButton, interactionSource = press, indication = null) {
+                            QeftoHaptics.select(view); close(); onChoice(key)
                         }
-                    }
+                        .padding(horizontal = QeftoSpace.m),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s),
+                ) {
+                    QeftoText(name, Modifier.weight(1f), style = Qefto.type.body, maxLines = 1)
+                    if (active) QeftoIcon(dev.nostafobic.qefto.R.drawable.ic_check, null, size = 18.dp, tint = QeftoColors.Cyan)
                 }
             }
         }

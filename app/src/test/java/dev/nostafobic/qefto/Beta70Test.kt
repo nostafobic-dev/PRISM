@@ -83,7 +83,7 @@ class Beta70Test {
     }
 
     @Test fun everyMappedIconHasLightAndFill() {
-        assertEquals(107, PhosphorIcons.count) // rc16: palette, vibrate, brush; rc33: swap; 2.0.1 part 5: lightbulb
+        assertEquals(108, PhosphorIcons.count) // rc16: palette, vibrate, brush; rc33: swap; 2.0.1 part 5: lightbulb; N-367: keyboard
         assertEquals(R.drawable.ic_folder, PhosphorIcons.of(R.drawable.ic_folder, IconStyle.Qefto))
         IconStyle.entries.filter { it != IconStyle.Qefto }.forEach { style ->
             assertNotEquals(R.drawable.ic_folder, PhosphorIcons.of(R.drawable.ic_folder, style))

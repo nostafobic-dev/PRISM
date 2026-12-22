@@ -1,4 +1,4 @@
-// Cloud › Settings tab: folder list, Tidy now, sign out, start over, Free up space / Bring back.
+// Settings › Cloud: folder list, Tidy now, sign out, start over, Free up space / Bring back.
 // Part of the Cloud side: see docs/SKELETON.md › 4.
 
 package dev.nostafobic.qefto
@@ -69,14 +69,15 @@ internal fun CloudSettingsPage(cloud: Cloud, adding: () -> Unit) {
     // beta78: choosing a backup folder is a page of its own, sliding in over the settings.
     var choosing by rememberSaveable { mutableStateOf(false) }
     dev.nostafobic.qefto.design.PageSwitch(choosing, label = "Backup folder page", forward = { _, to -> to }) { open ->
-        if (open) BackupFolderPage(close = { choosing = false }) { folder ->
+        // N-367: a page of its own, without the Settings page's switch under its title.
+        if (open) androidx.compose.runtime.CompositionLocalProvider(dev.nostafobic.qefto.ui.shell.LocalPageHeader provides null) { BackupFolderPage(close = { choosing = false }) { folder ->
             choosing = false
             val now = CameraBackup.settings(context)
             // rc34 (N-308): to the account on screen.
             CameraBackup.save(context, now.withFolder(folder.path, cloud.accountId))
             CameraBackup.runNow(context)
             toast.show("${folder.name.ifBlank { "Internal storage" }} will be backed up")
-        } else {
+        } } else {
             // 2.0.1 (owner: pulling down here refreshed nothing): the page refreshes, fades back in, and its panels read
             // permissions, backup status and space again.
             dev.nostafobic.qefto.design.PullToRefresh({ cloud.refresh() }) { CloudSettingsContent(cloud, adding) { choosing = true } }

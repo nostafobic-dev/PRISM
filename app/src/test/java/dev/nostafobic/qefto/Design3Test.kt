@@ -19,6 +19,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.qefto.design.QeftoLooks
@@ -238,8 +239,12 @@ class Design3Test {
             val b = shot("design3-hub-$k")
             assertTrue("$k: Start is filled", near(fill(b, "Start"), accent, 6))
             assertFalse("$k: Scan QR code isn't", near(fill(b, "Scan QR code"), accent, 40))
-            assertFalse("$k: Connect waits", near(fill(b, "Connect"), accent, 40))
         }
+        // The checkup's E7 (N-367): the form unfolds first, its Connect waiting.
+        compose.onNodeWithText("Type it instead").performClick()
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.waitForIdle()
+        assertFalse("Connect waits", near(fill(shot("design3-hub-cobalt-form"), "Connect"), QeftoLooks.of("cobalt").palette.primaryFill.toArgb(), 40))
         // The form filled in: Connect takes the fill.
         val fields = compose.onAllNodes(hasSetTextAction())
         fields[0].performTextInput("192.168.1.5")

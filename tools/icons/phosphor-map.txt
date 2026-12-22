@@ -105,3 +105,4 @@ palette palette
 vibrate vibrate
 brush paint-brush
 lightbulb lightbulb
+keyboard keyboard

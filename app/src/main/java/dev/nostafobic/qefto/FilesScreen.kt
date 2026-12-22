@@ -531,7 +531,8 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
         ) {
             item(key = "title", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { LargeTitle(title, titleSummary, onBack = up, trailing = albumsButton) }
             item(key = "tools", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                Box(Modifier.padding(bottom = QeftoSpace.s)) {
+                // The checkup's E9: the grid's own gap is 4 dp; the tools stand as far from the title as on every other page.
+                Box(Modifier.padding(top = QeftoSpace.m, bottom = QeftoSpace.s)) {
                     SortBar(sort, { sortKey = it.key }, selecting, { if (it) selecting = true else stop() }, null)
                 }
             }
@@ -582,7 +583,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
         when {
             // beta89 (owner): rows (or video cards) shaped like what's coming stand in while it loads.
             list == null -> if (videos) items(3, key = { "loading-$it" }) { SkeletonVideoCards(it) }
-                else items(8, key = { "loading-$it" }) { SkeletonRow(it) }
+                else cardSkeleton(8)
             list.isEmpty() && videos -> item(key = "empty") { EmptyState(R.drawable.ic_video, "Nothing here", "Videos on this phone appear here.") }
             list.isEmpty() -> item(key = "empty") {
                 EmptyState(R.drawable.ic_folder, "Nothing here", "This place has no files.")
@@ -623,9 +624,9 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
                     }
                 }
             }
-            else -> items(list, key = { it.path }) { file ->
-                // beta27: rows slide into place, and out when they're deleted or moved.
-                Box(Modifier.animateItem().dragSelectable(drag, file.path)) {
+            // beta27: rows slide into place, and out when they're deleted or moved.
+            else -> cardItems(list, key = { it.path }) { file ->
+                Box(Modifier.dragSelectable(drag, file.path)) {
                     FileRow(file, file.path in starred, selecting, file.path in selected,
                         onClick = { tap(file) },
                         detail = if (file.path in appOnPhone) "Installed · " + describe(context, file) else null,
@@ -1101,14 +1102,14 @@ private fun FilesSearchPage(prefs: Preferences) {
         }
         val list = results
         when {
-            list == null -> items(6, key = { "busy-$it" }) { SkeletonRow(it) }
+            list == null -> cardSkeleton(6)
             text.trim().length < 2 -> item(key = "hint") { EmptyState(R.drawable.ic_search, "Search your phone", "Type at least two letters of a file's name.") }
             list.isEmpty() -> item(key = "none") { EmptyState(R.drawable.ic_search, "No matches", "Nothing on this phone is called anything like \"$text\".") }
             else -> {
                 item(key = "count") { Note("${list.size} match${if (list.size == 1) "" else "es"}") }
-                items(list, key = { it.path }) { file ->
-                    // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
-                    Box(Modifier.animateItem().dragSelectable(drag, file.path)) {
+                // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
+                cardItems(list, key = { it.path }) { file ->
+                    Box(Modifier.dragSelectable(drag, file.path)) {
                     FileRow(file, file.path in starred, selecting, file.path in selected, onClick = {
                         when {
                             selecting -> toggle(file)
@@ -1173,17 +1174,17 @@ private fun LargeFiles(prefs: Preferences) {
             val list = files
             GlassPanel {
                 SectionTitle("Over ${prefs.largeMb} MB", list?.let { "${it.size} file${if (it.size == 1) "" else "s"} · ${Formatter.formatShortFileSize(context, it.sumOf { f -> f.size })}" } ?: "Looking…")
-                Note("Tap files to pick them. Change the size in Files → Settings.")
+                Note("Tap files to pick them. Change the size in You › Settings › Files.")
                 if (chosen.isNotEmpty()) GlassButton("Delete ${chosen.size} · ${Formatter.formatShortFileSize(context, chosen.sumOf { it.size })}",
                     { confirm = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_trash, kind = ButtonKind.Danger)
             }
         }
         val list = files
-        if (list == null) items(8, key = { "busy-$it" }) { SkeletonRow(it) }
+        if (list == null) cardSkeleton(8)
         else if (list.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_weight, "No large files", "Nothing on this phone is over ${prefs.largeMb} MB.") }
-        else items(list, key = { it.path }) { file ->
-            // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
-            Box(Modifier.animateItem()) {
+        // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
+        else cardItems(list, key = { it.path }) { file ->
+            Box {
             FileRow(file, false, true, file.path in selected, onClick = { if (file.path in selected) selected.remove(file.path) else selected.add(file.path) },
                 detail = "${Formatter.formatShortFileSize(context, file.size)} · ${file.path.removePrefix(PhoneFiles.root.path).trimStart('/').substringBeforeLast('/', "")}")
             }
@@ -1214,7 +1215,10 @@ private fun Duplicates() {
     // beta79 (owner's recording: "when I click look again in duplicates section, it flickers … at least a toast should
     // appear if no duplicate files are found"): the last result stays while QEFTO looks again; the progress only shows
     // if the look takes a moment; the result changes in place, and a toast says what was found.
+    // The checkup's E8: "no duplicates" was said three times at once (the toast, "0 groups · 0 B", the page). The page says it;
+    // the toast only answers Look again, where nothing else would change (what beta79 asked for).
     fun scan() {
+        val again = groups != null
         job?.cancel()
         job = scope.launch {
             val shown = launch { delay(250); progress = 0 to 0 }
@@ -1226,7 +1230,7 @@ private fun Duplicates() {
                 selected.clear()
                 // Keep the oldest copy of each file (usually the original) and pick the rest.
                 found.forEach { group -> selected.addAll(group.sortedBy { it.modified }.drop(1).map { it.path }) }
-                toast.show(if (found.isEmpty()) "No duplicates found" else
+                if (found.isNotEmpty() || again) toast.show(if (found.isEmpty()) "No duplicates found" else
                     "Found ${found.size} file${if (found.size == 1) "" else "s"} with copies · ${Formatter.formatShortFileSize(context, found.sumOf { it.first().size * (it.size - 1) })} to free")
             }
             job = null
@@ -1242,7 +1246,7 @@ private fun Duplicates() {
         }
         item(key = "panel") {
             GlassPanel(Modifier.animateContentSize(androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 420f))) {
-                SectionTitle("Duplicate files", groups?.let { list ->
+                SectionTitle("Duplicate files", groups?.takeIf { it.isNotEmpty() }?.let { list ->
                     "${list.size} group${if (list.size == 1) "" else "s"} · ${Formatter.formatShortFileSize(context, list.sumOf { it.first().size * (it.size - 1) })} in extra copies"
                 } ?: "Files with exactly the same content, wherever they are.")
                 val p = progress
@@ -1273,9 +1277,9 @@ private fun Duplicates() {
                 QeftoText("${group.size} copies · ${Formatter.formatShortFileSize(context, group.first().size)} each", Modifier.animateItem().padding(top = QeftoSpace.s),
                     style = Qefto.type.label, color = QeftoColors.Muted)
             }
-            items(group, key = { "dup-$key-${it.path}" }) { file ->
-                // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
-                Box(Modifier.animateItem()) {
+            // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
+            cardItems(group, key = { "dup-$key-${it.path}" }) { file ->
+                Box {
                     FileRow(file, false, true, file.path in selected, onClick = { if (file.path in selected) selected.remove(file.path) else selected.add(file.path) },
                         detail = file.path.removePrefix(PhoneFiles.root.path).trimStart('/').substringBeforeLast('/', "Internal storage"))
                 }
@@ -1541,8 +1545,7 @@ private fun FilesSettingsPage(store: GrabStore, prefs: Preferences, granted: Boo
         }
         SectionCard("Showing files", icon = R.drawable.ic_eye) {
             ToggleRow("Hidden files", "Files and folders whose names start with a dot.", prefs.showHidden, { v -> store.setPreferences { it.copy(showHidden = v) } })
-            GlassSelect("Sort by", prefs.fileSort, listOf("name" to "Name A–Z", "-name" to "Name Z–A", "-date" to "Newest first", "date" to "Oldest first",
-                "-size" to "Largest first", "size" to "Smallest first", "type" to "Type"), { v -> store.setPreferences { it.copy(fileSort = v) } }, Modifier.fillMaxWidth())
+            GlassSelect("Sort by", prefs.fileSort, SORTS, { v -> store.setPreferences { it.copy(fileSort = v) } }, Modifier.fillMaxWidth())
         }
         PhotoAlbumsSettings(dev.nostafobic.qefto.photos.PhotoAlbums.Side.Phone, sortAgain = {
             dev.nostafobic.qefto.photos.PhotoAlbums.sortAgain(context, dev.nostafobic.qefto.photos.PhotoAlbums.Side.Phone) {
@@ -1550,7 +1553,7 @@ private fun FilesSettingsPage(store: GrabStore, prefs: Preferences, granted: Boo
             }
         })
         // beta89: what the player remembers (where you stopped, speeds, audio tracks), and a way to forget it. beta91 (owner):
-        // here in Files → Settings, not Media's.
+        // here in Settings › Files, not Media's.
         val memory by PlaybackMemory.version.collectAsState()
         val going = remember(memory) { PlaybackMemory.unfinished(context).size }
         SectionCard("Player memory", detail = if (going == 0) "Nothing part-watched" else "$going part-watched", icon = R.drawable.ic_history) {

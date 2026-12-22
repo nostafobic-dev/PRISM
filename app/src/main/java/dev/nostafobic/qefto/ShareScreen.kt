@@ -317,13 +317,13 @@ private fun SendPage(onBack: (() -> Unit)?) {
                         if (shown != APPS && !granted) WarningNote("Allow Qefto to see your files first (on the previous screen).")
                     }
                 }
-                if (shown == APPS) items(apps.orEmpty(), key = { "a:" + it.pkg }) { app ->
+                if (shown == APPS) cardItems(apps.orEmpty(), key = { "a:" + it.pkg }) { app ->
                     val pick = Pick.App(app)
                     ExplorerRow(app.label, listOf(app.version.takeIf { it.isNotBlank() }?.let { "v$it" }, Formatter.formatShortFileSize(context, app.size),
                         if (app.split) "in parts" else null).filterNotNull().joinToString(" · "), R.drawable.ic_apps, folder = false, selecting = true,
                         selected = pick.key in picks, onClick = { toggle(pick) }, thumbKey = app.pkg, thumb = { AppBackup.icon(context, app) })
                 }
-                else if (shown != HOME) items(files.orEmpty(), key = { "f:" + it.path }) { file ->
+                else if (shown != HOME) cardItems(files.orEmpty(), key = { "f:" + it.path }) { file ->
                     val pick = Pick.OnPhone(file)
                     FileRow(file, starred = false, selecting = true, selected = pick.key in picks,
                         onClick = { if (file.folder) place = "dir:" + file.path else toggle(pick) }, backedUp = false,

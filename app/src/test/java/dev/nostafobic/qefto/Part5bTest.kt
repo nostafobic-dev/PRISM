@@ -188,7 +188,7 @@ class Part5bTest {
             }
         }
         compose.waitForIdle()
-        compose.onNodeWithText("All set!").assertExists()
+        compose.onNodeWithText("Backup is on").assertExists()
         compose.onNodeWithText("Clean").assertExists()
         save(shot(), name)
     }

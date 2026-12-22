@@ -177,6 +177,8 @@ class CheckupPart2Test {
         return shoot(name)
     }
 
+    /** On a screen tall enough for the usual bar, measured under below (the checkup's E22 made a short screen's 48 dp, N-367). */
+    @Config(qualifiers = "w360dp-h740dp-xhdpi")
     @Test fun balancedBlursTheScrollEdgeOnceAndLooksAlike() {
         assertEquals(4, FullEdgeBlur.blurs.size)
         assertEquals(1, OneEdgeBlur.blurs.size)

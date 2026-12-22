@@ -153,6 +153,8 @@ class Rc10PlayerTest {
     }
 
     @Test fun fullScreenIsTheWideVideosButtonAgain() {
+        // The checkup's E10 (N-367): full screen's first swipe hint hides the buttons; it has been seen here.
+        compose.activity.getSharedPreferences("qefto.player", 0).edit().putInt("zoneIntro", ZONE_INTRO_TIMES).commit()
         val actions = Recorder()
         var view by mutableStateOf(tall.copy(playing = false))
         var fullscreen by mutableStateOf(false)

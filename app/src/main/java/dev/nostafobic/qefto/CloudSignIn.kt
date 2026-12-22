@@ -106,7 +106,7 @@ import kotlinx.coroutines.flow.first
 internal fun CloudGate(title: String, connect: () -> Unit) {
     QeftoPage {
         LargeTitle(title)
-        EmptyState(R.drawable.ic_cloud, "Connect Qefto Cloud first", "Sign in with your Telegram and unlock your cloud on the Files tab.") {
+        EmptyState(R.drawable.ic_cloud, "Connect Qefto Cloud first", "Sign in with your Telegram and unlock your cloud on the Cloud tab.") {
             GlassButton("Connect", connect, icon = R.drawable.ic_cloud, kind = ButtonKind.Primary)
         }
     }

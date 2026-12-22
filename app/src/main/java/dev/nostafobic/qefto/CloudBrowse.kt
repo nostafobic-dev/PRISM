@@ -286,7 +286,8 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
         ) {
             item(key = "title", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { LargeTitle(title, summary, onBack = up, trailing = titleEnd) }
             item(key = "tools", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                Box(Modifier.padding(bottom = QeftoSpace.s)) {
+                // The checkup's E9: the grid's own gap is 4 dp; the tools stand as far from the title as on every other page.
+                Box(Modifier.padding(top = QeftoSpace.m, bottom = QeftoSpace.s)) {
                     SortBar(sort, { sortKey = it.key }, selecting, { if (it) selecting = true else stop() }, null)
                 }
             }
@@ -374,9 +375,9 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
                     }
                 }
             }
-            else -> items(entries, key = { it.id }) { node ->
-                // beta27: rows slide into place, and out when they're deleted or moved.
-                Box(Modifier.animateItem().dragSelectable(drag, node.id)) {
+            // beta27: rows slide into place, and out when they're deleted or moved.
+            else -> cardItems(entries, key = { it.id }) { node ->
+                Box(Modifier.dragSelectable(drag, node.id)) {
                     CloudEntryRow(node, counts[node.id] ?: 0, space, selecting, node.id in selected,
                         onClick = { if (selecting) toggle(node.id) else openNode(node) },
                         onLongClick = { if (!selecting) { selecting = true; selected.add(node.id) } else toggle(node.id) },

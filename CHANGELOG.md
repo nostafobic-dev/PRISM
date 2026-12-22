@@ -51,13 +51,43 @@ Newest first.
 - Tap day/night in the top bar a few times, and pick another theme: the weave may come a blink after the colours, never the wrong one.
 - Files → Images and Cloud → Photos with many photos: the days are right, holding and sweeping to select is smooth, and Back returns you to where you were in the grid.
 
-### Part 3 · app design (the checkup): the demos are ready, nothing in the app looks different yet
+### Part 3 · app design (the checkup): your picks
 
-- Before and after pictures of 19 changes, one by one, on a page of its own ("Qefto design picks"). Only what you pick goes into the app.
-- **Tests:** every tab of the four sides, a phone folder and a cloud folder are now drawn on a small phone (360 × 640) with larger text. The suite checks that each page keeps its title and that nothing you can tap runs past the sides.
+**Your three notes**
+- **Joining a hub:** Screenshot and Type it instead have icons, as Scan QR code has. Type it instead unfolds the name, the code and Connect smoothly, and its button fades out while Screenshot takes the middle. On a small phone with large text the two stand one under the other, so both keep their icon.
+- **Sides with three tabs (Media, Hub, Cloud):** the tab bar is shorter and in the middle, with its tabs about as far apart as the four on Files, in both bars (Glass and Meniscus). Going to Files it widens smoothly. With larger text it grows, so a name isn't cut.
+- **The sort list** slides up from the bottom of the screen, like every other pop-up in Qefto. It already did: the demo's picture was cut close around it, which made it look like a window in the middle.
+
+**New**
+- **One Settings page** for the whole app: You (top right) → Settings. Media, Hub, Cloud and Files are behind one switch, and it opens on the side you're on. Back, or the lit tab, returns to where you were. The Settings tab is gone from every side.
+- **Folders have one sort button** ("Date ↓") that opens the choices, and the folder's buttons stay in one row.
+- **File lists are one card with thin lines**, so about a quarter more files fit on a screen: folders, search, Large files, duplicates, sending, and choosing a folder.
+
+**Clearer**
+- Joining a hub starts with the scan; typing the name and code opens when you want it.
+- Pickers (Video format, Sort by…) have an outline by day, as text fields do.
+- The Library's search shows a magnifier. The Cloud's first tab is called Cloud.
+- "No duplicates" is said once. The notice stays for Look again.
+- The Safe's card says "fingerprint" only when it's on. The tip says "Backup is on" in place of "All set!". No "Folder" under every folder when you choose one.
+- The first time a video goes full screen, the buttons wait until the swipe hint has gone. A tap ends it.
+- Photo pages have the same room above their buttons as other pages, and the Meniscus ball has no coloured glow by day.
+
+**On small phones**
+- The chosen tab's name is whole, or its icon stands alone. Words on buttons are never cut: the icon goes first.
+- On screens under 700 dp tall the top bar and titles are smaller.
+
+**Lighter**
+- **Effects · Basic** has a plain page without the weave, and gives its memory back. The hub's pages in a browser keep theirs.
+
+**Not changed (your no):** Light's grey text, the night textures' strength, and no APK yet.
 
 **Test this**
-- Nothing on the phone yet. Open the page, press Yes or No under each change, then Copy my answers, and paste them to me.
+- You → Settings from each side: it opens on that side's settings. Switch between the four, then go back: you're on the tab you left.
+- Turn from Media to Files and back, with the Glass bar and with the Meniscus bar: the bar widens and shortens smoothly. Is three tabs' width right for you?
+- Hub: tap Type it instead. The form should unfold in one smooth move.
+- A folder in Files and in Cloud: tap the sort button; the list comes up from the bottom. Scroll a long folder and hold to select a few files.
+- You → Style → Effects → Basic: the page turns plain. Balanced brings the weave back.
+- The first full-screen video after a fresh install: the hint shows alone, then the buttons.
 
 ## 2.1.0-rc16 · 2026-12-21 · test build
 

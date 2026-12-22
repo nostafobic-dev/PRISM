@@ -43,12 +43,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -108,6 +110,44 @@ internal fun entryDetail(context: android.content.Context, folder: Boolean, size
     return listOf(size, date).filter { it.isNotBlank() }.joinToString(" · ")
 }
 
+/** Where a row sits in its list's card (the checkup's E4): the first and the last carry the card's corners. */
+@androidx.compose.runtime.Immutable
+internal data class CardSpot(val first: Boolean, val last: Boolean) {
+    val shape: RoundedCornerShape get() {
+        val top = if (first) QeftoRadius.tile else 0.dp; val bottom = if (last) QeftoRadius.tile else 0.dp
+        return RoundedCornerShape(top, top, bottom, bottom)
+    }
+}
+
+internal val LocalCardSpot = androidx.compose.runtime.compositionLocalOf<CardSpot?> { null }
+
+/**
+ * A list's rows as one card with hairlines (the checkup's E4: each file was a card of its own, 80 dp from one to the
+ * next; the rows of one card are 64). The page spaces its items [QeftoSpace.l] apart, so every row but the last takes
+ * that much less room than it draws and the next one meets it.
+ */
+internal fun <T> androidx.compose.foundation.lazy.LazyListScope.cardItems(rows: List<T>, key: (T) -> Any,
+    row: @Composable androidx.compose.foundation.lazy.LazyItemScope.(T) -> Unit) = items(rows.size, key = { key(rows[it]) }) { i ->
+    val spot = CardSpot(i == 0, i == rows.lastIndex)
+    Box(Modifier.animateItem().joined(!spot.last)) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalCardSpot provides spot) { row(rows[i]) }
+    }
+}
+
+private fun Modifier.joined(toNext: Boolean) = if (!toNext) this else layout { row, c ->
+    val p = row.measure(c)
+    layout(p.width, (p.height - QeftoSpace.l.roundToPx()).coerceAtLeast(0)) { p.place(0, 0) }
+}
+
+/** [count] rows standing in while a list loads, in its card. */
+internal fun androidx.compose.foundation.lazy.LazyListScope.cardSkeleton(count: Int) = cardItems(List(count) { it }, key = { "loading-$it" }) { i ->
+    dev.nostafobic.qefto.design.SkeletonRow(i, thumb = CARD_PREVIEW, padding = QeftoSpace.m, shape = LocalCardSpot.current?.shape)
+}
+
+/** A row's height in a list's card, and its preview's side. */
+internal val CARD_ROW = 64.dp
+internal val CARD_PREVIEW = 40.dp
+
 /** N-350: how long a picked row's check and wash take to come in. */
 internal const val PICK_MS = 200
 
@@ -120,23 +160,31 @@ internal fun ExplorerRow(name: String, detail: String, @DrawableRes icon: Int, f
     onClick: () -> Unit, onLongClick: (() -> Unit)? = null, thumbKey: Any? = null, thumb: (suspend () -> Bitmap?)? = null,
     bounds: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null, description: String = detail, opening: Opening? = null,
     marks: @Composable RowScope.() -> Unit = {}) {
-    val shape = RoundedCornerShape(QeftoRadius.tile)
+    val spot = LocalCardSpot.current
+    val shape = spot?.shape ?: RoundedCornerShape(QeftoRadius.tile)
+    val hairline = Qefto.palette.card.let { if (it.dark) it.ink.copy(alpha = dev.nostafobic.qefto.design.NIGHT_HAIRLINE) else it.line }
     // beta22: a picked row sank a touch and its check popped in on a bouncy spring. N-350 (the owner: no squish on cards
     // and rows): the row keeps its size and its check grows in on the buttons' curve, without overshooting.
     val pick by androidx.compose.animation.core.animateFloatAsState(if (selecting && selected) 1f else 0f,
         androidx.compose.animation.core.tween(PICK_MS, easing = dev.nostafobic.qefto.design.ButtonEase), label = "Pick")
     val label = if (selecting) "$name, ${if (selected) "selected" else "not selected"}" else if (folder) "Open folder $name" else name
     Row(
-        Modifier.entrance().fillMaxWidth()
+        (if (spot == null) Modifier.entrance() else Modifier).fillMaxWidth()
             .then(if (onLongClick != null) Modifier.qeftoCombinedClickable(label = label, longLabel = "Select", depth = QeftoMotion.PressDepthLarge,
                 shape = shape, onLongClick = onLongClick, onClick = onClick)
                 else Modifier.qeftoClickable(label = label, depth = QeftoMotion.PressDepthLarge, shape = shape, onClick = onClick))
-            .clip(shape).background(Qefto.palette.card.let { if (selected) it.well else it.surface }, shape).padding(QeftoSpace.s),
+            .clip(shape).background(Qefto.palette.card.let { if (selected) it.well else it.surface }, shape)
+            .then(if (spot == null) Modifier.padding(QeftoSpace.s) else Modifier.drawBehind {
+                // From the words to the edge, so the previews' column stays clear.
+                val from = (QeftoSpace.m * 2 + CARD_PREVIEW).toPx()
+                if (!spot.last) drawRect(hairline, androidx.compose.ui.geometry.Offset(from, size.height - 1.dp.toPx()),
+                    androidx.compose.ui.geometry.Size(size.width - from, 1.dp.toPx()))
+            }.heightIn(min = CARD_ROW).padding(horizontal = QeftoSpace.m, vertical = QeftoSpace.s)),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically,
     ) { dev.nostafobic.qefto.design.OnCard {
         val preview by produceState<Bitmap?>(null, thumbKey) { if (thumb != null) value = thumb() }
-        Box(Modifier.size(48.dp).then(if (bounds != null) Modifier.onGloballyPositioned { bounds(it.boundsInRoot()) } else Modifier)
-            .clip(RoundedCornerShape(14.dp)).background(QeftoColors.Well), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(if (spot == null) 48.dp else CARD_PREVIEW).then(if (bounds != null) Modifier.onGloballyPositioned { bounds(it.boundsInRoot()) } else Modifier)
+            .clip(RoundedCornerShape(if (spot == null) 14.dp else 12.dp)).background(QeftoColors.Well), contentAlignment = Alignment.Center) {
             val image = preview
             if (image != null) dev.nostafobic.qefto.design.FadeInImage(image, Modifier.fillMaxSize())
             else if (opening == null) QeftoIcon(icon, null, size = 22.dp, tint = QeftoColors.Silver)
@@ -160,7 +208,7 @@ internal fun ExplorerRow(name: String, detail: String, @DrawableRes icon: Int, f
             if (opening != null) {
                 Note(opening.label(), QeftoColors.Accent)
                 OpeningBar(opening, Modifier.padding(top = 3.dp))
-            } else Note(detail, modifier = Modifier.semantics { contentDescription = description })
+            } else if (detail.isNotEmpty()) Note(detail, modifier = Modifier.semantics { contentDescription = description })
         }
     }}
 }
@@ -313,21 +361,34 @@ internal fun androidx.compose.foundation.layout.RowScope.ActionKey(@DrawableRes 
 }
 
 
+/** The ways a list can be sorted, in the words Settings › Files uses. */
+internal val SORTS = listOf("name" to "Name A–Z", "-name" to "Name Z–A", "-date" to "Newest first", "date" to "Oldest first",
+    "-size" to "Largest first", "size" to "Smallest first", "type" to "Type")
+
+/**
+ * A list's tools: how it's sorted, selecting, and the page's own. The checkup's E3: the four sort chips made the row wrap
+ * and left one button alone under it; one chip says how the list is sorted now and opens the choices. Where the row
+ * still doesn't fit (a narrow phone with larger text), the page's tools go to the next line together.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SortBar(sort: FileSort, onSort: (FileSort) -> Unit, selecting: Boolean, onSelecting: (Boolean) -> Unit, newFolder: (() -> Unit)?,
     tools: List<ExplorerTool> = emptyList()) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalArrangement = Arrangement.spacedBy(QeftoSpace.s),
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(QeftoSpace.s),
         itemVerticalAlignment = Alignment.CenterVertically) {
-        listOf("name" to "Name", "size" to "Size", "date" to "Date", "type" to "Type").forEach { (key, label) ->
-            val active = sort.by == key
-            GlassChoiceChip(if (active) "$label ${if (sort.descending) "↓" else "↑"}" else label, active,
-                { onSort(if (active) sort.copy(descending = !sort.descending) else FileSort(key, key == "size" || key == "date")) })
+        Row(Modifier.heightIn(min = dev.nostafobic.qefto.design.MinTouch), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
+            val name = sort.by.replaceFirstChar { it.uppercase() }
+            GlassChoiceChip("$name ${if (sort.descending) "↓" else "↑"}", false, { choosing = true },
+                Modifier.semantics { contentDescription = "Sorted by ${sort.by}, ${SORTS.firstOrNull { it.first == sort.key }?.second ?: name}. Change" })
+            GlassChoiceChip(if (selecting) "Done" else "Select", selecting, { onSelecting(!selecting) })
         }
-        GlassChoiceChip(if (selecting) "Done" else "Select", selecting, { onSelecting(!selecting) })
-        if (newFolder != null) GlassIconButton(R.drawable.ic_folder_add, "New folder", newFolder, tint = QeftoColors.Muted)
-        tools.forEach { GlassIconButton(it.icon, it.label, it.onClick, tint = QeftoColors.Muted) }
+        if (newFolder != null || tools.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs), verticalAlignment = Alignment.CenterVertically) {
+            tools.forEach { GlassIconButton(it.icon, it.label, it.onClick, tint = QeftoColors.Muted) }
+            if (newFolder != null) GlassIconButton(R.drawable.ic_folder_add, "New folder", newFolder, tint = QeftoColors.Muted)
+        }
     }
+    if (choosing) dev.nostafobic.qefto.design.ChoiceSheet("Sort by", sort.key, SORTS, { choosing = false }) { onSort(FileSort.of(it)) }
 }
 
 

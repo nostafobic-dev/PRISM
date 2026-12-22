@@ -46,6 +46,7 @@ import dev.nostafobic.qefto.cloud.Cloud
 import dev.nostafobic.qefto.cloud.CloudIndex
 import dev.nostafobic.qefto.cloud.CloudNode
 import dev.nostafobic.qefto.cloud.refresh
+import dev.nostafobic.qefto.cloud.safeFingerprint
 import dev.nostafobic.qefto.cloud.thumbnail
 import dev.nostafobic.qefto.design.GlassPanel
 import dev.nostafobic.qefto.design.QeftoColors
@@ -87,7 +88,7 @@ internal fun CloudHomePage(cloud: Cloud, account: String, openSafe: () -> Unit, 
     }
     dev.nostafobic.qefto.design.PullToRefresh({ cloud.refresh(); kotlinx.coroutines.delay(900) }) {
         CloudHomeContent(account, usage.second.toLong(), all.count { it.folder }, Formatter.formatShortFileSize(context, usage.first), stats, special,
-            starred = starred,
+            starred = starred, safeFingerprint = cloud.safeFingerprint,
             onUpload = { open(UPLOAD + CloudIndex.ROOT) },
             onSync = { cloud.refresh(); toast.show("Checking for changes") }, openSafe = openSafe, open = open,
             banner = { CloudConnectionCard(cloud, problem) })
@@ -100,7 +101,7 @@ internal fun CloudHomePage(cloud: Cloud, account: String, openSafe: () -> Unit, 
 @Composable
 internal fun CloudHomeContent(account: String, files: Long, folders: Int, size: String, stats: Map<String, Pair<Int, Long>>, special: List<CloudNode>,
     onUpload: () -> Unit, onSync: () -> Unit, openSafe: () -> Unit, open: (String) -> Unit, banner: @Composable () -> Unit = {},
-    starred: List<Pair<CloudNode, String>> = emptyList()) {
+    starred: List<Pair<CloudNode, String>> = emptyList(), safeFingerprint: Boolean = false) {
     val context = LocalContext.current
     QeftoPage {
         // rc33 (N-305 Part B): the account chip, with two or more accounts.
@@ -108,7 +109,7 @@ internal fun CloudHomeContent(account: String, files: Long, folders: Int, size: 
         // beta51: a connection problem (with Reconnect) or the one-time background tip, above everything else.
         banner()
         HeroCard(files, folders, size, onUpload, onSync)
-        SafeCard(openSafe)
+        SafeCard(safeFingerprint, openSafe)
         GroupLabel("Kinds")
         KindGrid(CLOUD_KINDS.map { (key, label) ->
             val (count, bytes) = stats[key] ?: (0 to 0L)
@@ -271,33 +272,17 @@ private fun HeroAction(@DrawableRes icon: Int, label: String, modifier: Modifier
     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val press = dev.nostafobic.qefto.design.rememberButtonPress(source)
     val view = androidx.compose.ui.platform.LocalView.current
-    androidx.compose.ui.layout.Layout(
-        content = {
-            QeftoIcon(icon, null, size = 18.dp, tint = p.ink)
-            QeftoText(label, style = Qefto.type.label, color = p.ink, maxLines = 1)
-        },
+    Row(
         // N-344: the pill drawn slimmer (44 dp across the card) in the 48 dp that takes the tap.
-        modifier = modifier.heightIn(min = dev.nostafobic.qefto.design.MinTouch)
+        modifier.heightIn(min = dev.nostafobic.qefto.design.MinTouch)
             .clickable(source, null, onClickLabel = label, role = androidx.compose.ui.semantics.Role.Button) {
                 dev.nostafobic.qefto.design.QeftoHaptics.tapped(view, onClick)
             }
             .slimButton(dev.nostafobic.qefto.design.ButtonSize.Regular, press)
             .buttonSurface(ButtonTone.Glass, shape, press)
             .buttonFeedback(press, shape, p.ink).padding(horizontal = QeftoSpace.s),
-    ) { (iconPart, wordPart), c ->
-        val gap = QeftoSpace.xs.roundToPx() + 2.dp.roundToPx()
-        val glyph = iconPart.measure(androidx.compose.ui.unit.Constraints())
-        val both = glyph.width + gap + wordPart.maxIntrinsicWidth(c.maxHeight) <= c.maxWidth
-        val word = wordPart.measure(androidx.compose.ui.unit.Constraints(maxWidth = if (both) c.maxWidth - glyph.width - gap else c.maxWidth))
-        val inner = if (both) glyph.width + gap + word.width else word.width
-        val w = if (c.hasBoundedWidth) c.maxWidth.coerceAtLeast(inner) else inner
-        val h = maxOf(c.minHeight, glyph.height, word.height)
-        layout(w, h) {
-            var x = (w - inner) / 2
-            if (both) { glyph.place(x, (h - glyph.height) / 2); x += glyph.width + gap }
-            word.place(x, (h - word.height) / 2)
-        }
-    }
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+    ) { dev.nostafobic.qefto.design.IconAndWord(icon, label, p.ink, Qefto.type.label, side = 18.dp, gap = QeftoSpace.xs + 2.dp) }
 }
 
 /**
@@ -307,7 +292,7 @@ private fun HeroAction(@DrawableRes icon: Int, label: String, modifier: Modifier
  * the colour only on the lock ([safeKey]: the accent, or violet where Light's and Dark's accent is black or white).
  */
 @Composable
-internal fun SafeCard(open: () -> Unit) {
+internal fun SafeCard(fingerprint: Boolean = false, open: () -> Unit) {
     // 2.1.0 rc3 list part 7: on a light card, the cards' colours.
     val p = Qefto.palette.card
     val shape = RoundedCornerShape(QeftoRadius.card)
@@ -322,12 +307,12 @@ internal fun SafeCard(open: () -> Unit) {
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
             QeftoText("Safe", style = Qefto.type.title)
-            QeftoText("Its own passphrase and fingerprint. Only you can open it.", style = Qefto.type.callout, color = QeftoColors.Silver)
+            QeftoText("Its own passphrase${if (fingerprint) " and fingerprint" else ""}. Only you can open it.", style = Qefto.type.callout, color = QeftoColors.Silver)
         }
         QeftoIcon(R.drawable.ic_chevron, null, size = 20.dp, tint = QeftoColors.Muted)
     } }
 }
 
 // -------------------------------------------------------------------------------------------------
-// Search, Backup and Settings tabs (N-39)
+// Search and Backup tabs (N-39)
 // -------------------------------------------------------------------------------------------------

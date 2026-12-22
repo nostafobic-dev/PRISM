@@ -55,10 +55,16 @@ internal fun SwipeZones(active: VideoZone?, modifier: Modifier = Modifier, intro
     /** beta95: where the labels sit, top to bottom (0.5 the middle); upright they go above the player's centre buttons. */
     labelsAt: Float = 0.5f,
     /** What the middle's swipe does. */
-    middle: String = "Jump\nswipe sideways") {
+    middle: String = "Jump\nswipe sideways",
+    /** The checkup's E10: told while the introduction shows, so the player keeps its controls out of its way. */
+    onIntro: (Boolean) -> Unit = {},
+    /** A touch ends the introduction. */
+    ended: Boolean = false) {
     val context = LocalContext.current
     var showing by remember { mutableStateOf(intro ?: takeZoneIntro(context)) }
     LaunchedEffect(Unit) { if (showing && intro == null) { kotlinx.coroutines.delay(3_200); showing = false } }
+    LaunchedEffect(ended) { if (ended) showing = false }
+    LaunchedEffect(showing) { onIntro(showing) }
     // Read in drawing and layer lambdas only, so the fades don't recompose the player.
     val shown = animateFloatAsState(if (showing) 1f else 0f, tween(if (showing) 260 else 520), label = "Zones intro")
     Row(modifier) {

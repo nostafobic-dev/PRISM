@@ -115,6 +115,7 @@ internal object PhosphorIcons {
         R.drawable.ic_vibrate to intArrayOf(R.drawable.ph_light_vibrate, R.drawable.ph_fill_vibrate),
         R.drawable.ic_brush to intArrayOf(R.drawable.ph_light_brush, R.drawable.ph_fill_brush),
         R.drawable.ic_lightbulb to intArrayOf(R.drawable.ph_light_lightbulb, R.drawable.ph_fill_lightbulb),
+        R.drawable.ic_keyboard to intArrayOf(R.drawable.ph_light_keyboard, R.drawable.ph_fill_keyboard),
     )
 
     /** [icon] drawn in [style]; QEFTO's own icon for its own style and for icons Phosphor has no match for. */

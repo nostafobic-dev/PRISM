@@ -30,10 +30,11 @@ Paths below are relative to `app/src/main/java/dev/nostafobic/qefto/` unless the
 QeftoActivity (launcher aliases .MainActivity / .Icon<Theme>)
  └─ QeftoApp  (AppChrome.kt: top bar, side button, You sheet, mini player slot, notices into QeftoScaffold(notices = …))
      └─ QeftoShell (ui/shell/QeftoShell.kt: side turn, tab bar, page motion, mini player)
-         ├─ Media  → DownloadScreen · QueueScreen · LibraryScreen · MediaSettingsScreen (SettingsScreen.kt)
-         ├─ Hub    → HubScreen (Hub · Share [Send · Receive · Clipboard] · Broadcast · Settings)
-         ├─ Cloud  → CloudScreen (Files · Search · Backup · Settings)
-         └─ Files  → FilesScreen (Browse · Search · Clean · Apps · Settings)
+         ├─ Media  → DownloadScreen · QueueScreen · LibraryScreen
+         ├─ Hub    → HubScreen (Hub · Share [Send · Receive · Clipboard] · Broadcast)
+         ├─ Cloud  → CloudScreen (Cloud · Search · Backup)
+         ├─ Files  → FilesScreen (Browse · Search · Clean · Apps)
+         └─ You › Settings → SettingsPage (SettingsScreen.kt: the four sides' settings behind one switch, over the tab you were on; N-367)
  Separate activities: PlayerActivity (player), BroadcastActivity (studio), watch/WatchActivity (watch a broadcast),
  ShareActivity (quick download from the share sheet), HubSendActivity (send to the hub from the share sheet),
  OpenWith.kt: OpenWithActivity (Open with QEFTO: videos, songs → player; pictures → viewer) and CloudShareActivity
@@ -52,8 +53,8 @@ dispatch is the `when (current)` in `QeftoApp` (`AppChrome.kt`).
 |---|---|
 | `QeftoActivity.kt` | The one real activity (launcher aliases point here). Intro, privacy agreement, app lock, welcome tour, then `QeftoApp`. `Incoming` (what opened it: shared link, queue, hub, copied link). |
 | `AppChrome.kt` | `QeftoApp`: top bar (side button, `HubIndicator` (HubMark.kt), `JobsMark` (JobsMark.kt; 2.0.1 part 2: it took `TransferRing`'s place), `ThemeSwitch`, profile/You button; rc33: the account on screen's, a swipe on the profile button switches accounts, You's `AccountCard` lists the others), tab → screen dispatch, `YouSheet` (You: themes, style, app icon, app lock, vibration, beta log, tour, privacy; rc16: section cards in `YouCards`: `AccountCard`, Themes, App icon, Style, `LockCard`, About, error report, beta log), `LastPlace` (reopen on last tab), `BetaLogPanel`. Largest fan-out in the app: touch it only for frame-level bugs. |
-| `ui/shell/Destination.kt` | `Side` and `Destination` enums: every side and tab, their order, icons, routes. |
-| `ui/shell/QeftoShell.kt` | `QeftoShell`: side turn (rc11: `QeftoScaffold(instantTurn)` swaps a side at once under the sides menu's grown piece), `SideFace` tab paging/swipes, tab bar (Glass or Meniscus), mini player slot, the tip slot above it (2.0.1 part 5), `ShellBars` (a page's own top/bottom bars while selecting). |
+| `ui/shell/Destination.kt` | `Side` and `Destination` enums: every side and tab, their order, icons, routes; N-367: Settings has `tab = false` (`Side.settings`), a page over a tab. |
+| `ui/shell/QeftoShell.kt` | `QeftoShell`: side turn (rc11: `QeftoScaffold(instantTurn)` swaps a side at once under the sides menu's grown piece), `SideFace` tab paging/swipes, tab bar (Glass or Meniscus; N-367: `tabBarWidth`, shorter with three tabs, and `lit`, the tab a page like Settings lies over), mini player slot, the tip slot above it (2.0.1 part 5), `ShellBars` (a page's own top/bottom bars while selecting). |
 | `ui/shell/Page.kt` | `QeftoPage`, `QeftoLazyPage`, `QeftoLazyGridPage` (page scaffolds with padding; the first two make room for the keyboard with `imePadding`, which needs the manifest's `adjustResize`, rc42), `SubTabs` (views inside a tab, e.g. Go live / Watch), `LargeTitle` (2.1.0 part 3: sentence case in `ink`, not `palette.title`; `summary` is a live line, `intro` a `PageIntro` explanation). Each page scaffold gives its page a `PageVisit` (`LocalPageVisit`). |
 | `ui/shell/PageIntros.kt` | 2.1.0 part 3 (N7, N-330): `PageIntro(key, text)`, a page's explanation under its title; `PageIntros` remembers which pages were left after showing it (prefs `qefto.intros`); `PageVisit`/`rememberPageVisit` keep it for the whole visit (also when a list lets the title go off screen) and mark it read when the page is left, not on a rotation. Keys are per page (`download`, `hub.remote`, `files.clean`…), set where each page calls `LargeTitle`. |
 | `SidesMenu.kt` | Hold the logo → the sides menu (live logo you slide to pick a side). rc11: frosted pieces (`glassPiece`, `SIDES_*`), the grow into the picked side (`SIDES_GROW_MS`, `SIDES_REVEAL_MS`, `SidesMenuState.instant`); rc12: `sidesFrame` (on the frame in `AppChrome.kt`) blurs it (`SidesMenuState.blur`) and records it (`SidesMenuState.frame`): the grow keeps a picture of the side being left, blurred round the growing piece, while the new side's page shows live inside it. 2.1.0 (N-359): the finger that held the logo hovers and picks only after the menu is open and it has slid past the touch slop (`ArmedSlide`); the springs' stiffness in `SIDES_OPEN_STIFFNESS`, `SIDES_FOLD_STIFFNESS`, `SIDES_REOPEN_STIFFNESS`, `SIDES_PULL_STIFFNESS`, `SIDES_LEAN_STIFFNESS` (damping 1). |
@@ -92,14 +93,14 @@ walk), `Beta78Test`, `Beta85Test`, `Beta86Test`, `Beta87Test`, `QeftoIntroTest`,
 
 ---
 
-## 2. Media side (Download · Queue · Library · Settings)
+## 2. Media side (Download · Queue · Library)
 
 | Tab | Screen | Engine / helpers |
 |---|---|---|
 | Download | `DownloadScreen.kt` (analyze a link, pick format/quality/subtitles, playlists) | `MediaEngine.kt` (yt-dlp + FFmpeg processes: analyze, download, cancel = destroy process), `FastYouTube.kt` (YouTube via NewPipe Extractor, yt-dlp fallback), `Playlists.kt`, `OutboundPolicy.kt` (public addresses only, every redirect), `DownloadProgress.kt` (parses yt-dlp lines), `Artwork.kt` (song covers), `MediaIndex.kt` (adds an index so videos can jump) |
 | Queue | `QueueScreen.kt` (Active · Done · Failed, retry/cancel) | `GrabStore.downloads` (`Models.kt`), `DownloadScheduler.kt` (later / Wi-Fi only, WorkManager), `DownloadService.kt` (the download notification) |
 | Library | `LibraryScreen.kt` (saved files, video grid, Continue watching; beta94: hold to select, Share/Delete via `SelectionTop` (`FilesScreen.kt`), `SelectionBar`/`ConfirmDelete` (`Explorer.kt`), `MediaLibrary.delete`) | `VideoCards.kt` (`VideoTile`, `ContinueCard`), `VideoGroups.kt` (series grouping), `PlaybackMemory.kt` (resume points), `Artwork.kt` |
-| Settings | `SettingsScreen.kt` (`MediaSettingsScreen`: save folder (`DestinationDialog`), offer copied links, download presets, site cookies, diagnostics and temp clean-up) | `Storage.kt`, `Models.kt` |
+| You › Settings › Media | `SettingsScreen.kt` (N-367: `SettingsPage`, the one page for all four sides; `MediaSettingsScreen`: save folder (`DestinationDialog`), offer copied links, download presets, site cookies, diagnostics and temp clean-up) | `Storage.kt`, `Models.kt` |
 
 Also on this side: `ShareActivity.kt` (share a link from another app → quick download sheet), `ConvertCommand.kt`
 (ffprobe detection and FFmpeg progress parsing only; the converter itself was removed in M93, it now serves
@@ -117,7 +118,7 @@ QEFTO's own FFmpeg runs Python's library folder first, as youtubedl-android does
 
 ---
 
-## 3. Hub side (Hub · Share · Broadcast · Settings)
+## 3. Hub side (Hub · Share · Broadcast)
 
 ### Screens
 
@@ -126,7 +127,7 @@ QEFTO's own FFmpeg runs Python's library folder first, as youtubedl-android does
 | Hub | `HubHome` (start/stop, devices, connect), `JoinForm`, `PairSheet`, `QrDialog`/`QrImage`, `NoWifiCard`, `RemotePage` (Remote access), `BrowserSetupPage` | `HubViewModel.kt` (snapshot every 1.5 s while changing), `QrScan.kt` (live camera scanner, photo fallback), `HubTrust.kt` (certificate trust), `RemoteAccess.kt` (VPN/Tailscale only), `PhoneSend.kt` (joining: `connect` → `HubName.reach` → `pake`) |
 | Share | `ShareScreen.kt` (`ShareTab`: views Send explorer (rc6: each place a page of its own in a `PageSwitch`, Send to pinned still; N-356/N-357: after Send its bar follows the batches until delivered, `SendFollowBar` from the pure `sendState`) · Receive list (Retry) · Clipboard (beta94: `ClipboardPage` from `HubScreen.kt`, passed in)) | `Sharing.kt` (rooms: `HostRoom`, `JoinedRoom`, `ShareRoom`), `PhoneSend.kt` (HTTPS client to another QEFTO phone), `IncomingFiles.kt` (accept/decline notice), `ShareNotices.kt` (`TransferRing`, `RoomNotices`, `ReceivedNotice`, `ShareActionReceiver`, `ShareNav`), `design/TransferRate.kt`, `HubBoard.kt` (the clipboard view's in-memory board) |
 | Broadcast | `SubTabs` Go live / Watch, `WatchPage` | `BroadcastActivity.kt` (studio), `BroadcastSession.kt` (items, viewers, watch party), `BroadcastMedia.kt` (picked files → items), `BroadcastTracks.kt` (FFmpeg audio/subtitle prep for browsers), screen cast: `ScreenCaster.kt` → `ScreenFeed.kt` → `ScreenCastService.kt`; watching in the app: `watch/WatchActivity.kt`, `watch/WatchClient.kt`, `watch/LiveDecoder.kt` |
-| Settings | `HubSettingsPage` (port, privacy, access) | `Models.kt` (`hubPort`, `browserTls`, …) |
+| You › Settings › Hub | `HubSettingsPage` (port, privacy, access) | `Models.kt` (`hubPort`, `browserTls`, …) |
 
 Share sheet entry: `HubSendActivity.kt` (any app → send to hub devices; copies into `cache/share-sheet`).
 
@@ -178,7 +179,7 @@ notices on every side via `IncomingFiles`/`ShareNotices`; rc4: send/receive noti
 
 ---
 
-## 4. Cloud side (Files · Search · Backup · Settings)
+## 4. Cloud side (Cloud · Search · Backup)
 
 ### Screens (package `dev.nostafobic.qefto`, one file per part; bucket list 4, 2026-12-12)
 
@@ -197,7 +198,7 @@ notices on every side via `IncomingFiles`/`ShareNotices`; rc4: send/receive noti
 | `CloudBackupPage.kt` (400) | Backup tab (rc33: the account chip in its title): `BackupPage` (rc3: Active · Done · Failed by `BackupView`; rc34: every account's transfers, `Cloud.ownedTransfers`, Stop/Retry/Clear to each row's account; 2.1.0 rc14: Waiting lists `CameraBackup.queue` too, `QueuedLine` with its Stop → `CameraBackup.skip`), `FolderBackupPanel` (rc34: each folder's account chip, "Backed up to @handle"), `TransfersSummary` (Stop all = every account; 2.1.0 rc14: also the automatic backup's card, one "Backing up" card, N-358), `TransferCard`, `TransferLine` (rc26: its own Stop → `Cloud.stopOne`; rc34: `TransferAccounts`, the account's photo, both for a move between accounts), `TransferGroupTitle` |
 | `CloudFolderPages.kt` (140) | Full-page folder choices: `BackupFolderPage`, `PhoneFolderPage`, `CloudFolderPage` |
 | `CloudAccountsUi.kt` (250) | rc33 (N-307): the account on screen for screens (`rememberShownCloud`, `rememberAccounts`), `stepAccount`, `accountColour`, `accountNamed` ("Sign out of @handle"), the account chip in page titles (`accountChip`), `AccountsSheet`, `AccountRow`, `addAccount`, `AddingPanel` (Cancel while adding), the same place in the next account (`samePlace`, `CarriedPlace`); rc34 (N-308): `AccountChipOf` and `AccountPickSheet` (a folder's account, the share sheet's), `SendToAccount` (Move/Copy to another account: account, its cloud opened, folder, last look), `otherAccountLabel` |
-| `CloudSettingsPage.kt` (230) | Settings tab: `CloudSettingsPage`, `CloudSettingsContent` (folder list, Tidy now, sign out, start over), `PhoneSpacePanel` (Free up space, Bring back, this phone's backups) |
+| `CloudSettingsPage.kt` (230) | You › Settings › Cloud: `CloudSettingsPage`, `CloudSettingsContent` (folder list, Tidy now, sign out, start over), `PhoneSpacePanel` (Free up space, Bring back, this phone's backups) |
 
 ### Engine (`cloud/`)
 
@@ -281,7 +282,7 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
 
 ---
 
-## 5. Files side (Browse · Search · Clean · Apps · Settings)
+## 5. Files side (Browse · Search · Clean · Apps)
 
 | Tab | Screen (in `FilesScreen.kt` unless named) | Helpers |
 |---|---|---|
@@ -290,7 +291,7 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
 | Clean | `CleanPage`, `LargeFiles`, `Duplicates` | `PhoneFiles` (checksums) |
 | Apps | `AppsPage`, `AppRow` (back up APKs) | `files/ApkInstaller.kt` (install .apk/.apks/.xapk, `InstallReceiver`) |
 | Copy · Move · ZIP · Delete (from `BrowseList`, Search and Clean) | `FilesScreen.kt` (`PhoneSelectionTools`: asks, then says how it went) | `files/FileJobs.kt` (rc20: `FileJobs` runs them on QEFTO's own scope, one at a time; `FileJobService` + `fileJobNotice`: the notification with bar, bytes, speed, Cancel; 2.0.1 part 2: `delete`, `Running.finished` for the jobs mark), `files/PhoneFiles.kt` (`copyInto`, `moveInto`, `zip`, `deleteCounting` count their bytes) |
-| Settings | `FilesSettingsPage` (hidden files, Player memory › Forget what you watched, cleaning) | `Models.kt` (`showHidden`, `fileSort`, `largeMb`), `PlaybackMemory.kt` |
+| You › Settings › Files | `FilesSettingsPage` (hidden files, Player memory › Forget what you watched, cleaning) | `Models.kt` (`showHidden`, `fileSort`, `largeMb`), `PlaybackMemory.kt` |
 
 Photo albums (used by Files and Cloud): `photos/Albums.kt` (rules, books), `photos/PhotoAlbums.kt` (sorting runner,
 background `AlbumSortWorker`, phone/cloud items), `photos/PhotoModel.kt` (LiteRT model `assets/photos/kinds.tflite` +
@@ -381,7 +382,7 @@ Rules: no `androidx.compose.material*`, ever; spacing `QeftoSpace`, radii `Qefto
 | `CodeBoxes.kt`, `PinField.kt`, `SecureKeys.kt`, `SecretEntry.kt` | Code boxes and copy, QEFTO's own PIN pad and keyboard |
 | `QeftoMark.kt` (generated: `tools/logo/`, keep `QeftoMark.kt.in` in step) | The logo |
 
-**Tests:** `CheckupPart3Test` (E23: every tab of the four sides, a phone folder and a cloud folder at 360×640 with text at 1.3: a heading on each, nothing tappable past the sides; `small-*.png`), `CheckupPart2Test` (N-366: one blur at Balanced beside High, one texture at the screen's size, days grouped once and as before in four time zones; `checkup2-*.png`), `NoBounceTest` (N-354: every motion style's damping 1, the scan for underdamped springs and `snapTo(1.x)` pops, the tab bars without pop or splash, the red mark still, `sent-*.png`: the Sent button's sweep and check in all 12 themes), `EffectQualityTest` (2.1.0 effects, N-341: Auto's decisions on a fake clock, where it starts, ceilings, a locked level, the shadow per level, `effects-*.png` per theme, You → Style), `Rc8CardsTest` (N-350: rows keep their size under the finger and after it, the press tints and fades, a picked file row keeps its size), `Rc7ButtonsTest` (N-349: no light round a glass button's top or round ends, the main action flat with a hairline shadow, the switch without stretch or overshoot), `ButtonGlassTest` (2.1.0 buttons: every kind in all 12 themes on a card, the page and a picture, `buttons-*.png`; pills, not N-340's 12 dp corners; a press tints without shrinking and leaves no ring), `Rc5List1Test` (the rc5 list part 1, N-343: no edge on the night sets' bold fills, no press tint on tabs and segments and none left by a swipe, the spotlight's hole the element itself, `rc5list1-*.png`), `Rc5List2Test` (the rc5 list part 2, N-344/N-345: buttons drawn 40, 44 and 34 dp in a 48 dp tap area, the night themes' texture again by rc22's rule with their light cards plain, the player's page from the shelf, full screen upright's swipe up giving the page back; `rc5list2-*.png`), `PressWashTest`, `Beta67Test` (contrast), `Beta78Test`, `Beta80Test` (buttons, toasts, errors in every
+**Tests:** `CheckupPicksTest` (N-367: Settings over the tab, the three-tab bar's width, the sort sheet at the screen's foot, the join form's opening, no weave at Basic; `picks-*.png`), `CheckupPart3Test` (E23: every tab of the four sides, a phone folder and a cloud folder at 360×640 with text at 1.3: a heading on each, nothing tappable past the sides; `small-*.png`), `CheckupPart2Test` (N-366: one blur at Balanced beside High, one texture at the screen's size, days grouped once and as before in four time zones; `checkup2-*.png`), `NoBounceTest` (N-354: every motion style's damping 1, the scan for underdamped springs and `snapTo(1.x)` pops, the tab bars without pop or splash, the red mark still, `sent-*.png`: the Sent button's sweep and check in all 12 themes), `EffectQualityTest` (2.1.0 effects, N-341: Auto's decisions on a fake clock, where it starts, ceilings, a locked level, the shadow per level, `effects-*.png` per theme, You → Style), `Rc8CardsTest` (N-350: rows keep their size under the finger and after it, the press tints and fades, a picked file row keeps its size), `Rc7ButtonsTest` (N-349: no light round a glass button's top or round ends, the main action flat with a hairline shadow, the switch without stretch or overshoot), `ButtonGlassTest` (2.1.0 buttons: every kind in all 12 themes on a card, the page and a picture, `buttons-*.png`; pills, not N-340's 12 dp corners; a press tints without shrinking and leaves no ring), `Rc5List1Test` (the rc5 list part 1, N-343: no edge on the night sets' bold fills, no press tint on tabs and segments and none left by a swipe, the spotlight's hole the element itself, `rc5list1-*.png`), `Rc5List2Test` (the rc5 list part 2, N-344/N-345: buttons drawn 40, 44 and 34 dp in a 48 dp tap area, the night themes' texture again by rc22's rule with their light cards plain, the player's page from the shelf, full screen upright's swipe up giving the page back; `rc5list2-*.png`), `PressWashTest`, `Beta67Test` (contrast), `Beta78Test`, `Beta80Test` (buttons, toasts, errors in every
 theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark and end dots in their gaps), `Rc5Test` (sheets, side panel), `Rc28Test` (the privacy page can't be skipped, a wrong Safe PIN stays on the pad, button tiles show the texture like Dark in every theme, words on them, `rc28-*.png`), `Rc30Test` (page, bar and press springs end without a jump, a pushed page glides into place, shared shadows, frost without `Path.op`, Linen's and Velvet's fonts, `rc30-files-*.png`), `Rc29Test` (Back from a place returns to the Files home, no Downloads kind or Starred row, the trail, Cloud's trail and Search, Save location's rows, settings cards' full-width buttons, `rc29-*.png`), `Rc6Test` (a tick per tap, cards sink, series glide, Send's places slide), `Rc7Test` (one card in every theme, no shake, solid cards, no glow by the profile picture, the series chip, the notice's 10 s, stops aren't failures, cloud saves), `Rc9Test` (the notice card's ColorOS proportions, pills, arrow; pictures over dark and light scenes in both modes), `Rc10Test` (the card's blur over the top bar, entrance, swipe rules, round shadow while swiped, held-button glow; Share's narrower incoming card), `Rc11Test` (frosted chrome in six themes and both bars, the sides menu frosted and its grow, floating glass pop-ups and their readable dark glass, the solid fallback and landscape panel, the notice tile in the card's middle, every QEFTO icon in the middle of its box), `Rc27Test` (raised cards: words over every texture, the weave through a card and not a chip; compact kinds and their words on a narrow phone with large text; Dark's violet Safe; the Albums label's gap), `Design1Test` (2.1.0 design part 1: the night themes' 60/30/10 in OKLCH, one toned set of status colours, the plain Safe card, `design1-cloud-<theme>.png`, `design1-safe-<theme>.png`), `Design2Test` (part 2: every night page one colour and still, a day page still with its weave, no glow on the home card, a song without a cover plain, no texture at night and a finer, half-strength one by day, the hub's pages follow; `design2-*.png`), `Rc3List1Test` (2.1.0 rc3 list part 1: About's logo and words, the code button whole on a narrow phone with large text, no Library count line, Phosphor Light whatever was saved, the jobs mark without the hub's transfers; `rc3list1-*.png`; the refresh lock is in `Beta94Test`, Sign out's place in `Rc33Test`). Look at `app/build/screenshots/*.png` after UI changes.
 
 ---

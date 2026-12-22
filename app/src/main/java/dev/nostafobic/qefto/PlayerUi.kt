@@ -902,8 +902,13 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
         resume = view.resumedAt
         if (resume >= 0) { chrome = true; delay(RESUME_NOTE_MS); resume = -1L }
     }
-    LaunchedEffect(chrome, view.playing, poke, scrubbing, resume >= 0) {
-        if (chrome && view.playing && !scrubbing && resume < 0) { delay(3_200); chrome = false }
+    // The checkup's E10: in full screen the swipe zones' introduction has the picture to itself; the controls come in as it
+    // goes, or at a tap. Upright its words sit above the buttons (beta95), so nothing waits there.
+    var introShown by remember { mutableStateOf(false) }
+    val introducing = introShown && fullscreen
+    var introEnded by remember { mutableStateOf(false) }
+    LaunchedEffect(chrome, view.playing, poke, scrubbing, resume >= 0, introducing) {
+        if (chrome && view.playing && !scrubbing && resume < 0 && !introducing) { delay(3_200); chrome = false }
     }
     // 2.1.0 rc3 list, part 3 (owner's item 8: "a tap on the picture hides the controls when paused too"): a pause brings
     // them up, and a tap then hides them; they used to stay up as long as it was paused.
@@ -931,7 +936,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
     // Part 3 (owner: a seek by swipe or double tap "shows only the loading mark, never the whole controls flashing"):
     // the player isn't playing while it loads after a jump, which used to bring every control up for a moment; only a
     // pause by the user does now. The loading mark shows on its own (below).
-    val showChrome = (chrome || scrubbing) && !locked
+    val showChrome = (chrome || scrubbing) && !locked && !introducing
     val reduced = rememberReducedMotion()
     // rc23: where each touch went down, and the bands at the screen's edges where the system's own swipes start.
     val downY = remember { FloatArray(1) }
@@ -1020,7 +1025,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 // 2.1.0 (N-352): a tap shows or hides the controls and a double tap skips (sides) or plays and pauses
                 // (middle), as in 2.0.0; 2.0.1's run of taps that kept skipping, as on YouTube, went with the rest of it.
                 detectTapGestures(
-                    onTap = { chrome = !chrome; poke++ },
+                    onTap = { if (introducing) { introEnded = true; chrome = true } else chrome = !chrome; poke++ },
                     onDoubleTap = { o ->
                         val third = size.width / 3f
                         when { o.x < third -> skip(-1); o.x > third * 2 -> skip(1); else -> actions.playPause() }
@@ -1128,7 +1133,8 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
         if (view.buffering) QeftoSpinner(Modifier.align(Alignment.Center), size = 52.dp)
 
         // beta51: the player shows its swipe zones the first time (beta52: only then, no light on later swipes).
-        SwipeZones(activeZone.takeUnless { locked }, Modifier.fillMaxSize(), labelsAt = if (fullscreen) 0.5f else 0.3f)
+        SwipeZones(activeZone.takeUnless { locked }, Modifier.fillMaxSize(), labelsAt = if (fullscreen) 0.5f else 0.3f,
+            onIntro = { introShown = it }, ended = introEnded)
 
         val note = zoomNote
         if (note != null && level == null) ZoomNote(note, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 64.dp))

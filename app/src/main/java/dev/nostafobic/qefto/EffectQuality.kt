@@ -45,7 +45,7 @@ enum class EffectsChoice(val key: String, val label: String, val mood: String, v
     Auto("auto", "Auto", "Steps down when Qefto stutters, the phone runs hot or battery saver is on, and back up once it's smooth", null),
     High("high", "High", "Real blur behind the top bar's buttons; light and shadows that settle as you press", EffectLevel.High),
     Balanced("balanced", "Balanced", "One light blur under the top bar, none behind its buttons; light and shadows stay still", EffectLevel.Balanced),
-    Basic("basic", "Basic", "No live blur anywhere; solid glass in your theme's colours, no shadows", EffectLevel.Basic);
+    Basic("basic", "Basic", "No live blur, no weave on the page; solid glass in your theme's colours, no shadows", EffectLevel.Basic);
 
     companion object { fun of(key: String?) = entries.firstOrNull { it.key == key } ?: Auto }
 }

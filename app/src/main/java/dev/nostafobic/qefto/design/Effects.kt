@@ -41,7 +41,7 @@ enum class EffectLevel(val key: String, val label: String) {
  *   three ([edgeSteps]), so a scroll no longer costs nearly as much as at High.
  * - [EffectLevel.Basic]: no live blur anywhere (the floating bars, the scroll edge, notices and pop-ups take the solid
  *   glass Android 11 and low-RAM phones get, [GlassQuality.Static]); glass buttons are the theme's surface nearly solid
- *   ([BUTTON_FROST_BASIC]) with their hairline; no top light, no shadows.
+ *   ([BUTTON_FROST_BASIC]) with their hairline; no top light, no shadows; no weave on the page (N-367).
  */
 @Immutable
 class Effects private constructor(val level: EffectLevel) {
@@ -59,6 +59,8 @@ class Effects private constructor(val level: EffectLevel) {
     val edgeSteps: Boolean get() = level == EffectLevel.High
     /** The app's live blur: the floating bars, the scroll edge under the top bar, the notice card, pop-ups, the sides. */
     val liveBlur: Boolean get() = level != EffectLevel.Basic
+    /** The page's weave (Textures.kt); N-367 (the owner's yes to Q1): at Basic the page is its plain colour. */
+    val weave: Boolean get() = level != EffectLevel.Basic
 
     override fun equals(other: Any?) = other is Effects && other.level == level
     override fun hashCode() = level.hashCode()
@@ -88,5 +90,9 @@ object QeftoEffects {
     val current: StateFlow<EffectLevel> = state.asStateFlow()
     val level: EffectLevel get() = state.value
 
-    fun set(level: EffectLevel) { state.value = level }
+    fun set(level: EffectLevel) {
+        state.value = level
+        // N-367: no page draws the weave at Basic, so its memory goes back.
+        if (!Effects.of(level).weave) Textures.letGo()
+    }
 }

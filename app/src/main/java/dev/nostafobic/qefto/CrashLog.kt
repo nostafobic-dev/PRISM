@@ -36,10 +36,11 @@ class QeftoApplication : Application() {
         MemoryLog.start(this)
         dev.nostafobic.qefto.design.QeftoHaptics.load(this)
         // rc18: the theme's texture is made in the background now, so the first screen has it. N-366: only the one of the
-        // theme about to show, by day or night (both were).
+        // theme about to show, by day or night (both were). N-367: none where Basic effects are chosen, which draw none.
         Thread({
             runCatching {
                 val prefs = GrabStore.get(this).settings.value
+                if (EffectsChoice.of(prefs.effects).level?.let { dev.nostafobic.qefto.design.Effects.of(it).weave } == false) return@runCatching
                 val night = prefs.dark ?: (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES)
                 dev.nostafobic.qefto.design.Textures.load(this, if (night) prefs.nightLook else prefs.dayLook)
             }

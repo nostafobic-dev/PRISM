@@ -75,8 +75,10 @@ private val DETAIL_WIDTHS = floatArrayOf(0.34f, 0.28f, 0.4f, 0.31f, 0.36f, 0.25f
  */
 @Composable
 fun SkeletonRow(index: Int = 0, thumb: Dp = 48.dp, padding: Dp = QeftoSpace.s, modifier: Modifier = Modifier,
-    background: Color = QeftoColors.Surface, thumbShape: Shape = RoundedCornerShape(14.dp)) {
-    val shape = RoundedCornerShape(QeftoRadius.tile)
+    background: Color = QeftoColors.Surface, thumbShape: Shape = RoundedCornerShape(14.dp),
+    /** The row's own corners (null: a card of its own). */
+    shape: Shape? = null) {
+    val shape = shape ?: RoundedCornerShape(QeftoRadius.tile)
     Row(modifier.fillMaxWidth().clip(shape).background(background, shape).padding(padding),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
         // 2.1.0 rc3 list part 7: on the card's colour, the card's wells (a theme with light cards on a dark page).

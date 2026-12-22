@@ -168,7 +168,7 @@ class Beta76Test {
     // 2.1.0 part 3 (N7): words each page shows on every visit (its explanation under the title goes once it's been left).
     private val downloadPage = "Media link"
     private val queuePage = "Analyze a link in Download to add your first item"
-    private val settingsPage = "Download presets"
+    private val libraryPage = "Videos and audio you download appear here"
 
     @Test fun swipingMovesBetweenTabsAndStopsAtTheEnds() {
         app(Destination.Download)
@@ -176,9 +176,9 @@ class Beta76Test {
         swipeSideways(left = true)
         assertTrue("swipe left: the next tab", shows(queuePage))
         swipeSideways(left = true); swipeSideways(left = true)
-        assertTrue("Settings, the last tab", shows(settingsPage))
+        assertTrue("Library, the last tab (Settings left the bar, N-367)", shows(libraryPage))
         swipeSideways(left = true)
-        assertTrue("nothing after the last tab: it stays", shows(settingsPage))
+        assertTrue("nothing after the last tab: it stays", shows(libraryPage))
         repeat(3) { swipeSideways(left = false) }
         assertTrue("back to the first tab", shows(downloadPage))
         swipeSideways(left = false)
@@ -202,16 +202,19 @@ class Beta76Test {
     @Test fun aViewsPageSwipeChangesTheTab() {
         app(Destination.HubBroadcast)
         assertTrue(shows("Go live"))
+        // Broadcast is the Hub's last tab since Settings left the bar (N-367).
         swipeSideways(left = true)
-        assertTrue("the next tab, Clipboard", !shows("Go live") && !shows("Connect to a hub first"))
+        assertTrue("nothing after the last tab: still Go live, not Watch", shows("Go live") && !shows("Connect to a hub first"))
         swipeSideways(left = false)
+        assertTrue("the tab before, Share", !shows("Go live") && shows("Connect first"))
+        swipeSideways(left = true)
         assertTrue("back on Broadcast, on its first view", shows("Go live") && shows("Broadcasting runs on this phone's hub"))
         shot("beta76-views-swipe")
     }
 
     /** Every tab of every side, by tapping and by swiping, with the owner's Meniscus bar and a springy motion style. */
     @Test fun everyTabOnEverySideWithTheMeniscusBar() {
-        val sides = Destination.entries.groupBy { it.side }
+        val sides = Side.entries.associateWith { it.tabs }
         app(Destination.Download, motion = "electric")
         var current = Side.Media
         for ((side, tabs) in sides) {
@@ -251,7 +254,7 @@ class Beta76Test {
         repeat(160) { step ->
             when (random.nextInt(9)) {
                 0, 1 -> {
-                    val tabs = Destination.entries.filter { it.side == side }
+                    val tabs = side.tabs
                     val tab = tabs[random.nextInt(tabs.size)]
                     compose.onAllNodesWithContentDescription(tab.label, substring = true).fetchSemanticsNodes()
                         .takeIf { it.isNotEmpty() }?.let { compose.onAllNodesWithContentDescription(tab.label, substring = true)[0].performClick() }
@@ -267,7 +270,7 @@ class Beta76Test {
                 }
                 6 -> {
                     // Tap a tab and change side straight away, before the bar settles (how the owner's crash happened).
-                    val tabs = Destination.entries.filter { it.side == side }
+                    val tabs = side.tabs
                     compose.onAllNodesWithContentDescription(tabs.last().label, substring = true).fetchSemanticsNodes()
                         .takeIf { it.isNotEmpty() }?.let { compose.onAllNodesWithContentDescription(tabs.last().label, substring = true)[0].performClick() }
                     compose.mainClock.advanceTimeBy(40)

@@ -20,14 +20,16 @@ class DestinationTest {
         assertEquals(Destination.Hub, Destination.fromRoute("hub-devices"))
     }
 
-    @Test fun everySideHasItsOwnTabsEndingInSettings() {
-        assertEquals(listOf("download", "queue", "library", "media-settings"), Side.Media.tabs.map { it.route })
-        assertEquals(listOf("hub", "hub-share", "hub-broadcast", "hub-settings"), Side.Hub.tabs.map { it.route }) // beta94: Clipboard is in Share
-        assertEquals(listOf("cloud", "cloud-search", "cloud-backup", "cloud-settings"), Side.Cloud.tabs.map { it.route })
-        assertEquals(listOf("files", "files-search", "files-clean", "files-apps", "files-settings"), Side.Files.tabs.map { it.route })
+    /** N-367 (the checkup's E11): Settings is one page opened from You, not a tab; each side still has its own way in. */
+    @Test fun everySideHasItsOwnTabsAndItsPartOfTheSettings() {
+        assertEquals(listOf("download", "queue", "library"), Side.Media.tabs.map { it.route })
+        assertEquals(listOf("hub", "hub-share", "hub-broadcast"), Side.Hub.tabs.map { it.route }) // beta94: Clipboard is in Share
+        assertEquals(listOf("cloud", "cloud-search", "cloud-backup"), Side.Cloud.tabs.map { it.route })
+        assertEquals(listOf("files", "files-search", "files-clean", "files-apps"), Side.Files.tabs.map { it.route })
         Side.entries.forEach { side ->
             assertEquals(side.tabs.first(), side.home)
-            assertEquals("Settings", side.tabs.last().label)
+            assertEquals("Settings", side.settings.label)
+            assertEquals("a place saved by an older build still opens", side.settings, Destination.fromRoute("${side.key}-settings"))
         }
         assertEquals(Side.Media, Side.of("nope"))
     }
