@@ -578,7 +578,8 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
   `v<version>` with `QEFTO-<version>-<abi>.apk` assets, their SHA-256 and the certificate's SHA-256 in the notes.
 - Repository documents for people (2.0.0): `README.md`, `INSTALL.md`, `GUIDE.md`, `PRIVACY.md` (= `app/src/main/assets/privacy.md`),
   `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `.github/ISSUE_TEMPLATE/` (bug, feature, links), `.github/pull_request_template.md`;
-  The README has no screenshots (owner, 2026-12-16); its logo is `docs/screenshots/logo.png` (from `tools/logo/qefto-logo.png`). Its release badge (shields.io) shows only while the repo is public.
+  `release_note.md` (the next GitHub release's text), `.gitattributes` (what GitHub's language bar counts). The logo is `docs/screenshots/logo.png` (from `tools/logo/qefto-logo.png`). The release badge (shields.io) shows only while the repo is public.
+- **The documents' pictures** (`docs/screenshots/*.webp`, used by README, INSTALL and GUIDE): `ReadmeShotsTest` draws the app's screens with made-up files (skipped unless `QEFTO_README_SHOTS=1`) and `tools/readme/hub-page.mjs` the browser's pairing page (after `Rc18TextureTest.theHubMakes*`), all into `app/build/screenshots/readme-*.png`; `tools/readme/shots.py` cuts, labels and packs them as `tools/readme/scenes.json` says (90 KB a picture, 900 KB in all; `--check` checks sizes, links and alt text). Commit a picture only when it's final: git keeps every version.
 
 ## 11. Removed features (not compiled)
 

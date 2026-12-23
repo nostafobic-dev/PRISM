@@ -2,6 +2,22 @@
 
 Newest first.
 
+## The GitHub page · 2026-12-23 · no new build
+
+The repo's page and guides, written again for people who have never heard of Qefto. The app isn't changed.
+
+**Changed**
+- **README:** what Qefto does in one screen, a picture in every section, numbered steps with the same numbers on the pictures, and one section for developers at the end.
+- **Pictures** are drawn by a test from the app's real screens, with made-up files, and packed small (`tools/readme/`).
+- **Guide:** hold the logo to change sides (it said tap), no more Minimize, **Play as audio**, today's Broadcast buttons, `Download/Qefto`, Qefto 2.1.0 on both phones to join a hub.
+- **Release notes** for 2.1.0 are short. The long version's points are in the entries below.
+- PRISM's and QEFTO's old names are gone from every document people read, except where they explain the move or are part of a real name (links, APK files, `QEFTO_…`).
+
+**Test this**
+- Open the README on GitHub, on a computer and on your phone, in light and dark. Look at every picture.
+- Follow one step list from the README in the app, word for word: Media, Cloud, Hub.
+- After the 2.1.0 release is live: **Download APK** on the README opens Qefto 2.1.0, not PRISM.
+
 ## 2.1.0 (376) · 2026-12-23 · final, waiting for your test
 
 The crash from your log of 375, leaving and rejoining a broadcast in a browser, and the motion that was missing, the Safe's first. It replaces 370 to 375, which weren't released, and installs over them: your data stays. Everything in 375 below is in it.

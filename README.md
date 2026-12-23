@@ -1,142 +1,192 @@
 <div align="center">
 
-<img src="docs/screenshots/logo.png" width="96" alt="Qefto logo">
+<img src="docs/screenshots/logo.png" width="88" alt="Qefto logo">
 
 # Qefto
 
-**Your media, files and cloud in one private Android app.**
+### Download it. Back it up. Beam it to any screen.
 
-Download videos and music · Keep your files in your own encrypted cloud · Share and stream to devices nearby
+Videos, files, an encrypted cloud and nearby sharing, in one beautiful Android app.<br>
+No ads. No tracking. No Qefto account.
 
-[![Latest release](https://img.shields.io/github/v/release/nostafobic-dev/QEFTO?label=download&color=2ea44f)](https://github.com/nostafobic-dev/QEFTO/releases/latest)
+[![Download](https://img.shields.io/github/v/release/nostafobic-dev/QEFTO?label=Download%20APK&style=for-the-badge&color=171A1E)](https://github.com/nostafobic-dev/QEFTO/releases/latest)
+
 [![Android 11+](https://img.shields.io/badge/Android-11%2B-3DDC84?logo=android&logoColor=white)](INSTALL.md)
-[![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
+[![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 [![No tracking](https://img.shields.io/badge/tracking-none-black)](PRIVACY.md)
 
-[**Download**](https://github.com/nostafobic-dev/QEFTO/releases/latest) · [Install guide](INSTALL.md) · [User guide](GUIDE.md) · [Privacy](PRIVACY.md) · [What's new](CHANGELOG.md)
+[Install](#install-in-2-minutes) · [Media](#media-save-what-you-watch) · [Cloud](#cloud-your-telegram-encrypted) · [Files](#files-find-it-clean-it) · [Hub](#hub-share-without-cables) · [Privacy](#private-by-design) · [Help](#help) · [What's new](https://github.com/nostafobic-dev/QEFTO/releases)
+
+<img src="docs/screenshots/hero.webp" width="820" alt="Three Qefto screens: videos downloading, the encrypted cloud with 497 files, and the hub with two devices connected">
 
 </div>
 
----
+## One app, four sides
 
-## What is Qefto?
-
-Qefto puts four everyday tools in one app. Tap the side button in the top bar to move between its four **sides**:
-
-| Side | What it does |
+| Side | What you get |
 |---|---|
-| 🎬 **Media** | Paste a link from YouTube or [hundreds of other sites](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) and download the video or just the audio, in the quality you pick. Whole playlists, subtitles, scheduled and Wi-Fi-only downloads. A full player for everything you saved. |
-| ☁️ **Cloud** | Turns **your own Telegram account** into unlimited cloud storage with a real file manager. Files are **encrypted on your phone** before they're uploaded, so not even Telegram can read them. Includes the **Safe** (a second lock for your most private files), automatic **folder backup**, and up to 5 accounts. |
-| 📁 **Files** | A fast file manager for your phone: browse, search, see files by kind, find **duplicates**, free up space, and back up your apps. |
-| 📡 **Hub** | Turns your phone into a private server for the devices around you. **Send files** to a laptop or another phone, share a **clipboard**, **stream your videos** or **share your screen live**, even host a **watch party**. No cables, no internet, no account. |
+| 🎬 **Media** | Save videos and music from a link, then play them |
+| ☁️ **Cloud** | Your own Telegram as encrypted cloud storage |
+| 📁 **Files** | Find, sort and clean up what's on your phone |
+| 📡 **Hub** | Send and stream to the devices around you |
 
-And across the app:
+**Hold the Qefto logo** at the top left, then slide to the side you want.
 
-- 🖼️ **Photo albums** sorted automatically, **on your phone** (people, pets, food, travel, screenshots, documents…).
-- ▶️ **One player** for downloads, phone files, cloud files and broadcasts: gestures, picture-in-picture, background audio, subtitles, resume where you stopped.
-- 🎨 **Many themes**, each with its own colours, fonts and app icon, following day and night if you like.
-- 🔒 **App lock** with your fingerprint, face or screen lock.
+<img src="docs/screenshots/sides.webp" width="240" alt="The menu with Media, Hub, Cloud and Files, opened by holding the Qefto logo">
+
+## Install in 2 minutes
+
+1. On your phone, open the **[latest release](https://github.com/nostafobic-dev/QEFTO/releases/latest)** and tap the file ending in **`arm64-v8a.apk`**. It fits almost every phone.
+2. If Android asks, allow your browser to install apps.
+3. Tap **Install**, then **Open**. A short tour shows you around:
+
+<img src="docs/screenshots/install.webp" width="760" alt="The first three pages of the welcome tour you see when you open Qefto">
+
+You need Android 11 or newer. Something went wrong? **[INSTALL.md](INSTALL.md)** has the fixes, and shows how to check that the file is genuine.
+
+> **Coming from PRISM?** Qefto is its new name. [Here's how to move over.](INSTALL.md#coming-from-prism)
+
+## Media: save what you watch
+
+<img src="docs/screenshots/media.webp" width="760" alt="Step 1: paste a link. Step 2: pick the quality. Step 3: watch it download">
+
+1. Copy a link from YouTube or [one of many other sites](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md), and paste it in **Media → Download**.
+2. Tap **Analyze**, then pick video or audio and the quality.
+3. Tap **Queue download**. It waits for you in **Library**.
+
+<details>
+<summary><b>More: playlists, subtitles, night-time downloads, the player</b></summary>
+
+- Whole playlists and channels: tick only what you want.
+- Subtitles, with the video or on their own.
+- Start later, or only on Wi-Fi.
+- A full player: gestures, picture-in-picture, background audio, sleep timer, and it resumes where you stopped.
+- **Play as audio** plays a video like a song, with its picture off.
+
+</details>
+
+Download only what you have the right to save.
+
+## Cloud: your Telegram, encrypted
+
+<img src="docs/screenshots/cloud.webp" width="760" alt="Step 1: connect Telegram. Step 2: see your files. Step 3: turn on automatic backup">
+
+1. Open **Cloud → Connect Telegram** and sign in.
+2. Choose a passphrase. Your files are locked **on your phone** before they're uploaded, so Telegram can't read them.
+3. Turn on **Folder backup** in **You → Settings → Cloud**, and new photos go up by themselves.
+
+There's no monthly fee and no Qefto server in between. Telegram sets the limits of its own service.
+
+> ⚠️ **Save your recovery key** when Qefto shows it. Without it and your passphrase, nobody can open your files, not even you.
+
+<details>
+<summary><b>More: the Safe, several accounts, big files</b></summary>
+
+- **The Safe:** a second lock, with its own PIN or password, for your most private files.
+- Up to 5 Telegram accounts, each with its own cloud.
+- Files over 2 GB are split for the upload and joined again when you open them.
+- **Free up space** removes the copies on your phone that are already in your cloud.
+
+</details>
+
+## Files: find it, clean it
+
+<img src="docs/screenshots/files.webp" width="760" alt="Browsing files by kind, photo albums sorted automatically, and a list of files that can be freed up">
+
+- **Browse** by kind or folder, and search the whole phone.
+- **Albums** sort your photos into people, pets, food, travel and more. It all happens on your phone.
+- **Clean** finds large files and exact duplicates. Nothing goes until you confirm.
+- **Apps** backs up the install file of any app.
+
+## Hub: share without cables
+
+<img src="docs/screenshots/hub.webp" width="760" alt="Step 1: start the hub. Step 2: type the pairing code on the laptop. Step 3: share files">
+
+1. Open **Hub → Start**.
+2. On a laptop, tablet or another phone on the same Wi-Fi or hotspot, open the address Qefto shows in a browser and type the code.
+3. Send files or text, stream your videos, share your screen, or host a **watch party**.
+
+The other device needs only a browser. It works without the internet.
 
 ## Private by design
 
-- **No Qefto servers, no Qefto accounts, no analytics, no ads.** The developer never receives your data.
-- **Your cloud is your own Telegram**, and encrypted folders use AES-256-GCM with a key made from your passphrase (Argon2id). Lose the passphrase *and* the recovery key, and nobody can open them, not even you.
-- **The hub stays on your network.** Only devices that pair with a short code from your phone can use it.
-- **Crash reports and the troubleshooting log stay on your phone.** Nothing is sent automatically; you decide if and with whom to share them.
+<img src="docs/screenshots/private.webp" width="760" alt="The Safe's PIN pad, the app lock and the privacy page">
 
-The full, plain-language **[privacy policy](PRIVACY.md)** explains every connection, permission and file Qefto keeps.
+- **No Qefto servers, accounts, analytics or ads.** The developer never receives your data.
+- **Encrypted before upload** with AES-256-GCM and a key made from your passphrase (Argon2id).
+- **Only paired devices** can use your hub.
+- **Logs stay on your phone** until you choose to share them.
+- **Open source**, so anyone can check.
 
-## Install
+Every connection and permission is explained in plain words in the **[privacy policy](PRIVACY.md)**.
 
-1. Open the **[latest release](https://github.com/nostafobic-dev/QEFTO/releases/latest)** on your phone.
-2. Download the **`…-arm64-v8a.apk`** (right for almost every phone), or **`…-universal.apk`** if you're not sure.
-3. Open the file and tap **Install**. Allow *Install unknown apps* if Android asks.
+## Make it yours
 
-Requires **Android 11 or newer**. Step-by-step help, other APKs and fixes for install problems: **[INSTALL.md](INSTALL.md)**.
+<img src="docs/screenshots/themes.webp" width="820" alt="The same page in six themes: Light, Matcha, Zest, Jade, Orchid and Espresso">
 
-> **Coming from PRISM?** Qefto is PRISM's new name (2.1.0). It's a separate app (`dev.nostafobic.qefto`) that installs next to PRISM, and your cloud opens in it with the same passphrase. [Here's how to move over.](INSTALL.md#coming-from-prism)
+Twelve themes, six for the day and six for the night, each with its own colours, titles and app icon. Qefto can switch between two of them with day and night.
 
-## Getting started
+## Help
 
-| I want to… | Go to |
-|---|---|
-| Download a video or song | **Media → Download**: paste the link, tap **Analyze**, pick a quality, **Queue download** |
-| Use Telegram as my cloud | **Cloud → Connect Telegram**, sign in, choose a passphrase, **save the recovery key** |
-| Back up my camera folder | **You → Settings → Cloud → Folder backup** |
-| Send a file to my laptop | **Hub → Start**, open the address shown on your laptop's browser, type the pairing code |
-| Find duplicates and free space | **Files → Clean** |
+<img src="docs/screenshots/help.webp" width="760" alt="The You page, a tip on the Files page, and the troubleshooting log with its Share button">
 
-Everything else is in the **[user guide](GUIDE.md)**.
+<details><summary><b>Is it really free?</b></summary>
 
-## FAQ
-
-<details>
-<summary><b>Is Qefto free?</b></summary>
-
-Yes. It's free, has no ads and no in-app purchases, and its source code is open under the GPL-3.0 license.
+Yes. No ads, no purchases, and the source code is open.
 </details>
 
-<details>
-<summary><b>Why isn't it on the Play Store?</b></summary>
+<details><summary><b>Why isn't it on the Play Store?</b></summary>
 
-Google Play doesn't allow apps that download videos from YouTube and similar sites. You install it from this repository instead; see [INSTALL.md](INSTALL.md).
+Google Play doesn't allow apps that download from YouTube and similar sites, so you install it from here.
 </details>
 
-<details>
-<summary><b>Do I need a Telegram account?</b></summary>
+<details><summary><b>Do I need Telegram?</b></summary>
 
-Only for the Cloud side. Media, Files and Hub work without one.
+Only for Cloud. Media, Files and Hub work without it.
 </details>
 
-<details>
-<summary><b>Can Telegram or the developer see my cloud files?</b></summary>
+<details><summary><b>Can Telegram see my files?</b></summary>
 
-Not the ones in encrypted folders (the default) or in the Safe: they're encrypted on your phone first. Telegram can see how many files you have and how big they are. Folders you deliberately make *unencrypted* are readable by Telegram. The developer has no access to your account at all.
+Not the ones in encrypted folders (the default) or in the Safe. Telegram can see how many files there are and how big they are. A folder you choose to make unencrypted can be read by Telegram.
 </details>
 
-<details>
-<summary><b>I forgot my cloud passphrase.</b></summary>
+<details><summary><b>I forgot my passphrase.</b></summary>
 
-Use your **recovery key** (shown once when you set up the cloud). If you've lost both, encrypted files can't be opened by anyone; **Cloud → Forgot it? → Start over** gives you a new, empty cloud.
+Use your recovery key. If you've lost both, the encrypted files can't be opened by anyone.
 </details>
 
-<details>
-<summary><b>Something went wrong. How do I report it?</b></summary>
+<details><summary><b>Something doesn't work.</b></summary>
 
-Open a [bug report](https://github.com/nostafobic-dev/QEFTO/issues/new/choose). In Qefto, **You → Troubleshooting log → Share log** gives you a file to attach. It never contains passwords, codes or keys.
+Look in the [guide's troubleshooting](GUIDE.md#troubleshooting). Still stuck? Open a [bug report](https://github.com/nostafobic-dev/QEFTO/issues/new/choose) and attach the file from **You → Troubleshooting log → Share log**.
 </details>
 
-## Build it yourself
+The **[user guide](GUIDE.md)** explains every part, step by step.
 
-You need **JDK 21**, the **Android SDK** (platform 36) and **Python 3**.
+**Like Qefto? A ⭐ helps other people find it.**
+
+## For developers
+
+```mermaid
+flowchart LR
+  App[Qefto app] --> Media & Cloud & Files & Hub
+  Media --> YT[yt-dlp and FFmpeg]
+  Cloud --> E[Encrypted on the phone] --> TG[Your Telegram]
+  Files --> P[Phone storage]
+  Hub --> D[Paired phones and browsers]
+```
+
+Kotlin and Jetpack Compose. You need JDK 21, the Android SDK (platform 36) and Python 3.
 
 ```sh
 git clone https://github.com/nostafobic-dev/QEFTO.git
 cd QEFTO
-./gradlew :app:assembleDebug        # debug APKs in app/build/outputs/apk/debug/
-./gradlew :app:testDebugUnitTest    # the test suite (about 15 minutes)
+./gradlew :app:assembleDebug
 ```
 
-Release builds, signing and the optional built-in Telegram app ID: [GUIDE.md › Build it yourself](GUIDE.md#build-it-yourself). The code map is [docs/SKELETON.md](docs/SKELETON.md).
+[Contributing](CONTRIBUTING.md) · [Code map](docs/SKELETON.md) · [Architecture](docs/ARCHITECTURE.md) · [Release builds](GUIDE.md#build-it-yourself) · [Report a security problem](SECURITY.md)
 
-## Contributing
-
-Bug reports, ideas and pull requests are welcome. Please read **[CONTRIBUTING.md](CONTRIBUTING.md)** first, and report security problems privately as described in **[SECURITY.md](SECURITY.md)**.
-
-## Project documents
-
-| Document | What's in it |
-|---|---|
-| [INSTALL.md](INSTALL.md) | Installing, updating and checking the APK |
-| [GUIDE.md](GUIDE.md) | How to use every part of Qefto, troubleshooting |
-| [PRIVACY.md](PRIVACY.md) | The privacy policy |
-| [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
-| [SECURITY.md](SECURITY.md) | Reporting security problems |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | How to help, house rules for code |
-| [docs/SKELETON.md](docs/SKELETON.md) | Code map: which file does what |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/DESIGN.md](docs/DESIGN.md) · [docs/DECISIONS.md](docs/DECISIONS.md) | How it's built, the design language, and why things are the way they are |
-
-## Credits
+<details>
+<summary><b>Credits and open-source parts</b></summary>
 
 Made by **nostafobic-dev** (AKA ISeeBlueZz). Qefto Cloud uses [TDLib](https://core.telegram.org/tdlib); Qefto isn't made by or affiliated with Telegram. The MP4Vault feature of V1 lives on in [MP4Vault](https://github.com/nostafobic-dev/mp4vault) (V2 format by Mr. Root).
 
@@ -153,8 +203,6 @@ Qefto is built on these open-source projects:
 - the custom QEFTO Vector and Inlay lettering
 - typefaces from Google Fonts: Host Grotesk for the text of every theme, and the themes' title faces (Archivo Black, Barlow Condensed, Bricolage Grotesque, Epilogue, Lexend, Outfit, Overpass, Plus Jakarta Sans, Quicksand, Rubik, Sora, Space Grotesk, Syne, Unbounded), all under the SIL Open Font License (`licenses/ThemeFonts-OFL.txt`)
 
-## License
+</details>
 
-Qefto is free software, licensed under the **[GNU General Public License v3.0](LICENSE)**. You may use, study, share and modify it. If you distribute it or a modified version, you must do so under GPL-3.0 and make the corresponding source available.
-
-Copyright © 2026 nostafobic-dev (AKA ISeeBlueZz). Third-party components keep their own licenses; see [`licenses/`](licenses/).
+Qefto is free software under the **[GNU GPL v3.0](LICENSE)**. Copyright © 2026 nostafobic-dev (AKA ISeeBlueZz). Other parts keep their own licences, in [`licenses/`](licenses/). Qefto isn't made by or affiliated with Telegram.

@@ -1,6 +1,6 @@
 # Code of conduct
 
-QEFTO is a small, friendly project. Everyone is welcome here, whatever their experience, background or identity.
+Qefto is a small, friendly project. Everyone is welcome here, whatever their experience, background or identity.
 
 ## Please do
 

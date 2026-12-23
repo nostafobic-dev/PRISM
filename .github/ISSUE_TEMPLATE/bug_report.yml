@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in QEFTO doesn't work as it should
+description: Something in Qefto doesn't work as it should
 labels: [bug]
 body:
   - type: markdown
@@ -10,9 +10,9 @@ body:
   - type: input
     id: version
     attributes:
-      label: QEFTO version
-      description: In QEFTO, open You → QEFTO. For example `2.0.0 (351)`.
-      placeholder: 2.0.0 (351)
+      label: Qefto version
+      description: In Qefto, open You → About Qefto. For example `2.1.0 (376)`.
+      placeholder: 2.1.0 (376)
     validations:
       required: true
   - type: input
@@ -25,7 +25,7 @@ body:
   - type: dropdown
     id: side
     attributes:
-      label: Where in QEFTO?
+      label: Where in Qefto?
       options:
         - Media (Download, Queue, Library)
         - Player
@@ -33,7 +33,7 @@ body:
         - Files
         - Hub (pairing, Share, Broadcast)
         - You, themes or settings
-        - Installing or opening QEFTO
+        - Installing or opening Qefto
         - Somewhere else
     validations:
       required: true
@@ -51,7 +51,7 @@ body:
     id: expected
     attributes:
       label: What you expected, and what happened instead
-      description: Copy any message QEFTO showed, word for word. Screenshots and screen recordings help.
+      description: Copy any message Qefto showed, word for word. Screenshots and screen recordings help.
     validations:
       required: true
   - type: dropdown
@@ -64,5 +64,5 @@ body:
     attributes:
       label: Log or crash report (optional, recommended)
       description: |
-        Attach the file from You → Troubleshooting log → Share log. If QEFTO crashed, paste You → Last error report → Copy report.
+        Attach the file from You → Troubleshooting log → Share log. If Qefto crashed, paste You → Last error report → Copy report.
         They never contain codes, passwords or keys, but can contain a file name or web address. Read them first if you like.

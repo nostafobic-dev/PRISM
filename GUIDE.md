@@ -1,6 +1,6 @@
-# QEFTO user guide
+# Qefto user guide
 
-Everything QEFTO can do, in plain words. New here? Install it first: **[INSTALL.md](INSTALL.md)**.
+Everything Qefto can do, in plain words. New here? Install it first: **[INSTALL.md](INSTALL.md)**.
 
 - [Finding your way around](#finding-your-way-around)
 - [Media: download and play](#media-download-and-play)
@@ -22,7 +22,9 @@ Everything QEFTO can do, in plain words. New here? Install it first: **[INSTALL.
 
 ## Finding your way around
 
-QEFTO has four **sides**. The **side button** in the top bar shows which side you're on; tap it to pick another (or **hold the QEFTO logo** and slide to one).
+Qefto has four **sides**. The logo at the top left shows which side you're on: **hold the Qefto logo**, then slide to another side or tap it. (A quick tap only shows "Hold to switch".)
+
+<img src="docs/screenshots/sides.webp" width="240" alt="The menu with Media, Hub, Cloud and Files, opened by holding the Qefto logo">
 
 | Side | Tabs |
 |---|---|
@@ -32,26 +34,29 @@ QEFTO has four **sides**. The **side button** in the top bar shows which side yo
 | **Files** | Browse · Search · Clean · Apps |
 
 - **Swipe** left or right on a page to go to the next or previous tab, or drag along the tab bar.
-- **Your photo** (or the profile button) at the top right opens **You**: **Settings**, themes, app icon, app lock, the troubleshooting log and QEFTO's version.
+- **Your photo** (or the profile button) at the top right opens **You**: your accounts, **Settings**, themes, app icon, style, app lock, tips, the troubleshooting log and Qefto's version.
 - **You → Settings** has the settings of all four sides behind one switch; it opens on the side you're on.
 - **Selecting:** hold a file to select it, then tap more, or keep your finger down and slide to select a whole run.
-- **You → Tour** shows the welcome tour again.
+- **The round mark** at the top shows what's running (copies, downloads, uploads, backups). Tap it for each task, how far it is and **Cancel**.
+- **Tips** point out what's new the first time you see it. Turn them off, or see each side's first walk again, in **You → Tips**. **You → About Qefto → Tour** shows the welcome tour again.
 
 ## Media: download and play
 
 ### Download a video or song
+
+<img src="docs/screenshots/media.webp" width="760" alt="Step 1: paste a link. Step 2: pick the quality. Step 3: watch it download">
 
 1. Copy a link (YouTube, or [one of many other sites](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md)).
 2. Go to **Media → Download**, paste the link and tap **Analyze**.
 3. Pick **Video** or **Audio**, the quality, and subtitles if you want them.
 4. Tap **Queue download**.
 
-**Faster ways:** share a link from another app to **QEFTO**, or copy a link and open QEFTO; it offers to download it (turn this off in You → Settings → Media).
+**Faster ways:** share a link from another app to **Qefto**, or copy a link and open Qefto; it offers to download it (turn this off in You → Settings → Media).
 
 **More options**
 - **Playlists and channels:** paste the link, tick the items you want (the first 300, 50 at a time; **Load the next 300** is at the end of a longer list). The bar at the bottom says how many are chosen: tap its words for the format and quality, then **Queue**. **×** clears the picks.
 - **Subtitles only:** after Analyze, pick subtitle tracks and tap **Save subtitles only**.
-- **Later or on Wi-Fi only:** choose *In 1 hour*, *Tonight* or *Tomorrow morning*, and/or **Wi-Fi only**. QEFTO wakes up by itself at that time, even if it's closed.
+- **Later or on Wi-Fi only:** choose *In 1 hour*, *Tonight, 1 AM*, *Tomorrow, 6 AM* or a time of your own, and/or **Wi-Fi only**. Qefto wakes up by itself at that time, even if it's closed.
 - **Song covers:** MP3, M4A, Opus and FLAC files get the video's picture as their cover.
 - **Save folder, cookies, presets:** You → Settings → Media. Cookies are only needed for sites that ask you to sign in; they stay on your phone.
 
@@ -61,34 +66,38 @@ QEFTO has four **sides**. The **side button** in the top bar shows which side yo
 
 ### Library
 
-Everything QEFTO downloaded, by kind, with search. **Continue watching** at the top shows videos you didn't finish. **Group series** puts a show's episodes together. Hold items to share or delete them.
+Everything Qefto downloaded, by kind, with search. **Continue watching** at the top shows videos you didn't finish. **Group series** puts a show's episodes together. Hold items to share or delete them.
 
 ## The player
 
 The same player opens videos and songs from Media, Files, Cloud and broadcasts.
 
 - **Tap** to show or hide the controls. **Double-tap** the left or right side to skip 10 seconds (keep tapping for more), the middle to pause.
-- **Swipe up or down** on the left for brightness, on the right for volume.
+- **Swipe up or down** at the left edge for brightness, at the right edge for volume. **Swipe sideways** to move through the video.
+- **Previous** and **Next** sit beside play.
 - **Full screen:** the button, or turn the phone sideways.
-- **Minimize:** swipe down or press Back. The video keeps playing in a small floating box; tap it or drag it up to open it again, drag it down to close it.
+- **Close:** Back, or the × at the top left, closes a video and stops it. Songs carry on in the song bar at the bottom.
+- **Play as audio** (⋯ → Audio only) carries on with a video's sound like a song, with its picture off, so it uses less battery. **Play as video** brings the picture back. **Always play videos as audio**, in the same place, starts every video that way.
 - **Picture-in-picture** when you go to the home screen, and **background audio** with lock-screen controls.
 - **Resume:** videos (and long audio) start where you stopped, with a **Start over** button for a few seconds.
 - **Subtitles** turn on in your phone's language when the video has it. The subtitles button picks another track, turns them off, or loads a subtitle file.
-- **⋯ → Playback:** speed, repeat, shuffle and a sleep timer.
+- **⋯** has speed, a sleep timer, repeat, shuffle and the file's details.
 - **Up next:** the next video in a folder or series starts after 5 seconds (**Cancel** or **Play now**).
 
 To clear what the player remembers: **You → Settings → Files → Forget what you watched**.
 
 ## Cloud: your Telegram as an encrypted cloud
 
-QEFTO can use **your own Telegram account** as cloud storage. Files go into a private channel called **QEFTO Cloud** in your account. There's no QEFTO server in between. (QEFTO isn't made by or affiliated with Telegram.)
+Qefto can use **your own Telegram account** as cloud storage. Files go into a private channel called **Qefto Cloud** in your account. There's no Qefto server in between. (Qefto isn't made by or affiliated with Telegram.)
 
 ### Set it up (once)
 
-1. **Cloud → Connect Telegram**, read what QEFTO will and won't do, and agree.
-2. Sign in with your **phone number** and the **code** Telegram sends to your Telegram app, or tap **Sign in with a QR code** and scan it from Telegram on another device (Settings → Devices → Link Desktop Device). Enter your Telegram password if you use two-step verification.
-3. Choose a **passphrase**. This encrypts your files; QEFTO never sees it leave your phone.
-4. QEFTO shows a **recovery key once. Save it somewhere safe, away from the phone** (a password manager, or on paper). If you forget the passphrase, the recovery key is the only other way in.
+<img src="docs/screenshots/cloud.webp" width="760" alt="Step 1: connect Telegram. Step 2: see your files. Step 3: turn on automatic backup">
+
+1. **Cloud → Connect Telegram**, read what Qefto will and won't do, and agree.
+2. Sign in with your **phone number** and the **code** Telegram sends to your Telegram app, or tap **Sign in with a QR code instead** and scan it from Telegram on another device (Settings → Devices → Link Desktop Device). Enter your Telegram password if you use two-step verification; **Forgot password?** resets it with a code sent to your recovery email.
+3. Choose a **passphrase**. This encrypts your files; it never leaves your phone.
+4. Qefto shows a **recovery key once. Save it somewhere safe, away from the phone** (a password manager, or on paper). If you forget the passphrase, the recovery key is the only other way in.
 
 > ⚠️ Without your passphrase or recovery key, **nobody** can open your encrypted files, not even you or the developer.
 
@@ -98,8 +107,9 @@ QEFTO can use **your own Telegram account** as cloud storage. Files go into a pr
 - Folders are **encrypted** by default. You can make a folder *unencrypted* after reading the warning (Telegram can then see those files); this can't be changed later.
 - Hold a file for **Save** (to the phone), **Move**, **Share**, **Delete** and **More** (rename, details, move to the Safe, copy to another account, albums, star).
 - **Search** finds files by name, in this account or all of them.
-- **Backup** shows every upload and download, with **Stop**, **Retry** and **Clear**. Transfers keep going in the background. Files over 2 GB are split automatically.
-- **Another phone:** sign in to the same Telegram account in QEFTO and unlock with your passphrase to see the same cloud.
+- **Backup** shows every upload and download, with **Stop**, **Retry** and **Clear**. Transfers keep going in the background. Files over 2 GB are split for the upload and joined again when you open them.
+- **Clear copies after I leave** (You → Settings → Cloud → This phone) removes the copies of cloud files you opened, 10 minutes after you leave Qefto. It's off by default; files you saved stay.
+- **Another phone:** sign in to the same Telegram account in Qefto and unlock with your passphrase to see the same cloud.
 
 ### Folder backup
 
@@ -111,19 +121,19 @@ QEFTO can use **your own Telegram account** as cloud storage. Files go into a pr
 
 **You → Settings → Cloud → Add account** signs in to another Telegram account (up to 5). Each has its own cloud, passphrase and Safe. Tap the small account photo in a page's title, or swipe on your profile photo, to switch. You can **Move** or **Copy** files between accounts from a selection.
 
-### Keep QEFTO connected
+### Keep Qefto connected
 
-Some phones pause apps in the background to save battery, which stops uploads. **You → Settings → Cloud → Keep QEFTO connected** has **Allow**, which asks Android to let QEFTO run, plus your phone maker's own switches. Where your phone tells QEFTO whether one is on (Xiaomi, Redmi and POCO), the step says so.
+Some phones pause apps in the background to save battery, which stops uploads. **You → Settings → Cloud → Keep Qefto connected** has **Allow**, which asks Android to let Qefto run, plus your phone maker's own switches. Where your phone tells Qefto whether one is on (Xiaomi, Redmi and POCO), the step says so.
 
 ### Signing out and starting over
 
 - **You → Settings → Cloud → Sign out** removes the session and keys from this phone. Your files stay in Telegram.
 - **Forgot your passphrase?** On the unlock page, **Use my recovery key**.
-- **Lost both?** **Forgot it? → Start over** makes a new, empty cloud. You choose whether the old "QEFTO Cloud" channel is deleted or kept as "QEFTO Cloud (old)". Encrypted files in the old one can't be opened by anyone.
+- **Lost both?** **Forgot it? → Start over…** makes a new, empty cloud. You choose whether the old "Qefto Cloud" channel is deleted or kept as "Qefto Cloud (old)". Encrypted files in the old one can't be opened by anyone.
 
 ### Your own Telegram app ID (only if asked)
 
-The official QEFTO release has its own Telegram app ID built in, so you can skip this. A copy of QEFTO built without one asks for yours: open **my.telegram.org**, sign in, tap **API development tools**, create an app (title *QEFTO*, short name *qefto*, platform *Android*) and copy **api_id** and **api_hash** into QEFTO. It's kept encrypted on the phone.
+The official Qefto release has its own Telegram app ID built in, so you can skip this. A copy of Qefto built without one asks for yours: open **my.telegram.org**, sign in, tap **API development tools**, create an app (title *Qefto*, short name *qefto*, platform *Android*) and copy **api_id** and **api_hash** into Qefto. It's kept encrypted on the phone.
 
 ## The Safe
 
@@ -132,22 +142,24 @@ A second lock inside the Cloud, for your most private files, with **its own PIN 
 - Switch to it at the top of the Cloud. Unlock with your PIN/password, or your **fingerprint** after you turn that on in Safe settings.
 - **Add here** picks files from your phone. Choose **Move** (the originals leave the phone once they're safely stored) or **Copy**.
 - **Moving between the cloud and the Safe:** hold files → **More → Move to the Safe** (in the Safe, **Move to the cloud**). Each file is downloaded and uploaded again with the other key; the original goes only once the new copy is stored.
-- Photos open inside QEFTO, videos and songs in QEFTO's player. Other files open in another app only after a warning, because that app gets an unencrypted copy.
-- The Safe **locks** when you leave the Cloud, two minutes after you leave QEFTO, or with **Lock now**. Screenshots are blocked while it's open.
+- Photos open inside Qefto, videos and songs in Qefto's player. Other files open in another app only after a warning, because that app gets an unencrypted copy.
+- The Safe **locks** when you leave the Cloud, two minutes after you leave Qefto, or with **Lock now**. Screenshots are blocked while it's open.
 
 ## Files: your phone's storage
 
-QEFTO needs **All files access** for this side; it asks the first time.
+<img src="docs/screenshots/files.webp" width="760" alt="Browsing files by kind, photo albums sorted automatically, and a list of files that can be freed up">
+
+Qefto needs **All files access** for this side; it asks the first time.
 
 - **Browse:** files by kind (Images, Videos, Audio, Documents, Archives, APKs), your places and folders, and how full your storage is. Hold files to **Copy**, **Move**, **ZIP**, share, upload to your Cloud or delete them. Big jobs show their progress in a notification with **Cancel**.
 - **Search:** find files by name anywhere on the phone.
 - **Clean:** **Large files** and **Duplicates** (files with exactly the same content). The oldest copy is kept; nothing is deleted until you tap **Delete** and confirm.
-- **Apps:** back up the install file of any app to `Downloads/QEFTO/Apps` or your Cloud. Tap an `.apk`, `.apks` or `.xapk` file to install it; Android asks you to confirm.
+- **Apps:** back up the install file of any app to `Download/Qefto/Apps` or your Cloud. Tap an `.apk`, `.apks` or `.xapk` file to install it; Android asks you to confirm.
 - **You → Settings → Files:** show hidden files, cleaning options, and **Forget what you watched**.
 
 ## Photo albums
 
-QEFTO can sort your photos into albums **on your phone** (nothing is sent anywhere): Selfies & portraits, People, Pets & animals, Food & drinks, Nature & travel, City & places, Home & things, Screenshots, Documents & cards.
+Qefto can sort your photos into albums **on your phone** (nothing is sent anywhere): Selfies & portraits, People, Pets & animals, Food & drinks, Nature & travel, City & places, Home & things, Screenshots, Documents & cards.
 
 1. Open **Files → Images** (your phone) or **Cloud → Photos** (your cloud), and tap **Albums** next to the title.
 2. Tap **Sort photos**. You can watch the count, **Stop**, and carry on later.
@@ -163,22 +175,24 @@ The hub turns your phone into a small private server for the devices around you:
 
 ### Connect a browser (laptop, tablet, PC)
 
+<img src="docs/screenshots/hub.webp" width="760" alt="Step 1: start the hub. Step 2: type the pairing code in the browser. Step 3: share files">
+
 1. **Hub → Start**.
 2. On the other device, open the link the phone shows in a browser on the **same Wi-Fi or hotspot**: the hub's name, `http://qefto.local:31125`. If the name doesn't open there, tap the link on the phone: under it are the addresses with numbers (like `http://192.168.1.20:31125`), which work on every network. Each has a QR code and Copy.
 3. Type the **pairing code** from the phone, or scan the code's QR. The device stays paired for 4 hours.
 
 Browsers on your network use plain `http://`, and the page says so. **Hub → Browser setup** lets them use `https://` instead, once they trust the phone's certificate.
 
-### Connect another phone with QEFTO
+### Connect another phone with Qefto
 
-On the second phone: **Hub → Join a hub**, then scan the first phone's pairing QR code, or type `qefto.local` (or its address) and its pairing code. The code proves both phones to each other without being sent, so a typed name is as safe as the QR code. Both phones need QEFTO 2.0.1 or newer. QEFTO phones always connect encrypted.
+On the second phone: **Hub → Join a hub**, then scan the first phone's pairing QR code, or type `qefto.local` (or its address) and its pairing code. The code proves both phones to each other without being sent, so a typed name is as safe as the QR code. Both phones need Qefto 2.1.0 or newer; a phone that still has PRISM can't join. Qefto phones always connect encrypted.
 
 ### Share
 
 - **Send:** pick files, folders or apps and the devices to send them to.
 - **Receive:** what's sent to you. Nothing arrives until you tap **Accept**; files are saved in *Received*.
 - **Clipboard:** send a text or link to every paired device or only the ones you pick in **Send to**. They can **Copy** or **Open** it. It's on a phone that joined a hub too.
-- **From any app:** Share → **Send with QEFTO Hub**.
+- **From any app:** Share → **Send with Qefto Hub**.
 
 ## Broadcast and screen sharing
 
@@ -186,26 +200,26 @@ Only devices **paired with your hub** can watch; there are no public links.
 
 ### Stream your files
 
-1. **Hub → Broadcast → Go live**, give it a title, then **Choose files** or **Choose a folder**. For subtitles, add an `.srt` file with the same name as the video.
-2. Viewers open **Broadcast → Watch** in the hub's page (browser) or in QEFTO (phone). They get a file browser and a full player.
+1. **Hub → Broadcast → Go live → Files**, give it a title, then pick **Videos** or a **Folder**. For subtitles, choose a folder that has an `.srt` file with the same name as the video.
+2. Viewers open **Broadcast → Watch** in the hub's page (browser) or in Qefto (phone). They get a file browser and a full player.
 3. **Watch party:** choose a file and tap **Start watch party**. Your phone becomes the remote, and every viewer's player follows yours.
-4. **Remove** takes a viewer out; **Stop broadcast** ends it for everyone. It keeps going if you lock your phone.
+4. **Remove** takes a viewer out; **Stop** ends it for everyone. It keeps going if you lock your phone.
 
 ### Share your screen live
 
-1. **Hub → Broadcast → Screen**.
-2. Pick a **quality**: 720p (most Wi-Fi), 1080p (text and slides) or 720p 60 fps (games).
+1. **Hub → Broadcast → Go live → Screen**.
+2. Pick a **quality**: 720p smooth (most Wi-Fi), 1080p sharp (text and slides) or 720p 60 fps (games).
 3. **Share sound** sends what apps play, never your microphone.
-4. Tap **Share my screen** and confirm Android's prompt. Viewers watch in a recent Chrome, Edge, Safari or Firefox, or in QEFTO.
+4. Tap **Share my screen** and confirm Android's prompt. Viewers watch in a recent Chrome, Edge, Safari or Firefox, or in Qefto.
 
 Some apps (banking, most streaming apps) show black, because they block screen capture.
 
 ## Away from home: remote access
 
-QEFTO has no relay server of its own. To reach your hub when you're not on the same Wi-Fi, use **Tailscale** (free), or ZeroTier or WireGuard:
+Qefto has no relay server of its own. To reach your hub when you're not on the same Wi-Fi, use **Tailscale** (free), or ZeroTier or WireGuard:
 
 1. Install Tailscale on the phone and the other device, and sign in to both with the same account.
-2. In QEFTO: **Hub → Remote access → Listen on VPN networks**. It shows the hub's Tailscale address.
+2. In Qefto: **Hub → Remote access → Listen on VPN networks**. It shows the hub's Tailscale address.
 3. Open that address on the other device and pair with the code from the phone.
 
 Only devices in your own Tailscale network can reach the hub. **Never open or forward a router port to the hub.** Privacy VPNs (1.1.1.1, Proton, Nord…) can't be used for this.
@@ -214,27 +228,35 @@ Only devices in your own Tailscale network can reach the hub. **Never open or fo
 
 Tap your photo (top right).
 
-- **Themes:** one for the day and one for the night, each with its own colours, fonts and texture.
-- **App icon:** pick any theme's icon, or let it change with day and night. (Some launchers need QEFTO added to the home screen again afterwards.)
-- **App lock:** asks for your fingerprint, face or screen lock when QEFTO opens, right away or after 1–10 minutes away.
+<img src="docs/screenshots/themes.webp" width="820" alt="The same page in six themes: Light, Matcha, Zest, Jade, Orchid and Espresso">
+
+- **Themes:** six for the day and six for the night, each with its own colours and titles. Choose one of each and Qefto switches with day and night, or stay on one.
+- **App icon:** pick any theme's icon, or let it change with day and night. (Some launchers need Qefto added to the home screen again afterwards.)
+- **Style:** motion, the tab bar, vibration, and **Effects**: *Auto* lowers the glass effects when the phone is slow, hot or low on battery; *Basic* turns off live blur.
+- **App lock:** asks for your fingerprint, face or screen lock when Qefto opens, right away or after 1–10 minutes away.
 - **Troubleshooting log:** turn it on or off, clear it, or **Share log** to attach to a bug report.
 - **Last error report:** appears after a crash. **Copy report** to paste it into a bug report.
-- **QEFTO:** the version you have, and the licence.
+- **About Qefto:** the version you have, the welcome tour and the privacy policy.
+- **About:** who makes Qefto, its source code and how to get in touch.
+
+<img src="docs/screenshots/private.webp" width="760" alt="The Safe's PIN pad, the app lock and the privacy page">
 
 ## Troubleshooting
+
+<img src="docs/screenshots/help.webp" width="760" alt="The You page, a tip on the Files page, and the troubleshooting log with its Share button">
 
 ### Downloads
 
 | Problem | Try this |
 |---|---|
-| "Couldn't analyze" or a site stops working | Sites change often. Update QEFTO when a new release comes out. For sites that need sign-in, import cookies in You → Settings → Media |
-| Downloads stop in the background | **You → Settings → Cloud → Keep QEFTO connected** → **Allow**, and your phone maker's battery switches |
+| "Couldn't analyze" or a site stops working | Sites change often. Update Qefto when a new release comes out. For sites that need sign-in, import cookies in You → Settings → Media |
+| Downloads stop in the background | **You → Settings → Cloud → Keep Qefto connected** → **Allow**, and your phone maker's battery switches |
 
 ### Cloud
 
 | Problem | Try this |
 |---|---|
-| Uploads pause when the screen is off | **You → Settings → Cloud → Keep QEFTO connected** |
+| Uploads pause when the screen is off | **You → Settings → Cloud → Keep Qefto connected** |
 | "Signed out" on your profile photo | The session was ended in Telegram (Settings → Devices). Sign in again; your files are still there |
 | Forgot the passphrase | **Use my recovery key** on the unlock page |
 
@@ -288,12 +310,12 @@ GitHub Actions can build test APKs and run the tests on demand: Actions → **An
 
 | Word | Meaning |
 |---|---|
-| **Side** | One of QEFTO's four parts: Media, Hub, Cloud, Files |
-| **Hub** | Your phone's private server for paired browsers and QEFTO phones nearby |
+| **Side** | One of Qefto's four parts: Media, Hub, Cloud, Files |
+| **Hub** | Your phone's private server for paired browsers and Qefto phones nearby |
 | **Pairing code** | A short code from your phone that lets a device use your hub for 4 hours |
-| **QEFTO Cloud** | The private channel in your Telegram where QEFTO keeps your cloud files |
+| **Qefto Cloud** | The private channel in your Telegram where Qefto keeps your cloud files |
 | **Passphrase / recovery key** | What encrypts your cloud. Keep the recovery key safe; it's the only way back in if you forget the passphrase |
 | **Safe** | A second, separately locked area inside your cloud |
 | **Broadcast** | Streaming your files or screen to paired devices |
 | **Watch party** | A broadcast where every viewer plays the same thing at the same moment |
-| **APK** | Android's app file, which you install QEFTO from |
+| **APK** | Android's app file, which you install Qefto from |

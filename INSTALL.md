@@ -32,6 +32,9 @@ If you pick the wrong one, Android says *"App not installed"* or *"problem parsi
 ## 3. First start
 
 1. A short tour shows Qefto's four sides: **Media**, **Hub**, **Cloud** and **Files**.
+
+   <img src="docs/screenshots/install.webp" width="600" alt="The first three pages of the welcome tour you see when you open Qefto">
+
 2. Read the **privacy policy** and tap **Agree**. In short: Qefto has no servers, no analytics and no ads, and nothing leaves your phone unless you use a feature that needs it. The full text is in [PRIVACY.md](PRIVACY.md).
 3. Allow **notifications** when Android asks, so you can see downloads and transfers.
 
@@ -59,16 +62,26 @@ Before PRISM's 2.0.0, test builds were called `dev.nostafobic.prism.debug` and s
 
 ## Uninstalling
 
+<details>
+<summary><b>How to remove Qefto, and what stays</b></summary>
+
 Long-press Qefto's icon → **App info** → **Uninstall**. This removes everything Qefto kept on the phone. Files in your download folder stay, and files in your Qefto Cloud stay in your Telegram account until you delete them there.
+
+</details>
 
 ---
 
 ## Check that the APK is genuine (optional)
 
+<details>
+<summary><b>Compare the checksum and the signature</b></summary>
+
 Only download Qefto from this repository's **[Releases page](https://github.com/nostafobic-dev/QEFTO/releases)**. If you want to be sure a file wasn't changed:
 
 - **Checksum.** Each release lists a **SHA-256** for every APK. On a computer, run `sha256sum QEFTO-2.1.0-arm64-v8a.apk` (Linux), `shasum -a 256 QEFTO-2.1.0-arm64-v8a.apk` (macOS) or `certutil -hashfile QEFTO-2.1.0-arm64-v8a.apk SHA256` (Windows), and compare the result with the release notes.
 - **Signing certificate.** The release notes also show the SHA-256 fingerprint of Qefto's signing certificate. With the Android SDK installed, `apksigner verify --print-certs QEFTO-2.1.0-arm64-v8a.apk` prints it. Every genuine update has the same fingerprint, and Android refuses to install an "update" signed with a different key.
+
+</details>
 
 ## Problems installing?
 

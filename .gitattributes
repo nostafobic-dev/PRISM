@@ -1,0 +1,6 @@
+# GitHub's language bar shows the app, not the helper files.
+.claude/** linguist-vendored
+docs/** linguist-documentation
+removed_features/** linguist-vendored
+
+*.webp binary

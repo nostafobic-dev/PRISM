@@ -1,6 +1,6 @@
 # Security policy
 
-QEFTO keeps people's files, Telegram sessions and encryption keys, so security problems matter. Thank you for helping keep it safe.
+Qefto keeps people's files, Telegram sessions and encryption keys, so security problems matter. Thank you for helping keep it safe.
 
 ## Supported versions
 
@@ -20,7 +20,7 @@ QEFTO keeps people's files, Telegram sessions and encryption keys, so security p
 
 Only the maintainer can see a private report. Please include:
 
-- the QEFTO version (You → QEFTO) and your Android version,
+- the Qefto version (You → About Qefto) and your Android version,
 - what an attacker could do, and what they need first (for example: on the same Wi-Fi, with physical access, or a malicious app on the phone),
 - the steps to reproduce it.
 
@@ -34,10 +34,10 @@ Only the maintainer can see a private report. Please include:
 
 ## Scope
 
-In scope: the QEFTO app, its local hub (web pages and server), QEFTO Cloud's encryption and the Safe, and the release APKs published on this repository.
+In scope: the Qefto app, its local hub (web pages and server), Qefto Cloud's encryption and the Safe, and the release APKs published on this repository.
 
-Out of scope: Telegram's own servers and apps, yt-dlp and the websites it downloads from, and copies of QEFTO that were not downloaded from this repository's Releases page.
+Out of scope: Telegram's own servers and apps, yt-dlp and the websites it downloads from, and copies of Qefto that were not downloaded from this repository's Releases page.
 
 ## Checking that your APK is genuine
 
-Only install QEFTO from this repository's [Releases page](https://github.com/nostafobic-dev/QEFTO/releases). Each release lists the SHA-256 checksum of every APK and the fingerprint of QEFTO's signing certificate; [INSTALL.md](INSTALL.md#check-that-the-apk-is-genuine-optional) shows how to compare them.
+Only install Qefto from this repository's [Releases page](https://github.com/nostafobic-dev/QEFTO/releases). Each release lists the SHA-256 checksum of every APK and the fingerprint of Qefto's signing certificate; [INSTALL.md](INSTALL.md#check-that-the-apk-is-genuine-optional) shows how to compare them.
