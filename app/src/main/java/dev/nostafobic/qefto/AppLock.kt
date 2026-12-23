@@ -9,8 +9,6 @@ import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,8 +24,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.qefto.cloud.SafeLock
@@ -230,13 +231,14 @@ private fun LockCover() {
     }
     LaunchedEffect(Unit) { ask() }
     BackHandler { (context as? Activity)?.moveTaskToBack(true) }
-    Box(Modifier.fillMaxSize().background(QeftoColors.Background).clickable(remember { MutableInteractionSource() }, null) {},
+    // It takes every touch, with no click of its own: that made the whole cover one button to TalkBack (after 373).
+    Box(Modifier.fillMaxSize().background(QeftoColors.Background).pointerInput(Unit) {},
         contentAlignment = Alignment.Center) {
         Column(Modifier.padding(QeftoSpace.xxl), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
             // rc38 (owner: "the logos in the lock screen stays the default dark and light mode logo, they don't change if
             // the theme is changed"): the icon of the theme on screen, as the launcher shows it, not the plain mark tile.
             AppIconImage(dev.nostafobic.qefto.design.LocalLook.current.key, 72.dp)
-            QeftoText("Qefto is locked", style = Qefto.type.title, textAlign = TextAlign.Center)
+            QeftoText("Qefto is locked", Modifier.semantics { heading() }, style = Qefto.type.title, textAlign = TextAlign.Center)
             Note(error.ifBlank { "Confirm it's you with your fingerprint, face or screen lock." })
             GlassButton("Unlock", { error = ""; ask() }, icon = R.drawable.ic_fingerprint, kind = ButtonKind.Primary)
         }

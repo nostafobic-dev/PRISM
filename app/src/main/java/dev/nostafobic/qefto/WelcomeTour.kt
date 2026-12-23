@@ -13,8 +13,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -44,7 +42,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -94,7 +96,8 @@ internal fun WelcomeTour(done: () -> Unit) {
     val last = pager.currentPage == slides.lastIndex
     BackHandler { if (pager.currentPage > 0) scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } else done() }
     QeftoSystemBars()
-    Box(Modifier.fillMaxSize().background(QeftoColors.Background).clickable(remember { MutableInteractionSource() }, null) {}) {
+    // It takes every touch, with no click of its own: that made the whole tour one button to TalkBack (after 373).
+    Box(Modifier.fillMaxSize().background(QeftoColors.Background).pointerInput(Unit) {}) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = QeftoSpace.l, vertical = QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
                 QeftoLogo(Modifier.size(30.dp))
@@ -119,7 +122,11 @@ internal fun WelcomeTour(done: () -> Unit) {
                 }
             }
             Row(Modifier.fillMaxWidth().padding(QeftoSpace.l), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                // The dots in words, said when the slide changes, since Next itself says nothing about what came.
+                Row(Modifier.weight(1f).semantics {
+                    contentDescription = "${slides[pager.currentPage].title}, page ${pager.currentPage + 1} of ${slides.size}"
+                    liveRegion = LiveRegionMode.Polite
+                }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     repeat(slides.size) { i ->
                         val width by animateDpAsState(if (i == pager.currentPage) 22.dp else 8.dp, spring(dampingRatio = 1f, stiffness = 500f), label = "Dot")
                         Box(Modifier.height(8.dp).width(width).clip(CircleShape)

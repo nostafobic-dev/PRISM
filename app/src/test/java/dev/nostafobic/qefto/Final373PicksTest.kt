@@ -38,10 +38,13 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.qefto.cloud.Cloud
 import dev.nostafobic.qefto.cloud.SafePhase
@@ -545,6 +548,56 @@ class Final373PicksTest {
         val sections = policy.lines().filter { it.startsWith("## ") }.map { PrivacyPolicy.clean(it.removePrefix("## ")) }
         assertTrue("$sections", sections.size > 3)
         assertEquals("the title and every section", listOf("Privacy policy") + sections, headings())
+    }
+
+    /** After 373 (the owner: "fix the welcome tour and app lock too"): the same for the tour, whose dots say the slide. */
+    @Test fun talkBackReadsTheTourSlideBySlide() {
+        var under = 0
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            QeftoTheme(look = QeftoLooks.of("dark")) {
+                Box(Modifier.fillMaxSize()) { Box(Modifier.fillMaxSize().clickable { under++ }); WelcomeTour {} }
+            }
+        }
+        compose.mainClock.advanceTimeBy(1_500)
+        fun alone(text: String) = compose.onNodeWithText(text, substring = true).fetchSemanticsNode().config.let {
+            assertEquals("$text is read by itself", 1, it[SemanticsProperties.Text].size)
+            assertFalse("$text is no button", SemanticsActions.OnClick in it)
+        }
+        alone("Welcome to Qefto"); alone("One app with four sides")
+        val place = compose.onNode(hasContentDescription("Welcome to Qefto, page 1 of 5")).fetchSemanticsNode()
+        assertTrue("said as it changes", SemanticsProperties.LiveRegion in place.config)
+        compose.onNodeWithText("One app with four sides", substring = true).performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(500); assertEquals("nothing under the tour is reached", 0, under)
+        tap(button("Next")); compose.mainClock.advanceTimeBy(1_500)
+        alone("Paste a link"); compose.onNode(hasContentDescription("Media, page 2 of 5")).assertExists()
+        // A swipe still turns the slides.
+        compose.onNodeWithText("Paste a link", substring = true).performTouchInput { swipeLeft() }
+        compose.mainClock.advanceTimeBy(1_500); compose.onNode(hasContentDescription("Hub, page 3 of 5")).assertExists()
+    }
+
+    /** The same for the app lock, which still lets nothing through. */
+    @Test fun talkBackReadsTheAppLockLineByLine() {
+        val app = compose.activity
+        var under = 0
+        // A phone with a screen lock: without one the cover's own check passes at once.
+        shadowOf(app.getSystemService(android.app.KeyguardManager::class.java)).setIsDeviceSecure(true)
+        app.getSharedPreferences("qefto.lock", android.content.Context.MODE_PRIVATE).edit().putBoolean("on", true).commit()
+        try {
+            AppLock.processStarted(app, false); assertTrue(AppLock.locked.value)
+            compose.mainClock.autoAdvance = false
+            compose.setContent { AppLockGate { QeftoTheme(look = QeftoLooks.of("dark")) { Box(Modifier.fillMaxSize().clickable { under++ }) { QeftoText("Private") } } } }
+            compose.mainClock.advanceTimeBy(1_500)
+            val title = compose.onNodeWithText("Qefto is locked").fetchSemanticsNode().config
+            assertEquals(listOf("Qefto is locked"), title[SemanticsProperties.Text].map { it.text })
+            assertTrue(SemanticsProperties.Heading in title); assertFalse(SemanticsActions.OnClick in title)
+            assertTrue(SemanticsActions.OnClick in button("Unlock").fetchSemanticsNode().config)
+            assertFalse("what's covered isn't read", shows("Private"))
+            compose.onNodeWithText("Qefto is locked").performTouchInput { click() }
+            compose.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(20f, 20f)) }
+            compose.onRoot().performTouchInput { swipeUp() }
+            compose.mainClock.advanceTimeBy(500); assertEquals("nothing under the lock is reached", 0, under)
+        } finally { AppLock.set(app, false) }
     }
 
     @Test fun aSheetOfStepsGlidesToItsNewHeight() {
