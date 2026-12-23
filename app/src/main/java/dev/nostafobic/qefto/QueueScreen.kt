@@ -115,7 +115,7 @@ internal fun QueueScreen(jobs: List<DownloadJob>, store: GrabStore, requestNotif
             GlassSegmented(QueueFilter.entries.map { it to it.label }, filter, { filterName = it.name }, Modifier.fillMaxWidth())
         }
         if (count > 0 && !notifying) item(key = "notifications", contentType = "note") {
-            GlassPanel(spacing = QeftoSpace.s, contentPadding = CardPadding) {
+            GlassPanel(Modifier.animateItem(), spacing = QeftoSpace.s, contentPadding = CardPadding) {
                 QeftoText("Notifications are off", style = Qefto.type.body)
                 Note("Downloads keep running. Their progress shows here instead of in the notification shade.")
                 GlassButton("Turn on", {
@@ -133,7 +133,7 @@ internal fun QueueScreen(jobs: List<DownloadJob>, store: GrabStore, requestNotif
                 jobs.isEmpty() -> "Analyze a link in Download to add your first item."
                 filter == QueueFilter.ACTIVE -> "Queued, scheduled and running downloads appear here."
                 else -> "Items matching this filter appear here."
-            })
+            }, Modifier.animateItem())
         }
         items(visible, key = { it.id }, contentType = { if (it.state.active) "active" else "finished" }) { job ->
             // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.

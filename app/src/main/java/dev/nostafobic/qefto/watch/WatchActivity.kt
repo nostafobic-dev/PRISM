@@ -20,6 +20,8 @@ import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import dev.nostafobic.qefto.PhoneSend
 import dev.nostafobic.qefto.PlayerLink
+import dev.nostafobic.qefto.design.ComingRows
+import dev.nostafobic.qefto.design.ViewSwitch
 import dev.nostafobic.qefto.design.softEdges
 import dev.nostafobic.qefto.design.MediaProgress
 import dev.nostafobic.qefto.design.Note
@@ -90,7 +92,6 @@ import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoSystemBars
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.QeftoTheme
-import dev.nostafobic.qefto.design.entrance
 import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.design.qeftoClickable
 import kotlinx.coroutines.Dispatchers
@@ -194,17 +195,17 @@ class WatchActivity : ComponentActivity() {
         when {
             shown is Step.Watching && shown.state.optJSONObject("screen") != null -> LiveScreen(shown.client) { step = Step.Ended("Screen sharing ended", it) }
             shown is Step.Watching && shown.state.optJSONObject("party") != null -> PartyScreen(shown) { finish() }
-            shown is Step.Watching -> Files(shown)
-            else -> Page(onClose = { finish() }) {
+            // 376: joining gives way to the files, and they to how it ended, under the page's own title.
+            else -> Page(onClose = { finish() }) { ViewSwitch(shown, label = "Broadcast", key = { it::class }) { shown ->
                 when (shown) {
                     Step.Joining -> GlassPanel { QeftoText("Joining the broadcast…", style = Qefto.type.headline); GlassProgress(null) }
                     is Step.Ended -> EmptyState(R.drawable.ic_cast, shown.title, shown.message) {
                         if (shown.retry) GlassButton("Try again", { attempt++ }, kind = ButtonKind.Primary)
                         else GlassButton("Close", { finish() }, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
                     }
-                    is Step.Watching -> Unit
+                    is Step.Watching -> Files(shown)
                 }
-            }
+            } }
         }
     }
 
@@ -235,15 +236,16 @@ class WatchActivity : ComponentActivity() {
     private fun Files(step: Step.Watching) {
         val context = LocalContext.current
         val items = remember(step.state) { step.state.optJSONArray("items")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty() }
-        Page(onClose = { finish() }) {
+        Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.l)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     QeftoText(step.state.optString("title").ifBlank { "Broadcast" }, style = Qefto.type.largeTitle)
                     Note("${items.size} file${if (items.size == 1) "" else "s"} · from the hub")
                 }
             }
-            if (items.isEmpty()) EmptyState(R.drawable.ic_play, "Nothing to play yet", "Files the host adds appear here.")
-            items.forEachIndexed { i, item ->
+            // 376: a file the host adds unfolds in its place.
+            ComingRows(items.withIndex().toList(), key = { it.value.optString("id").ifBlank { it.index } }, gap = QeftoSpace.l, divided = false,
+                empty = { EmptyState(R.drawable.ic_play, "Nothing to play yet", "Files the host adds appear here.") }) { (i, item) ->
                 ItemRow(step.client, item) {
                     PlayerActivity.open(context, items.map { Uri.parse(step.client.file(it.optString("id"))) }, items.map { it.optString("name") }, i,
                         subtitles = items.map { if (it.optBoolean("subtitles")) step.client.sub(it.optString("id")) else "" })
@@ -258,7 +260,7 @@ class WatchActivity : ComponentActivity() {
         val id = item.optString("id")
         val thumb by produceState<Bitmap?>(null, id) { value = loadThumb(client.thumb(id)) }
         val audio = item.optBoolean("audio") || item.optString("mime").startsWith("audio/")
-        Row(Modifier.entrance().fillMaxWidth().qeftoClickable(label = "Play ${item.optString("name")}", shape = shape, onClick = play)
+        Row(Modifier.fillMaxWidth().qeftoClickable(label = "Play ${item.optString("name")}", shape = shape, onClick = play)
             .glass(shape, Qefto.glass).padding(QeftoSpace.s),
             horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(width = 84.dp, height = 56.dp).clip(RoundedCornerShape(14.dp)).background(QeftoColors.Well), contentAlignment = Alignment.Center) {

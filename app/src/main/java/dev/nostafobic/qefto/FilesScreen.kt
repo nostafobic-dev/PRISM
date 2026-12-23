@@ -135,11 +135,14 @@ internal fun FilesScreen(store: GrabStore, prefs: Preferences, tab: Destination,
     when (tab) {
         Destination.FilesApps -> AppsPage(prefs)
         Destination.FilesSettings -> FilesSettingsPage(store, prefs, granted)
-        else -> if (!granted) AccessGate(tab.label) else when (tab) {
-            Destination.FilesSearch -> FilesSearchPage(prefs)
-            Destination.FilesClean -> CleanPage(prefs)
-            else -> PhoneBrowser(prefs, "Browse", null, intro = PageIntro("files.browse", "Everything on this phone, by kind and by folder."),
-                homeExtra = { LowSpaceTip { go(Destination.FilesClean) } })
+        // 376: allowed in Android's settings, the files open behind the question.
+        else -> dev.nostafobic.qefto.design.PageSwitch(granted, label = "Files open", motion = dev.nostafobic.qefto.design.PageMotion.Open, forward = { _, to -> to }) { open ->
+            if (!open) AccessGate(tab.label) else when (tab) {
+                Destination.FilesSearch -> FilesSearchPage(prefs)
+                Destination.FilesClean -> CleanPage(prefs)
+                else -> PhoneBrowser(prefs, "Browse", null, intro = PageIntro("files.browse", "Everything on this phone, by kind and by folder."),
+                    homeExtra = { LowSpaceTip { go(Destination.FilesClean) } })
+            }
         }
     }
 }
@@ -580,9 +583,9 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
             // beta89 (owner): rows (or video cards) shaped like what's coming stand in while it loads.
             list == null -> if (videos) items(3, key = { "loading-$it" }) { SkeletonVideoCards(it) }
                 else cardSkeleton(8)
-            list.isEmpty() && videos -> item(key = "empty") { EmptyState(R.drawable.ic_video, "Nothing here", "Videos on this phone appear here.") }
+            list.isEmpty() && videos -> item(key = "empty") { EmptyState(R.drawable.ic_video, "Nothing here", "Videos on this phone appear here.", Modifier.animateItem()) }
             list.isEmpty() -> item(key = "empty") {
-                EmptyState(R.drawable.ic_folder, "Nothing here", "This place has no files.")
+                EmptyState(R.drawable.ic_folder, "Nothing here", "This place has no files.", Modifier.animateItem())
             }
             videos && shownGroup != null -> {
                 // One series or set of movies, in watching order; playing goes on to the next.
@@ -1101,8 +1104,8 @@ private fun FilesSearchPage(prefs: Preferences) {
         val list = results
         when {
             list == null -> cardSkeleton(6)
-            text.trim().length < 2 -> item(key = "hint") { EmptyState(R.drawable.ic_search, "Search your phone", "Type at least two letters of a file's name.") }
-            list.isEmpty() -> item(key = "none") { EmptyState(R.drawable.ic_search, "No matches", "Nothing on this phone is called anything like \"$text\".") }
+            text.trim().length < 2 -> item(key = "hint") { EmptyState(R.drawable.ic_search, "Search your phone", "Type at least two letters of a file's name.", Modifier.animateItem()) }
+            list.isEmpty() -> item(key = "none") { EmptyState(R.drawable.ic_search, "No matches", "Nothing on this phone is called anything like \"$text\".", Modifier.animateItem()) }
             else -> {
                 item(key = "count") { Note("${list.size} match${if (list.size == 1) "" else "es"}") }
                 // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
@@ -1179,7 +1182,7 @@ private fun LargeFiles(prefs: Preferences) {
         }
         val list = files
         if (list == null) cardSkeleton(8)
-        else if (list.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_weight, "No large files", "Nothing on this phone is over ${prefs.largeMb} MB.") }
+        else if (list.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_weight, "No large files", "Nothing on this phone is over ${prefs.largeMb} MB.", Modifier.animateItem()) }
         // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
         else cardItems(list, key = { it.path }) { file ->
             Box {
@@ -1426,7 +1429,7 @@ private fun AppsPage(prefs: Preferences) {
         }
         val list = apps
         if (list == null) items(8, key = { "busy-$it" }) { SkeletonRow(it) }
-        else if (shown.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_apps, "No apps", if (text.isBlank()) "No apps to show." else "No app matches \"$text\".") }
+        else if (shown.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_apps, "No apps", if (text.isBlank()) "No apps to show." else "No app matches \"$text\".", Modifier.animateItem()) }
         else items(shown, key = { it.pkg }) { app ->
             // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
             Box(Modifier.animateItem()) {
@@ -1486,7 +1489,7 @@ internal fun CloudAppsPicker(target: String, space: dev.nostafobic.qefto.cloud.C
         }
         val list = apps
         if (list == null) items(8, key = { "busy-$it" }) { SkeletonRow(it) }
-        else if (shown.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_apps, "No apps", if (text.isBlank()) "No apps to show." else "No app matches \"$text\".") }
+        else if (shown.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_apps, "No apps", if (text.isBlank()) "No apps to show." else "No app matches \"$text\".", Modifier.animateItem()) }
         else items(shown, key = { it.pkg }) { app ->
             Box(Modifier.animateItem()) {
                 AppRow(app, app.pkg in selected) { if (app.pkg in selected) selected.remove(app.pkg) else selected.add(app.pkg) }

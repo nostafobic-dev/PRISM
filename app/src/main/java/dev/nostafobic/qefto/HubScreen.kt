@@ -75,6 +75,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.MultiFormatWriter
+import dev.nostafobic.qefto.design.rememberLast
+import dev.nostafobic.qefto.design.ViewSwitch
+import dev.nostafobic.qefto.design.ComingRows
 import dev.nostafobic.qefto.design.ButtonKind
 import dev.nostafobic.qefto.design.EmptyState
 import dev.nostafobic.qefto.design.GlassButton
@@ -176,8 +179,13 @@ internal fun HubScreen(store: GrabStore, prefs: Preferences, tab: Destination, g
             dev.nostafobic.qefto.design.PageSwitch(inner, label = "Hub page", forward = { _, to -> to != HubInner.Home }) { page ->
                 when (page) {
                     HubInner.Home -> HubHome(snapshot, open = { inner = it }, notifications)
-                    HubInner.Browsers -> if (snapshot.running) BrowserSetupPage(snapshot, model) { inner = HubInner.Home }
+                    // 376: started from the question, the page opens behind it; with the hub stopped it closes, as it last was.
+                    HubInner.Browsers -> dev.nostafobic.qefto.design.PageSwitch(snapshot.running, label = "Browsers open",
+                        motion = dev.nostafobic.qefto.design.PageMotion.Open, forward = { _, to -> to }) { open ->
+                        val kept = rememberLast(snapshot.takeIf { it.running })
+                        if (open) BrowserSetupPage(kept ?: snapshot, model) { inner = HubInner.Home }
                         else HubGate("Browsers", notifications) { inner = HubInner.Home }
+                    }
                     HubInner.Remote -> RemotePage(snapshot, back = { inner = HubInner.Home })
                 }
             }
@@ -369,10 +377,10 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
         Unfold(running, gap = QeftoSpace.l) {
             GlassPanel(Modifier.resting(busy)) {
                 SectionTitle("Devices", "Connected with a pairing code. A session ends after four hours, or when you end it.")
-                if (page.peers.isEmpty()) Note("Nobody yet. Tap Pairing code and scan it on the other phone, or type it in a browser.")
-                page.peers.forEachIndexed { index, peer ->
-                    if (index > 0) GlassDivider()
-                    Row(Modifier.entrance(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
+                ComingRows(page.peers, key = { it.id }, empty = {
+                    Note("Nobody yet. Tap Pairing code and scan it on the other phone, or type it in a browser.")
+                }) { peer ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
                         dev.nostafobic.qefto.design.StateDot(QeftoColors.Mint, true)
                         Column(Modifier.weight(1f)) {
                             QeftoText(peer.name, style = Qefto.type.headline)
@@ -383,13 +391,12 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
                 }
             }
         }
-        }
-        if (link != null) GlassPanel {
+        // 376: they unfold as this phone joins, and each device as it comes; they were there or gone in one frame.
+        val others = rememberLast(devices.takeIf { link != null }).orEmpty()
+        Unfold(link != null, gap = QeftoSpace.l) { GlassPanel {
             SectionTitle("Devices", "Everyone in this hub. Send to any of them in the Share tab.")
-            if (devices.isEmpty()) Note("Looking…")
-            devices.forEachIndexed { index, device ->
-                if (index > 0) GlassDivider()
-                Row(Modifier.entrance(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
+            ComingRows(others, key = { it.id }, empty = { Note("Looking…") }) { device ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
                     dev.nostafobic.qefto.design.StateDot(QeftoColors.Mint, true)
                     Column(Modifier.weight(1f)) {
                         QeftoText(senderName(device.id, device.name), style = Qefto.type.headline)
@@ -397,9 +404,10 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
                     }
                 }
             }
+        } }
+        Unfold(link == null, gap = QeftoSpace.l) {
+            Tile("Remote access", "Reach this hub away from home with Tailscale", R.drawable.ic_link, Modifier.fillMaxWidth(), wide = true) { open(HubInner.Remote) }
         }
-        if (link == null) Tile("Remote access", "Reach this hub away from home with Tailscale", R.drawable.ic_link, Modifier.fillMaxWidth(), wide = true) {
-            open(HubInner.Remote)
         }
     }
     }
@@ -539,6 +547,9 @@ private fun JoinForm(onReady: (Boolean) -> Unit) {
     }
 }
 
+/** What Broadcast › Watch has to show. */
+private enum class WatchStage { NoHub, Host, Quiet, Live }
+
 /** N-367: how stiff the join form's opening is: the spring the hub's own card opens on, about a third of a second. */
 private const val FORM_STIFFNESS = 380f
 
@@ -554,16 +565,19 @@ private fun WatchPage(go: (Destination) -> Unit) {
     val live by Sharing.broadcast.collectAsStateWithLifecycle()
     QeftoPage {
         LargeTitle("Broadcast", intro = PageIntro("hub.watch", "Watch the hub's videos or live screen, here in Qefto."))
-        val shown = live
+        val last = rememberLast(live)
+        // 376: a broadcast that starts or ends while this page is open takes the other's place.
+        ViewSwitch(when { room == null -> WatchStage.NoHub; room is HostRoom -> WatchStage.Host; live == null -> WatchStage.Quiet; else -> WatchStage.Live }, label = "Watch") { stage ->
+        val shown = last
         when {
-            room == null -> EmptyState(R.drawable.ic_hub, "Connect to a hub first",
+            stage == WatchStage.NoHub -> EmptyState(R.drawable.ic_hub, "Connect to a hub first",
                 "Broadcasts play on the devices connected to the hub. Join it in Hub › Connect, then come back here.") {
                 GlassButton("Connect to a hub", { go(Destination.Hub) }, icon = R.drawable.ic_hub, kind = ButtonKind.Primary)
             }
-            room is HostRoom -> EmptyState(R.drawable.ic_cast, "This phone is the hub",
+            stage == WatchStage.Host -> EmptyState(R.drawable.ic_cast, "This phone is the hub",
                 "The devices connected to it watch what you broadcast. Start one in Go live.")
-            shown == null -> EmptyState(R.drawable.ic_cast, "No broadcast right now", "When the hub's phone starts one, it appears here.")
-            else -> GlassPanel(Modifier.entrance()) {
+            stage == WatchStage.Quiet || shown == null -> EmptyState(R.drawable.ic_cast, "No broadcast right now", "When the hub's phone starts one, it appears here.")
+            else -> GlassPanel {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
                     if (shown.screen || shown.party) dev.nostafobic.qefto.design.LiveBadge() else StatusDot(QeftoColors.Mint)
                     QeftoText(shown.title, Modifier.weight(1f), style = Qefto.type.title, maxLines = 2)
@@ -576,6 +590,7 @@ private fun WatchPage(go: (Destination) -> Unit) {
                 GlassButton(if (shown.screen || shown.party) "Watch live" else "Watch", { dev.nostafobic.qefto.watch.WatchActivity.open(context, shown.id) },
                     Modifier.fillMaxWidth(), icon = R.drawable.ic_play, kind = ButtonKind.Primary)
             }
+        }
         }
         Note("Only devices connected to the hub can watch, through the same secure connection they share files on.")
     }
@@ -805,8 +820,10 @@ internal fun ClipboardPage(clips: List<RoomClip>, me: String, post: suspend (Str
                 }, Modifier.weight(1f), icon = R.drawable.ic_clipboard, kind = ButtonKind.Secondary)
             }
         }
-        if (clips.isEmpty()) EmptyState(R.drawable.ic_clipboard, "Nothing shared yet", "What you send, and what others send to this phone, appears here.")
-        clips.forEach { clip ->
+        // 376: a text unfolds as it comes and folds away as it's removed.
+        ComingRows(clips, key = { it.id }, gap = QeftoSpace.l, divided = false, empty = {
+            EmptyState(R.drawable.ic_clipboard, "Nothing shared yet", "What you send, and what others send to this phone, appears here.")
+        }) { clip ->
             GlassPanel {
                 Note(listOf("From ${if (clip.from == me) "this phone" else clip.fromName}", clip.audience).filter { it.isNotEmpty() }.joinToString(" · "))
                 QeftoText(clip.text, style = Qefto.type.body, maxLines = 12)

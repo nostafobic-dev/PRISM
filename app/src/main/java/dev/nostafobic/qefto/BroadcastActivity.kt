@@ -45,13 +45,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.nostafobic.qefto.design.ComingRows
 import dev.nostafobic.qefto.design.ButtonKind
 import dev.nostafobic.qefto.design.ButtonRow
 import dev.nostafobic.qefto.design.EmptyState
 import dev.nostafobic.qefto.design.GlassButton
 import dev.nostafobic.qefto.design.GlassChip
 import dev.nostafobic.qefto.design.GlassDialog
-import dev.nostafobic.qefto.design.GlassDivider
 import dev.nostafobic.qefto.design.GlassField
 import dev.nostafobic.qefto.design.GlassPanel
 import dev.nostafobic.qefto.design.GlassProgress
@@ -72,7 +72,6 @@ import dev.nostafobic.qefto.design.SectionTitle
 import dev.nostafobic.qefto.design.StatusDot
 import dev.nostafobic.qefto.design.ToastState
 import dev.nostafobic.qefto.design.ToggleRow
-import dev.nostafobic.qefto.design.entrance
 import dev.nostafobic.qefto.design.qeftoBackdrop
 import dev.nostafobic.qefto.design.qeftoFx
 import dev.nostafobic.qefto.design.rememberGlassQuality
@@ -324,12 +323,11 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                 GlassPanel(Modifier.resting(busy != null)) {
                     val now = air.at
                     SectionTitle("Viewers", "${air.watching()} watching · up to ${broadcast.maxViewers}")
-                    if (air.viewers.isEmpty()) Note("Nobody has joined yet.")
-                    air.viewers.forEach { v ->
+                    ComingRows(air.viewers, key = { it.id }, empty = { Note("Nobody has joined yet.") }) { v ->
                         val active = now - v.lastSeen < BroadcastHub.PRESENCE_MS
                         val playing = if (v.watching == HubHttp.LIVE_WATCHING) "your screen" else broadcast.items.firstOrNull { it.id == v.watching }?.name
-                        // beta53: a viewer who joins slides in; the dot changes colour smoothly when they come and go.
-                        Row(Modifier.entrance(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
+                        // beta53: the dot changes colour smoothly when they come and go.
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
                             dev.nostafobic.qefto.design.StateDot(if (active) QeftoColors.Mint else QeftoColors.Faint, active)
                             Column(Modifier.weight(1f)) {
                                 QeftoText(v.name, style = Qefto.type.body)
@@ -342,7 +340,6 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                             }
                             GlassButton("Remove", { runtime.broadcast.remove(v.id); toast.show("${v.name} removed") }, icon = dev.nostafobic.qefto.R.drawable.ic_trash, kind = ButtonKind.Danger)
                         }
-                        GlassDivider()
                     }
                 }
                 if (!broadcast.live) Box(Modifier.resting(busy != null)) { PartyPanel(runtime.broadcast, broadcast, air.tick) }

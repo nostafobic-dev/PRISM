@@ -852,25 +852,28 @@ private fun AccountCard(profile: CloudProfile?, problem: CloudProblem?, side: Si
     val corner = RoundedCornerShape(QeftoSpace.m)
     Column(Modifier.fillMaxWidth().sectionSurface(dev.nostafobic.qefto.design.sectionShape()).padding(QeftoSpace.l),
         verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
-        Row(Modifier.fillMaxWidth().then(if (opens) Modifier.clip(corner).qeftoClickable(label = "Account and cloud settings", shape = corner, onClick = cloudSettings) else Modifier),
-            horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(profile, 56.dp, problem, ring = if (accounts.size > 1) accountColour(cloud.accountId) else null)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
-                QeftoText(profile?.name?.ifBlank { null } ?: if (profile == null) "Not signed in" else "Telegram account", style = Qefto.type.headline)
-                Note(when {
-                    profile == null -> "Connect your Telegram to use Qefto Cloud."
-                    profile.username.isNotBlank() -> "${profile.username} · Qefto Cloud"
-                    else -> "Qefto Cloud"
-                })
-                when {
-                    profile != null && problem != null -> ErrorNote(problem.detail())
-                    profile != null && phase is CloudPhase.Ready -> ConnectedChip()
+        val accountRow: @Composable () -> Unit = {
+            Row(Modifier.fillMaxWidth().then(if (opens) Modifier.clip(corner).qeftoClickable(label = "Account and cloud settings", shape = corner, onClick = cloudSettings) else Modifier),
+                horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
+                Avatar(profile, 56.dp, problem, ring = if (accounts.size > 1) accountColour(cloud.accountId) else null)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
+                    QeftoText(profile?.name?.ifBlank { null } ?: if (profile == null) "Not signed in" else "Telegram account", style = Qefto.type.headline)
+                    Note(when {
+                        profile == null -> "Connect your Telegram to use Qefto Cloud."
+                        profile.username.isNotBlank() -> "${profile.username} · Qefto Cloud"
+                        else -> "Qefto Cloud"
+                    })
+                    when {
+                        profile != null && problem != null -> ErrorNote(problem.detail())
+                        profile != null && phase is CloudPhase.Ready -> ConnectedChip()
+                    }
                 }
+                if (opens) QeftoIcon(R.drawable.ic_chevron, null, size = 18.dp, tint = QeftoColors.Muted)
             }
-            if (opens) QeftoIcon(R.drawable.ic_chevron, null, size = 18.dp, tint = QeftoColors.Muted)
         }
         // beta51 (owner): a connection problem can be fixed from here: reconnect now, or keep QEFTO running in the background.
-        if (profile != null && problem?.reconnectable() == true) {
+        // 376: it unfolds under the account as the connection goes, and folds away once it's back.
+        dev.nostafobic.qefto.design.Unfold(profile != null && problem?.reconnectable() == true, above = accountRow) {
             dev.nostafobic.qefto.design.Unfold(reconnecting, above = {
                 dev.nostafobic.qefto.design.ButtonRow {
                     GlassButton(if (reconnecting) "Reconnecting…" else "Reconnect", { reconnecting = cloud.reconnect() }, Modifier.weight(1f), icon = R.drawable.ic_history,

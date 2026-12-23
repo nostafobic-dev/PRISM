@@ -22,6 +22,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import dev.nostafobic.qefto.design.ViewSwitch
 import dev.nostafobic.qefto.design.tipAnchor
 import dev.nostafobic.qefto.design.accountRing
 import androidx.compose.runtime.Composable
@@ -119,25 +125,31 @@ internal fun TransfersSummary(list: List<CloudTransfer>, status: CameraBackup.St
                 })
             }
             // rc34 (N-308): every account's; the folder backup's pass stops with them.
-            if (moving) GlassButton("Stop all", {
-                Cloud.live().forEach { it.stopTransfers() }
-                if (backingUp) CameraBackup.stop(context)
-            }, kind = ButtonKind.Danger)
+            // 376: it comes and goes with them, and the bar gives way to the last check in its place.
+            val still = dev.nostafobic.qefto.design.rememberReducedMotion()
+            androidx.compose.animation.AnimatedVisibility(moving, label = "Stop all",
+                enter = if (still) androidx.compose.animation.EnterTransition.None else fadeIn(tween(200, delayMillis = 60)) + expandHorizontally(tween(220), expandFrom = Alignment.End),
+                exit = if (still) androidx.compose.animation.ExitTransition.None else fadeOut(tween(120)) + shrinkHorizontally(tween(200), shrinkTowards = Alignment.End)) {
+                GlassButton("Stop all", {
+                    Cloud.live().forEach { it.stopTransfers() }
+                    if (backingUp) CameraBackup.stop(context)
+                }, kind = ButtonKind.Danger)
+            }
         }
         NoteUnder(if ((backingUp || active.any { it.upload }) && dev.nostafobic.qefto.cloud.TelegramLimits.slowedNow(now))
             "Telegram is limiting this account's upload speed. It does this to accounts without Telegram Premium once they have uploaded a lot; Premium lifts it. Qefto keeps going at the speed Telegram allows." else "", StatusTone.Warning, QeftoSpace.s) {
             // Telegram's own limits: QEFTO waits them out and goes on by itself.
             NoteUnder(if (until > now) "Telegram asked Qefto to slow down. Uploads continue in ${((until - now) / 1000).let { "%d:%02d".format(it / 60, it % 60) }}, by themselves." else "", StatusTone.Warning, QeftoSpace.s) {
-                Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-                if (moving) {
+                ViewSwitch(when { moving -> 0; status.lastRun > 0 -> 1; else -> 2 }, label = "Backup now") { stage -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
+                if (stage == 0) {
                     GlassProgress(if (size > 0) (done.toFloat() / size).coerceIn(0f, 1f) else null)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
                         Note(if (size > 0) "${Formatter.formatShortFileSize(context, done)} of ${Formatter.formatShortFileSize(context, size)}" else "",
                             modifier = Modifier.weight(1f))
                         dev.nostafobic.qefto.design.TransferRateNote("all", done, size)
                     }
-                } else if (status.lastRun > 0) Note("Last check ${DateUtils.getRelativeTimeSpanString(status.lastRun)} · ${status.uploaded} uploaded")
-                }
+                } else if (stage == 1) Note("Last check ${DateUtils.getRelativeTimeSpanString(status.lastRun)} · ${status.uploaded} uploaded")
+                } }
             }
         }
     }
@@ -302,14 +314,14 @@ internal fun BackupPage(cloud: Cloud) {
                 // 2.1.0 (owner after rc13): one card, Backing up (it was the automatic backup's card and the transfers' two).
                 item(key = "summary") { TransfersSummary(transfers, status, queue) }
                 if (running.isEmpty() && waiting.isEmpty() && queue.isEmpty()) item(key = "none") {
-                    EmptyState(R.drawable.ic_cloud_upload, "Nothing uploading", "Uploads and downloads show their progress here, and in a notification while Qefto is in the background.")
+                    EmptyState(R.drawable.ic_cloud_upload, "Nothing uploading", "Uploads and downloads show their progress here, and in a notification while Qefto is in the background.", Modifier.animateItem())
                 } else {
                     if (running.isNotEmpty()) {
-                        item(key = "h-now") { TransferGroupTitle("Now", running.size) }
+                        item(key = "h-now") { Box(Modifier.animateItem()) { TransferGroupTitle("Now", running.size) } }
                         items(running, key = ::key) { t -> Box(Modifier.animateItem()) { TransferCard(t, stop = { ownerOf(t).stopOne(t.id) }, owner = shownOwner(t)) } }
                     }
                     if (waiting.isNotEmpty() || queue.isNotEmpty()) {
-                        item(key = "h-waiting") { TransferGroupTitle("Waiting", waiting.size + queue.size) }
+                        item(key = "h-waiting") { Box(Modifier.animateItem()) { TransferGroupTitle("Waiting", waiting.size + queue.size) } }
                         items(waiting, key = ::key) { t -> TransferLine(t, Modifier.animateItem().padding(horizontal = QeftoSpace.s), stop = { ownerOf(t).stopOne(t.id) }, owner = shownOwner(t)) }
                         // Every file the folder backup still has to send, each with its own Stop.
                         items(queue, key = { "q-" + it.account + "-" + it.key }) { q ->
@@ -320,7 +332,7 @@ internal fun BackupPage(cloud: Cloud) {
             }
             BackupView.Done -> {
                 if (done.isEmpty()) item(key = "none-done") {
-                    EmptyState(R.drawable.ic_cloud, "No finished transfers", "Files that went up to your cloud or came down to this phone are listed here.")
+                    EmptyState(R.drawable.ic_cloud, "No finished transfers", "Files that went up to your cloud or came down to this phone are listed here.", Modifier.animateItem())
                 } else {
                     item(key = "h-done") {
                         TransferGroupTitle("Done", done.size, action = {
@@ -332,7 +344,7 @@ internal fun BackupPage(cloud: Cloud) {
             }
             BackupView.Failed -> {
                 if (failed.isEmpty()) item(key = "none-failed") {
-                    EmptyState(R.drawable.ic_check, "Nothing failed", "Uploads and downloads that stopped or failed show here, to retry or clear.")
+                    EmptyState(R.drawable.ic_check, "Nothing failed", "Uploads and downloads that stopped or failed show here, to retry or clear.", Modifier.animateItem())
                 } else {
                     item(key = "h-failed") {
                         TransferGroupTitle("Failed", failed.size, action = {

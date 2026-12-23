@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
+import dev.nostafobic.qefto.design.ComingRows
 import dev.nostafobic.qefto.design.SENT_HOLD_MS
 import dev.nostafobic.qefto.design.qeftoFx
 import kotlinx.coroutines.delay
@@ -60,7 +61,6 @@ import dev.nostafobic.qefto.design.ButtonKind
 import dev.nostafobic.qefto.design.ButtonRow
 import dev.nostafobic.qefto.design.EmptyState
 import dev.nostafobic.qefto.design.GlassButton
-import dev.nostafobic.qefto.design.GlassDivider
 import dev.nostafobic.qefto.design.GlassFab
 import dev.nostafobic.qefto.design.GlassIconButton
 import dev.nostafobic.qefto.design.GlassPanel
@@ -76,7 +76,6 @@ import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.SectionTitle
 import dev.nostafobic.qefto.design.StatusTone
 import dev.nostafobic.qefto.design.Unfold
-import dev.nostafobic.qefto.design.entrance
 import dev.nostafobic.qefto.design.rememberLast
 import dev.nostafobic.qefto.files.AppBackup
 import dev.nostafobic.qefto.files.Category
@@ -329,8 +328,8 @@ private fun SendPage(onBack: (() -> Unit)?) {
 private fun PickerHome(granted: Boolean, open: (String) -> Unit) {
     val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-        GroupLabel("Pick files")
-        if (!granted) GlassPanel {
+        // 376: it folds away once it's allowed, and the kinds move up with it.
+        Unfold(!granted, gap = QeftoSpace.s, above = { GroupLabel("Pick files") }) { GlassPanel {
             Note("To pick photos, videos, documents and folders, Android asks you to allow Qefto \"All files access\". Apps need nothing. Nothing leaves the phone until you send it.")
             GlassButton("Allow in Android settings", {
                 runCatching {
@@ -338,7 +337,7 @@ private fun PickerHome(granted: Boolean, open: (String) -> Unit) {
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
             }, Modifier.fillMaxWidth(), icon = R.drawable.ic_shield, kind = ButtonKind.Primary)
-        }
+        } }
         val kinds = listOf(
             Triple("cat:Images", "Images", R.drawable.ic_image),
             Triple("cat:Videos", "Videos", R.drawable.ic_video),
@@ -530,9 +529,8 @@ private fun SendingPanel(outgoing: List<Sharing.Outgoing>) {
         var most by rememberSaveable { mutableIntStateOf(SENDING_FIRST) }
         val shown = if (batches.size <= most) batches else batches.sortedBy { (_, rows) -> rows.none { it.phase.active && it.phase != Sharing.Phase.Waiting } }.take(most)
         SectionTitle("Sending", if (active > 0) "${batches.size} files · live" else "All done")
-        shown.forEachIndexed { index, (batch, rows) -> androidx.compose.runtime.key(batch) {
-            if (index > 0) GlassDivider()
-            Column(Modifier.entrance(), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
+        ComingRows(shown, key = { it.key }) { (batch, rows) ->
+            Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
                     QeftoText(rows.first().name, Modifier.weight(1f), style = Qefto.type.body, maxLines = 2)
                     if (rows.all { it.phase == Sharing.Phase.Done }) dev.nostafobic.qefto.design.DrawnCheck(true, Modifier.size(22.dp), color = QeftoColors.Mint,
@@ -565,7 +563,7 @@ private fun SendingPanel(outgoing: List<Sharing.Outgoing>) {
                     }
                 }
             }
-        } }
+        }
         if (batches.size > most) GlassButton("Show ${minOf(SENDING_MORE, batches.size - most)} more · ${filesWord(batches.size - most)} below", { most += SENDING_MORE }, Modifier.fillMaxWidth())
         ButtonRow {
             if (outgoing.any { it.phase.active }) GlassButton("Stop all", { Sharing.stop() }, Modifier.weight(1f), icon = R.drawable.ic_stop, kind = ButtonKind.Danger)
@@ -625,16 +623,16 @@ private fun ReceivedList(onAdd: () -> Unit) {
         // 374: only the rows on screen are made, however many files came in.
         QeftoLazyPage {
             item(key = "title") { LargeTitle("Share", intro = PageIntro("share.receive", "Files sent to this phone. You're asked first; accepted files are saved in Received.")) }
-            if (incoming.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_download, "Nothing received yet", "Files sent to this phone show here. Tap + to send files back.") }
+            if (incoming.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_download, "Nothing received yet", "Files sent to this phone show here. Tap + to send files back.", Modifier.animateItem()) }
             else {
                 cardItems(incoming.asReversed(), key = { it.id }) { o ->
                     Box(Modifier.padding(horizontal = inset).cardRow(LocalCardSpot.current, from = QeftoSpace.l)) { IncomingRow(o) }
                 }
                 if (incoming.any { !it.phase.active }) item(key = "clear") {
-                    GlassButton("Clear finished", Sharing::clearReceived, Modifier.fillMaxWidth().padding(horizontal = inset), icon = dev.nostafobic.qefto.R.drawable.ic_clean, kind = ButtonKind.Secondary)
+                    GlassButton("Clear finished", Sharing::clearReceived, Modifier.animateItem().fillMaxWidth().padding(horizontal = inset), icon = dev.nostafobic.qefto.R.drawable.ic_clean, kind = ButtonKind.Secondary)
                 }
             }
-            item(key = "texts") { ReceivedTexts() }
+            item(key = "texts") { Box(Modifier.animateItem()) { ReceivedTexts() } }
         }
         GlassFab(R.drawable.ic_add, "Send files", onAdd, Modifier.align(Alignment.BottomEnd)
             .padding(end = QeftoSpace.l, bottom = dev.nostafobic.qefto.design.LocalPullBottomInset.current))
@@ -691,12 +689,12 @@ private fun ReceivedTexts() {
     val toast = dev.nostafobic.qefto.design.LocalToast.current
     val clips by Sharing.clips.collectAsStateWithLifecycle()
     val theirs = clips.filter { it.from != Sharing.me }
-    if (theirs.isEmpty()) return
-    GlassPanel {
-        SectionTitle("Texts", "${theirs.size} from your devices")
-        theirs.take(10).forEachIndexed { index, clip ->
-            if (index > 0) GlassDivider()
-            Column(Modifier.entrance(), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
+    // 376: the first text unfolds its card, the next ones their rows.
+    val kept = rememberLast(theirs.takeIf { it.isNotEmpty() }).orEmpty()
+    Unfold(theirs.isNotEmpty(), gap = 0.dp) { GlassPanel {
+        SectionTitle("Texts", "${kept.size} from your devices")
+        ComingRows(kept.take(10), key = { it.id }) { clip ->
+            Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
                 Note("From ${senderName(clip.from, clip.fromName)}")
                 QeftoText(clip.text, style = Qefto.type.body, maxLines = 6)
                 ButtonRow {
@@ -712,5 +710,5 @@ private fun ReceivedTexts() {
                 }
             }
         }
-    }
+    } }
 }

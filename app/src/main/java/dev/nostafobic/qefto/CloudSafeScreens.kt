@@ -83,8 +83,9 @@ import dev.nostafobic.qefto.design.ToggleRow
 import dev.nostafobic.qefto.design.qeftoClickable
 import kotlinx.coroutines.flow.first
 
+/** The Safe's page while it isn't open. [shut]: it has just been locked here, so its padlock shuts before anything is asked (376). */
 @Composable
-internal fun SafeGate(cloud: Cloud, phase: SafePhase) {
+internal fun SafeGate(cloud: Cloud, phase: SafePhase, shut: Boolean = false) {
     // rc28 (owner: "typing a wrong pin automatically switches to password and says it's a wrong password"): the PIN pad or
     // the keyboard is chosen here, above the phases, so it outlives "Unlocking…" (which takes the locked page away; the
     // choice used to live on that page and went back to what this phone remembers, the keyboard until a PIN has opened it).
@@ -94,19 +95,20 @@ internal fun SafeGate(cloud: Cloud, phase: SafePhase) {
         val context = androidx.compose.ui.platform.LocalContext.current
         androidx.compose.runtime.LaunchedEffect(Unit) { Tips.used(context, "safe") }
     }
-    when (phase) {
+    // 376: one step gives way to the next ("Unlocking…", the PIN again after a wrong one), and the card glides to its height.
+    ViewSwitch(phase, label = "Safe gate", key = { it::class }) { phase -> when (phase) {
         SafePhase.Checking -> Working("Looking for your Safe…")
         is SafePhase.Working -> Working(phase.step + "…")
         SafePhase.NotSetUp -> SafeSetup(cloud)
         is SafePhase.Recovery -> RecoveryStep(phase.key, "The Safe's recovery key", "the Safe's passphrase", cloud::safeRecoverySaved)
-        is SafePhase.Locked -> SafeLocked(cloud, phase.error, usePin) { usePin = it }
+        is SafePhase.Locked -> SafeLocked(cloud, phase.error, usePin, shut) { usePin = it }
         is SafePhase.Failed -> GlassPanel {
             SectionTitle("The Safe couldn't be set up")
             ErrorNote(phase.message)
             GlassButton("Try again", { cloud.lockSafe(); cloud.refresh() })
         }
         SafePhase.Open -> Unit
-    }
+    } }
 }
 
 /**
@@ -174,7 +176,7 @@ private fun SafeSetup(cloud: Cloud) {
 }
 
 @Composable
-private fun SafeLocked(cloud: Cloud, error: String, usePin: Boolean, choosePin: (Boolean) -> Unit) {
+private fun SafeLocked(cloud: Cloud, error: String, usePin: Boolean, shut: Boolean, choosePin: (Boolean) -> Unit) {
     val context = LocalContext.current
     var secret by remember { mutableStateOf("") }
     var recovery by rememberSaveable { mutableStateOf(false) }
@@ -188,8 +190,13 @@ private fun SafeLocked(cloud: Cloud, error: String, usePin: Boolean, choosePin: 
         cloud.safeFingerprint && cloud.fingerprintOn -> ({ cloud.unlockSafeWithFingerprint(context) })
         else -> null
     }
-    // Ask for the fingerprint straight away, once, like a phone's lock screen.
-    LaunchedEffect(Unit) { if (error.isEmpty() && !recovery) finger?.invoke() }
+    // Ask for the fingerprint straight away, once, like a phone's lock screen. 376: just locked, once that has been seen
+    // (Android's prompt came up over it).
+    val still = dev.nostafobic.qefto.design.rememberReducedMotion()
+    LaunchedEffect(Unit) {
+        if (shut && !still) kotlinx.coroutines.delay(dev.nostafobic.qefto.design.LOCK_TURN_MS.toLong())
+        if (error.isEmpty() && !recovery) finger?.invoke()
+    }
     // beta80 (owner: a Safe set up with a 6-digit PIN "asks for password" on another phone, which "keeps hackers in
     // confusion, but the user gets confused too"): the PIN pad or the keyboard can be chosen here. Which one the Safe uses
     // isn't stored in the cloud (that would tell anyone it's six digits); what opens it is remembered on this phone.

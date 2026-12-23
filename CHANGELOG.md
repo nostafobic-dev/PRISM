@@ -4,14 +4,25 @@ Newest first.
 
 ## 2.1.0 (376) · 2026-12-23 · final, waiting for your test
 
-The crash from your log of 375. It replaces 370 to 375, which weren't released, and installs over them: your data stays. Everything in 375 below is in it.
+The crash from your log of 375, and the motion that was missing, the Safe's first. It replaces 370 to 375, which weren't released, and installs over them: your data stays. Everything in 375 below is in it.
+
+**Changed**
+- **The Safe opens and locks.** A padlock swings open as the lock's page gives way and your files come up behind it. Locking, it swings shut and the lock closes in front of them. The fingerprint prompt waits until the padlock has shut; it used to cover the page the moment you tapped **Lock now**. The Safe's own steps ("Unlocking…", the PIN again after a wrong one) give way to each other too.
+- **The same for what else opens.** Your cloud opens behind the last sign-in step, Files behind Android's permission, the hub's Browsers page behind Start. Switching accounts glides to the other account's page.
+- **The app lock** lifts off once you unlock, and you can use Qefto under it from the first moment. Locking still covers everything at once.
+- **What comes while you look unfolds, and folds away when it goes:** the hub's devices, a broadcast's viewers and files, shared texts, files being sent. They popped in and out.
+- **Parts that changed in one frame:** the card on top of Albums (Sort photos, how far it is, Sort now), Broadcast → Watch, joining a broadcast, Backup's card with Stop all, what Download found, "Nothing here" and "No matches" in lists, and You's connection problem with Reconnect.
 
 **Fixed**
 - **Qefto closed while you looked at cloud photos and deleted others.** Each photo that has to be fetched starts the background service that keeps transfers going, and the last one to finish stopped it. If you opened the next photo in that same moment, its start was lost, and Android closes an app for that. The service now stays when another start is on its way. Downloads in Media and copying, moving or deleting files on the phone had the same gap; both are closed.
 - **Very long transfers in the background.** Android gives this kind of service six hours a day while Qefto isn't on screen, and closes an app that doesn't stop in time. The cloud's service and the one for files on the phone now stop when Android says so. The transfer goes on for as long as Android leaves Qefto running, but its notification goes.
+- **The Safe's files can't be captured while they leave the screen either.** The block on screenshots ended the moment you locked it or went Back, with the files still sliding away. If the Safe locks while Qefto is in the background, you come back to the lock at once, without the motion.
 
 **Test this**
 - **You → About** reads `2.1.0 (376)`.
+- Cloud → Safe: unlock it with your fingerprint, then with the PIN or password. Its settings → **Lock now**: the padlock shuts, then the fingerprint prompt comes. Type a wrong PIN once.
+- Lock Qefto (You → App lock) and unlock it. With two accounts, switch between them on the Cloud tab.
+- Hub: connect a second phone or a browser while you look at the hub's page, then end it. Clipboard: send a text and remove it.
 - Cloud → Photos: delete ten or so photos, and while they go, open others and swipe quickly from one to the next. Pick photos you haven't opened before, so they have to be fetched. Go back and open more, for a minute.
 - The same while a folder backup or an upload runs.
 - What was in 375, if you haven't tried it yet: its **Test this**, below.

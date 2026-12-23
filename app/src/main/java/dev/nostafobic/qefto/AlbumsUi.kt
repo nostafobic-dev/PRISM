@@ -38,6 +38,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.nostafobic.qefto.design.rememberLast
+import dev.nostafobic.qefto.design.Unfolding
+import dev.nostafobic.qefto.design.ViewSwitch
 import dev.nostafobic.qefto.design.tipAnchor
 import dev.nostafobic.qefto.design.ButtonKind
 import dev.nostafobic.qefto.design.GlassButton
@@ -156,7 +159,12 @@ internal fun AlbumsPage(work: PhotoAlbums.Work, cards: List<AlbumCard>, where: S
 @Composable
 private fun AlbumsBody(work: PhotoAlbums.Work, cards: List<AlbumCard>, where: String, onSort: () -> Unit, onStop: () -> Unit,
     open: (String) -> Unit, extra: @Composable () -> Unit) {
-    when (work) {
+    // 376: Sort photos gives way to how far it is, and that to the albums, which glide up as it goes.
+    val card = work !is PhotoAlbums.Work.Ready || work.left > 0
+    val shown = rememberLast(work.takeIf { card })
+    Column(Modifier.fillMaxWidth()) {
+    // The gap to the albums comes and goes with it.
+    Unfolding(card, gap = 0.dp) { shown?.let { state -> Box(Modifier.padding(bottom = if (work == PhotoAlbums.Work.Off) 0.dp else QeftoSpace.l)) { ViewSwitch(state, label = "Albums", key = { it::class }) { work -> when (work) {
         PhotoAlbums.Work.Off -> GlassPanel {
             Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(40.dp).clip(CircleShape).background(QeftoColors.Well), contentAlignment = Alignment.Center) {
@@ -183,13 +191,13 @@ private fun AlbumsBody(work: PhotoAlbums.Work, cards: List<AlbumCard>, where: St
             SectionTitle("Albums couldn't be sorted", work.message)
             GlassButton("Try again", onSort, icon = R.drawable.ic_albums, kind = ButtonKind.Secondary)
         }
-        is PhotoAlbums.Work.Ready -> if (work.left > 0) Row(Modifier.fillMaxWidth().padding(horizontal = QeftoSpace.xs),
+        is PhotoAlbums.Work.Ready -> Row(Modifier.fillMaxWidth().padding(horizontal = QeftoSpace.xs),
             horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
             Note("${itemsLabel(work.left)} not in an album yet", modifier = Modifier.weight(1f))
             GlassButton("Sort now", onSort, icon = dev.nostafobic.qefto.R.drawable.ic_albums, kind = ButtonKind.Secondary)
         }
-    }
-    if (work != PhotoAlbums.Work.Off) {
+    } } } } }
+    if (work != PhotoAlbums.Work.Off) Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.l)) {
         if (cards.isEmpty() && work is PhotoAlbums.Work.Ready) Note("No photos or videos here yet.", modifier = Modifier.padding(horizontal = QeftoSpace.xs))
         cards.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
@@ -198,6 +206,7 @@ private fun AlbumsBody(work: PhotoAlbums.Work, cards: List<AlbumCard>, where: St
             }
         }
         extra()
+    }
     }
 }
 

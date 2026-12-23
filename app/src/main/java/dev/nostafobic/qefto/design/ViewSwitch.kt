@@ -1,25 +1,36 @@
 package dev.nostafobic.qefto.design
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -27,6 +38,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 /**
  * 2.1.0 (373; the owner: "the change folder option doesn't have any animation … check if anything else is also lacking
@@ -140,4 +152,65 @@ fun PairOrOne(both: Boolean, first: @Composable () -> Unit, second: @Composable 
     // Gone once it has faded, for TalkBack too.
     val gone by remember { derivedStateOf { away.value >= 1f } }
     GivingWay({ away.value }, gap = QeftoSpace.m, stacks = false) { first(); if (!gone) second() }
+}
+
+/** One of [ComingRows]' rows: what it shows (as it last was once it's gone) and whether it's here. */
+private class ComingRow<T>(val key: Any, value: T, there: Boolean) {
+    var value by mutableStateOf(value)
+    val here = MutableTransitionState(there)
+}
+
+/** [shown] with [rows] as they are now: new ones in their place, and those gone still after the row they stood under. */
+private fun <T> merged(shown: List<ComingRow<T>>, rows: List<T>, key: (T) -> Any, there: Boolean): List<ComingRow<T>> {
+    val old = shown.associateBy { it.key }
+    val next = rows.mapTo(ArrayList(rows.size)) { row -> old[key(row)]?.also { if (it.value != row) it.value = row } ?: ComingRow(key(row), row, there) }
+    val now = next.mapTo(HashSet(next.size)) { it.key }
+    var after = 0
+    for (row in shown) {
+        if (row.key in now) { after = next.indexOf(row) + 1; continue }
+        // Folded away: nothing of it is left to show.
+        if (row.here.isIdle && !row.here.currentState) continue
+        next.add(after++, row)
+    }
+    next.forEach { it.here.targetState = it.key in now }
+    return next
+}
+
+/**
+ * 376: a few rows that come and go while they're looked at (the hub's devices, a broadcast's viewers, shared texts). A new
+ * one unfolds in its place and one that leaves folds away, with the line between them; they used to pop in and out, since
+ * [entrance] is for a page that has just opened. Those there from the start stand there. [gap] is between two rows, on
+ * both sides of the line when they're [divided]; [empty] stands in while there are none.
+ */
+@Composable
+fun <T> ComingRows(rows: List<T>, key: (T) -> Any, gap: Dp = QeftoSpace.m, divided: Boolean = true, empty: (@Composable () -> Unit)? = null,
+    row: @Composable (T) -> Unit) {
+    val shown = remember { arrayOf<List<ComingRow<T>>?>(null) }
+    val all = merged(shown[0].orEmpty(), rows, key, there = shown[0] == null)
+    shown[0] = all
+    val now = rows.mapTo(HashSet(rows.size)) { key(it) }
+    val first = all.firstOrNull { it.key in now }
+    val reduced = rememberReducedMotion()
+    val unfold = heightSpring()
+    Column(Modifier.fillMaxWidth()) {
+        if (empty != null) Unfolding(rows.isEmpty(), gap = 0.dp) { empty() }
+        var under = false
+        all.forEach { one ->
+            // The first row has no gap above it, and gets none while the ones before it leave.
+            val apart = under && one !== first
+            if (one.key in now) under = true
+            key(one.key) {
+                AnimatedVisibility(one.here, label = "Row",
+                    enter = if (reduced) EnterTransition.None else expandVertically(unfold, expandFrom = Alignment.Top) + fadeIn(tween(220, delayMillis = 40)),
+                    exit = if (reduced) ExitTransition.None else shrinkVertically(unfold, shrinkTowards = Alignment.Top) + fadeOut(tween(120))) {
+                    Column(Modifier.fillMaxWidth()) {
+                        Unfolding(apart, gap = 0.dp) {
+                            if (divided) Box(Modifier.padding(vertical = gap)) { GlassDivider() } else Spacer(Modifier.height(gap))
+                        }
+                        row(one.value)
+                    }
+                }
+            }
+        }
+    }
 }

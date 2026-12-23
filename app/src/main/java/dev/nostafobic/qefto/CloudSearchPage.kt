@@ -135,12 +135,12 @@ internal fun CloudSearchPage(cloud: Cloud, prefs: Preferences, openFolder: (acco
                 GlassChoiceChip("All accounts", all, { SearchWhere.all.value = true })
             }
         }
-        if (all && waking > 0 && text.isNotBlank()) item(key = "waking") { Note("Opening $waking more account${if (waking == 1) "" else "s"}…") }
+        if (all && waking > 0 && text.isNotBlank()) item(key = "waking") { Note("Opening $waking more account${if (waking == 1) "" else "s"}…", modifier = Modifier.animateItem()) }
         when {
-            text.isBlank() -> item(key = "hint") { EmptyState(R.drawable.ic_search, if (all) "Search all your clouds" else "Search your cloud", "Names are searched on this phone; nothing is sent to Telegram.") }
-            results.isEmpty() -> item(key = "none") { EmptyState(R.drawable.ic_search, "No matches", "Nothing in your cloud${if (all) "s" else ""} is called anything like \"$text\".") }
+            text.isBlank() -> item(key = "hint") { EmptyState(R.drawable.ic_search, if (all) "Search all your clouds" else "Search your cloud", "Names are searched on this phone; nothing is sent to Telegram.", Modifier.animateItem()) }
+            results.isEmpty() -> item(key = "none") { EmptyState(R.drawable.ic_search, "No matches", "Nothing in your cloud${if (all) "s" else ""} is called anything like \"$text\".", Modifier.animateItem()) }
             else -> {
-            item(key = "count") { Note("${results.size} match${if (results.size == 1) "" else "es"}") }
+            item(key = "count") { Note("${results.size} match${if (results.size == 1) "" else "es"}", modifier = Modifier.animateItem()) }
             // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
             cardItems(results, key = { it.first.accountId + ":" + it.second.id }) { (owner, node) ->
                 Box(Modifier.dragSelectable(drag, owner.accountId + ":" + node.id)) {

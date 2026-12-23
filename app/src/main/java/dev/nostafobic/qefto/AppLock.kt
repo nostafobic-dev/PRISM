@@ -1,5 +1,6 @@
 package dev.nostafobic.qefto
 
+import androidx.compose.ui.graphics.graphicsLayer
 import android.app.Activity
 import android.app.Application
 import android.content.Context
@@ -212,11 +213,19 @@ private fun Modifier.outOfReach(on: Boolean): Modifier {
 @Composable
 fun AppLockGate(content: @Composable () -> Unit) {
     val locked by AppLock.locked.collectAsState()
+    // 376: the cover is whole from the very frame Qefto locks. Unlocked, it lifts off (nearer, and gone) instead of being
+    // gone at once; Qefto under it can be used from that moment.
+    val reduced = dev.nostafobic.qefto.design.rememberReducedMotion()
+    val was = remember { booleanArrayOf(false) }
+    val lift = remember(locked) { androidx.compose.animation.core.Animatable(0f) }
+    var lifting by remember(locked) { mutableStateOf(was[0] && !locked && !reduced) }
+    androidx.compose.runtime.SideEffect { was[0] = locked }
+    LaunchedEffect(locked) { if (lifting) { lift.animateTo(1f, androidx.compose.animation.core.tween(COVER_LIFT_MS, easing = dev.nostafobic.qefto.design.QeftoEase)); lifting = false } }
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().outOfReach(locked).then(if (locked) Modifier.clearAndSetSemantics {} else Modifier)) {
             CompositionLocalProvider(LocalCovered provides locked) { content() }
         }
-        if (locked) { val prefs = GrabStore.get(LocalContext.current).settings.value; dev.nostafobic.qefto.design.QeftoTheme(look = dev.nostafobic.qefto.design.rememberLook(prefs.dark, prefs.dayLook, prefs.nightLook)) { LockCover() } }
+        if (locked || lifting) { val prefs = GrabStore.get(LocalContext.current).settings.value; dev.nostafobic.qefto.design.QeftoTheme(look = dev.nostafobic.qefto.design.rememberLook(prefs.dark, prefs.dayLook, prefs.nightLook)) { LockCover(locked) { lift.value } } }
     }
 }
 
@@ -235,17 +244,26 @@ fun QuickLockGate(content: @Composable () -> Unit) {
     }
 }
 
+/** How long the cover takes to lift off once Qefto is unlocked (376). */
+private const val COVER_LIFT_MS = 280
+
+/** The cover while Qefto is [locked], and while it lifts off ([lift], 0 to 1, read while drawing): it then takes no taps and says nothing. */
 @Composable
-private fun LockCover() {
+private fun LockCover(locked: Boolean, lift: () -> Float) {
     val context = LocalContext.current
     var error by remember { mutableStateOf("") }
     val ask = {
         AppLock.confirm(context) { ok, message -> if (ok) AppLock.unlock() else error = message.orEmpty() }
     }
-    LaunchedEffect(Unit) { ask() }
-    BackHandler { (context as? Activity)?.moveTaskToBack(true) }
+    LaunchedEffect(locked) { if (locked) ask() }
+    BackHandler(locked) { (context as? Activity)?.moveTaskToBack(true) }
     // It takes every touch, with no click of its own: that made the whole cover one button to TalkBack (after 373).
-    Box(Modifier.fillMaxSize().background(QeftoColors.Background).pointerInput(Unit) {},
+    Box(Modifier.fillMaxSize().graphicsLayer {
+        val t = if (locked) 0f else lift()
+        alpha = 1f - t
+        val s = 1f + 0.06f * t
+        scaleX = s; scaleY = s
+    }.background(QeftoColors.Background).then(if (locked) Modifier.pointerInput(Unit) {} else Modifier.clearAndSetSemantics {}),
         contentAlignment = Alignment.Center) {
         Column(Modifier.padding(QeftoSpace.xxl), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
             // rc38 (owner: "the logos in the lock screen stays the default dark and light mode logo, they don't change if
@@ -253,7 +271,7 @@ private fun LockCover() {
             AppIconImage(dev.nostafobic.qefto.design.LocalLook.current.key, 72.dp)
             QeftoText("Qefto is locked", Modifier.semantics { heading() }, style = Qefto.type.title, textAlign = TextAlign.Center)
             Note(error.ifBlank { "Confirm it's you with your fingerprint, face or screen lock." })
-            GlassButton("Unlock", { error = ""; ask() }, icon = R.drawable.ic_fingerprint, kind = ButtonKind.Primary)
+            GlassButton("Unlock", { if (locked) { error = ""; ask() } }, icon = R.drawable.ic_fingerprint, kind = ButtonKind.Primary)
         }
     }
 }

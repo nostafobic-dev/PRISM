@@ -295,7 +295,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
             if (entries.isEmpty()) item(key = "empty", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                 if (album != null) EmptyState(albumIcon(album), "Nothing here yet",
                     "Photos and videos sorted into this album appear here. To add one, hold it in another album, then More → Move to album.")
-                else EmptyState(R.drawable.ic_photo, "Nothing here", "Photos in your cloud appear here.")
+                else EmptyState(R.drawable.ic_photo, "Nothing here", "Photos in your cloud appear here.", Modifier.animateItem())
             }
             else mediaTiles(pictures, selecting = selecting, selected = selected, touch = touch,
                 tap = { tile -> if (selecting) toggle(tile.key) else index?.get(tile.key)?.let(::openNode) },
@@ -337,10 +337,10 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
         when {
             entries.isEmpty() -> item(key = "empty") {
                 when {
-                    kind != null -> EmptyState(R.drawable.ic_cloud, "Nothing here yet", "Files of this kind appear here once they're in your cloud.")
-                    folderId != CloudIndex.ROOT -> EmptyState(R.drawable.ic_folder, "Nothing here", "This folder has no files.")
-                    safe -> EmptyState(R.drawable.ic_lock, "The Safe is empty", "Tap the upload button above to move private files in.")
-                    else -> EmptyState(R.drawable.ic_folder, "Your cloud is empty", "Tap the upload button above to add files, or make a folder.")
+                    kind != null -> EmptyState(R.drawable.ic_cloud, "Nothing here yet", "Files of this kind appear here once they're in your cloud.", Modifier.animateItem())
+                    folderId != CloudIndex.ROOT -> EmptyState(R.drawable.ic_folder, "Nothing here", "This folder has no files.", Modifier.animateItem())
+                    safe -> EmptyState(R.drawable.ic_lock, "The Safe is empty", "Tap the upload button above to move private files in.", Modifier.animateItem())
+                    else -> EmptyState(R.drawable.ic_folder, "Your cloud is empty", "Tap the upload button above to add files, or make a folder.", Modifier.animateItem())
                 }
             }
             videos && shownGroup != null -> {

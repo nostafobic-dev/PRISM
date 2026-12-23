@@ -60,8 +60,10 @@ const val PageChangeMs = 480
  * (beta73, owner: switching tabs looked "linear"): the new page glides in from its tab's side over a short way, growing
  * from 96.5 % and fading in, while the old one drifts the other way, settles back a little and fades out first, so the
  * change has depth instead of two pages sliding by at one speed. Both on the motion style's page spring.
+ * [Open] (376): what a lock or a permission stands before (the Safe, the cloud once it's signed in): forward, the page in
+ * front comes nearer and fades, and what's behind it comes up; back, it closes in front of what was open.
  */
-enum class PageMotion { Push, Glide }
+enum class PageMotion { Push, Glide, Open }
 
 /** Glide: how far each page travels (share of the width), where it scales from or to, and when it fades. */
 private object Glide {
@@ -78,8 +80,14 @@ private object Glide {
     const val IN_FADE = 0.72f
 }
 
+/** Open: how large the page in front is when it's gone, and the one behind before it's there. They fade as [Glide]'s do. */
+private object Open {
+    const val NEAR = 1.06f
+    const val FAR = 0.94f
+}
+
 /** 0 at [from] or before, 1 at [to] or after, smooth in between. */
-private fun smooth(from: Float, to: Float, x: Float): Float {
+internal fun smooth(from: Float, to: Float, x: Float): Float {
     val t = ((x - from) / (to - from)).coerceIn(0f, 1f)
     return t * t * (3f - 2f * t)
 }
@@ -252,7 +260,7 @@ fun AnimatedVisibilityScope.PageFrame(forward: () -> Boolean, pinHeader: Boolean
     val outer = LocalPageShown.current
     val fade = remember(motion, pin) {
         {
-            if (motion != PageMotion.Glide || pin != null) 1f else {
+            if (motion == PageMotion.Push || pin != null) 1f else {
                 val leaving = scope.transition.targetState == EnterExitState.PostExit
                 if (leaving) 1f - smooth(0f, Glide.OUT_FADE, 1f - shown.value) else smooth(Glide.IN_FROM, Glide.IN_FADE, shown.value)
             }
@@ -282,7 +290,12 @@ fun AnimatedVisibilityScope.PageFrame(forward: () -> Boolean, pinHeader: Boolean
         val leaving = scope.transition.targetState == EnterExitState.PostExit
         val side = if (forward()) 1f else -1f
         val along = if (leaving) 1f - shown.value else shown.value
-        if (leaving) {
+        if (motion == PageMotion.Open) {
+            // The page in front: the one leaving as it opens, the one arriving as it closes.
+            val away = if (leaving == forward()) Open.NEAR else Open.FAR
+            val s = if (leaving) 1f + (away - 1f) * along.coerceIn(0f, 1f) else away + (1f - away) * along
+            scaleX = s; scaleY = s
+        } else if (leaving) {
             translationX = -side * along * size.width * Glide.OUT + drag()
             val s = 1f - (1f - Glide.OUT_SCALE) * along.coerceIn(0f, 1f)
             scaleX = s; scaleY = s

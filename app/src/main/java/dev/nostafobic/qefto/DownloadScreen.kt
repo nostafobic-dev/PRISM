@@ -258,8 +258,9 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
         } }
 
         val media = info?.takeIf { it.url == normalized }
+        // 376: what was found fades in where it stands; the card was there in one frame.
         if (media != null) item(key = "media") {
-            GlassPanel {
+            GlassPanel(Modifier.animateItem(placementSpec = null)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(96.dp, 60.dp).clip(RoundedCornerShape(14.dp)).glass(RoundedCornerShape(14.dp), GlassStyle.Tinted),
                         contentAlignment = Alignment.Center) {
@@ -311,7 +312,7 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
         val playlist = list
         if (playlist != null) {
             item(key = "found") {
-                ListHead(playlist, picked.size, inspecting, all = { model.pickAll(playlist) }, none = { model.pickNone() }, stop = model::stop)
+                Box(Modifier.animateItem(placementSpec = null)) { ListHead(playlist, picked.size, inspecting, all = { model.pickAll(playlist) }, none = { model.pickNone() }, stop = model::stop) }
             }
             cardItems(playlist.entries.take(more), key = { it.url }) { entry ->
                 val on = entry.url in picked

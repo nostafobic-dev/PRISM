@@ -3,6 +3,10 @@
 
 package dev.nostafobic.qefto
 
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
 import dev.nostafobic.qefto.ui.shell.Destination
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.MutableState
@@ -30,7 +34,11 @@ import dev.nostafobic.qefto.cloud.lockSafe
 import dev.nostafobic.qefto.cloud.refresh
 import dev.nostafobic.qefto.cloud.resume
 import dev.nostafobic.qefto.design.GlassIconButton
+import dev.nostafobic.qefto.design.LockTurn
+import dev.nostafobic.qefto.design.PageMotion
+import dev.nostafobic.qefto.design.PageSwitch
 import dev.nostafobic.qefto.design.QeftoColors
+import dev.nostafobic.qefto.design.rememberLast
 import dev.nostafobic.qefto.ui.shell.LargeTitle
 import dev.nostafobic.qefto.ui.shell.QeftoPage
 import kotlinx.coroutines.launch
@@ -42,15 +50,21 @@ internal fun CloudScreen(prefs: Preferences, tab: Destination, go: (Destination)
     val context = LocalContext.current
     // rc33 (N-305 Part B): the account on screen; a switch (the top bar's photo, the account chip, Settings' accounts)
     // swaps every page to the other account's, each page starting afresh for it (the Files tab at the same place).
-    val cloud = rememberShownCloud()
-    LaunchedEffect(cloud) { cloud.resume() }
+    val shown = rememberShownCloud()
+    LaunchedEffect(shown) { shown.resume() }
+    val accounts = rememberAccounts()
+    // 376: the other account's page glides in from its side, as the tabs do; it took the place of this one's in one frame.
+    PageSwitch(shown, label = "Account", motion = PageMotion.Glide, forward = { from, to -> accounts.indexOf(to.accountId) >= accounts.indexOf(from.accountId) }) { cloud ->
     val phase by cloud.phase.collectAsState()
-    val current = phase
-    androidx.compose.runtime.key(cloud.accountId) {
+    // 376: signed in and unlocked, the cloud opens behind the last step ([PageMotion.Open]), and closes again when it's signed
+    // out. The one that leaves stays as it was.
+    PageSwitch(phase is CloudPhase.Ready, label = "Cloud opens", motion = PageMotion.Open, forward = { _, to -> to }) { open ->
+        val ready = rememberLast(phase as? CloudPhase.Ready)
+        val step = rememberLast(phase.takeIf { it !is CloudPhase.Ready })
         when {
-            tab == Destination.Cloud && current is CloudPhase.Ready -> CloudHome(cloud, prefs, current.account) { go(Destination.CloudSearch) }
-            tab == Destination.Cloud -> CloudSetup(cloud, current)
-            current !is CloudPhase.Ready -> CloudGate(tab.label) { go(Destination.Cloud) }
+            tab == Destination.Cloud && open -> ready?.let { CloudHome(cloud, prefs, it.account) { go(Destination.CloudSearch) } }
+            tab == Destination.Cloud -> step?.let { CloudSetup(cloud, it) }
+            !open -> CloudGate(tab.label) { go(Destination.Cloud) }
             // rc33 (owner's suggestion 1): a folder found in another account opens there, that account put on screen.
             tab == Destination.CloudSearch -> CloudSearchPage(cloud, prefs, openFolder = { account, folder ->
                 if (account != cloud.accountId) dev.nostafobic.qefto.cloud.CloudAccounts.show(context, account)
@@ -63,6 +77,7 @@ internal fun CloudScreen(prefs: Preferences, tab: Destination, go: (Destination)
             tab == Destination.CloudBackup -> BackupPage(cloud)
             else -> CloudSettingsPage(cloud) { go(Destination.Cloud) }
         }
+    }
     }
 }
 
@@ -112,6 +127,8 @@ private fun CloudHome(cloud: Cloud, prefs: Preferences, account: String, toSearc
     if (info) SafeInfoDialog { info = false }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
     val view = androidx.compose.ui.platform.LocalView.current
+    // 376: how often the Safe locked with Qefto out of sight. Coming back then shows its lock at once, never its files leaving.
+    var unseen by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // beta22: the Safe opening after an unlock answers with a confirm buzz.
     val wasLocked = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     LaunchedEffect(safe) {
@@ -127,7 +144,7 @@ private fun CloudHome(cloud: Cloud, prefs: Preferences, account: String, toSearc
             when (event) {
                 androidx.lifecycle.Lifecycle.Event.ON_STOP -> timer = scope.launch {
                     kotlinx.coroutines.delay(120_000)
-                    if (!PlayerActivity.secureShowing) cloud.lockSafe()
+                    if (!PlayerActivity.secureShowing) { unseen++; cloud.lockSafe() }
                 }
                 androidx.lifecycle.Lifecycle.Event.ON_START -> timer?.cancel()
                 else -> Unit
@@ -136,27 +153,50 @@ private fun CloudHome(cloud: Cloud, prefs: Preferences, account: String, toSearc
         lifecycle.lifecycle.addObserver(observer)
         onDispose { lifecycle.lifecycle.removeObserver(observer); scope.cancel(); cloud.lockSafe() }
     }
-    // No screenshots or app-switcher previews while the Safe is open.
-    val secure = space == CloudSpace.Safe && safe == SafePhase.Open
-    androidx.compose.runtime.DisposableEffect(secure) {
-        val window = (view.context as? android.app.Activity)?.window
-        if (secure) window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        onDispose { if (secure) window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
-    }
     // beta27: the cloud only; the phone's files are the Files side's job. beta34: the Files side's explorer. rc6 (owner's
     // item 10, N-251: "a page that changes slides in from its side"): the Safe comes in from the right and the cloud
     // back from the left, QEFTO's page motion.
-    dev.nostafobic.qefto.design.PageSwitch(space, label = "Cloud or Safe", forward = { _, to -> to == CloudSpace.Safe }) { shown ->
+    PageSwitch(space, label = "Cloud or Safe", forward = { _, to -> to == CloudSpace.Safe }) { shown ->
         if (shown == CloudSpace.Cloud) CloudFiles(cloud, prefs, CloudSpace.Cloud, account, cloudPlace, cloudTrail, openSafe = { space = CloudSpace.Safe },
             moveToSafe = { waiting = it; space = CloudSpace.Safe }, toSearch = toSearch)
-        else if (safe == SafePhase.Open) CloudFiles(cloud, prefs, CloudSpace.Safe, account, safePlace, safeTrail, leave = { space = CloudSpace.Cloud })
-        else QeftoPage {
-            lockedTop()
-            SafeGate(cloud, safe)
-        }
+        // 376 (the owner: "there's no locking/unlocking animation in the safe"): its files open behind the lock and it closes
+        // in front of them, with a padlock that swings open or shut over the change.
+        else androidx.compose.runtime.key(unseen) { Box(Modifier.fillMaxSize()) {
+            val opened = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+            androidx.compose.runtime.SideEffect { if (safe == SafePhase.Open) opened.set(true) }
+            PageSwitch(safe == SafePhase.Open, label = "Safe opens", motion = PageMotion.Open, forward = { _, to -> to }) { open ->
+                if (open) {
+                    NoScreenshots()
+                    CloudFiles(cloud, prefs, CloudSpace.Safe, account, safePlace, safeTrail, leave = { space = CloudSpace.Cloud })
+                } else {
+                    // The gate leaves as it last was, not blank.
+                    val gate = rememberLast(safe.takeIf { it != SafePhase.Open })
+                    val shut = remember { opened.get() }
+                    QeftoPage {
+                        lockedTop()
+                        gate?.let { SafeGate(cloud, it, shut) }
+                    }
+                }
+            }
+            LockTurn(safe == SafePhase.Open, Modifier.align(Alignment.Center))
+        } }
     }
     if (waiting.isNotEmpty() && space == CloudSpace.Safe && safe == SafePhase.Open)
         MoveAcross(cloud, waiting, CloudSpace.Cloud, CloudSpace.Safe, close = { waiting = emptyList() })
+}
+
+/**
+ * No screenshots or app-switcher previews while the open Safe is on screen. 376: from its first frame to its last, so also
+ * while it leaves (it was up to the moment it locked, or Back was pressed).
+ */
+@Composable
+private fun NoScreenshots() {
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(view) {
+        val window = (view.context as? android.app.Activity)?.window
+        window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
+    }
 }
 
 private fun kotlinx.coroutines.CoroutineScope.cancel() = coroutineContext[kotlinx.coroutines.Job]?.cancel()
@@ -223,7 +263,7 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, acco
     }
     BackHandler(!trail.isEmpty || parentOf(place) != null) { up(place) }
     // beta64: into a folder the page comes in from the right; back, from the left (QEFTO's page motion).
-    dev.nostafobic.qefto.design.PageSwitch(place, label = "Cloud place", forward = { from, to -> depth(to) >= depth(from) }) { current ->
+    PageSwitch(place, label = "Cloud place", forward = { from, to -> depth(to) >= depth(from) }) { current ->
         when {
             current == HOME -> CloudHomePage(cloud, account, openSafe) { go(current, it) }
             current.startsWith(UPLOAD) -> CloudUploadPicker(cloud, prefs, current.removePrefix(UPLOAD), space) { up(current) }
