@@ -25,9 +25,18 @@ After testing 373 the owner sent five recordings and a picture. Everything on th
 
 The owner's channel, read with the app's own yt-dlp: the first 30 videos after 1.7 s, all of them after 4.2 s.
 
-## Waiting for the owner's pick
+## The owner's picks (2026-12-23)
 
-1. **The main button at night:** the theme's colour (as built), or off-white again.
-2. **The Queue button of a long list:** a bar in the tab bar's place (suggested), or under the list as now.
-3. **More than 300 videos:** load the next 300 at the end (suggested), or 300 as the most.
-4. **Custom path lists only the first 30 folders** (`SettingsScreen.kt`, `take(30)`): list every one (suggested), or leave it.
+| | Pick | Final? |
+|---|---|---|
+| 1 The main button at night | **A**: the theme's colour, as built | **Not yet.** "I didn't understand the first point. Please give me a before/after. Then I can decide. For now, I choose option A, but that's not final, I'll decide after seeing the demo." The pictures were sent in the same chat; ask for the answer before the next build |
+| 2 The Queue button of a long list | **A**: a bar in the tab bar's place | Yes |
+| 3 More than 300 videos | **A**: load the next 300 at the end | Yes |
+| 4 Custom path's folders | **A**: list every folder | Yes |
+
+Nothing of 2, 3 and 4 is built yet. What the owner was told about them, and where they start:
+
+- **2:** "It's always in reach, like Share's Send bar. A tap on its words opens the format and quality." The demo showed "300 chosen" over "MP4, best quality", and Queue at the end. `DownloadScreen.kt` (`item(key = "options")` is what it replaces), `LocalShellBars.current.bottom`, `ShareScreen.kt` (`SendBarPill` is private there: share it, don't copy it).
+- **3:** "The page can take it now." `Playlists.LIMIT`, `MediaEngine.analyzePlaylist` (`--playlist-end`), `DownloadModel`. Tried on a computer with the owner's channel: `--playlist-items 301:601` with `--lazy-playlist` works, but yt-dlp pages through the first 300 again, so the first new item came after 4.1 s and the last after 7.2 s: show that it's reading, as the list's head does.
+- **4:** `SettingsScreen.kt`, `shown.folders.take(30)`. The list is a plain column in the pop-up, so hundreds of folders need a lazy one (or Show more), not only the `take` gone.
+- **1, if the owner goes back to off-white:** `primaryFill`/`onPrimaryFill` in the five night sets (`design/Looks.kt`; the old values are in the parent of M451), `CalmNightTest`, `CalmNightScreensTest`, `Final374Test`, `Final374ShareTest` and `tools/hub/theme-check.mjs` follow the pick.
