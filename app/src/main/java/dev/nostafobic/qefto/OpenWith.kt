@@ -35,19 +35,21 @@ import dev.nostafobic.qefto.cloud.awaitReady
 import dev.nostafobic.qefto.cloud.resume
 import dev.nostafobic.qefto.cloud.uploadFiles
 import dev.nostafobic.qefto.design.ButtonKind
-import dev.nostafobic.qefto.design.ErrorNote
 import dev.nostafobic.qefto.design.GlassButton
 import dev.nostafobic.qefto.design.GlassIconButton
 import dev.nostafobic.qefto.design.GlassProgress
 import dev.nostafobic.qefto.design.GlassSelect
 import dev.nostafobic.qefto.design.GlassStyle
 import dev.nostafobic.qefto.design.Note
+import dev.nostafobic.qefto.design.NoteUnder
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoRadius
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.QeftoTheme
+import dev.nostafobic.qefto.design.Unfold
+import dev.nostafobic.qefto.design.ViewSwitch
 import dev.nostafobic.qefto.design.glass
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -158,15 +160,18 @@ class CloudShareActivity : ComponentActivity() {
         files.sumOf { it.size.coerceAtLeast(0) }.takeIf { it > 0 }?.let { Note(Formatter.formatShortFileSize(this, it)) }
         ShareAccount(accountId) { accountId = it }
         val index = cloud.engine?.index
-        if (phase !is CloudPhase.Ready || index == null) {
-            if (opening) { Note("Opening your cloud…"); GlassProgress(null) }
+        // 373: opening, the cloud's folders and what to do without one fade into each other as the sheet glides to the new height.
+        ViewSwitch(if (phase is CloudPhase.Ready && index != null) 2 else if (opening) 1 else 0, label = "Your cloud") { step ->
+        Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
+        if (step < 2 || index == null) {
+            if (step > 0) { Note("Opening your cloud…"); GlassProgress(null) }
             else {
                 Note("Your cloud isn't open on this phone. Sign in or unlock it on Qefto's Cloud side, then share again.")
                 GlassButton("Open Qefto", {
-                    startActivity(Intent(this, QeftoActivity::class.java).putExtra("cloud", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish()
+                    startActivity(Intent(this@CloudShareActivity, QeftoActivity::class.java).putExtra("cloud", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish()
                 }, Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud, kind = ButtonKind.Primary)
             }
-            return
+            return@Column
         }
         // Every folder by its path; the top of the cloud first. The last one used is chosen.
         val folders = remember(version, index) {
@@ -174,9 +179,11 @@ class CloudShareActivity : ComponentActivity() {
                 .map { it.id to index.path(it.id).joinToString(" / ") { n -> n.name } }.sortedBy { it.second.lowercase() }
         }
         var folder by remember(accountId) { mutableStateOf(prefs.getString(folderKey, null)?.takeIf { id -> folders.any { it.first == id } } ?: CloudIndex.ROOT) }
-        GlassSelect("Into", folder, folders, { folder = it; prefs.edit().putString(folderKey, it).apply() }, Modifier.fillMaxWidth())
-        copying?.let { GlassProgress(it); Note("Getting the files ready…") }
-        ErrorNote(error)
+        NoteUnder(error) {
+            Unfold(copying != null, above = {
+                GlassSelect("Into", folder, folders, { folder = it; prefs.edit().putString(folderKey, it).apply() }, Modifier.fillMaxWidth())
+            }) { GlassProgress(copying ?: 1f); Note("Getting the files ready…") }
+        }
         GlassButton(if (files.size == 1) "Upload" else "Upload ${files.size} files", {
             if (copying != null) return@GlassButton
             scope.launch {
@@ -191,6 +198,8 @@ class CloudShareActivity : ComponentActivity() {
                 }.onFailure { e -> error = userError(e) }
             }
         }, Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud_upload, kind = ButtonKind.Primary, enabled = copying == null)
+        }
+        }
     }
 }
 

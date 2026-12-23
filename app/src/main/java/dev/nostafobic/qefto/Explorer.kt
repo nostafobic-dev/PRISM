@@ -413,8 +413,7 @@ internal fun NameDialog(title: String, initial: String, action: String, dismiss:
         GlassButton("Cancel", dismiss, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
         GlassButton(action, { done(name) }, kind = ButtonKind.Primary, enabled = name.isNotBlank() && '/' !in name && clash == null)
     }) {
-        GlassField(name, { name = it.take(200) }, Modifier.fillMaxWidth(), placeholder = "Name")
-        clash?.let { dev.nostafobic.qefto.design.ErrorNote(it) }
+        dev.nostafobic.qefto.design.NoteUnder(clash.orEmpty()) { GlassField(name, { name = it.take(200) }, Modifier.fillMaxWidth(), placeholder = "Name") }
     }
 }
 

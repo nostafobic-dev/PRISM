@@ -10,6 +10,7 @@ import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 
 /** What the hub is busy with (2.1.0, 371): opening, until it has looked for this phone's addresses, or closing. */
@@ -90,6 +91,9 @@ class HubService : Service() {
             switch.value = HubSwitch(error = userError(e))
             return null
         }
+        // 2.1.0 (373; the owner: "qefto.local pops in later … show both at the same time"): the page changes once the hub
+        // knows whether it has its name, so the name and the address come together. One with no network has none to wait for.
+        if (runtime.urls.any { it !in runtime.vpnUrls }) awaitName(runtime.nameSettled, switch)
         hold(since) { switch.value.turn == HubTurn.Stopping }
         return runtime
     }
@@ -214,6 +218,12 @@ class HubService : Service() {
         private const val STOP = "qefto.hub.STOP"
         /** The shortest Starting and Stopping are shown. */
         internal const val HOLD_MS = 500L
+        /** The longest the hub's start waits for its name (373): asking takes 0.75 s, and as long again if another hub has it. */
+        internal const val NAME_LIMIT_MS = 2_000L
+        /** Until the hub knows whether it has its name, Stop is tapped, or [limit] is over (373). */
+        internal suspend fun awaitName(settled: kotlinx.coroutines.flow.StateFlow<Boolean>, switch: kotlinx.coroutines.flow.StateFlow<HubSwitch>, limit: Long = NAME_LIMIT_MS) {
+            withTimeoutOrNull(limit) { combine(settled, switch) { known, now -> known || now.turn == HubTurn.Stopping }.first { it } }
+        }
         /** How long the service waits for a hub to close (its jobs get [HubRuntime.STOP_WAIT_MS] of it). */
         private const val CLOSE_LIMIT_MS = 10_000L
 

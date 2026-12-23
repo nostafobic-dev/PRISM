@@ -93,9 +93,13 @@ object GrabFiles {
     fun storageRoots(context: Context): List<File> =
         context.getSystemService(StorageManager::class.java).storageVolumes.mapNotNull { it.directory?.canonicalFile }
 
-    fun directFolders(context: Context, path: String?): List<File> = if (path == null) {
-        if (!sharedGranted) emptyList() else context.getSystemService(StorageManager::class.java).storageVolumes.mapNotNull { it.directory }
-    } else lookupDirect(context, path).listFiles()?.filter { it.isDirectory && !it.name.startsWith('.') }
+    /** What people call a storage volume's top: the phone's own is "Phone storage" (its folder is called 0), an SD card its name (2.1.0, 373). */
+    internal fun storageNames(context: Context): Map<String, String> =
+        context.getSystemService(StorageManager::class.java).storageVolumes.mapNotNull { v ->
+            v.directory?.canonicalFile?.let { it.path to if (v.isPrimary) "Phone storage" else v.getDescription(context).orEmpty().ifBlank { it.name } }
+        }.toMap()
+
+    fun directFolders(context: Context, path: String): List<File> = lookupDirect(context, path).listFiles()?.filter { it.isDirectory && !it.name.startsWith('.') }
         ?.sortedBy { it.name.lowercase() } ?: emptyList()
 
     fun validate(context: Context, choice: Destination) {

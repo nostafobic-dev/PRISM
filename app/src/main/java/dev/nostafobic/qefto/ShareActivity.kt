@@ -29,6 +29,7 @@ import dev.nostafobic.qefto.design.GlassSegmented
 import dev.nostafobic.qefto.design.GlassStyle
 import dev.nostafobic.qefto.design.Note
 import dev.nostafobic.qefto.design.ErrorNote
+import dev.nostafobic.qefto.design.NoteUnder
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoRadius
@@ -93,8 +94,7 @@ class ShareActivity : ComponentActivity() {
                     GlassSegmented(listOf(false to "Video", true to "Audio"), audio, { audio = it }, Modifier.fillMaxWidth())
                     val format = if (audio) prefs.audioFormat else prefs.videoFormat
                     val destination = prefs.destination.forMedia(audio)
-                    Note("${format.uppercase()} · ${destination.display}")
-                    ErrorNote(error)
+                    NoteUnder(error) { Note("${format.uppercase()} · ${destination.display}") }
                     GlassButton("Add to queue", {
                         val title = intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString()?.take(180)?.takeIf { it.isNotBlank() }
                         val plan = DownloadPlan(url, title ?: "", "", audio, format, prefs.videoHeight, prefs.audioBitrate, "",

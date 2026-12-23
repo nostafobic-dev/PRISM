@@ -2,9 +2,9 @@
 
 Newest first.
 
-## 2.1.0 (373) · not built yet
+## 2.1.0 (373) · 2026-12-23 · final, waiting for your test
 
-Your five points after testing 372. Points 1, 3 and 4 are done here. Points 2 (the hub's link) and 5 (Change folder, and other places without a motion) wait for your picks from the demo.
+Your five points after testing 372, in two parts. Each part has its own **Test this**. It replaces 370, 371 and 372, which weren't released, and installs over them: your data stays.
 
 ### Part 1 · Keep Qefto connected, the screen share and the clipboard (your points 1, 3 and 4)
 
@@ -26,7 +26,38 @@ Your five points after testing 372. Points 1, 3 and 4 are done here. Points 2 (t
 - Clipboard with two devices connected: send a text to one of them. The other one doesn't get it. Then the same from a browser, and once to Everyone.
 - In a browser, pick a device in Clipboard and disconnect it: the page asks who gets it, and doesn't send to everyone instead.
 
-## 2.1.0 (372) · 2026-12-23 · final, waiting for your test
+### Part 2 · the hub's link, Change folder and the other places (your points 2 and 5, and your picks)
+
+**Changed**
+- **The hub's link (2):** one link, `qefto.local` if the hub has that name. A tap opens the others right under it: the address on this Wi-Fi, and the one on a VPN. Each has its own QR code and Copy. The hub says Starting until it knows its name, so nothing comes in later. If it can't have the name, the address simply stands there.
+- **Change folder (5)** slides: Custom path comes in from the right, Back goes back to the left, and the folders do the same as you go into one or back up. The pop-up's top moves with it.
+- **The folder list (5)** says "Phone storage" instead of "0", and an SD card has its name. The first row goes back up by one folder and says where you are, like "In Phone storage › Movies".
+- **The Safe:** PIN, password and recovery key slide into each other's place. The same where you set up the Safe and where you unlock your cloud with its passphrase or recovery key.
+- **Upload a folder:** the check for files already in your cloud and its answer are one pop-up now. It was two, and the first one was cut off.
+- **Download, and its presets in Settings:** Bitrate gives way as Format takes the whole row, for a format that has none.
+- **What comes and goes on a page** unfolds and folds: errors and warnings, Free up space's progress, the buttons of Photo albums, the hub port's "Back to 31125", what's being sent in Send files, the bar under Reconnect, "Reading files…" in Broadcast, a finished transfer's bar, and the steps of sharing to the cloud from another app.
+- **Keep Qefto connected:** Allow fades into "Off for Qefto" once it's allowed.
+- **The privacy page:** the full policy slides in and the short version back.
+- **Clipboard (4)** is on phones that joined a hub too, with the same Send to. There you can take back your own texts. If the hub phone has an older Qefto, a text for some isn't sent, because that hub would show it to everyone; Qefto says so.
+
+**Fixed**
+- **LIVE (3)** can be read in the light themes: dark red instead of pale pink. Over a video its pill is darker, so a white picture doesn't wash it out.
+- **The Safe:** after a wrong password, switching to the PIN said "Wrong PIN" though you hadn't typed one. The error goes when you switch.
+- **qefto.local** answers as soon as it's shown. For its first two seconds it answered nobody.
+- **With only a VPN on**, the hub no longer shows `qefto.local`, which can't be opened over a VPN.
+
+**Test this**
+- Start the hub a few times: the name is there the moment it's running, and nothing moves after that. Tap it: the addresses open under it. Open `qefto.local` on a computer straight away. Then once with your VPN on.
+- With the hub running, open the QR code of the name and of an address with another phone's camera.
+- You → Settings → Media → Change folder → Custom path: go into two folders, back up with the first row, then Back. Pick one with Use folder.
+- Lock the Safe and switch between PIN, password and recovery key. Type a wrong one: the line unfolds.
+- Upload a folder that has files already in your cloud.
+- Download a song and change its format to FLAC or WAV and back.
+- On a phone that joined another phone's hub: Share → Clipboard. Send a text to one device, one to everyone, and remove yours.
+- Broadcast your screen in a light theme and look at LIVE.
+- The same with Android's animations off: everything changes at once.
+
+## 2.1.0 (372) · 2026-12-23 · replaced by 373
 
 Your twelve points after testing 370, and tips and Playback, in four parts. Each part has its own **Test this**. It replaces 370 and 371, which weren't released, and installs over them: your data stays.
 

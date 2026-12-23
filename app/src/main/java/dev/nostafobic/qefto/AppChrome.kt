@@ -871,12 +871,13 @@ private fun AccountCard(profile: CloudProfile?, problem: CloudProblem?, side: Si
         }
         // beta51 (owner): a connection problem can be fixed from here: reconnect now, or keep QEFTO running in the background.
         if (profile != null && problem?.reconnectable() == true) {
-            if (reconnecting) dev.nostafobic.qefto.design.GlassProgress(null)
-            dev.nostafobic.qefto.design.ButtonRow {
-                GlassButton(if (reconnecting) "Reconnecting…" else "Reconnect", { reconnecting = cloud.reconnect() }, Modifier.weight(1f), icon = R.drawable.ic_history,
-                    kind = ButtonKind.Primary, enabled = !reconnecting)
-                GlassButton("Background", background, Modifier.weight(1f), icon = R.drawable.ic_battery)
-            }
+            dev.nostafobic.qefto.design.Unfold(reconnecting, above = {
+                dev.nostafobic.qefto.design.ButtonRow {
+                    GlassButton(if (reconnecting) "Reconnecting…" else "Reconnect", { reconnecting = cloud.reconnect() }, Modifier.weight(1f), icon = R.drawable.ic_history,
+                        kind = ButtonKind.Primary, enabled = !reconnecting)
+                    GlassButton("Background", background, Modifier.weight(1f), icon = R.drawable.ic_battery)
+                }
+            }) { dev.nostafobic.qefto.design.GlassProgress(null) }
         }
         if (side != Side.Cloud) {
             if (profile == null) GlassButton("Connect Telegram", connect, Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud, kind = ButtonKind.Primary)

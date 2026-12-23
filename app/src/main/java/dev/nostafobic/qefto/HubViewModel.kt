@@ -32,6 +32,8 @@ internal data class HubSnapshot(
     val urls: List<String> = emptyList(),
     /** 2.0.1 part 4 (item 18): "http://qefto.local:31125" while the hub has its name; empty otherwise. */
     val nameUrl: String = "",
+    /** The addresses in [urls] that are on a VPN (373). */
+    val vpnUrls: Set<String> = emptySet(),
     val peers: List<HubPeer> = emptyList(),
     val files: List<HubItem> = emptyList(),
     val offers: List<OfferRow> = emptyList(),
@@ -83,6 +85,7 @@ internal class HubViewModel(app: Application, private val saved: SavedStateHandl
             error = hub.startingError,
             urls = hub.urls,
             nameUrl = hub.nameUrl.orEmpty(),
+            vpnUrls = hub.vpnUrls,
             peers = hub.access.peers().filter { it.id != "host" },
             files = hub.library.list("host").filter { it.owner == null },
             offers = hub.library.offered("host").map {

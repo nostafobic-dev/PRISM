@@ -69,7 +69,9 @@ internal data class RoomOffer(val id: String, val name: String, val mime: String
 internal data class RoomBroadcast(val id: String, val title: String, val files: Int, val screen: Boolean, val party: Boolean)
 
 /** A text or link on the hub's shared clipboard (beta91: announced like files, with Copy). */
-internal data class RoomClip(val id: String, val from: String, val fromName: String, val text: String)
+internal data class RoomClip(val id: String, val from: String, val fromName: String, val text: String,
+    /** Who else got it, as the hub tells this phone ("only to you"); empty for everyone (2.1.0, 373). */
+    val audience: String = "")
 
 /** What the room looks like from this phone: who it is there, who else is in, and the offers to and from it. */
 internal data class RoomState(val me: String, val devices: List<ShareDevice>, val offers: List<RoomOffer>, val broadcast: RoomBroadcast? = null,
@@ -93,7 +95,14 @@ internal interface ShareRoom {
     fun letGo(ids: Collection<String>): Boolean = true
     /** Puts [text] on the hub's shared clipboard (beta91: from Android's share sheet). */
     suspend fun clip(text: String)
+    /** The same for the devices [to] only (2.1.0, 373); an error, and nothing sent, where the hub can't keep it to them. */
+    suspend fun clip(text: String, to: Collection<String>): Unit = throw IOException(OLD_CLIPBOARD)
+    /** Takes a text this phone sent off the clipboard again. */
+    suspend fun unclip(id: String): Unit = throw IOException("Can't remove this.")
 }
+
+/** 373: a hub on an older Qefto doesn't read who a text is for, and would show it to everyone. */
+internal const val OLD_CLIPBOARD = "The hub phone's Qefto is older and can only send a text to everyone. Update it, or choose Everyone."
 
 /** This phone's own hub: offers go straight into its library, and its files are shared where they are, never copied. */
 internal class HostRoom(private val access: HubAccess, private val library: HubLibrary, private val board: HubBoard? = null) : ShareRoom {
@@ -101,7 +110,7 @@ internal class HostRoom(private val access: HubAccess, private val library: HubL
     override suspend fun look() = RoomState(me,
         access.peers().filter { it.id != me }.map { ShareDevice(it.id, it.name, false, it.app) },
         library.offered(me).map { it.row() },
-        clips = board?.list(me).orEmpty().map { RoomClip(it.id, it.fromId, it.fromName, it.text) })
+        clips = board?.list(me).orEmpty().map { RoomClip(it.id, it.fromId, it.fromName, it.text, it.audience(me)) })
     override suspend fun offer(to: String, file: ShareFile): String = withContext(Dispatchers.IO) {
         val source = file.file()
         // The offer points at the file itself; an offer for an existing file never deletes it.
@@ -119,6 +128,10 @@ internal class HostRoom(private val access: HubAccess, private val library: HubL
     override suspend fun clip(text: String) {
         (board ?: throw IOException("The hub isn't running.")).post(access.host, text)
     }
+    override suspend fun clip(text: String, to: Collection<String>) {
+        (board ?: throw IOException("The hub isn't running.")).post(access.host, text, HubBoard.targets(me, to, access.peers()))
+    }
+    override suspend fun unclip(id: String) { board?.remove(id, me) }
 }
 
 internal fun FileOffer.row() = RoomOffer(id, name, mime, size, from.id, from.name, to.id, to.name, status, offset, fetched, reached, saveError)
@@ -127,9 +140,12 @@ internal fun FileOffer.row() = RoomOffer(id, name, mime, size, from.id, from.nam
 internal data class JoinedRoom(val link: PhoneLink) : ShareRoom {
     @Volatile override var me = ""
         private set
+    /** 373: whether the hub says that it keeps a text to the devices it's for. */
+    @Volatile private var picks = false
 
     override suspend fun look(): RoomState {
         val state = PhoneSend.call(link, "GET", "/api/state")
+        picks = state.optBoolean("clipTo")
         me = state.optJSONObject("self")?.optString("id").orEmpty()
         val devices = state.optJSONArray("devices")
         val offers = state.optJSONArray("offers")
@@ -146,7 +162,7 @@ internal data class JoinedRoom(val link: PhoneLink) : ShareRoom {
             },
             state.optJSONArray("clips").let { clips ->
                 (0 until (clips?.length() ?: 0)).map { clips!!.getJSONObject(it) }
-                    .map { RoomClip(it.optString("id"), it.optString("from"), it.optString("fromName"), it.optString("text")) }
+                    .map { RoomClip(it.optString("id"), it.optString("from"), it.optString("fromName"), it.optString("text"), it.optString("audience")) }
             })
     }
 
@@ -218,6 +234,13 @@ internal data class JoinedRoom(val link: PhoneLink) : ShareRoom {
     }
     override suspend fun clip(text: String) {
         PhoneSend.call(link, "POST", "/api/action", JSONObject().put("op", "clip").put("text", text))
+    }
+    override suspend fun clip(text: String, to: Collection<String>) {
+        if (!picks) throw IOException(OLD_CLIPBOARD)
+        PhoneSend.call(link, "POST", "/api/action", JSONObject().put("op", "clip").put("text", text).put("to", org.json.JSONArray(to.toList())))
+    }
+    override suspend fun unclip(id: String) {
+        PhoneSend.call(link, "POST", "/api/action", JSONObject().put("op", "clipRemove").put("id", id))
     }
 }
 
@@ -430,10 +453,18 @@ internal object Sharing {
         tidy()
     }
 
-    /** Puts [text] on the hub's shared clipboard, for every connected device (beta91). */
-    suspend fun postText(text: String) = withContext(Dispatchers.IO) {
+    /** Puts [text] on the hub's shared clipboard, for every connected device (beta91) or only the ones ticked in [to] (373). */
+    suspend fun postText(text: String, to: SendTo = SendTo()) = withContext(Dispatchers.IO) {
         val room = roomFlow.value ?: throw IOException("Connect to a hub first.")
-        room.clip(text)
+        if (to.everyone) room.clip(text) else room.clip(text, to.ids)
+        runCatching { poll(room) }
+        Unit
+    }
+
+    /** Takes a text this phone sent off the clipboard (373). */
+    suspend fun removeText(id: String) = withContext(Dispatchers.IO) {
+        val room = roomFlow.value ?: throw IOException("Connect to a hub first.")
+        room.unclip(id)
         runCatching { poll(room) }
         Unit
     }

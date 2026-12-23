@@ -51,7 +51,8 @@ import dev.nostafobic.qefto.design.GlassSelect
 import dev.nostafobic.qefto.design.GlassStyle
 import dev.nostafobic.qefto.design.LocalToast
 import dev.nostafobic.qefto.design.Note
-import dev.nostafobic.qefto.design.ErrorNote
+import dev.nostafobic.qefto.design.NoteUnder
+import dev.nostafobic.qefto.design.PairOrOne
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoIcon
@@ -59,6 +60,7 @@ import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.SectionTitle
 import dev.nostafobic.qefto.design.ToggleRow
+import dev.nostafobic.qefto.design.ViewSwitch
 import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.design.qeftoFx
 import dev.nostafobic.qefto.design.rememberQeftoFx
@@ -181,19 +183,20 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { inspect() }),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
-                GlassButton(if (inspecting) "Analyzing…" else "Analyze", ::inspect, icon = R.drawable.ic_link, kind = ButtonKind.Primary,
-                    enabled = normalized != null && validation == null && !inspecting)
-                Note(
-                    if (link.isBlank()) (if (tab == MediaTab.PLAYLIST) "YouTube playlists and channels, and other sites' lists" else "YouTube, Instagram, Facebook and more")
-                    else validation ?: if (normalized == null) "Enter a valid link." else "Ready to analyze",
-                    if (link.isNotBlank() && (normalized == null || validation != null)) QeftoColors.Caution else QeftoColors.Muted,
-                    Modifier.weight(1f),
-                )
+            NoteUnder(error) {
+                Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
+                    GlassButton(if (inspecting) "Analyzing…" else "Analyze", ::inspect, icon = R.drawable.ic_link, kind = ButtonKind.Primary,
+                        enabled = normalized != null && validation == null && !inspecting)
+                    Note(
+                        if (link.isBlank()) (if (tab == MediaTab.PLAYLIST) "YouTube playlists and channels, and other sites' lists" else "YouTube, Instagram, Facebook and more")
+                        else validation ?: if (normalized == null) "Enter a valid link." else "Ready to analyze",
+                        if (link.isNotBlank() && (normalized == null || validation != null)) QeftoColors.Caution else QeftoColors.Muted,
+                        Modifier.weight(1f),
+                    )
+                }
+                if (validation != null && tab != MediaTab.PLAYLIST && normalized != null && Playlists.looksLikeList(normalized))
+                    GlassButton("Open in Playlist tab", { tabName = MediaTab.PLAYLIST.name }, icon = dev.nostafobic.qefto.R.drawable.ic_queue, kind = ButtonKind.Link)
             }
-            if (validation != null && tab != MediaTab.PLAYLIST && normalized != null && Playlists.looksLikeList(normalized))
-                GlassButton("Open in Playlist tab", { tabName = MediaTab.PLAYLIST.name }, icon = dev.nostafobic.qefto.R.drawable.ic_queue, kind = ButtonKind.Link)
-            ErrorNote(error)
         }
 
         val media = info?.takeIf { it.url == normalized }
@@ -308,17 +311,18 @@ internal class DownloadModel : ViewModel() {
 @Composable
 private fun QualityRow(audio: Boolean, format: String, onFormat: (String) -> Unit, height: Int, onHeight: (Int) -> Unit,
     bitrate: String, onBitrate: (String) -> Unit, heights: List<Int>) {
-    Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
-        if (audio) {
-            GlassSelect("Format", format, audioFormats.map { it to it.uppercase() }, onFormat, Modifier.weight(1f))
-            if (format in lossyAudio) GlassSelect("Bitrate", bitrate, bitrates.map { it to if (it.isBlank()) "Best" else "$it kbps" }, onBitrate, Modifier.weight(1f))
-        } else {
-            GlassSelect("Format", format, listOf("mp4" to "MP4", "mkv" to "MKV"), onFormat, Modifier.weight(1f))
-            val options = (if (heights.isEmpty()) dev.nostafobic.qefto.heights.filter { it > 0 }
-                else heights + listOfNotNull(height.takeIf { it > 0 })).distinct().sortedDescending()
-            GlassSelect("Resolution", height.toString(), listOf("0" to "Best") + options.map { it.toString() to "${it}p" },
-                { onHeight(it.toInt()) }, Modifier.weight(1f))
+    if (audio) {
+        // 373: a format without a bitrate takes the whole row, and Bitrate gives way to it instead of vanishing.
+        val lossy = format in lossyAudio
+        PairOrOne(lossy, { GlassSelect("Format", format, audioFormats.map { it to it.uppercase() }, onFormat) }) {
+            GlassSelect("Bitrate", bitrate, bitrates.map { it to if (it.isBlank()) "Best" else "$it kbps" }, onBitrate, enabled = lossy)
         }
+    } else Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
+        GlassSelect("Format", format, listOf("mp4" to "MP4", "mkv" to "MKV"), onFormat, Modifier.weight(1f))
+        val options = (if (heights.isEmpty()) dev.nostafobic.qefto.heights.filter { it > 0 }
+            else heights + listOfNotNull(height.takeIf { it > 0 })).distinct().sortedDescending()
+        GlassSelect("Resolution", height.toString(), listOf("0" to "Best") + options.map { it.toString() to "${it}p" },
+            { onHeight(it.toInt()) }, Modifier.weight(1f))
     }
 }
 
@@ -363,8 +367,10 @@ private fun PickTimeDialog(initial: Long, onDone: (Long) -> Unit, onDismiss: () 
             days.forEach { d -> dev.nostafobic.qefto.design.GlassChoiceChip(DownloadScheduler.dayName(d, now), day == d, { day = d }) }
         }
         QeftoText(DownloadScheduler.customLabel(at, now), style = Qefto.type.title)
-        if (ok) Note(DownloadScheduler.fromNow(at, now))
-        else dev.nostafobic.qefto.design.WarningNote(if (at <= now) "That time has passed. Pick a later one." else "Pick a time in the next 72 hours.")
+        // 373: the two lines are as tall as each other, or the pop-up glides by the difference.
+        ViewSwitch(if (ok) "" else if (at <= now) "That time has passed. Pick a later one." else "Pick a time in the next 72 hours.", label = "Time") { wrong ->
+            if (wrong.isEmpty()) Note(DownloadScheduler.fromNow(at, now)) else dev.nostafobic.qefto.design.WarningNote(wrong)
+        }
         GlassSegmented(listOf(false to "AM", true to "PM"), pm, { pm = it }, Modifier.fillMaxWidth())
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             dev.nostafobic.qefto.design.ClockDial(minutes, { minutes = it }, Modifier.fillMaxWidth(0.82f), label = "Download time")

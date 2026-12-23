@@ -223,13 +223,18 @@ internal class NameResponder(private val context: Context?, private val port: In
     private val lans: () -> List<HubLan> = ::hubLans) : Closeable {
     @Volatile var name: String? = null
         private set
+    /** True once it's known whether the hub has its name: it has, or it won't get one (2.1.0, 373: the page waits for it). */
+    val settled = kotlinx.coroutines.flow.MutableStateFlow(false)
     @Volatile private var closed = false
     private var socket: MulticastSocket? = null
     private var lock: WifiManager.MulticastLock? = null
     private var joined = emptySet<NetworkInterface>()
 
     fun start() {
-        Thread({ runCatching { run() }.onFailure { e -> if (!closed) QeftoLog.w("hub", "Hub name stopped: ${e.message}") } }, "hub-name")
+        Thread({
+            runCatching { run() }.onFailure { e -> if (!closed) QeftoLog.w("hub", "Hub name stopped: ${e.message}") }
+            settled.value = true
+        }, "hub-name")
             .apply { isDaemon = true }.start()
     }
 
@@ -244,12 +249,17 @@ internal class NameResponder(private val context: Context?, private val port: In
             QeftoLog.w("hub", "Hub name: every name is taken on this network"); return
         }
         name = claimed
+        settled.value = true
         QeftoLog.i("hub", "Hub name: $claimed")
-        repeat(2) { if (!closed) { announce(s, Mdns.TTL); Thread.sleep(1000) } }
+        // Said twice, a second apart (§8.3). 373: it answers from the first time on, since the page shows the name by now.
+        announce(s, Mdns.TTL)
+        var again = System.currentTimeMillis() + 1000
         val buffer = ByteArray(9000)
         while (!closed) {
+            val left = again - System.currentTimeMillis()
+            if (again > 0 && left <= 0) { announce(s, Mdns.TTL); again = 0; continue }
             val packet = DatagramPacket(buffer, buffer.size)
-            s.soTimeout = 3000
+            s.soTimeout = if (again > 0) left.toInt().coerceIn(1, 3000) else 3000
             try { s.receive(packet) } catch (_: SocketTimeoutException) { join(s); continue }
             val message = Mdns.parse(packet.data, packet.length) ?: continue
             replies(message, packet.address, packet.port, claimed, lans()).forEach { send(s, it) }

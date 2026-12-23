@@ -9,7 +9,9 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Build
 import android.os.PersistableBundle
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -45,6 +47,7 @@ import dev.nostafobic.qefto.design.GlassStyle
 import dev.nostafobic.qefto.design.LocalToast
 import dev.nostafobic.qefto.design.Note
 import dev.nostafobic.qefto.design.ErrorNote
+import dev.nostafobic.qefto.design.NoteUnder
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoRadius
@@ -52,6 +55,7 @@ import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.SectionTitle
 import dev.nostafobic.qefto.design.ToggleRow
+import dev.nostafobic.qefto.design.ViewSwitch
 import dev.nostafobic.qefto.design.glass
 import kotlinx.coroutines.flow.first
 
@@ -73,11 +77,12 @@ internal fun NewPassphraseStep(cloud: Cloud, error: String) {
         // Nothing is "wrong" before anything is typed: a neutral hint first, the strength once there's a passphrase.
         if (first.isEmpty()) Note("At least 8 characters. A short sentence works well.")
         else Note(strength, if (first.length < 8) QeftoColors.Muted else QeftoColors.Success)
-        GlassField(second, { second = it.take(256) }, Modifier.fillMaxWidth(), label = "Type it again", visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false), isError = second.length >= first.length && second.isNotEmpty() && second != first)
         // Only once the second one is as long as the first: not while it's still being typed.
-        if (second.length >= first.length && second.isNotEmpty() && second != first) ErrorNote("The two don't match.")
-        if (error.isNotBlank()) ErrorNote(error)
+        val differ = second.length >= first.length && second.isNotEmpty() && second != first
+        NoteUnder(if (differ) "The two don't match." else error) {
+            GlassField(second, { second = it.take(256) }, Modifier.fillMaxWidth(), label = "Type it again", visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false), isError = differ)
+        }
         GlassButton("Create my cloud", { cloud.create(first.toCharArray()); first = ""; second = "" }, Modifier.fillMaxWidth(),
             kind = ButtonKind.Primary, enabled = first.length >= 8 && first == second)
     }
@@ -121,18 +126,25 @@ internal fun UnlockStep(cloud: Cloud, error: String) {
     GlassPanel {
         SectionTitle("Unlock your cloud")
         Note("This Telegram account already has a Qefto Cloud. Enter its passphrase to open it on this phone.")
-        if (!recovery) {
-            GlassField(passphrase, { passphrase = it }, Modifier.fillMaxWidth(), label = "Passphrase", visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
-            if (error.isNotBlank()) ErrorNote(error)
+        // 373: as the locked Safe's ways do.
+        ViewSwitch(recovery, label = "Unlock", forward = { _, to -> to }) { byKey ->
+        Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
+        if (!byKey) {
+            NoteUnder(error) {
+                GlassField(passphrase, { passphrase = it }, Modifier.fillMaxWidth(), label = "Passphrase", visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
+            }
             GlassButton("Unlock", { cloud.unlock(passphrase.toCharArray()); passphrase = "" }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = passphrase.isNotEmpty())
             GlassButton("Use my recovery key", { recovery = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_key, kind = ButtonKind.Link)
         } else {
-            GlassField(code, { code = it.uppercase().take(48) }, Modifier.fillMaxWidth(), label = "Recovery key", placeholder = "XXXX-XXXX-XXXX-…",
-                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false), textStyle = Qefto.type.body.copy(fontFamily = FontFamily.Monospace))
-            if (error.isNotBlank()) ErrorNote(error)
+            NoteUnder(error) {
+                GlassField(code, { code = it.uppercase().take(48) }, Modifier.fillMaxWidth(), label = "Recovery key", placeholder = "XXXX-XXXX-XXXX-…",
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false), textStyle = Qefto.type.body.copy(fontFamily = FontFamily.Monospace))
+            }
             GlassButton("Unlock with recovery key", { cloud.unlockWithRecovery(code) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = code.length >= 32)
             GlassButton("Use my passphrase", { recovery = false }, Modifier.fillMaxWidth(), icon = dev.nostafobic.qefto.R.drawable.ic_key, kind = ButtonKind.Link)
+        }
+        }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             GlassButton("Sign out of Telegram", cloud::logout, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Danger)

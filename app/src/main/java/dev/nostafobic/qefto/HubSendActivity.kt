@@ -34,12 +34,14 @@ import dev.nostafobic.qefto.design.GlassIconButton
 import dev.nostafobic.qefto.design.GlassProgress
 import dev.nostafobic.qefto.design.GlassStyle
 import dev.nostafobic.qefto.design.Note
+import dev.nostafobic.qefto.design.NoteUnder
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoRadius
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.QeftoTheme
+import dev.nostafobic.qefto.design.Unfold
 import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.design.qeftoFx
 import dev.nostafobic.qefto.design.rememberQeftoFx
@@ -136,8 +138,7 @@ class HubSendActivity : ComponentActivity() {
         }
         if (files.isEmpty()) {
             // A text or link: on the hub's clipboard, for every device.
-            Note("It goes on the hub's shared clipboard, for every connected device.")
-            ErrorNote(error)
+            NoteUnder(error) { Note("It goes on the hub's shared clipboard, for every connected device.") }
             GlassButton("Send to devices", {
                 scope.launch {
                     runCatching { Sharing.postText(text) }.onSuccess { sent.sent(); onDone("Shared with your devices.", true) }
@@ -152,15 +153,17 @@ class HubSendActivity : ComponentActivity() {
         }
         val everyone = chosen.isEmpty() || devices.size == 1
         QeftoText("Send to", style = Qefto.type.label)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-            if (devices.size > 1) GlassChoiceChip("Everyone · ${devices.size}", everyone, { chosen = emptyList() })
-            devices.forEach { device ->
-                val on = !everyone && device.id in chosen || devices.size == 1
-                GlassChoiceChip(senderName(device.id, device.name), on, { if (devices.size > 1) chosen = if (device.id in chosen) chosen - device.id else chosen + device.id })
-            }
+        NoteUnder(error) {
+            Unfold(copying != null, above = {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
+                    if (devices.size > 1) GlassChoiceChip("Everyone · ${devices.size}", everyone, { chosen = emptyList() })
+                    devices.forEach { device ->
+                        val on = !everyone && device.id in chosen || devices.size == 1
+                        GlassChoiceChip(senderName(device.id, device.name), on, { if (devices.size > 1) chosen = if (device.id in chosen) chosen - device.id else chosen + device.id })
+                    }
+                }
+            }) { GlassProgress(copying ?: 1f); Note("Getting the files ready…") }
         }
-        copying?.let { GlassProgress(it); Note("Getting the files ready…") }
-        ErrorNote(error)
         GlassButton(if (files.size == 1) "Send" else "Send ${files.size} files", {
             if (copying != null) return@GlassButton
             val to = if (everyone) devices else devices.filter { it.id in chosen }

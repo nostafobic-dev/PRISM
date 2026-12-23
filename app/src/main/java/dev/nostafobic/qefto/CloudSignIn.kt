@@ -87,7 +87,7 @@ import dev.nostafobic.qefto.design.GlassPanel
 import dev.nostafobic.qefto.design.GlassProgress
 import dev.nostafobic.qefto.design.GlassStyle
 import dev.nostafobic.qefto.design.Note
-import dev.nostafobic.qefto.design.ErrorNote
+import dev.nostafobic.qefto.design.NoteUnder
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoIcon
@@ -182,7 +182,7 @@ private fun SetupStep(cloud: Cloud, phase: CloudPhase, askConsent: () -> Unit) {
             is CloudPhase.Unlock -> UnlockStep(cloud, phase.error)
             is CloudPhase.Failed -> GlassPanel {
                 SectionTitle("Cloud is unavailable")
-                ErrorNote(phase.message)
+                dev.nostafobic.qefto.design.ErrorNote(phase.message)
                 dev.nostafobic.qefto.design.ButtonRow {
                     GlassButton("Try again", cloud::retry, Modifier.weight(1f), kind = ButtonKind.Primary)
                     GlassButton("Sign out", cloud::logout, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Danger)
@@ -284,9 +284,10 @@ private fun AppIdStep(cloud: Cloud, error: String) {
             icon = R.drawable.ic_link, kind = ButtonKind.Link)
         GlassField(id, { id = it.filter(Char::isDigit).take(12) }, Modifier.fillMaxWidth(), label = "api_id", placeholder = "1234567",
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-        GlassField(hash, { hash = it.trim().take(40) }, Modifier.fillMaxWidth(), label = "api_hash", placeholder = "32 letters and digits",
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
-        if (error.isNotBlank()) ErrorNote(error)
+        NoteUnder(error) {
+            GlassField(hash, { hash = it.trim().take(40) }, Modifier.fillMaxWidth(), label = "api_hash", placeholder = "32 letters and digits",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
+        }
         GlassButton("Save and continue", { cloud.saveAppId(id, hash) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = id.isNotBlank() && hash.isNotBlank())
     }
 }
@@ -337,8 +338,9 @@ internal fun PhoneStep(cloud: Cloud, error: String) {
                 else number = typed.filter { it.isDigit() || it == ' ' || it == '-' }.take(18)
             }, Modifier.weight(1f), placeholder = "Phone number", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
         }
-        Note(country.name)
-        if (error.isNotBlank()) ErrorNote(error)
+        NoteUnder(error) {
+            Note(country.name)
+        }
         val busy by cloud.busy.collectAsState()
         GlassButton(if (busy) "Sending…" else "Next", { cloud.phone("+" + country.dial + national) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary,
             enabled = !busy && national.length >= 4)
@@ -387,10 +389,11 @@ private fun CodeStep(cloud: Cloud, phase: CloudPhase.Code) {
     GlassPanel {
         SectionTitle("Enter the code")
         Note("Telegram sent a code ${phase.via} for ${phase.phone}.")
-        GlassField(code, { code = it.filter(Char::isLetterOrDigit).take(12) }, Modifier.fillMaxWidth(), placeholder = "Code",
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            textStyle = Qefto.type.title.copy(letterSpacing = 6.sp))
-        if (phase.error.isNotBlank()) ErrorNote(phase.error)
+        NoteUnder(phase.error) {
+            GlassField(code, { code = it.filter(Char::isLetterOrDigit).take(12) }, Modifier.fillMaxWidth(), placeholder = "Code",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                textStyle = Qefto.type.title.copy(letterSpacing = 6.sp))
+        }
         val busy by cloud.busy.collectAsState()
         GlassButton(if (busy) "Checking…" else "Sign in", { cloud.code(code) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary,
             enabled = !busy && code.length >= 4)
@@ -408,9 +411,10 @@ internal fun PasswordStep(cloud: Cloud, phase: CloudPhase.Password) {
         Note("This account has a Telegram password. Enter it to finish signing in.")
         // beta29: the hint on its own line, in green, so it's seen before typing (beta30: plain, no icon or panel).
         if (phase.hint.isNotBlank()) PasswordHint(phase.hint)
-        GlassField(password, { password = it }, Modifier.fillMaxWidth(), placeholder = "Telegram password",
-            visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-        if (phase.error.isNotBlank()) ErrorNote(phase.error)
+        NoteUnder(phase.error) {
+            GlassField(password, { password = it }, Modifier.fillMaxWidth(), placeholder = "Telegram password",
+                visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+        }
         val busy by cloud.busy.collectAsState()
         GlassButton(if (busy) "Checking…" else "Continue", { cloud.password(password); password = "" }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary,
             enabled = !busy && password.isNotEmpty())
@@ -442,10 +446,11 @@ private fun ForgotPasswordStep(cloud: Cloud, phase: CloudPhase.Password, forgot:
                 var code by rememberSaveable { mutableStateOf("") }
                 SectionTitle("Check your email")
                 Note("Telegram sent a recovery code to ${phase.recoveryEmail.ifBlank { "the account's recovery email" }}.")
-                GlassField(code, { code = it.filter(Char::isLetterOrDigit).take(12) }, Modifier.fillMaxWidth(), placeholder = "Code",
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    textStyle = Qefto.type.title.copy(letterSpacing = 6.sp))
-                if (forgot.error.isNotBlank()) ErrorNote(forgot.error)
+                NoteUnder(forgot.error) {
+                    GlassField(code, { code = it.filter(Char::isLetterOrDigit).take(12) }, Modifier.fillMaxWidth(), placeholder = "Code",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        textStyle = Qefto.type.title.copy(letterSpacing = 6.sp))
+                }
                 GlassButton(if (busy) "Checking…" else "Continue", { cloud.recoveryCode(code) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary,
                     enabled = !busy && code.length >= 4)
             }
@@ -456,8 +461,9 @@ private fun ForgotPasswordStep(cloud: Cloud, phase: CloudPhase.Password, forgot:
                 Note("Choose a new Telegram password. Leave it empty to turn two-step verification off.")
                 GlassField(password, { password = it }, Modifier.fillMaxWidth(), placeholder = "New password",
                     visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-                GlassField(hint, { hint = it.take(60) }, Modifier.fillMaxWidth(), placeholder = "Hint (optional)")
-                if (forgot.error.isNotBlank()) ErrorNote(forgot.error)
+                NoteUnder(forgot.error) {
+                    GlassField(hint, { hint = it.take(60) }, Modifier.fillMaxWidth(), placeholder = "Hint (optional)")
+                }
                 GlassButton(if (busy) "Saving…" else if (password.isEmpty()) "Sign in without a password" else "Save and sign in",
                     { cloud.resetPassword(password, if (password.isEmpty()) "" else hint) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary,
                     enabled = !busy && (password.isEmpty() || hint.trim() != password))
@@ -482,8 +488,9 @@ private fun SingleField(title: String, detail: String, placeholder: String, acti
     GlassPanel {
         SectionTitle(title)
         Note(detail)
-        GlassField(value, { value = it.take(120) }, Modifier.fillMaxWidth(), placeholder = placeholder, keyboardOptions = KeyboardOptions(keyboardType = type))
-        if (error.isNotBlank()) ErrorNote(error)
+        NoteUnder(error) {
+            GlassField(value, { value = it.take(120) }, Modifier.fillMaxWidth(), placeholder = placeholder, keyboardOptions = KeyboardOptions(keyboardType = type))
+        }
         GlassButton(action, { submit(value) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = value.isNotBlank())
     }
 }

@@ -43,6 +43,7 @@ import dev.nostafobic.qefto.design.QeftoIcon
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.Unfold
+import dev.nostafobic.qefto.design.ViewSwitch
 import dev.nostafobic.qefto.design.glass
 
 /*
@@ -87,14 +88,15 @@ internal fun ConnectionCard(problem: CloudProblem?, maker: PhoneMaker, reconnect
                 })
             }
         }
-        if (reconnecting) dev.nostafobic.qefto.design.GlassProgress(null)
-        dev.nostafobic.qefto.design.ButtonRow {
-            if (problem != null) GlassButton(if (reconnecting) "Reconnecting…" else "Reconnect", onReconnect, Modifier.weight(1f), icon = R.drawable.ic_history,
-                kind = ButtonKind.Primary, enabled = !reconnecting)
-            GlassButton(if (problem == null) "Set up" else "Background", onGuide, Modifier.weight(1f), icon = R.drawable.ic_battery,
-                kind = if (problem == null) ButtonKind.Primary else ButtonKind.Secondary)
-            if (onLater != null) GlassButton("Later", onLater, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_schedule, kind = ButtonKind.Quiet)
-        }
+        dev.nostafobic.qefto.design.Unfold(reconnecting, above = {
+            dev.nostafobic.qefto.design.ButtonRow {
+                if (problem != null) GlassButton(if (reconnecting) "Reconnecting…" else "Reconnect", onReconnect, Modifier.weight(1f), icon = R.drawable.ic_history,
+                    kind = ButtonKind.Primary, enabled = !reconnecting)
+                GlassButton(if (problem == null) "Set up" else "Background", onGuide, Modifier.weight(1f), icon = R.drawable.ic_battery,
+                    kind = if (problem == null) ButtonKind.Primary else ButtonKind.Secondary)
+                if (onLater != null) GlassButton("Later", onLater, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_schedule, kind = ButtonKind.Quiet)
+            }
+        }) { dev.nostafobic.qefto.design.GlassProgress(null) }
     }
 }
 
@@ -191,13 +193,16 @@ internal fun GuideSteps(maker: PhoneMaker, steps: List<BackgroundStep>, done: Se
             GuideStep(i + 1, step, checked, says, step.key in closed, onOpen = if (step.screens.isEmpty()) null else ({ open(step) }), onDone = { markDone(step.key) })
         }
         GlassDivider()
-        Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
-                QeftoText("Android battery optimization", style = Qefto.type.label)
-                Note(if (unrestricted) "Off for Qefto. Android won't pause it to save battery." else "On for Qefto. Tap Allow, then Allow in Android's question.",
-                    if (unrestricted) QeftoColors.Success else QeftoColors.Muted)
+        Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
+            QeftoText("Android battery optimization", style = Qefto.type.label)
+            // 373: once it's allowed, the button and its words fade into the new line.
+            ViewSwitch(unrestricted, label = "Battery") { free ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
+                    Note(if (free) "Off for Qefto. Android won't pause it to save battery." else "On for Qefto. Tap Allow, then Allow in Android's question.",
+                        if (free) QeftoColors.Success else QeftoColors.Muted, Modifier.weight(1f))
+                    if (!free) GlassButton("Allow", openBattery, icon = R.drawable.ic_battery, kind = ButtonKind.Primary)
+                }
             }
-            if (!unrestricted) GlassButton("Allow", openBattery, icon = R.drawable.ic_battery, kind = ButtonKind.Primary)
         }
         Note((if (switches.values.any { it != SwitchState.Unknown }) "Qefto reads your phone's maker name and whether these switches are on for Qefto; it stays on this phone. "
             else if (maker.strict) "Only your phone's maker name is read, and it stays on this phone. Your phone doesn't show Qefto its own switches, so a step is ticked once you open or mark it. "

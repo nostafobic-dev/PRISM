@@ -12,7 +12,7 @@ import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Semaphore
 
-internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_PORT) : HubRoutes {
+internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_PORT, names: NameResponder? = null) : HubRoutes {
     companion object { const val STOP_WAIT_MS = 3_000L }
     override val access = HubAccess()
     val base = File(context.cacheDir, "local-hub").apply {
@@ -33,6 +33,8 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
     private val servers = linkedMapOf<String,HubHttp>()
     @Volatile var tls: HubTls? = null
     @Volatile var urls: List<String> = emptyList()
+    /** The addresses in [urls] that are on a VPN, for the devices away from home (2.1.0, 373). */
+    @Volatile var vpnUrls: Set<String> = emptySet()
     @Volatile var startingError = ""
     @Volatile var onRevoke: ((String) -> Unit)? = null
     @Volatile private var closed = false
@@ -40,11 +42,13 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
     private fun localUrls(hosts: Set<String>) = hosts.filter { it != "127.0.0.1" }.map { "http://$it:$port" }
     /**
      * 2.0.1 part 4 (item 18, N-320): the hub's name on the network (`qefto.local`), answered by multicast DNS on the
-     * phone only (not in the tests, which build their own [NameResponder]).
+     * phone only (not in the tests, which give it their own [NameResponder]).
      */
-    private val names = if (onAndroid && android.os.Build.FINGERPRINT != "robolectric") NameResponder(context).also { it.start() } else null
-    /** "http://qefto.local:31125" once the name is the hub's and it has a network; null otherwise. */
-    val nameUrl: String? get() = names?.name?.takeIf { urls.isNotEmpty() }?.let { "http://$it:$port" }
+    private val names = (names ?: if (onAndroid && android.os.Build.FINGERPRINT != "robolectric") NameResponder(context) else null)?.also { it.start() }
+    /** "http://qefto.local:31125" once the name is the hub's and it has a network; null otherwise. A VPN alone doesn't carry the name (373). */
+    val nameUrl: String? get() = names?.name?.takeIf { urls.any { it !in vpnUrls } }?.let { "http://$it:$port" }
+    /** True once it's known whether the hub has its name on the network it's on (373). */
+    val nameSettled: kotlinx.coroutines.flow.StateFlow<Boolean> = this.names?.settled ?: kotlinx.coroutines.flow.MutableStateFlow(true)
 
     init {
         access.removed = { who ->
@@ -56,6 +60,7 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
         if (closed) return
         val remote = RemoteAccess.load(context)
         val hosts = lanAddresses(remote.vpn)
+        vpnUrls = if (remote.vpn) localUrls(hosts - lanAddresses()).toSet() else emptySet()
         if (servers.keys == hosts && tls != null) {
             urls = localUrls(hosts)
             return
@@ -148,7 +153,9 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
         val who = peer.id
         // stable prep: only what the pages and QEFTO phones read (the old jobs, files, presets and notices are gone).
         return obj("self" to peer.json(), "devices" to array(access.peers().map { it.json() }),
-            "offers" to array(library.offered(who).map { it.json() }), "broadcast" to broadcastSummary(), "clips" to board.json(who))
+            "offers" to array(library.offered(who).map { it.json() }), "broadcast" to broadcastSummary(), "clips" to board.json(who),
+            // 373: a joined phone asks this before it sends a text to only some; a hub without it would show it to everyone.
+            "clipTo" to true)
     }
 
     /**

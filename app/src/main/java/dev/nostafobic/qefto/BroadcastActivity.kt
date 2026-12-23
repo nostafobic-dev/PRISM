@@ -63,8 +63,6 @@ import dev.nostafobic.qefto.design.GlassSlider
 import dev.nostafobic.qefto.design.GlassToastHost
 import dev.nostafobic.qefto.design.LocalToast
 import dev.nostafobic.qefto.design.Note
-import dev.nostafobic.qefto.design.WarningNote
-import dev.nostafobic.qefto.design.ErrorNote
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoSpace
@@ -87,6 +85,9 @@ import dev.nostafobic.qefto.ui.shell.QeftoPage
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import dev.nostafobic.qefto.design.NoteUnder
+import dev.nostafobic.qefto.design.StatusTone
+import dev.nostafobic.qefto.design.Unfold
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -275,19 +276,21 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                 GlassSelect("Viewers at once", maxViewers, listOf("2", "4", "8", "16", "32").map { it to "Up to $it" }, { maxViewers = it })
                 if (mode == MODE_SCREEN) {
                     GlassSelect("Quality", quality, CastQuality.entries.map { it.name to it.label }, { quality = it })
-                    ToggleRow("Share sound", "What apps play: videos, music, games. Never your microphone.", sound, { sound = it })
-                    ScreenCaster.lastError.takeIf { it.isNotBlank() && cast == null }?.let { ErrorNote(it) }
+                    NoteUnder(ScreenCaster.lastError.takeIf { cast == null }.orEmpty()) {
+                        ToggleRow("Share sound", "What apps play: videos, music, games. Never your microphone.", sound, { sound = it })
+                    }
                     GlassButton("Share my screen", ::startCast, icon = R.drawable.ic_cast, kind = ButtonKind.Primary,
                         enabled = runtime.tls != null, modifier = Modifier.fillMaxWidth())
                     Note("Android asks before sharing starts and shows a sharing indicator the whole time. Notifications and passwords may be visible to viewers.")
                 } else {
-                    if (preparing) { GlassProgress(null); Note("Reading files…") }
-                    // beta55 (owner): buttons share a row equally instead of wrapping at different widths.
-                    ButtonRow {
-                        GlassButton("Videos", { pickFiles.launch(arrayOf("video/*")) }, Modifier.weight(1f),
-                            icon = R.drawable.ic_play, kind = ButtonKind.Primary, enabled = !preparing && runtime.tls != null)
-                        GlassButton("Folder", { pickFolder.launch(null) }, Modifier.weight(1f), icon = R.drawable.ic_folder, enabled = !preparing && runtime.tls != null)
-                    }
+                    // beta55 (owner): buttons share a row equally instead of wrapping at different widths. 373: what it's doing unfolds under them.
+                    Unfold(preparing, above = {
+                        ButtonRow {
+                            GlassButton("Videos", { pickFiles.launch(arrayOf("video/*")) }, Modifier.weight(1f),
+                                icon = R.drawable.ic_play, kind = ButtonKind.Primary, enabled = !preparing && runtime.tls != null)
+                            GlassButton("Folder", { pickFolder.launch(null) }, Modifier.weight(1f), icon = R.drawable.ic_folder, enabled = !preparing && runtime.tls != null)
+                        }
+                    }) { GlassProgress(null); Note("Reading files…") }
                     Note("Videos stream straight from your storage; nothing is copied. Viewers can pick the audio language and subtitles inside a video, or a matching .srt next to it in a chosen folder.")
                 }
                 }
@@ -303,15 +306,17 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                     }
                     Column(Modifier.resting(busy != null), verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
                     broadcast.screen?.let { feed -> CastStats(feed, air.cast, air.tick) }
-                    Note("Devices connected to this hub see it in their Broadcast tab and can join from there.")
-                    if (runtime.urls.isEmpty()) WarningNote("Connect to Wi-Fi or turn on this phone's hotspot so connected devices can reach this phone.")
+                    NoteUnder(if (runtime.urls.isEmpty()) "Connect to Wi-Fi or turn on this phone's hotspot so connected devices can reach this phone." else "", StatusTone.Warning) {
+                        Note("Devices connected to this hub see it in their Broadcast tab and can join from there.")
+                    }
                     // beta53 (owner): more videos while it's on.
                     if (!broadcast.live) {
-                        if (adding) { GlassProgress(null); Note("Adding videos…") }
-                        ButtonRow {
-                            GlassButton("Add videos", { pickFiles.launch(arrayOf("video/*")) }, Modifier.weight(1f), icon = R.drawable.ic_play, enabled = !adding)
-                            GlassButton("Add folder", { pickFolder.launch(null) }, Modifier.weight(1f), icon = R.drawable.ic_folder, enabled = !adding)
-                        }
+                        Unfold(adding, above = {
+                            ButtonRow {
+                                GlassButton("Add videos", { pickFiles.launch(arrayOf("video/*")) }, Modifier.weight(1f), icon = R.drawable.ic_play, enabled = !adding)
+                                GlassButton("Add folder", { pickFolder.launch(null) }, Modifier.weight(1f), icon = R.drawable.ic_folder, enabled = !adding)
+                            }
+                        }) { GlassProgress(null); Note("Adding videos…") }
                     }
                     GlassButton("Stop", { confirmStop = true }, Modifier.fillMaxWidth(), kind = ButtonKind.Danger, icon = R.drawable.ic_stop)
                     }

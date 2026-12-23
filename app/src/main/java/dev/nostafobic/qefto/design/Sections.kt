@@ -139,15 +139,21 @@ fun SectionLabel(text: String, value: String? = null, @DrawableRes icon: Int? = 
  */
 @Composable
 fun Unfold(open: Boolean, gap: androidx.compose.ui.unit.Dp = QeftoSpace.m, above: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
-    val reduced = rememberReducedMotion()
-    val unfold = spring<androidx.compose.ui.unit.IntSize>(dampingRatio = 1f, stiffness = UNFOLD_STIFFNESS)
     Column(Modifier.fillMaxWidth()) {
         above?.invoke()
-        AnimatedVisibility(open, label = "Unfold",
-            enter = if (reduced) EnterTransition.None else expandVertically(unfold, expandFrom = Alignment.Top) + fadeIn(tween(220, delayMillis = 60)),
-            exit = if (reduced) ExitTransition.None else shrinkVertically(unfold, shrinkTowards = Alignment.Top) + fadeOut(tween(120))) {
-            Column(Modifier.padding(top = gap), verticalArrangement = Arrangement.spacedBy(gap), content = content)
-        }
+        Unfolding(open, gap, content)
+    }
+}
+
+/** [Unfold]'s moving part alone, for a column of its own with no gaps in it (373). */
+@Composable
+internal fun ColumnScope.Unfolding(open: Boolean, gap: androidx.compose.ui.unit.Dp = QeftoSpace.m, content: @Composable ColumnScope.() -> Unit) {
+    val reduced = rememberReducedMotion()
+    val unfold = spring<androidx.compose.ui.unit.IntSize>(dampingRatio = 1f, stiffness = UNFOLD_STIFFNESS)
+    AnimatedVisibility(open, label = "Unfold",
+        enter = if (reduced) EnterTransition.None else expandVertically(unfold, expandFrom = Alignment.Top) + fadeIn(tween(220, delayMillis = 60)),
+        exit = if (reduced) ExitTransition.None else shrinkVertically(unfold, shrinkTowards = Alignment.Top) + fadeOut(tween(120))) {
+        Column(Modifier.padding(top = gap), verticalArrangement = Arrangement.spacedBy(gap), content = content)
     }
 }
 

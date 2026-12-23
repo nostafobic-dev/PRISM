@@ -164,7 +164,7 @@ The hub turns your phone into a small private server for the devices around you:
 ### Connect a browser (laptop, tablet, PC)
 
 1. **Hub → Start**.
-2. On the other device, open the address the phone shows in a browser on the **same Wi-Fi or hotspot**: its name, `http://qefto.local:31125`, or its address with numbers (like `http://192.168.1.20:31125`), which works on every network.
+2. On the other device, open the link the phone shows in a browser on the **same Wi-Fi or hotspot**: the hub's name, `http://qefto.local:31125`. If the name doesn't open there, tap the link on the phone: under it are the addresses with numbers (like `http://192.168.1.20:31125`), which work on every network. Each has a QR code and Copy.
 3. Type the **pairing code** from the phone, or scan the code's QR. The device stays paired for 4 hours.
 
 Browsers on your network use plain `http://`, and the page says so. **Hub → Browser setup** lets them use `https://` instead, once they trust the phone's certificate.
@@ -177,7 +177,7 @@ On the second phone: **Hub → Join a hub**, then scan the first phone's pairing
 
 - **Send:** pick files, folders or apps and the devices to send them to.
 - **Receive:** what's sent to you. Nothing arrives until you tap **Accept**; files are saved in *Received*.
-- **Clipboard:** send a text or link to every paired device or only the ones you pick in **Send to**. They can **Copy** or **Open** it.
+- **Clipboard:** send a text or link to every paired device or only the ones you pick in **Send to**. They can **Copy** or **Open** it. It's on a phone that joined a hub too.
 - **From any app:** Share → **Send with QEFTO Hub**.
 
 ## Broadcast and screen sharing

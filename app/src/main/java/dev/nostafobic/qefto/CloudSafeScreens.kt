@@ -69,6 +69,8 @@ import dev.nostafobic.qefto.design.GlassPanel
 import dev.nostafobic.qefto.design.GlassProgress
 import dev.nostafobic.qefto.design.LocalToast
 import dev.nostafobic.qefto.design.Note
+import dev.nostafobic.qefto.design.NoteUnder
+import dev.nostafobic.qefto.design.ViewSwitch
 import dev.nostafobic.qefto.design.WarningNote
 import dev.nostafobic.qefto.design.ErrorNote
 import dev.nostafobic.qefto.design.Qefto
@@ -143,7 +145,10 @@ private fun SafeSetup(cloud: Cloud) {
     // beta21: no explanations above the pad (they're behind the (i) by the title), so the pad needs no scrolling.
     GlassPanel(spacing = QeftoSpace.m) {
         GlassSegmented(listOf(true to "6-digit PIN", false to "Password"), usePin, { usePin = it; first = ""; second = ""; confirming = false }, Modifier.fillMaxWidth())
-        if (usePin) {
+        // 373: the pad and the keyboard take each other's place, as on the locked Safe.
+        ViewSwitch(usePin, label = "Safe setup", forward = { _, to -> !to }) { pin ->
+        Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
+        if (pin) {
             QeftoText(if (!confirming) "Choose a 6-digit PIN" else "Type the same PIN again", style = Qefto.type.headline,
                 modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             if (!confirming) PinField(first, { first = it }, onDone = { confirming = true }, keySize = key)
@@ -162,6 +167,8 @@ private fun SafeSetup(cloud: Cloud) {
                 first.length < 8 -> "At least 8 characters."
                 else -> "You'll get a recovery key next."
             }, if (mismatch) QeftoColors.Caution else QeftoColors.Muted)
+        }
+        }
         }
     }
 }
@@ -194,39 +201,48 @@ private fun SafeLocked(cloud: Cloud, error: String, usePin: Boolean, choosePin: 
         Box(Modifier.size(56.dp).buttonClickable(RoundedCornerShape(QeftoRadius.fab), label = "Unlock with fingerprint") { finger?.invoke() },
             contentAlignment = Alignment.Center) { QeftoIcon(R.drawable.ic_fingerprint, null, size = 38.dp, tint = QeftoColors.White) }
     }
-    GlassPanel(spacing = QeftoSpace.m) {
+    // 373: the PIN, the password and the recovery key slide into each other's place, and the card glides to the new height.
+    val way = when { recovery -> SafeWay.Recovery; usePin -> SafeWay.Pin; else -> SafeWay.Password }
+    // An error is about the way it was made with: it goes once another one is chosen ("Wrong PIN" was said of a PIN nobody had typed).
+    var old by remember(error) { mutableStateOf(false) }
+    GlassPanel {
+        ViewSwitch(way, label = "Safe", forward = { from, to -> to > from }) { by ->
+        Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
             QeftoIcon(R.drawable.ic_lock, null, size = 18.dp, tint = QeftoColors.Muted)
             Column(Modifier.weight(1f)) {
-                QeftoText(if (recovery) "Enter the Safe's recovery key" else "Enter the Safe's $word", style = Qefto.type.headline)
-                if (cloud.strict && cloud.fingerprintOn && !recovery) Note("Then confirm with your fingerprint.")
+                QeftoText("Enter the Safe's ${by.word}", style = Qefto.type.headline)
+                if (cloud.strict && cloud.fingerprintOn && by != SafeWay.Recovery) Note("Then confirm with your fingerprint.")
             }
             // With a password, the fingerprint button sits by the heading (with a PIN it's on the pad, left of 0).
-            if (finger != null && (recovery || !usePin)) fingerKey()
+            if (finger != null && by != SafeWay.Pin) fingerKey()
         }
-        if (!recovery && usePin) {
-            PinField(secret, { secret = it }, shake = error.hashCode().takeIf { error.isNotBlank() } ?: 0, keySize = safePadKey(472.dp),
-                corner = if (finger != null) fingerKey else null, onDone = { pin -> cloud.unlockSafe(pin.toCharArray(), context); secret = "" })
-            if (error.isNotBlank()) ErrorNote(error.replace("passphrase", "PIN"))
-        } else if (!recovery) {
-            SecretEntry(listOf(SecretSlot("Safe password", secret, { secret = it })), "Unlock", ready = secret.isNotEmpty(),
-                onDone = { cloud.unlockSafe(secret.toCharArray(), context); secret = "" })
-            if (error.isNotBlank()) ErrorNote(error.replace("passphrase", "password"))
-        } else {
-            SecretEntry(listOf(SecretSlot("Recovery key", code, { code = it }, hidden = false)), "Unlock", ready = code.length >= 32,
-                onDone = { cloud.unlockSafeWithRecovery(code) }, accept = { c -> c.uppercaseChar().takeIf { it in 'A'..'Z' || it in '0'..'9' || it == '-' } },
-                maxLength = 48, upper = true, monospace = true)
-            if (error.isNotBlank()) ErrorNote(error)
+        val wrong = if (by != way || old) "" else if (by == SafeWay.Recovery) error else error.replace("passphrase", by.word)
+        NoteUnder(wrong) {
+            when (by) {
+                SafeWay.Pin -> PinField(secret, { secret = it }, shake = wrong.hashCode(), keySize = safePadKey(472.dp),
+                    corner = if (finger != null) fingerKey else null, onDone = { pin -> old = false; cloud.unlockSafe(pin.toCharArray(), context); secret = "" })
+                SafeWay.Password -> SecretEntry(listOf(SecretSlot("Safe password", secret, { secret = it })), "Unlock", ready = secret.isNotEmpty(),
+                    onDone = { old = false; cloud.unlockSafe(secret.toCharArray(), context); secret = "" })
+                SafeWay.Recovery -> SecretEntry(listOf(SecretSlot("Recovery key", code, { code = it }, hidden = false)), "Unlock", ready = code.length >= 32,
+                    onDone = { old = false; cloud.unlockSafeWithRecovery(code) }, accept = { c -> c.uppercaseChar().takeIf { it in 'A'..'Z' || it in '0'..'9' || it == '-' } },
+                    maxLength = 48, upper = true, monospace = true)
+            }
         }
-        if (!recovery) GlassButton(if (usePin) "Use password instead" else "Use PIN instead", { choosePin(!usePin); secret = "" },
-            icon = if (usePin) R.drawable.ic_edit else R.drawable.ic_keypad, kind = ButtonKind.Chip)
+        if (by != SafeWay.Recovery) GlassButton(if (by == SafeWay.Pin) "Use password instead" else "Use PIN instead", { choosePin(!usePin); secret = ""; old = true },
+            icon = if (by == SafeWay.Pin) R.drawable.ic_edit else R.drawable.ic_keypad, kind = ButtonKind.Chip)
         Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
-            GlassButton(if (recovery) "Use the $word" else "Recovery key", { recovery = !recovery }, icon = if (recovery) null else R.drawable.ic_key, kind = ButtonKind.Link)
+            GlassButton(if (by == SafeWay.Recovery) "Use the $word" else "Recovery key", { recovery = !recovery; old = true }, icon = if (by == SafeWay.Recovery) null else R.drawable.ic_key, kind = ButtonKind.Link)
             Box(Modifier.weight(1f))
             ForgotSafe(cloud, word)
         }
+        }
+        }
     }
 }
+
+/** The ways into a locked Safe, in the order they slide (373), and what each is called. */
+private enum class SafeWay(val word: String) { Pin("PIN"), Password("password"), Recovery("recovery key") }
 
 /** For a Safe whose PIN or password and recovery key are lost (beta19): the only way out is to delete it. */
 @Composable

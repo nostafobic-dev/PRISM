@@ -338,11 +338,15 @@ internal fun PhotoAlbumsSettings(side: PhotoAlbums.Side, sortAgain: (() -> Unit)
     val sorted = remember(version) { shelf.sortedCount() }
     dev.nostafobic.qefto.design.SectionCard("Photo albums", detail = if (work == PhotoAlbums.Work.Off) "Off" else "On · ${itemsLabel(sorted)} sorted",
         icon = R.drawable.ic_albums) {
-        Note(if (side == PhotoAlbums.Side.Phone) "Photos are recognised on this phone; what Qefto saw is kept in its private storage here. New photos are sorted as they arrive, even while Qefto is closed."
-            else "Photos are recognised on this phone from their small previews; what Qefto saw is kept here, encrypted. The Safe is never sorted.")
-        if (work != PhotoAlbums.Work.Off) dev.nostafobic.qefto.design.ButtonRow {
-            if (sortAgain != null) GlassButton("Sort again", sortAgain, Modifier.weight(1f), icon = R.drawable.ic_albums, kind = ButtonKind.Secondary)
-            GlassButton("Forget albums", { forgetting = true }, Modifier.weight(1f), icon = R.drawable.ic_trash, kind = ButtonKind.Danger)
+        // 373: the two buttons unfold once albums are on.
+        dev.nostafobic.qefto.design.Unfold(work != PhotoAlbums.Work.Off, above = {
+            Note(if (side == PhotoAlbums.Side.Phone) "Photos are recognised on this phone; what Qefto saw is kept in its private storage here. New photos are sorted as they arrive, even while Qefto is closed."
+                else "Photos are recognised on this phone from their small previews; what Qefto saw is kept here, encrypted. The Safe is never sorted.")
+        }) {
+            dev.nostafobic.qefto.design.ButtonRow {
+                if (sortAgain != null) GlassButton("Sort again", sortAgain, Modifier.weight(1f), icon = R.drawable.ic_albums, kind = ButtonKind.Secondary)
+                GlassButton("Forget albums", { forgetting = true }, Modifier.weight(1f), icon = R.drawable.ic_trash, kind = ButtonKind.Danger)
+            }
         }
     }
     if (forgetting) dev.nostafobic.qefto.design.GlassDialog({ forgetting = false }, "Forget albums?", actions = {

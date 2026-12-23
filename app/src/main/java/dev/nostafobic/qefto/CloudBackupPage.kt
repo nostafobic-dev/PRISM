@@ -61,7 +61,7 @@ import dev.nostafobic.qefto.design.GlassStyle
 import dev.nostafobic.qefto.design.LocalToast
 import dev.nostafobic.qefto.design.Note
 import dev.nostafobic.qefto.design.WarningNote
-import dev.nostafobic.qefto.design.ErrorNote
+import dev.nostafobic.qefto.design.NoteUnder
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoIcon
@@ -69,6 +69,7 @@ import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.SectionTitle
 import dev.nostafobic.qefto.design.SectionCard
+import dev.nostafobic.qefto.design.StatusTone
 import dev.nostafobic.qefto.design.ToggleRow
 import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.ui.shell.LargeTitle
@@ -123,18 +124,22 @@ internal fun TransfersSummary(list: List<CloudTransfer>, status: CameraBackup.St
                 if (backingUp) CameraBackup.stop(context)
             }, kind = ButtonKind.Danger)
         }
-        if (moving) {
-            GlassProgress(if (size > 0) (done.toFloat() / size).coerceIn(0f, 1f) else null)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-                Note(if (size > 0) "${Formatter.formatShortFileSize(context, done)} of ${Formatter.formatShortFileSize(context, size)}" else "",
-                    modifier = Modifier.weight(1f))
-                dev.nostafobic.qefto.design.TransferRateNote("all", done, size)
+        NoteUnder(if ((backingUp || active.any { it.upload }) && dev.nostafobic.qefto.cloud.TelegramLimits.slowedNow(now))
+            "Telegram is limiting this account's upload speed. It does this to accounts without Telegram Premium once they have uploaded a lot; Premium lifts it. Qefto keeps going at the speed Telegram allows." else "", StatusTone.Warning, QeftoSpace.s) {
+            // Telegram's own limits: QEFTO waits them out and goes on by itself.
+            NoteUnder(if (until > now) "Telegram asked Qefto to slow down. Uploads continue in ${((until - now) / 1000).let { "%d:%02d".format(it / 60, it % 60) }}, by themselves." else "", StatusTone.Warning, QeftoSpace.s) {
+                Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
+                if (moving) {
+                    GlassProgress(if (size > 0) (done.toFloat() / size).coerceIn(0f, 1f) else null)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
+                        Note(if (size > 0) "${Formatter.formatShortFileSize(context, done)} of ${Formatter.formatShortFileSize(context, size)}" else "",
+                            modifier = Modifier.weight(1f))
+                        dev.nostafobic.qefto.design.TransferRateNote("all", done, size)
+                    }
+                } else if (status.lastRun > 0) Note("Last check ${DateUtils.getRelativeTimeSpanString(status.lastRun)} · ${status.uploaded} uploaded")
+                }
             }
-        } else if (status.lastRun > 0) Note("Last check ${DateUtils.getRelativeTimeSpanString(status.lastRun)} · ${status.uploaded} uploaded")
-        // Telegram's own limits: QEFTO waits them out and goes on by itself.
-        if (until > now) WarningNote("Telegram asked Qefto to slow down. Uploads continue in ${((until - now) / 1000).let { "%d:%02d".format(it / 60, it % 60) }}, by themselves.")
-        if ((backingUp || active.any { it.upload }) && dev.nostafobic.qefto.cloud.TelegramLimits.slowedNow(now))
-            WarningNote("Telegram is limiting this account's upload speed. It does this to accounts without Telegram Premium once they have uploaded a lot; Premium lifts it. Qefto keeps going at the speed Telegram allows.")
+        }
     }
 }
 
@@ -171,12 +176,13 @@ internal fun QueuedLine(q: CameraBackup.Queued, modifier: Modifier = Modifier, s
 internal fun TransferCard(t: CloudTransfer, stop: (() -> Unit)? = null, owner: Cloud? = null) {
     // 2.1.0 (owner after rc13): slimmer, as the summary.
     GlassPanel(spacing = QeftoSpace.s, contentPadding = SLIM_CARD) {
-        TransferLine(t, stop = stop, owner = owner)
-        if (t.state == CloudTransfer.State.Running) {
-            GlassProgress(t.fraction)
-            dev.nostafobic.qefto.design.TransferRateNote(t.id, t.done, t.total)
+        // 373: the bar folds away as the file is done, and why one failed unfolds.
+        NoteUnder(if (t.state == CloudTransfer.State.Failed) t.error else "", gap = QeftoSpace.s) {
+            dev.nostafobic.qefto.design.Unfold(t.state == CloudTransfer.State.Running, QeftoSpace.s, above = { TransferLine(t, stop = stop, owner = owner) }) {
+                GlassProgress(t.fraction)
+                dev.nostafobic.qefto.design.TransferRateNote(t.id, t.done, t.total)
+            }
         }
-        if (t.state == CloudTransfer.State.Failed && t.error.isNotBlank()) ErrorNote(t.error)
         if (t.error == Cloud.SKIPPED) Note("Already in this folder, so it wasn't uploaded again.")
         else if (t.state == CloudTransfer.State.Done && t.error.isNotBlank()) Note(t.error)
     }

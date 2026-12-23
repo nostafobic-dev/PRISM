@@ -153,10 +153,45 @@ fun QeftoListSheet(
     under?.invoke()
 }
 
+/**
+ * 2.1.0 (373; the owner's Change folder and Upload a folder): a pop-up of more than one [step]. The title, what's in it
+ * and its buttons slide as one, in the direction you go ([forward]), while the pop-up stays open and its top glides to
+ * the new height ([ViewSwitch]). [key]: what makes a step another one.
+ */
+@Composable
+fun <S> QeftoStepSheet(
+    onDismiss: () -> Unit,
+    step: S,
+    title: (S) -> String,
+    actions: @Composable (S) -> Unit,
+    modifier: Modifier = Modifier,
+    key: (S) -> Any? = { it },
+    forward: (from: S, to: S) -> Boolean = { _, _ -> true },
+    content: @Composable ColumnScope.(S) -> Unit,
+) = SheetWindow(onDismiss, null, modifier, null, sectioned = false, pane = title(step)) {
+    ViewSwitch(step, label = "Pop-up title", key = key, forward = forward) { shown ->
+        QeftoText(title(shown), Modifier.fillMaxWidth().semantics { heading() }, style = Qefto.type.title)
+    }
+    // Upright the card stands on the screen's bottom: the title rides on its top, and a step and its buttons are held at
+    // the bottom, so the buttons stay where they are and only the room between them comes and goes.
+    ViewSwitch(step, Modifier.weight(1f, fill = false).clipHeight(QeftoSpace.xl), "Pop-up step", key,
+        if (LocalSheetSide.current) Alignment.TopStart else Alignment.BottomStart, forward) { shown ->
+        Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
+            val scroll = rememberScrollState()
+            Column(
+                Modifier.weight(1f, fill = false).bleedVertical(PulseRoom).softEdges(scroll).verticalScroll(scroll).padding(vertical = PulseRoom),
+                verticalArrangement = Arrangement.spacedBy(QeftoSpace.m),
+            ) { content(shown) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically) { actions(shown) }
+        }
+    }
+}
+
 /** The window every pop-up is in: its card, the way it comes, goes and is pulled down, its title and [actions], with [body] between them. */
 @Composable
 private fun SheetWindow(onDismiss: () -> Unit, title: String?, modifier: Modifier, actions: (@Composable () -> Unit)?, sectioned: Boolean,
-    body: @Composable ColumnScope.() -> Unit) {
+    pane: String? = title, body: @Composable ColumnScope.() -> Unit) {
     val dismiss by rememberUpdatedState(onDismiss)
     // rc11: the app's own window, the page this pop-up opens over.
     val host = LocalView.current
@@ -288,7 +323,7 @@ private fun SheetWindow(onDismiss: () -> Unit, title: String?, modifier: Modifie
                         drawRoundRect(handleInk, Offset(QeftoSpace.s.toPx() - w / 2, (size.height - h) / 2), androidx.compose.ui.geometry.Size(w, h),
                             androidx.compose.ui.geometry.CornerRadius(w / 2))
                     } else Modifier)
-                    .semantics { if (title != null) paneTitle = title }
+                    .semantics { if (pane != null) paneTitle = pane }
                     // 2.1.0 (371; the owner's Playback): in a side panel the cards start past the handle (it touched them).
                     .padding(start = if (sectioned) (if (side) SHEET_HANDLE_ROOM else SHEET_SECTIONED_SIDE) else QeftoSpace.xl, end = if (sectioned) SHEET_SECTIONED_SIDE else QeftoSpace.xl,
                         bottom = QeftoSpace.l),
@@ -310,7 +345,8 @@ private fun SheetWindow(onDismiss: () -> Unit, title: String?, modifier: Modifie
                 // control isn't cut off. rc3: the page's insets for the pull mark don't apply in a sheet. Part 4 (item 4):
                 // it goes soft at its top and bottom while there's more to scroll, instead of being cut by a line.
                 // 2.1.0 rc3 list part 6: what's in it can close it with its own move ([LocalSheetClose]).
-                CompositionLocalProvider(LocalPullInset provides 0.dp, LocalPullBottomInset provides 0.dp, LocalSheetClose provides { close() }) { body() }
+                CompositionLocalProvider(LocalPullInset provides 0.dp, LocalPullBottomInset provides 0.dp, LocalSheetClose provides { close() },
+                    LocalSheetSide provides side) { body() }
                 if (actions != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s, Alignment.End),
                     verticalAlignment = Alignment.CenterVertically) { actions() }
                 }
@@ -330,6 +366,9 @@ val LocalSheetClose = staticCompositionLocalOf<(() -> Unit)?> { null }
  * The calmer night (N-362): false on a night pop-up, which is solid: what's on it draws as on the page.
  */
 val LocalOnGlass = staticCompositionLocalOf { false }
+
+/** 373: true in a pop-up that stands at the side (a landscape window), false in one on the screen's bottom. */
+private val LocalSheetSide = compositionLocalOf { false }
 
 /** The calmer night (N-362): true anywhere in a [QeftoSheet], glass or not (its section cards' corners and entrance). */
 val LocalInSheet = staticCompositionLocalOf { false }

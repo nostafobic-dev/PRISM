@@ -382,7 +382,7 @@ class WatchActivity : ComponentActivity() {
             Row(Modifier.align(Alignment.TopStart).fillMaxWidth().statusBarsPadding().padding(QeftoSpace.l), verticalAlignment = Alignment.CenterVertically) {
                 GlassIconButton(R.drawable.ic_close, "Stop watching", { finish() }, tint = Color.White)
                 Box(Modifier.weight(1f))
-                dev.nostafobic.qefto.design.LiveBadge()
+                dev.nostafobic.qefto.design.LiveBadge(onVideo = true)
             }
         }
     }
@@ -431,7 +431,7 @@ internal fun PartyChrome(
         Row(Modifier.align(Alignment.TopStart).fillMaxWidth().statusBarsPadding().padding(QeftoSpace.l), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.graphicsLayer { alpha = fade }) { GlassIconButton(R.drawable.ic_close, "Leave the watch party", { if (fade > 0.1f) onLeave() }, tint = Color.White) }
             Box(Modifier.weight(1f))
-            dev.nostafobic.qefto.design.LiveBadge()
+            dev.nostafobic.qefto.design.LiveBadge(onVideo = true)
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(QeftoSpace.l),
             verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {

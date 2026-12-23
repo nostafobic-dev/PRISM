@@ -69,15 +69,19 @@ import dev.nostafobic.qefto.design.GlassPanel
 import dev.nostafobic.qefto.design.GlassProgress
 import dev.nostafobic.qefto.design.LocalToast
 import dev.nostafobic.qefto.design.Note
+import dev.nostafobic.qefto.design.NoteUnder
 import dev.nostafobic.qefto.design.WarningNote
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.SectionTitle
+import dev.nostafobic.qefto.design.StatusTone
+import dev.nostafobic.qefto.design.Unfold
 import dev.nostafobic.qefto.design.entrance
 import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.design.glassShadow
+import dev.nostafobic.qefto.design.rememberLast
 import dev.nostafobic.qefto.files.AppBackup
 import dev.nostafobic.qefto.files.Category
 import dev.nostafobic.qefto.files.FileSort
@@ -268,15 +272,19 @@ private fun SendPage(onBack: (() -> Unit)?) {
                         else PageIntro("share.send", "Pick files, folders or apps, choose who gets them, and send."))
                 }
                 item(key = "to") {
-                    Column(Modifier.onGloballyPositioned { still?.header = it }, verticalArrangement = Arrangement.spacedBy(QeftoSpace.l)) {
-                        if (devices.isEmpty()) GlassPanel {
-                            SectionTitle("Send to")
-                            Note("Nobody else is in the hub yet. Pair a device in the Hub tab; it shows here once it's connected.")
-                        }
-                        // 371: one line that opens the list ([SendToSheet]); it was a cloud of buttons in the hub's order.
-                        else Tile("Send to", to.words(devices), R.drawable.ic_people, Modifier.fillMaxWidth(), wide = true) { choosing = true }
-                        if (trouble.isNotBlank()) WarningNote(trouble)
-                        if (outgoing.isNotEmpty()) SendingPanel(outgoing)
+                    // 373: what's being sent unfolds above the files and folds away again, as it last was.
+                    val shownSends = rememberLast(outgoing.takeIf { it.isNotEmpty() }).orEmpty()
+                    Column(Modifier.onGloballyPositioned { still?.header = it }) {
+                        Unfold(outgoing.isNotEmpty(), gap = QeftoSpace.l, above = {
+                            NoteUnder(trouble, StatusTone.Warning, QeftoSpace.l) {
+                                if (devices.isEmpty()) GlassPanel {
+                                    SectionTitle("Send to")
+                                    Note("Nobody else is in the hub yet. Pair a device in the Hub tab; it shows here once it's connected.")
+                                }
+                                // 371: one line that opens the list ([SendToSheet]); it was a cloud of buttons in the hub's order.
+                                else Tile("Send to", to.words(devices), R.drawable.ic_people, Modifier.fillMaxWidth(), wide = true) { choosing = true }
+                            }
+                        }) { SendingPanel(shownSends) }
                     }
                 }
                 item(key = "where") {

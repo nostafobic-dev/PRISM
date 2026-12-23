@@ -33,11 +33,11 @@ import dev.nostafobic.qefto.cloud.uploadFolderInto
 import dev.nostafobic.qefto.design.softEdges
 import dev.nostafobic.qefto.design.ButtonKind
 import dev.nostafobic.qefto.design.GlassButton
-import dev.nostafobic.qefto.design.GlassDialog
 import dev.nostafobic.qefto.design.GlassProgress
 import dev.nostafobic.qefto.design.LocalToast
 import dev.nostafobic.qefto.design.Note
 import dev.nostafobic.qefto.design.QeftoSpace
+import dev.nostafobic.qefto.design.QeftoStepSheet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 
@@ -71,20 +71,19 @@ internal fun FolderTwinsGate(request: FolderUpload?, dismiss: () -> Unit) {
         val found = runCatching { cloud.folderTwins(request.folders, request.space) }.getOrDefault(emptyList())
         if (found.isEmpty()) { request.go(emptyMap()); dismiss() } else twins = found
     }
-    val list = twins
-    if (list == null) {
-        GlassDialog(dismiss, "Checking your cloud…", actions = {
-            GlassButton("Cancel", dismiss, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
-        }) { Note("Looking for files of ${request.into} that are already in your cloud, so none goes up twice."); GlassProgress(null) }
-        return
-    }
-    val moving = list.count { it.file.path !in left }
-    GlassDialog(dismiss, "${list.size} already in your cloud", actions = {
+    // 373: one pop-up, whose answer slides in where it was checking (it was two, the first cut off).
+    QeftoStepSheet(dismiss, twins, title = { if (it == null) "Checking your cloud…" else "${it.size} already in your cloud" }, key = { it == null }, actions = { list ->
         GlassButton("Cancel", dismiss, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
-        GlassButton(if (moving > 0) "Move $moving in, upload" else "Upload", {
+        val moving = list?.count { it.file.path !in left } ?: 0
+        if (list != null) GlassButton(if (moving > 0) "Move $moving in, upload" else "Upload", {
             request.go(list.filter { it.file.path !in left }.associate { it.file.path to it.node.id }); dismiss()
         }, kind = ButtonKind.Primary)
-    }) {
+    }) { list ->
+        if (list == null) {
+            Note("Looking for files of ${request.into} that are already in your cloud, so none goes up twice.")
+            GlassProgress(null)
+            return@QeftoStepSheet
+        }
         Note("These files of ${request.into} are already in your cloud. Instead of being uploaded again, the ticked ones move into ${request.into}. Untick one to leave it where it is; it isn't uploaded twice either way.")
         val rows = androidx.compose.foundation.lazy.rememberLazyListState()
         androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp).softEdges(rows), state = rows,

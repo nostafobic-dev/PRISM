@@ -1,6 +1,6 @@
 # Qefto 2.1.0 release notes
 
-**2.1.0** (versionCode 372), 2026-12-23. Compared with **2.0.0** (versionCode 351).
+**2.1.0** (versionCode 373), 2026-12-23. Compared with **2.0.0** (versionCode 351).
 
 **PRISM is now Qefto.** Same app, same signature, new name and a new package (`dev.nostafobic.qefto`), so Qefto installs beside PRISM 2.0.0 instead of over it: sign in to Telegram again and set it up again. Your cloud stays as it is: Qefto opens the "PRISM Cloud" channel with the same passphrase and renames it "Qefto Cloud". A phone still on PRISM can't join a Qefto hub (it's told to install Qefto), and the other way round.
 
@@ -32,6 +32,9 @@ Qefto 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **Free up space shows every file** it can delete from your phone, largest first, each with a tick, its folder and its size. Untick what should stay.
 - **The hub says what it's doing.** Starting and Stopping show as soon as you tap, the hub's sign lights up and goes out with it, and the page no longer freezes while it stops. Wi-Fi advice comes only after the hub has looked for an address.
 - **Send to is one line** in Hub → Share: "Everyone · 3 devices". Tap it to tick who gets the files. With nobody ticked, nothing is sent.
+- **The hub shows one link,** `qefto.local`. Tap it for the address on this Wi-Fi and the one on a VPN, each with its own QR code.
+- **Clipboard has Send to:** send a text to everyone or to the devices you pick, in the app, in a browser and on a phone that joined the hub.
+- **Keep Qefto connected** knows more phone makers, opens their own autostart list, and on Xiaomi, Redmi and POCO phones says whether Autostart is on, where the phone tells.
 - **A simpler broadcast page in a browser:** no Up next list beside the video and no select button. The next video still plays, and Repeat and Shuffle are in the player's settings menu.
 
 ### A calmer, more consistent look
@@ -44,6 +47,7 @@ Qefto 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **Sent.** Hub → Clipboard → Send, Send to devices in the share sheet and Add to queue answer once they've worked: a colour sweep across the button and a check with "Sent" ("Queued"), then back.
 - **Share → Send stays until your files are delivered.** After Send the bar says "Waiting for Pixel to accept", then "Sending 3 files to Pixel" with a thin line filling along it, and "Sent" with the sweep and the check once every device has every file; then the tab bar comes back. If a device declines or the files don't get there, the bar stays and says why, with Retry for files that failed (not after a decline). × hides it; the files carry on in the Sending list.
 - **Calm at night.** In the night themes, cards, buttons and pop-ups are solid steps of the page with a faint edge: nothing see-through, no shadows or glow, and every word reads at 4.5:1 or better. Dark's cards and buttons are solid too. The hub's pages in a browser follow.
+- **Steps and messages move into place.** Choosing a save folder slides in the direction you go, so do the Safe's PIN, password and recovery key, and errors and progress lines unfold instead of popping in.
 - **Blur behind pop-ups** stays while you're away from Qefto and comes back without a flash; a pop-up over another blurs that one.
 - **Soft edges** where content scrolls inside a box (pop-ups, the hub and jobs windows, folder lists).
 - **The spotlight** in walks and Guide lights the thing itself, in its own shape, with no ring or glow; **the jobs mark** grows in and fades out where it stands.
@@ -91,6 +95,8 @@ Qefto 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **Video player:** paused, a tap hides the controls; brightness and volume take the outer quarter of each side.
 - **Pull to refresh:** the page takes no taps while it refreshes; the bars still work.
 - **Files to and from other devices** show on the Hub mark only, not in the progress mark too.
+- **Screen share:** stopping it no longer freezes the page, and LIVE is easy to read in the light themes.
+- **The folder list** when you choose where downloads go says "Phone storage" instead of "0", and its first row goes back up by one folder.
 - **The hub's "Not encrypted" note** and the length on a video's picture are easy to read on a light page in a browser.
 - **Deleting shows its progress:** deleting a big folder on the phone, or many items in the cloud, shows how far it is and can be cancelled. Cloud deletes are slow on purpose (Telegram's limits); before, nothing showed them.
 - **Photo viewer:** pulling a photo down leaves an empty spot in the grid behind and the photo lands back in it, as in a gallery app, exactly in its tile and without a blink; a photo grows out of its own tile when opened; a photo closed while zoomed in swipes again the next time.
@@ -109,7 +115,7 @@ Download `QEFTO-2.1.0-arm64-v8a.apk` (or the universal APK if you're not sure) a
 
 ## Check your download
 
-SHA-256 of each APK of **2.1.0** (versionCode 372).
+SHA-256 of each APK of **2.1.0** (versionCode 373).
 
 | File | SHA-256 |
 |---|---|

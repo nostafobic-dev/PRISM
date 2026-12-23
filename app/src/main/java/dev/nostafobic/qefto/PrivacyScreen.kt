@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -46,6 +47,7 @@ import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoSystemBars
 import dev.nostafobic.qefto.design.QeftoText
+import dev.nostafobic.qefto.design.ViewSwitch
 import dev.nostafobic.qefto.design.rememberReducedMotion
 
 /** QEFTO's privacy policy (assets/privacy.md, the same text as PRIVACY.md in the repository) and the agreement to it. */
@@ -157,19 +159,28 @@ internal fun PrivacyAgreement(
             Row(Modifier.fillMaxWidth().padding(horizontal = QeftoSpace.l, vertical = QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
                 QeftoLogo(Modifier.size(30.dp))
                 Box(Modifier.weight(1f))
-                if (full) GlassButton("Short version", { full = false }, icon = dev.nostafobic.qefto.R.drawable.ic_chevron_back, kind = ButtonKind.Quiet)
+                // 373: it keeps its room while it fades, so the row above the page never changes height.
+                Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterEnd) {
+                    androidx.compose.animation.AnimatedVisibility(full, enter = if (reduced) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.fadeIn(tween(220)),
+                        exit = if (reduced) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.fadeOut(tween(140))) {
+                        GlassButton("Short version", { full = false }, icon = dev.nostafobic.qefto.R.drawable.ic_chevron_back, kind = ButtonKind.Quiet)
+                    }
+                }
             }
-            // 2.1.0 part 4 (item 4): soft edges under the logo row and above the bottom.
-            val scroll = rememberScrollState()
-            Column(Modifier.weight(1f).fillMaxWidth().softEdges(scroll).verticalScroll(scroll).padding(horizontal = QeftoSpace.xl, vertical = QeftoSpace.l),
-                verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
-                QeftoText(if (full) "Privacy policy" else "Before you start", style = Qefto.type.largeTitle,
-                    modifier = Modifier.semantics { heading() })
-                if (full) PolicyText(text)
-                else {
-                    QeftoText("Qefto is free and open source. Here's what it does with your data:", style = Qefto.type.body, color = QeftoColors.Muted)
-                    PrivacyPolicy.summary(text).forEach { Bullet(it) }
-                    GlassButton("Read the full policy", { full = true }, icon = dev.nostafobic.qefto.R.drawable.ic_doc, kind = ButtonKind.Link)
+            // 373: the full policy slides in and the short version back; each starts at its top.
+            ViewSwitch(full, Modifier.weight(1f).fillMaxWidth(), "Privacy", forward = { _, to -> to }) { whole ->
+                // 2.1.0 part 4 (item 4): soft edges under the logo row and above the bottom.
+                val scroll = rememberScrollState()
+                Column(Modifier.fillMaxSize().softEdges(scroll).verticalScroll(scroll).padding(horizontal = QeftoSpace.xl, vertical = QeftoSpace.l),
+                    verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
+                    QeftoText(if (whole) "Privacy policy" else "Before you start", style = Qefto.type.largeTitle,
+                        modifier = Modifier.semantics { heading() })
+                    if (whole) PolicyText(text)
+                    else {
+                        QeftoText("Qefto is free and open source. Here's what it does with your data:", style = Qefto.type.body, color = QeftoColors.Muted)
+                        PrivacyPolicy.summary(text).forEach { Bullet(it) }
+                        GlassButton("Read the full policy", { full = true }, icon = dev.nostafobic.qefto.R.drawable.ic_doc, kind = ButtonKind.Link)
+                    }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(QeftoSpace.l), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s, Alignment.End),

@@ -112,10 +112,16 @@ internal fun PhoneSpacePanel(cloud: Cloud) {
     var looking by remember { mutableStateOf(false) }
     fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
     SectionCard("Space on this phone", detail = if (freed.isEmpty()) null else "${freed.size} file${if (freed.size == 1) "" else "s"} freed · ${size(freed.sumOf { it.size })}", icon = R.drawable.ic_storage) {
-        Note(if (many) "Free up space deletes files on this phone that have an exact copy in any of your accounts' clouds (checked by their content, not their name). The clouds keep them, and Bring back downloads them to where they were."
-            else "Free up space deletes files on this phone that have an exact copy in your cloud (checked by their content, not their name). Your cloud keeps them, and Bring back downloads them to where they were.")
-        if (!granted) Note("It needs All files access: open the Files side once to allow it.")
-        checking?.let { (n, of) ->
+        // 373: what it's checking folds in and out, and keeps what it last said meanwhile, so the buttons move along with it.
+        val said = dev.nostafobic.qefto.design.rememberLast(checking)
+        dev.nostafobic.qefto.design.Unfold(checking != null, above = {
+            Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
+                Note(if (many) "Free up space deletes files on this phone that have an exact copy in any of your accounts' clouds (checked by their content, not their name). The clouds keep them, and Bring back downloads them to where they were."
+                    else "Free up space deletes files on this phone that have an exact copy in your cloud (checked by their content, not their name). Your cloud keeps them, and Bring back downloads them to where they were.")
+                if (!granted) Note("It needs All files access: open the Files side once to allow it.")
+            }
+        }) {
+            val (n, of) = said ?: (0 to 0)
             Note(if (of == 0) "Looking through this phone…" else "Checking $n of $of files…")
             GlassProgress(if (of > 0) n.toFloat() / of else null)
         }

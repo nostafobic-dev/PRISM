@@ -201,9 +201,14 @@ fun Modifier.qeftoCombinedClickable(
         onLongClick = { QeftoHaptics.longPress(view); onLongClick() }, onClick = { QeftoHaptics.tapped(view, onClick) })
 }
 
-/** A "LIVE" pill with a softly pulsing light (still with reduced motion). */
+/**
+ * A "LIVE" pill with a softly pulsing light (still with reduced motion). 2.1.0 (373): its words are dark on a light theme's
+ * card, where the pale pink couldn't be read; [LiveInk] has both. [onVideo]: over a picture, where it's dark in every theme and the pill is
+ * dark enough for a white one.
+ */
 @Composable
-fun LiveBadge(modifier: Modifier = Modifier, text: String = "LIVE") {
+fun LiveBadge(modifier: Modifier = Modifier, text: String = "LIVE", onVideo: Boolean = false) {
+    val dark = onVideo || Qefto.palette.dark
     val reduced = rememberReducedMotion()
     val pulse = if (reduced) null else rememberInfiniteTransition(label = "Live").animateFloat(
         0f, 1f, infiniteRepeatable(tween(1_400, easing = LinearEasing), RepeatMode.Restart), label = "Live pulse",
@@ -211,8 +216,8 @@ fun LiveBadge(modifier: Modifier = Modifier, text: String = "LIVE") {
     val shape = RoundedCornerShape(50)
     Row(
         modifier.heightIn(min = 26.dp)
-            .background(Color(0x33FF5277), shape)
-            .border(1.dp, Color(0x66FF8FA8), shape)
+            .background(if (onVideo) LiveInk.FillOnVideo else if (dark) LiveInk.FillOnDark else LiveInk.FillOnLight, shape)
+            .border(1.dp, if (dark) LiveInk.EdgeOnDark else LiveInk.EdgeOnLight, shape)
             .padding(horizontal = 10.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -225,11 +230,22 @@ fun LiveBadge(modifier: Modifier = Modifier, text: String = "LIVE") {
             drawCircle(LiveRed)
         })
         QeftoText(text, style = Qefto.type.caption.copy(letterSpacing = androidx.compose.ui.unit.TextUnit(1.2f, androidx.compose.ui.unit.TextUnitType.Sp)),
-            color = Color(0xFFFFD6DF), maxLines = 1)
+            color = if (dark) LiveInk.OnDark else LiveInk.OnLight, maxLines = 1)
     }
 }
 
 private val LiveRed = Color(0xFFFF4D6D)
+
+/** [LiveBadge]'s words and pill on dark and on light (at least 4.5 to 1 on every theme's card, `Final373PicksTest`). */
+internal object LiveInk {
+    val OnDark = Color(0xFFFFD6DF)
+    val OnLight = Color(0xFF9B1032)
+    val FillOnDark = Color(0x33FF5277)
+    val FillOnLight = Color(0x24D7234A)
+    val FillOnVideo = Color(0xB3240A12)
+    val EdgeOnDark = Color(0x66FF8FA8)
+    val EdgeOnLight = Color(0x66B3173B)
+}
 
 /** A small round light for "on" states, with a soft halo. */
 @Composable

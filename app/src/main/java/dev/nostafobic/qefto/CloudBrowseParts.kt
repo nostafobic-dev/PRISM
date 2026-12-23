@@ -48,12 +48,14 @@ import dev.nostafobic.qefto.design.GlassField
 import dev.nostafobic.qefto.design.GlassIconButton
 import dev.nostafobic.qefto.design.LocalToast
 import dev.nostafobic.qefto.design.Note
+import dev.nostafobic.qefto.design.NoteUnder
 import dev.nostafobic.qefto.design.WarningNote
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoIcon
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
+import dev.nostafobic.qefto.design.StatusTone
 import dev.nostafobic.qefto.design.ToggleRow
 import kotlinx.coroutines.flow.first
 
@@ -145,17 +147,23 @@ internal fun CloudFolderPicker(cloud: Cloud, space: CloudSpace, moving: List<Str
             }
             GlassIconButton(R.drawable.ic_folder_add, "New folder", { creating = true }, tint = QeftoColors.Muted)
         }
-        Box(Modifier.fillMaxWidth().height(300.dp)) {
-            if (folders.isEmpty()) Note(if (across) "No folders inside. Tap Here to put them here." else "No folders inside. Tap Move here to put them here.")
-            else androidx.compose.foundation.lazy.rememberLazyListState().let { rows ->
-                androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().softEdges(rows), state = rows) {
-                    items(folders, key = { it.id }) { f -> MenuRow(R.drawable.ic_folder, f.name) { at = f.id } }
+        // beta88: from the Safe, a folder that keeps files as they are would store them unencrypted.
+        val warning = when {
+            space != CloudSpace.Cloud -> ""
+            across -> if (index.encrypts(at)) "" else "Files here are stored as they are, not encrypted."
+            nodes.any { !it.folder && index.encrypts(at) != it.encrypted } -> "Files keep how they were uploaded: encrypted ones stay encrypted, others stay as they are. Upload again to change that."
+            else -> ""
+        }
+        NoteUnder(warning, StatusTone.Warning) {
+            Box(Modifier.fillMaxWidth().height(300.dp)) {
+                if (folders.isEmpty()) Note(if (across) "No folders inside. Tap Here to put them here." else "No folders inside. Tap Move here to put them here.")
+                else androidx.compose.foundation.lazy.rememberLazyListState().let { rows ->
+                    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().softEdges(rows), state = rows) {
+                        items(folders, key = { it.id }) { f -> MenuRow(R.drawable.ic_folder, f.name) { at = f.id } }
+                    }
                 }
             }
         }
-        // beta88: from the Safe, a folder that keeps files as they are would store them unencrypted.
-        if (across) { if (space == CloudSpace.Cloud && !index.encrypts(at)) WarningNote("Files here are stored as they are, not encrypted.") }
-        else if (space == CloudSpace.Cloud && nodes.any { !it.folder && index.encrypts(at) != it.encrypted }) WarningNote("Files keep how they were uploaded: encrypted ones stay encrypted, others stay as they are. Upload again to change that.")
     }
     if (creating) NameDialog("New folder", "", "Create", { creating = false }, taken = { cloudNameTaken(index, at, it) }) { name ->
         creating = false
@@ -173,11 +181,9 @@ internal fun NewFolderDialog(parentEncrypted: Boolean, safe: Boolean, dismiss: (
         GlassButton("Cancel", dismiss, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
         GlassButton("Create", { create(name, safe || encrypted) }, kind = ButtonKind.Primary, enabled = name.isNotBlank() && clash == null)
     }) {
-        GlassField(name, { name = it.take(120) }, Modifier.fillMaxWidth(), placeholder = "Folder name")
-        clash?.let { ErrorNote(it) }
-        if (!safe) {
+        NoteUnder(clash.orEmpty()) { GlassField(name, { name = it.take(120) }, Modifier.fillMaxWidth(), placeholder = "Folder name") }
+        if (!safe) NoteUnder(if (encrypted) "" else "Files in this folder are uploaded as they are. Anyone who gets into your Telegram account, and Telegram itself, can see them, and you can open them in Telegram's own apps. The folder's name stays private.", StatusTone.Warning) {
             ToggleRow("Encrypt files in this folder", "Recommended. Can't be changed later.", encrypted, { encrypted = it })
-            if (!encrypted) WarningNote("Files in this folder are uploaded as they are. Anyone who gets into your Telegram account, and Telegram itself, can see them, and you can open them in Telegram's own apps. The folder's name stays private.")
         }
     }
 }
