@@ -101,6 +101,9 @@ abstract class Final371TipKit {
     @Before fun start() {
         // The theme's weave is decoded on another thread as a page first shows: made here first (a race, as in Design2Test).
         Textures.load(context, "light")
+        // 376: Robolectric's own picture library too. Set up by a background decode, it ended the whole test process about
+        // one time in three ("Class not found: java/nio/FloatBuffer"); a phone has it set up before any app starts.
+        Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).copyPixelsToBuffer(java.nio.ByteBuffer.allocate(4))
         FakeMedia.rows.clear()
         Robolectric.buildContentProvider(FakeMedia::class.java).create("media")
         runCatching { WorkManager.initialize(context, Configuration.Builder().build()) }
