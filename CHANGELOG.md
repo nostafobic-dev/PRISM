@@ -2,9 +2,18 @@
 
 Newest first.
 
-## 2.1.0 (371) · 2026-12-22 · final, waiting for your test
+## 2.1.0 (372) · 2026-12-23 · final, waiting for your test
 
-Your twelve points after testing 370, and tips and Playback, in four parts. Each part has its own **Test this**. It replaces 370, which wasn't released, and installs over it: your data stays.
+Your twelve points after testing 370, and tips and Playback, in four parts. Each part has its own **Test this**. It replaces 370 and 371, which weren't released, and installs over them: your data stays.
+
+### Since 371
+
+**Fixed**
+- **The broadcast page in a browser:** a video's length and the CC mark on its picture are white in every theme. In the light themes they were dark on dark.
+- **The guide** says what Free up space does now: files of any kind, with a tick for each. It still said photos and videos only.
+
+**Test this**
+- Open a broadcast in a browser with a light theme: the length on each picture is easy to read.
 
 ### Part 1 · the player and the small jumps (your points 1, 2, 3, 5, 12 and 14)
 

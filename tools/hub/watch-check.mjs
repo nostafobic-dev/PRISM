@@ -1,7 +1,7 @@
 // 2.1.0 (371; the owner's points 7 and 8): checks the web broadcast page (watch.html) in real Chromium against a made-up
 // broadcast: no Up next and no select button, "All videos" ("All files" only with songs in it), the next file still
 // plays at the end, Previous and Next, Repeat and Shuffle from the settings menu, and a search bar that's one piece in
-// every theme, at a phone, a zoomed phone (328×600 at DPR 3.9, as ColorOS's larger text does) and a desktop size.
+// every theme, and the length on a picture easy to read (4.5:1), at a phone, a zoomed phone (328×600 at DPR 3.9, as ColorOS's larger text does) and a desktop size.
 // Pictures go to the out folder.
 //
 //   ./gradlew … :app:testDebugUnitTest --tests '*Rc18TextureTest*'   (once, to write the themes)
@@ -28,7 +28,7 @@ const wav = (() => {
   return b;
 })();
 const item = (id, name, folder = "", audio = false) => ({id, name, folder, audio, size: 48e6, modified: 1, durationMs: 500, subtitles: false});
-const videos = [item("v1", "01 Harbour.mp4"), item("v2", "02 Ridge.mp4"), item("v3", "03 Valley.mp4"), item("v4", "Night market.mp4", "Trips")];
+const videos = [item("v1", "01 Harbour.mp4"), item("v2", "02 Ridge.mp4"), {...item("v3", "03 Valley.mp4"), subtitles: true}, item("v4", "Night market.mp4", "Trips")];
 const song = item("s1", "Evening.mp3", "", true);
 let theme = "light", items = videos;
 const types = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".png": "image/png", ".woff2": "font/woff2", ".webp": "image/webp", ".ttf": "font/ttf"};
@@ -107,7 +107,17 @@ const open = async (size, scheme) => {
   items = videos;
 }
 
-// ---------- the search bar, in every theme (8) ----------
+/** The least contrast of a badge's words, over any picture: a white one or a black one shows through its fill. */
+const badges = (page) => page.evaluate(() => [...document.querySelectorAll("#files .badge")].map((e) => {
+  const s = getComputedStyle(e), of = (c) => { const v = c.match(/[\d.]+/g).map(Number); return [v.slice(0, 3), v[3] ?? 1]; };
+  const lum = (c) => { const [r, g, b] = c.map((v) => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+  const [text] = of(s.color), [fill, alpha] = of(s.backgroundColor);
+  return {words: e.textContent, least: Math.min(...[0, 255].map((under) => {
+    const [a, b] = [lum(text), lum(fill.map((v) => v * alpha + under * (1 - alpha)))]; return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+  }))};
+}));
+
+// ---------- the search bar (8) and the length on a picture, in every theme ----------
 for (const key of [...day, ...night]) {
   theme = key;
   for (const [name, size] of Object.entries(sizes)) {
@@ -120,6 +130,9 @@ for (const key of [...day, ...night]) {
     });
     const clear = (l) => /rgba\(0, 0, 0, 0\)|transparent/.test(l.field.fill) && l.field.image === "none" && l.field.shadow === "none" && l.field.border === "0px" && l.field.outline === "none";
     const rest = await look();
+    const marks = await badges(page), least = Math.min(...marks.map((m) => m.least));
+    ok(marks.some((m) => m.words === "CC") && marks.length === 4 && least >= 4.5, `${key} ${name}: the length and CC on a picture are easy to read (${least.toFixed(1)}:1 at least)`);
+    if (name === "phone") await page.locator("#files").screenshot({path: path.join(out, `files-${key}.png`)});
     await page.locator("#search").fill("ridge");
     await page.waitForTimeout(260);
     const typing = await look();

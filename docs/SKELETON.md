@@ -484,7 +484,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | Share sheet "Send with QEFTO Hub" | `HubSendActivity.kt` |
 | Broadcast studio / files / tracks | `BroadcastActivity.kt`, `BroadcastSession.kt`, `BroadcastMedia.kt`, `BroadcastTracks.kt` |
 | Screen cast | `ScreenCaster.kt`, `ScreenFeed.kt`, `ScreenCastService.kt`, `assets/hub/live.js` |
-| Web player / watch party | `assets/hub/watch.js`, `watch.html`, `watch.css`, `BroadcastSession.kt` (`Party`); 371: `tools/hub/watch-check.mjs` (the list's name, what plays next, the search bar in every theme) |
+| Web player / watch party | `assets/hub/watch.js`, `watch.html`, `watch.css`, `BroadcastSession.kt` (`Party`); 371: `tools/hub/watch-check.mjs` (the list's name, what plays next, the search bar and the length on a picture in every theme) |
 | Watching in the app | `watch/WatchActivity.kt`, `watch/WatchClient.kt`, `watch/LiveDecoder.kt` |
 | QR scanner | `QrScan.kt` |
 | Remote access / VPN notes | `RemoteAccess.kt`, `HubTls.kt`, `HubScreen.kt` (`RemotePage`) |

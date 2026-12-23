@@ -1,6 +1,6 @@
 # Qefto 2.1.0 release notes
 
-**2.1.0** (versionCode 371), 2026-12-22. Compared with **2.0.0** (versionCode 351).
+**2.1.0** (versionCode 372), 2026-12-23. Compared with **2.0.0** (versionCode 351).
 
 **PRISM is now Qefto.** Same app, same signature, new name and a new package (`dev.nostafobic.qefto`), so Qefto installs beside PRISM 2.0.0 instead of over it: sign in to Telegram again and set it up again. Your cloud stays as it is: Qefto opens the "PRISM Cloud" channel with the same passphrase and renames it "Qefto Cloud". A phone still on PRISM can't join a Qefto hub (it's told to install Qefto), and the other way round.
 
@@ -91,7 +91,7 @@ Qefto 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **Video player:** paused, a tap hides the controls; brightness and volume take the outer quarter of each side.
 - **Pull to refresh:** the page takes no taps while it refreshes; the bars still work.
 - **Files to and from other devices** show on the Hub mark only, not in the progress mark too.
-- **The hub's "Not encrypted" note** is easy to read on a light page in a browser.
+- **The hub's "Not encrypted" note** and the length on a video's picture are easy to read on a light page in a browser.
 - **Deleting shows its progress:** deleting a big folder on the phone, or many items in the cloud, shows how far it is and can be cancelled. Cloud deletes are slow on purpose (Telegram's limits); before, nothing showed them.
 - **Photo viewer:** pulling a photo down leaves an empty spot in the grid behind and the photo lands back in it, as in a gallery app, exactly in its tile and without a blink; a photo grows out of its own tile when opened; a photo closed while zoomed in swipes again the next time.
 - **The Safe's fingerprint unlock is off until you turn it on** (Safe settings → Unlock with fingerprint). Opening the Safe with its PIN or password no longer turns it on.
@@ -109,7 +109,7 @@ Download `QEFTO-2.1.0-arm64-v8a.apk` (or the universal APK if you're not sure) a
 
 ## Check your download
 
-SHA-256 of each APK of **2.1.0** (versionCode 371).
+SHA-256 of each APK of **2.1.0** (versionCode 372).
 
 | File | SHA-256 |
 |---|---|

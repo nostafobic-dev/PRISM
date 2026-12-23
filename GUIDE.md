@@ -105,7 +105,7 @@ QEFTO can use **your own Telegram account** as cloud storage. Files go into a pr
 
 **You → Settings → Cloud → Folder backup** uploads new files from the folders you pick (Camera, Screenshots, WhatsApp media…), with their sub-folders, encrypted. It checks when files change and every few hours, and never uploads the same file twice. With several accounts, you choose which account each folder goes to.
 
-**Free up space** (You → Settings → Cloud) deletes from your phone the photos and videos that are already safely in your cloud; Android asks you to confirm first.
+**Free up space** (You → Settings → Cloud) finds the files on your phone, of any kind, that have an exact copy in your cloud, and lists them with the largest first. Untick what should stay, then tap **Delete**: the ticked files go from your phone and stay in your cloud. **Bring back** downloads them again.
 
 ### More than one account
 
