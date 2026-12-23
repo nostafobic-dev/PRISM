@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Qefto in Bangla</title>
+<meta name="claude:search" content="A side-by-side English and Bangla review of the Qefto Android app: word choices to pick, Bangla fonts, every main screen in both languages, pictures, the GitHub page and the privacy policy. The reader picks words, rewrites any Bangla line and the choices are saved. Bold yellow, ink and blue bands with phone screenshots. Also known as a translation review or localisation glossary.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Host;font-weight:400;src:url(fonts/host-400.woff2)}@font-face{font-family:Host;font-weight:600;src:url(fonts/host-600.woff2)}
+@font-face{font-family:Anek;font-weight:400;src:url(fonts/anek-400.woff2)}@font-face{font-family:Anek;font-weight:600;src:url(fonts/anek-600.woff2)}
+@font-face{font-family:Hind;font-weight:400;src:url(fonts/hind-400.woff2)}@font-face{font-family:Hind;font-weight:600;src:url(fonts/hind-600.woff2)}
+@font-face{font-family:Noto;font-weight:400;src:url(fonts/noto-400.woff2)}@font-face{font-family:Noto;font-weight:600;src:url(fonts/noto-600.woff2)}
+@font-face{font-family:Goog;font-weight:400;src:url(fonts/google-400.woff2)}@font-face{font-family:Goog;font-weight:600;src:url(fonts/google-600.woff2)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111316);--ink:light-dark(#171a1e,#f3f3f1);--soft:light-dark(#5b5f66,#a9adb4);--line:light-dark(#dcdcd6,#2d3137);--well:light-dark(#f4f3ee,#1b1e23);--blue:light-dark(#2346ff,#8397ff);--on:light-dark(#fff,#0c0f1c);--lemon:#fcda25;--pick:light-dark(#eef1ff,#1d2445)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Host,Anek,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(36px,6vw,60px);line-height:1.08;font-weight:600}h2{font-size:clamp(28px,4vw,40px);line-height:1.12;font-weight:600}h3{font-size:20px;line-height:1.3;font-weight:600}
+.band{padding:clamp(28px,4vw,56px) max(4vw,16px)}.in{max-width:1180px;margin:0 auto}
+.lead{max-width:62ch;margin-top:12px;color:var(--soft)}
+#top{background:var(--lemon);color:#2a272c}#top .lead{color:#2a272c;font-size:18px}#top img{width:100%;display:block;margin-top:28px;border-radius:18px}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:0 max(4vw,16px)}
+nav .in{display:flex;align-items:center;gap:4px;overflow-x:auto}nav a{flex:none;padding:14px 10px;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}nav a:hover{color:var(--blue)}
+#count{flex:none;margin-left:auto;padding-left:16px;font-size:14px;color:var(--soft)}
+button,textarea,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.btn{min-height:44px;padding:8px 18px;border-radius:22px;border:1px solid var(--line);background:var(--bg);font-weight:600}.btn.main{background:var(--blue);color:var(--on);border-color:transparent}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+.grp{margin-top:44px}.word{display:grid;grid-template-columns:240px 1fr;gap:12px 28px;padding:20px 0;border-top:1px solid var(--line)}.grp>.word:first-of-type{margin-top:14px}
+.word small{display:block;color:var(--soft);font-size:14px}.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.opt{display:block;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--bg);min-height:44px}.opt b{display:block;font-size:20px;line-height:1.35;font-weight:600}.opt span{display:block;font-size:13.5px;line-height:1.4;color:var(--soft);margin-top:4px}
+.opt[aria-checked=true]{background:var(--pick);border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}.opt i{font-style:normal;font-size:13px;font-weight:600;color:var(--blue)}
+.own{width:100%;min-height:44px;padding:10px 14px;border:1px dashed var(--line);border-radius:14px;background:var(--well);font-size:16px}.own.set{border:1px solid var(--blue);box-shadow:inset 0 0 0 1px var(--blue);background:var(--pick)}
+#font{background:var(--well)}.faces{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin-top:24px}
+.face{background:var(--bg);border:1px solid var(--line);border-radius:18px;padding:18px;text-align:left;display:flex;flex-direction:column;gap:10px}.face[aria-checked=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue);background:var(--pick)}
+.face .big{font-size:34px;line-height:1.3;font-weight:600}.face .txt{font-size:16px;line-height:1.6}.face img{width:100%;border-radius:12px;margin-top:auto}.face small{color:var(--soft);font-size:14px;line-height:1.45}
+.seg{display:inline-flex;padding:4px;border-radius:24px;background:var(--well);border:1px solid var(--line)}.seg button{color:var(--ink);border:0;background:none;min-height:40px;padding:6px 16px;border-radius:20px;font-weight:600;font-size:15px}.seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.sticky{position:sticky;top:50px;z-index:4;background:var(--bg);padding:12px 0}
+.page{padding:28px 0;border-top:1px solid var(--line)}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:14px;align-items:start}.phones{max-width:760px}.pair img{width:100%;display:block;border-radius:14px;border:1px solid var(--line)}
+.pair figure{margin:0}.pair figcaption{font-size:14px;color:var(--soft);margin-bottom:6px}
+[data-view=en] .bn,[data-view=bn] .en{display:none}[data-view=en] .pair,[data-view=bn] .pair{grid-template-columns:minmax(0,1fr)}[data-view=en] .phones,[data-view=bn] .phones{max-width:400px}
+details{margin-top:16px}summary{cursor:pointer;font-weight:600;padding:10px 0;min-height:44px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:6px 22px;padding:11px 0;border-top:1px solid var(--line);font-size:15.5px}.row p{overflow-wrap:anywhere}.row button{text-align:left;background:none;border:0;padding:0 0 2px;border-bottom:1px dashed var(--soft);justify-self:start;overflow-wrap:anywhere;line-height:1.55}.row button.set{color:var(--blue);border-bottom-style:solid;font-weight:600}.row textarea{width:100%;min-height:84px;padding:10px;border:1px solid var(--blue);border-radius:10px;background:var(--bg);font-size:16px;line-height:1.5}
+@media(max-width:699px){.word{grid-template-columns:1fr}.row{grid-template-columns:1fr}.row p{color:var(--soft);font-size:14.5px}}
+#pics{background:#171a1e;color:#f3f3f1}#pics .lead,#pics figcaption{color:#b4b8bf}#pics .pair img{border:0}#pics .shot{margin-top:34px}
+.doc{border-top:1px solid var(--line);padding:22px 0}.doc h1,.doc h2{font-size:23px;line-height:1.35}.doc>div>*{margin:0 0 12px}.doc ul,.doc ol{padding-left:22px}.doc li{margin-bottom:6px}.doc a{color:var(--blue)}.doc blockquote{padding:10px 14px;background:var(--well);border-radius:12px}.doc blockquote p{margin:0}.doc img{max-width:100%;border-radius:12px}.doc details{margin:0 0 6px}.doc code{font-size:.9em}.doc .bn{line-height:1.7}
+#next{background:var(--lemon);color:#2a272c}#next ol{max-width:72ch;padding-left:24px;margin:18px 0 0}#next li{margin-bottom:14px}#next li b{font-weight:600}
+#note{width:100%;min-height:110px;margin-top:14px;padding:14px;border-radius:14px;border:1px solid #2a272c55;background:#fffbe0;color:#2a272c;font-size:16px}#next .btn{background:#2a272c;color:#fff;border:0}
+.say{font-size:14px;min-height:1.5em}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style></head>
+<body data-view="both">
+<header id="top" class="band"><div class="in"><h1>Qefto in Bangla</h1>
+<p class="lead">Pick the words, pick the font, then read each page in both languages. Tap a card to choose it. Tap any dotted Bangla line to write your own. Everything saves by itself, and Claude reads your choices from here.</p>
+<img src="img/pic-hero-bn.webp" alt="The new Bangla banner for the GitHub page, with four phones showing the app in Bangla"></div></header>
+<nav aria-label="Sections"><div class="in"><a href="#words">Words</a><a href="#font">Font</a><a href="#pages">App pages</a><a href="#pics">Pictures</a><a href="#github">GitHub</a><a href="#privacy">Privacy</a><a href="#next">What's next</a><span id="count" role="status"></span></div></nav>
+<main>
+<section id="words" class="band"><div class="in"><h2>Choose the key words first</h2>
+<p class="lead">These repeat all over the app, so they decide how all of it sounds. The app pages below use the suggested ones. If you like none of the options, write your own.</p>
+<div class="bar"><button class="btn main" id="all">Accept the suggestions for the rest</button><button class="btn" id="copy">Copy my choices</button><span class="say" id="said" role="status"></span></div>
+<div id="wordlist"></div></div></section>
+<section id="font" class="band"><div class="in"><h2>One Bangla font for every theme</h2>
+<p class="lead">All four are free under the SIL Open Font License, the same licence as Qefto's other fonts, so they can ship inside a GPL app. English letters stay in Host Grotesk.</p><div class="faces" id="faces" role="radiogroup" aria-label="Bangla font"></div></div></section>
+<section id="pages" class="band"><div class="in"><h2>App pages</h2>
+<p class="lead">These are the real app's screens, drawn with a test version of the translation, not mock-ups. Names of videos, files and people are made up. Long empty stretches are cut out.</p>
+<div class="sticky"><div class="seg" role="group" aria-label="Which language to show"><button data-v="both">Both</button><button data-v="en">English</button><button data-v="bn">বাংলা</button></div></div>
+<div id="pagelist"></div></div></section>
+<section id="pics" class="band"><div class="in"><h2>Pictures</h2><p class="lead">The GitHub and store pictures are drawn by code from the app's screens, so each one can have a Bangla edition. These are the first ten.</p><div class="bar"><div class="seg" role="group" aria-label="Which language to show"><button data-v="both">Both</button><button data-v="en">English</button><button data-v="bn">বাংলা</button></div></div><div id="piclist"></div></div></section>
+<section id="github" class="band"><div class="in"><h2>GitHub page</h2><p class="lead">The whole README, section by section. The Bangla one would be a separate page, README.bn.md, with an “English · বাংলা” link at the top of both.</p><div class="bar"><div class="seg" role="group" aria-label="Which language to show"><button data-v="both">Both</button><button data-v="en">English</button><button data-v="bn">বাংলা</button></div></div><div style="margin-top:22px">%%README%%</div></div></section>
+<section id="privacy" class="band"><div class="in"><h2>Privacy policy</h2><p class="lead">The beginning, to agree on the tone before the rest (about 4,700 words in English). Suggested: one line saying the English text counts if the two ever differ. That is your decision.</p><div class="bar"><div class="seg" role="group" aria-label="Which language to show"><button data-v="both">Both</button><button data-v="en">English</button><button data-v="bn">বাংলা</button></div></div><div style="margin-top:22px">%%PRIVACY%%</div></div></section>
+<section id="next" class="band"><div class="in"><h2>What happens next</h2>
+<ol>%%PLAN%%</ol>
+<h3 style="margin-top:30px">Anything else?</h3><textarea id="note" aria-label="A note for Claude" placeholder="A word that sounds wrong, a page you miss, anything"></textarea>
+<div class="bar"><button class="btn" id="copy2">Copy my choices</button><span class="say" id="said2" role="status"></span></div></div></section>
+</main>
+<script src="data.js"></script>
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)],esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const wh=n=>`width="${SIZE[n][0]}" height="${SIZE[n][1]}" style="height:auto"`;
+const picks={},fixes={},KEY='qefto-bn-1';let db=null,note='';
+const total=WORDS.reduce((n,g)=>n+g.w.length,0)+1;
+const id=s=>{let h=5381,g=52711;for(const c of s){const k=c.codePointAt(0);h=(h*33^k)>>>0;g=(g*31+k)>>>0}return 't'+h.toString(36)+g.toString(36)};
+$('#wordlist').innerHTML=WORDS.map(g=>`<div class="grp"><h3>${esc(g.g)}</h3><p style="color:var(--soft)">${esc(g.note)}</p>`+g.w.map(w=>`<div class="word" data-w="${w.id}"><div><b>${esc(w.en)}</b><small>${esc(w.where)}</small></div><div class="opts" role="radiogroup" aria-label="${esc(w.en)}">`+w.o.map(([b,n],i)=>`<button class="opt" role="radio" aria-checked="false" data-v="${esc(b)}"><b lang="bn">${esc(b)}</b><span>${i?'':'<i>Suggested.</i> '}${esc(n)}</span></button>`).join('')+`<input class="own" lang="bn" id="own-${w.id}" aria-label="Your own word for ${esc(w.en)}" placeholder="Your own word"></div></div>`).join('')+'</div>').join('');
+$('#faces').innerHTML=FACES.map((f,i)=>`<button class="face" role="radio" aria-checked="false" data-v="${f.name}"><b>${f.name}</b><span class="big" lang="bn" style="font-family:${f.css}">নামিয়ে নিন, আগলে রাখুন</span><span class="txt" lang="bn" style="font-family:Host,${f.css}">আপলোডের আগেই ফাইল আপনার ফোনে তালাবন্ধ হয়ে যায়। ৪৯৭টি ফাইল · ১৭ GB</span><small>${i?'':'<i style="font-style:normal;font-weight:600;color:var(--blue)">Suggested.</i> '}${esc(f.note)}</small><img loading="lazy" src="img/${f.img}" width="560" height="${SIZE[f.img][1]}" style="height:auto" alt="The Cloud page in ${f.name}"></button>`).join('');
+$('#pagelist').innerHTML=PAGES.map(g=>`<h3 style="margin-top:34px;font-size:26px">${esc(g.g)}</h3>`+g.p.map(p=>`<div class="page"><h3>${esc(p.t)}</h3>`+p.i.map(n=>`<div class="pair phones"><figure class="en"><figcaption>English</figcaption><img loading="lazy" src="img/en-${n}.webp" width="${SIZE['en-'+n][0]}" height="${SIZE['en-'+n][1]}" style="height:auto" alt="${esc(p.t)} in English"></figure><figure class="bn"><figcaption>বাংলা</figcaption><img loading="lazy" src="img/bn-${n}.webp" width="${SIZE['bn-'+n][0]}" height="${SIZE['bn-'+n][1]}" style="height:auto" alt="${esc(p.t)} in Bangla"></figure></div>`).join('')+(p.s.length?`<details><summary>Check the words on this page (${p.s.length})</summary>${p.s.map(([e,b])=>`<div class="row"><p>${esc(e)}</p><button lang="bn" data-t="${id(e)}" data-e="${esc(e)}" data-b="${esc(b)}" title="Tap to rewrite">${esc(b)}</button></div>`).join('')}</details>`:'')+'</div>').join('')).join('');
+$('#piclist').innerHTML=PICS.map(p=>`<div class="shot"><h3>${esc(p.t)}</h3><div class="pair"><figure class="en"><figcaption>English</figcaption><img loading="lazy" src="img/pic-${p.n}-en.webp" ${wh("pic-"+p.n+"-en")} alt="${esc(p.t)}, English"></figure><figure class="bn"><figcaption>বাংলা</figcaption><img loading="lazy" src="img/pic-${p.n}-bn.webp" ${wh("pic-"+p.n+"-bn")} alt="${esc(p.t)}, Bangla"></figure></div></div>`).join('');
+const all=()=>[...WORDS.flatMap(g=>g.w.map(w=>({id:w.id,en:w.en,first:w.o[0][0],opts:w.o.map(o=>o[0])}))),{id:'font',en:'Font',first:FACES[0].name,opts:FACES.map(f=>f.name)}];
+function show(){
+  for(const w of all()){const v=picks[w.id],box=w.id==='font'?$('#faces'):$(`[data-w="${w.id}"]`);
+    $$('[role=radio]',box).forEach(o=>o.setAttribute('aria-checked',o.dataset.v===v));
+    const own=$('.own',box);if(own){const mine=v&&!w.opts.includes(v);own.classList.toggle('set',!!mine);if(document.activeElement!==own)own.value=mine?v:''}}
+  $$('.row button[data-t]').forEach(b=>{const f=fixes[b.dataset.t];b.classList.toggle('set',!!f);b.textContent=f?f.bn:b.dataset.b});
+  const n=all().filter(w=>picks[w.id]).length,m=Object.keys(fixes).length;$('#count').textContent=`${n} of ${total} chosen`+(m?` · ${m} rewritten`:'');
+}
+const local=()=>{try{localStorage.setItem(KEY,JSON.stringify({picks,fixes,note}))}catch{}};
+const tell=t=>{$('#said').textContent=t;$('#said2').textContent=t};
+const queue={};
+function put(path,data){local();if(!db)return;queue[path]=(queue[path]||Promise.resolve()).then(()=>data?db.doc(path).set(data):db.doc(path).delete()).then(()=>tell('Saved'),()=>tell('Not saved online. Use “Copy my choices” and paste it in the chat.'))}
+function pick(w,v){if(v)picks[w.id]=v;else delete picks[w.id];show();put('picks/'+w.id,v?{en:w.en,bn:v}:null)}
+const word=i=>all().find(w=>w.id===i);
+document.addEventListener('click',e=>{
+  const o=e.target.closest('[role=radio]');if(o){const w=word(o.closest('[data-w]')?.dataset.w||'font');pick(w,picks[w.id]===o.dataset.v?null:o.dataset.v);return}
+  const v=e.target.closest('.seg button');if(v){view(v.dataset.v,true);return}
+  const t=e.target.closest('.row button[data-t]');if(t)edit(t)});
+document.addEventListener('change',e=>{if(e.target.matches('.own'))pick(word(e.target.closest('[data-w]').dataset.w),e.target.value.trim()||null)});
+function edit(b){const a=document.createElement('textarea');a.lang='bn';a.value=b.textContent;a.setAttribute('aria-label','Your Bangla for: '+b.dataset.e);b.replaceWith(a);a.focus();
+  a.addEventListener('blur',()=>{const v=a.value.trim(),k=b.dataset.t;a.replaceWith(b);const was=fixes[k]?.bn||b.dataset.b;if(v===was)return;if(!v||v===b.dataset.b)delete fixes[k];else fixes[k]={en:b.dataset.e,bn:v};show();put('fixes/'+k,fixes[k]||null)});
+  a.addEventListener('keydown',e=>{if(e.key==='Escape'){a.value=fixes[b.dataset.t]?.bn||b.dataset.b;a.blur()}})}
+$('#all').addEventListener('click',()=>{const left=all().filter(w=>!picks[w.id]);left.forEach(w=>{picks[w.id]=w.first});show();left.forEach(w=>put('picks/'+w.id,{en:w.en,bn:w.first}));tell(left.length?`${left.length} filled in with the suggestions. Tap a card again to undo one.`:'Everything was already chosen.')});
+const text=()=>'My Qefto Bangla choices\n'+all().map(w=>`${w.en}: ${picks[w.id]||'(not chosen)'}`).join('\n')+(Object.keys(fixes).length?'\n\nRewritten lines\n'+Object.values(fixes).map(f=>`${f.en}\n→ ${f.bn}`).join('\n'):'')+(note?'\n\nNote\n'+note:'');
+for(const b of ['#copy','#copy2'])$(b).addEventListener('click',()=>navigator.clipboard.writeText(text()).then(()=>tell('Copied. Paste it in the chat if Claude asks.'),()=>tell('Copying was blocked here.')));
+$('#note').addEventListener('change',e=>{note=e.target.value.trim();put('notes/general',note?{text:note}:null)});
+function view(v,save){document.body.dataset.view=v;$$('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));if(save)try{localStorage.setItem(KEY+'-view',v)}catch{}}
+let seen=null;try{seen=localStorage.getItem(KEY+'-view');const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s){Object.assign(picks,s.picks);Object.assign(fixes,s.fixes);note=s.note||'';$('#note').value=note}}catch{}
+view(seen||(innerWidth<600?'bn':'both'));show();
+(async()=>{try{db=await window.claude?.use?.('db')||null}catch{db=null}
+  if(!db)return;
+  const load=(c,into,val)=>db.collection(c).limit(1000).onSnapshot(s=>{if(!s.metadata.fromCache)for(const k in into)delete into[k];s.docs.forEach(d=>{into[d.id]=val(d.data())});show();local()},()=>tell('Saving online stopped. Use “Copy my choices”.'));
+  load('picks',picks,d=>String(d.bn||''));load('fixes',fixes,d=>({en:String(d.en||''),bn:String(d.bn||'')}));
+  db.doc('notes/general').onSnapshot(s=>{if(document.activeElement!==$('#note')&&s.exists){note=String(s.data().text||'');$('#note').value=note}},()=>{});
+})();
+}
+</script></body></html>

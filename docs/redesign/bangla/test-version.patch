@@ -1,0 +1,1624 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index c324249..975dfba 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -172,7 +172,7 @@ android {
+             it.forkEvery = 1
+             // 2.0.1 part 5b (owner: "the full suite takes a lot of time"): those JVMs run side by side, half the
+             // processors' worth (2 in the cloud). The tests' servers take free ports, so they don't meet.
+-            it.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
++            it.maxParallelForks = 3.coerceAtLeast(1)
+             it.systemProperty("sun.net.http.allowRestrictedHeaders", "true")
+             it.systemProperty("qefto.screenshots", layout.buildDirectory.dir("screenshots").get().asFile.path)
+         }
+diff --git a/app/src/main/java/dev/nostafobic/qefto/AlbumsUi.kt b/app/src/main/java/dev/nostafobic/qefto/AlbumsUi.kt
+index 51da685..a6cf723 100644
+--- a/app/src/main/java/dev/nostafobic/qefto/AlbumsUi.kt
++++ b/app/src/main/java/dev/nostafobic/qefto/AlbumsUi.kt
+@@ -113,8 +113,8 @@ internal fun AlbumsTitleButton(title: String, onClick: () -> Unit, chip: (@Compo
+     val wordStyle = Qefto.type.label
+     androidx.compose.foundation.layout.BoxWithConstraints {
+         val density = androidx.compose.ui.platform.LocalDensity.current
+-        val titleWidth = remember(measurer, shown, titleStyle) { measurer.measure(shown, titleStyle, maxLines = 1).size.width }
+-        val wordWidth = remember(measurer, wordStyle) { measurer.measure("Albums", wordStyle, maxLines = 1).size.width }
++        val titleWidth = remember(measurer, shown, titleStyle) { measurer.measure(dev.nostafobic.qefto.design.Bn.of(shown), titleStyle, maxLines = 1).size.width }
++        val wordWidth = remember(measurer, wordStyle) { measurer.measure(dev.nostafobic.qefto.design.Bn.of("Albums"), wordStyle, maxLines = 1).size.width }
+         // The pill: its padding, icon and gap around the word; the chip keeps its own room after it.
+         val pill = wordWidth + with(density) { (QeftoSpace.m + 20.dp + QeftoSpace.s + QeftoSpace.l).roundToPx() }
+         val besides = if (chip == null) 0 else with(density) { (dev.nostafobic.qefto.design.MinTouch + QeftoSpace.s).roundToPx() }
+diff --git a/app/src/main/java/dev/nostafobic/qefto/AppChrome.kt b/app/src/main/java/dev/nostafobic/qefto/AppChrome.kt
+index a6775f6..c4759de 100644
+--- a/app/src/main/java/dev/nostafobic/qefto/AppChrome.kt
++++ b/app/src/main/java/dev/nostafobic/qefto/AppChrome.kt
+@@ -776,6 +776,9 @@ internal fun YouCards(store: GrabStore, prefs: Preferences, profile: CloudProfil
+     AccountCard(profile, problem, side, cloudSettings, connect, background)
+     // N-367: the one Settings page, opened at the side you're on.
+     SectionCard("Settings", detail = "For Media, Hub, Cloud and Files", icon = R.drawable.ic_settings, onClick = settings)
++    SectionCard("Language", detail = "For the whole app, right away.", icon = R.drawable.ic_language) {
++        dev.nostafobic.qefto.design.GlassSegmented(listOf(false to "English", true to "\u09AC\u09BE\u0982\u09B2\u09BE"), dev.nostafobic.qefto.design.Bn.on, {})
++    }
+     // beta65 (owner): the theme presets.
+     SectionCard("Themes", detail = "One for the day, one for the night.", icon = R.drawable.ic_palette) { ThemeGallery(store, prefs) }
+     // beta85 (owner): an app icon to match a theme, and Restore default icon.
+diff --git a/app/src/main/java/dev/nostafobic/qefto/CloudBackupPage.kt b/app/src/main/java/dev/nostafobic/qefto/CloudBackupPage.kt
+index 0f3b309..fdb8ea0 100644
+--- a/app/src/main/java/dev/nostafobic/qefto/CloudBackupPage.kt
++++ b/app/src/main/java/dev/nostafobic/qefto/CloudBackupPage.kt
+@@ -362,7 +362,7 @@ internal fun BackupPage(cloud: Cloud) {
+ 
+ /** Cloud → Backup's three views (rc3), as Media → Queue has them. A stopped transfer counts as failed (it can be retried). */
+ internal enum class BackupView(val label: String) {
+-    Active("Active"), Done("Done"), Failed("Failed");
++    Active("Active"), Done("Finished"), Failed("Failed");
+ 
+     fun matches(t: CloudTransfer) = when (this) {
+         Active -> t.state == CloudTransfer.State.Running || t.state == CloudTransfer.State.Waiting
+diff --git a/app/src/main/java/dev/nostafobic/qefto/CloudHomePage.kt b/app/src/main/java/dev/nostafobic/qefto/CloudHomePage.kt
+index d830b58..bd0ffbe 100644
+--- a/app/src/main/java/dev/nostafobic/qefto/CloudHomePage.kt
++++ b/app/src/main/java/dev/nostafobic/qefto/CloudHomePage.kt
+@@ -244,7 +244,7 @@ internal fun HeroCard(files: Long, folders: Int, size: String, onUpload: () -> U
+         val wordStyle = Qefto.type.label
+         val gap = with(androidx.compose.ui.platform.LocalDensity.current) { QeftoSpace.s.roundToPx() }
+         androidx.compose.foundation.layout.BoxWithConstraints {
+-            val widest = actions.maxOf { measurer.measure(it.second, wordStyle, maxLines = 1).size.width }
++            val widest = actions.maxOf { measurer.measure(dev.nostafobic.qefto.design.Bn.of(it.second), wordStyle, maxLines = 1).size.width }
+             // Each pill has [gap] of room on either side of its word.
+             val slot = (constraints.maxWidth - (actions.size - 1) * gap) / actions.size
+             if (widest + 2 * gap <= slot) Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
+diff --git a/app/src/main/java/dev/nostafobic/qefto/Explorer.kt b/app/src/main/java/dev/nostafobic/qefto/Explorer.kt
+index 1f4ff39..9e3baee 100644
+--- a/app/src/main/java/dev/nostafobic/qefto/Explorer.kt
++++ b/app/src/main/java/dev/nostafobic/qefto/Explorer.kt
+@@ -255,8 +255,8 @@ internal fun KindGrid(items: List<KindItem>) {
+     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+         val gap = QeftoSpace.m
+         val widest = items.maxOfOrNull { item ->
+-            maxOf(item.title.split(' ').maxOf { measurer.measure(it, title, maxLines = 1).size.width },
+-                measurer.measure(item.detail, line, maxLines = 1).size.width)
++            maxOf(dev.nostafobic.qefto.design.Bn.of(item.title).split(' ').maxOf { measurer.measure(it, title, maxLines = 1).size.width },
++                measurer.measure(dev.nostafobic.qefto.design.Bn.of(item.detail), line, maxLines = 1).size.width)
+         } ?: 0
+         val room = with(androidx.compose.ui.platform.LocalDensity.current) { ((maxWidth - gap) / 2 - KIND_TILE_CHROME).roundToPx() }
+         val perRow = if (widest <= room) 2 else 1
+diff --git a/app/src/main/java/dev/nostafobic/qefto/QueueScreen.kt b/app/src/main/java/dev/nostafobic/qefto/QueueScreen.kt
+index 5b94323..51df24a 100644
+--- a/app/src/main/java/dev/nostafobic/qefto/QueueScreen.kt
++++ b/app/src/main/java/dev/nostafobic/qefto/QueueScreen.kt
+@@ -57,7 +57,7 @@ import kotlinx.coroutines.delay
+ 
+ /** The Queue's three views. rc7: a download the user stopped leaves the queue, so Failed holds only real failures. */
+ internal enum class QueueFilter(val label: String) {
+-    ACTIVE("Active"), DONE("Done"), FAILED("Failed");
++    ACTIVE("Active"), DONE("Finished"), FAILED("Failed");
+ 
+     fun matches(job: DownloadJob) = when (this) {
+         ACTIVE -> job.state.active
+diff --git a/app/src/main/java/dev/nostafobic/qefto/design/Bn.kt b/app/src/main/java/dev/nostafobic/qefto/design/Bn.kt
+new file mode 100644
+index 0000000..2003b77
+--- /dev/null
++++ b/app/src/main/java/dev/nostafobic/qefto/design/Bn.kt
+@@ -0,0 +1,81 @@
++package dev.nostafobic.qefto.design
++
++import android.content.Context
++import android.graphics.Typeface
++import android.graphics.fonts.Font as PFont
++import android.graphics.fonts.FontFamily as PFamily
++import androidx.compose.ui.text.font.AndroidFont
++import androidx.compose.ui.text.font.FontLoadingStrategy
++import androidx.compose.ui.text.font.FontStyle
++import androidx.compose.ui.text.font.FontVariation
++import androidx.compose.ui.text.font.FontWeight
++import java.io.File
++
++/** Prototype only: English in, Bangla out, where text is drawn. Table: QEFTO_BN_TABLE (tab-separated, {} = a kept part). */
++object Bn {
++    @Volatile var on = System.getenv("QEFTO_BN") == "1"
++    private val exact = HashMap<String, String>()
++    private val shapes = ArrayList<Pair<Regex, String>>()
++    val missed = java.util.Collections.synchronizedSet(LinkedHashSet<String>())
++    val seen = java.util.Collections.synchronizedSet(LinkedHashSet<String>())
++    private const val D = "০১২৩৪৫৬৭৮৯"
++    init {
++        System.getenv("QEFTO_BN_TABLE")?.let { File(it) }?.takeIf { it.exists() }?.readLines()?.forEach { l ->
++            if (l.isBlank() || l.startsWith("#")) return@forEach
++            val (en, bn) = l.split('\t').let { it[0] to (it.getOrNull(1) ?: "") }
++            if (bn.isBlank()) return@forEach
++            val e = en.replace("\\n", "\n"); val b = bn.replace("\\n", "\n")
++            if ("{" in e) {
++                val marks = Regex("\\{\\w*\\}").findAll(e).map { if (it.value == "{n}") "([\\d.,:]+)" else "(.+?)" }.toList()
++                shapes += Regex(Regex("\\{\\w*\\}").split(e).foldIndexed("") { i, a, t -> a + (if (i > 0) marks[i - 1] else "") + Regex.escape(t) }, RegexOption.DOT_MATCHES_ALL) to b
++            } else exact[e] = b
++        }
++        shapes.sortByDescending { it.first.pattern.length }
++    }
++    /** An ID, a phone number, a wallet: never in Bangla digits. */
++    fun digits(s: String) = if (Regex("\\d{7,}").containsMatchIn(s)) s else buildString { s.forEach { append(if (it in '0'..'9') D[it - '0'] else it) } }
++    private fun part(s: String): String = exact[s] ?: if (Regex("[\\d.,:\\s%×+/−-]+").matches(s)) digits(s) else units(s) ?: shape(s) ?: s
++    private val unit = mapOf("kB" to "KB", "KB" to "KB", "MB" to "MB", "GB" to "GB", "B" to "B", "TB" to "TB", "MB/s" to "MB/s", "KB/s" to "KB/s", "GHz" to "GHz")
++    private fun units(s: String) = Regex("([\\d.,]+) (KB|kB|MB|GB|TB|B|MB/s|KB/s|GHz)").matchEntire(s)?.let { digits(it.groupValues[1]) + " " + unit[it.groupValues[2]] }
++    private fun shape(s: String): String? {
++        for ((r, b) in shapes) { val m = r.matchEntire(s) ?: continue
++            var i = 0
++            return Regex("\\{(=?)(\\d*)\\}").replace(b) { k -> i++; val n = k.groupValues[2].toIntOrNull() ?: i; if (k.groupValues[1] == "=") m.groupValues[n] else part(m.groupValues[n]) }
++        }
++        return null
++    }
++    val pairs = java.util.Collections.synchronizedMap(LinkedHashMap<String, String>())
++    fun of(s: String): String { val t = find(s); if (on && t != s) pairs[s] = t; return t }
++    private fun find(s: String): String {
++        if (s.isBlank()) return s
++        seen += s
++        if (!on) return s
++        exact[s]?.let { return it }
++        if (Regex("[\\d.,:\\s%×+/−-]+").matches(s)) return digits(s)
++        units(s)?.let { return it }
++        shape(s)?.let { return it }
++        if (" · " in s) s.split(" · ").map { part(it) }.joinToString(" · ").let { if (it != s) return it }
++        if (s.any { it.isLetter() && it < 'ঀ' }) missed += s
++        return s
++    }
++}
++
++private object WithBangla : AndroidFont.TypefaceLoader {
++    override fun loadBlocking(context: Context, font: AndroidFont): Typeface? {
++        font as BanglaFont
++        val latin = PFont.Builder(context.resources, font.res).setWeight(font.weight.weight).build()
++        val b = Typeface.CustomFallbackBuilder(PFamily.Builder(latin).build())
++        if (System.getenv("QEFTO_BN_FONTS") != null) {
++            val dir = System.getenv("QEFTO_BN_FONTS"); val face = System.getenv("QEFTO_BN_FONT") ?: "anek"
++            val w = when { font.weight.weight >= 700 -> 800; font.weight.weight >= 600 -> 600; font.weight.weight >= 500 -> 500; else -> 400 }
++            b.addCustomFallback(PFamily.Builder(PFont.Builder(File(dir, "${face}_$w.ttf")).setWeight(font.weight.weight).build()).build())
++        }
++        return b.setStyle(android.graphics.fonts.FontStyle(font.weight.weight, android.graphics.fonts.FontStyle.FONT_SLANT_UPRIGHT)).setSystemFallback("sans-serif").build()
++    }
++    override suspend fun awaitLoad(context: Context, font: AndroidFont) = loadBlocking(context, font)
++}
++class BanglaFont(val res: Int, override val weight: FontWeight) : AndroidFont(FontLoadingStrategy.Blocking, WithBangla, FontVariation.Settings()) {
++    override val style = FontStyle.Normal
++    override fun equals(other: Any?) = other is BanglaFont && other.res == res && other.weight == weight
++    override fun hashCode() = res * 31 + weight.hashCode()
++}
+diff --git a/app/src/main/java/dev/nostafobic/qefto/design/CodeBoxes.kt b/app/src/main/java/dev/nostafobic/qefto/design/CodeBoxes.kt
+index 63fc039..5a67133 100644
+--- a/app/src/main/java/dev/nostafobic/qefto/design/CodeBoxes.kt
++++ b/app/src/main/java/dev/nostafobic/qefto/design/CodeBoxes.kt
+@@ -86,7 +86,7 @@ private fun CodeBox(char: Char, index: Int, code: String, dim: Boolean, modifier
+         }.background(QeftoColors.Well, shape).border(1.dp, QeftoColors.Line, shape),
+         contentAlignment = Alignment.Center,
+     ) {
+-        QeftoText(char.toString(), style = Qefto.type.title.copy(fontWeight = FontWeight.SemiBold, fontSize = 22.sp, textAlign = TextAlign.Center),
++        QeftoText("\u2060" + char, style = Qefto.type.title.copy(fontWeight = FontWeight.SemiBold, fontSize = 22.sp, textAlign = TextAlign.Center),
+             color = if (dim) QeftoColors.Faint else QeftoColors.White)
+     }
+ }
+diff --git a/app/src/main/java/dev/nostafobic/qefto/design/GlassTabBar.kt b/app/src/main/java/dev/nostafobic/qefto/design/GlassTabBar.kt
+index 765f641..3be0a4f 100644
+--- a/app/src/main/java/dev/nostafobic/qefto/design/GlassTabBar.kt
++++ b/app/src/main/java/dev/nostafobic/qefto/design/GlassTabBar.kt
+@@ -143,7 +143,7 @@ fun GlassTabBar(
+         val density = androidx.compose.ui.platform.LocalDensity.current
+         val bar = maxWidth
+         val names = remember(tabs.map { it.label }, words, density) {
+-            tabs.associate { it.label to with(density) { measurer.measure(it.label, words, maxLines = 1).size.width.toDp() } }
++            tabs.associate { it.label to with(density) { measurer.measure(Bn.of(it.label), words, maxLines = 1).size.width.toDp() } }
+         }
+         val longest = names.values.maxOrNull() ?: 0.dp
+         val fit = TabFits.firstOrNull { it.forName(bar, tabs.size) >= longest } ?: TabFits.last()
+diff --git a/app/src/main/java/dev/nostafobic/qefto/design/Looks.kt b/app/src/main/java/dev/nostafobic/qefto/design/Looks.kt
+index ab02c90..1710573 100644
+--- a/app/src/main/java/dev/nostafobic/qefto/design/Looks.kt
++++ b/app/src/main/java/dev/nostafobic/qefto/design/Looks.kt
+@@ -54,7 +54,7 @@ enum class MotionKind { Classic, Playful, Calm, Crisp, Electric }
+ /** Which tab bar a theme uses (beta67). */
+ enum class BarKind { Glass, Meniscus }
+ 
+-private fun family(vararg fonts: Pair<Int, FontWeight>) = FontFamily(fonts.map { (res, weight) -> Font(res, weight) })
++private fun family(vararg fonts: Pair<Int, FontWeight>) = FontFamily(fonts.map { (res, weight) -> BanglaFont(res, weight) })
+ 
+ // Each theme's display face for its page and dialog titles, Google Fonts under the SIL OFL (licenses/ThemeFonts-OFL.txt).
+ // 2.1.0 part 4 (N9, N-331): their text faces gave way to Host Grotesk (Type.kt), the one text face of every theme; the
+diff --git a/app/src/main/java/dev/nostafobic/qefto/design/Primitives.kt b/app/src/main/java/dev/nostafobic/qefto/design/Primitives.kt
+index b6841bf..d325914 100644
+--- a/app/src/main/java/dev/nostafobic/qefto/design/Primitives.kt
++++ b/app/src/main/java/dev/nostafobic/qefto/design/Primitives.kt
+@@ -51,10 +51,11 @@ fun QeftoText(
+     tint: ColorProducer? = null,
+ ) {
+     val resolved = if (color.isSpecified) color else style.color.takeOrElse { LocalContentColor.current }
++    val shown = Bn.of(text)
+     BasicText(
+-        text = text,
++        text = shown,
+         modifier = modifier,
+-        style = style.merge(TextStyle(color = resolved, textAlign = textAlign)),
++        style = style.merge(TextStyle(color = resolved, textAlign = textAlign)).let { if (Bn.on && shown.any { c -> c in 'ঀ'..'৿' }) it.copy(letterSpacing = androidx.compose.ui.unit.TextUnit.Unspecified) else it },
+         onTextLayout = onTextLayout,
+         maxLines = maxLines,
+         overflow = overflow,
+diff --git a/app/src/main/java/dev/nostafobic/qefto/design/Type.kt b/app/src/main/java/dev/nostafobic/qefto/design/Type.kt
+index 99bfa97..d98f64d 100644
+--- a/app/src/main/java/dev/nostafobic/qefto/design/Type.kt
++++ b/app/src/main/java/dev/nostafobic/qefto/design/Type.kt
+@@ -15,9 +15,9 @@ import dev.nostafobic.qefto.R
+  * and every weight has the same widths, so a word never reflows when its weight changes.
+  */
+ val HostGrotesk = FontFamily(
+-    Font(R.font.theme_host_grotesk_400, FontWeight.Normal),
+-    Font(R.font.theme_host_grotesk_500, FontWeight.Medium),
+-    Font(R.font.theme_host_grotesk_600, FontWeight.SemiBold),
++    BanglaFont(R.font.theme_host_grotesk_400, FontWeight.Normal),
++    BanglaFont(R.font.theme_host_grotesk_500, FontWeight.Medium),
++    BanglaFont(R.font.theme_host_grotesk_600, FontWeight.SemiBold),
+ )
+ 
+ /** QEFTO Vector: the custom wordmark typeface. Use for the brand mark only. */
+diff --git a/app/src/main/res/drawable/ic_language.xml b/app/src/main/res/drawable/ic_language.xml
+new file mode 100644
+index 0000000..b6aab02
+--- /dev/null
++++ b/app/src/main/res/drawable/ic_language.xml
+@@ -0,0 +1 @@
++<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="256" android:viewportHeight="256"><path android:fillColor="#FFFFFF" android:pathData="M245.37,213.32l-56-112a6,6,0,0,0-10.74,0l-22.3,44.6A90,90,0,0,1,105,127.19,101.73,101.73,0,0,0,133.82,62H160a6,6,0,0,0,0-12H102V32a6,6,0,0,0-12,0V50H32a6,6,0,0,0,0,12h89.79A89.71,89.71,0,0,1,96,119.23,89.81,89.81,0,0,1,75.11,86,6,6,0,1,0,63.8,90,101.66,101.66,0,0,0,87,127.2,89.56,89.56,0,0,1,32,146a6,6,0,0,0,0,12,101.55,101.55,0,0,0,64-22.63,102.11,102.11,0,0,0,54.53,22.17l-27.89,55.78a6,6,0,0,0,10.74,5.36L147.71,190h72.58l14.34,28.68A6,6,0,0,0,240,222a5.87,5.87,0,0,0,2.68-.64A6,6,0,0,0,245.37,213.32ZM153.71,178,184,117.42,214.29,178Z"/></vector>
+\ No newline at end of file
+diff --git a/app/src/test/java/dev/nostafobic/qefto/HubThemesTest.kt b/app/src/test/java/dev/nostafobic/qefto/HubThemesTest.kt
+new file mode 100644
+index 0000000..a58ec6f
+--- /dev/null
++++ b/app/src/test/java/dev/nostafobic/qefto/HubThemesTest.kt
+@@ -0,0 +1,71 @@
++package dev.nostafobic.qefto
++import android.graphics.Bitmap
++import android.graphics.Canvas
++import androidx.activity.ComponentActivity
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.geometry.Size
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.ImageBitmap
++import androidx.compose.ui.graphics.asAndroidBitmap
++import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
++import androidx.compose.ui.graphics.luminance
++import androidx.compose.ui.test.junit4.createAndroidComposeRule
++import androidx.compose.ui.unit.Density
++import androidx.compose.ui.unit.LayoutDirection
++import androidx.compose.ui.unit.dp
++import dev.nostafobic.qefto.design.Qefto
++import dev.nostafobic.qefto.design.QeftoLooks
++import dev.nostafobic.qefto.design.QeftoSpace
++import dev.nostafobic.qefto.design.QeftoTheme
++import dev.nostafobic.qefto.design.SurfaceKind
++import dev.nostafobic.qefto.design.Textures
++import dev.nostafobic.qefto.design.drawTexture
++import dev.nostafobic.qefto.design.faintTexture
++import dev.nostafobic.qefto.design.glass
++import dev.nostafobic.qefto.design.qeftoBackdrop
++import dev.nostafobic.qefto.ui.shell.Destination
++import org.junit.After
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertNull
++import org.junit.Assert.assertTrue
++import org.junit.Rule
++import org.junit.Test
++import org.junit.rules.TemporaryFolder
++import org.junit.runner.RunWith
++import org.robolectric.RobolectricTestRunner
++import org.robolectric.RuntimeEnvironment
++import org.robolectric.annotation.Config
++import org.robolectric.annotation.GraphicsMode
++import java.io.File
++import kotlin.math.max
++import kotlin.math.min
++
++@RunWith(RobolectricTestRunner::class)
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++@Config(sdk = [36])
++class HubThemesTest {
++    @Test fun theHubMakesEachTexturesImage() {
++        val context = RuntimeEnvironment.getApplication()
++        val folder = File("build/hub-themes").apply { mkdirs() }
++        val rules = File("src/main/assets/hub/themed.css").readText()
++        // 2.1.0 part 2 (N3): every theme's stylesheet, and the textures (the night themes' again since the rc5 list).
++        QeftoLooks.all.forEach { File(folder, "theme-${it.key}.css").writeText(WebThemes.css(it, rules)) }
++        folder.listFiles { f -> f.name.startsWith("texture-") }?.forEach { it.delete() }
++        Textures.all.keys.forEach { k ->
++            val image = java.io.ByteArrayOutputStream().also { Textures.pageBitmap(context, k)!!.compress(Bitmap.CompressFormat.WEBP_LOSSY, 80, it) }.toByteArray()
++            assertTrue("$k: ${image.size} bytes", image.size in 2_000..450_000)
++            File(folder, "texture-$k.webp").writeBytes(image)
++        }
++    }
++}
+diff --git a/app/src/test/java/dev/nostafobic/qefto/LangCloudTest.kt b/app/src/test/java/dev/nostafobic/qefto/LangCloudTest.kt
+new file mode 100644
+index 0000000..080ba38
+--- /dev/null
++++ b/app/src/test/java/dev/nostafobic/qefto/LangCloudTest.kt
+@@ -0,0 +1,42 @@
++package dev.nostafobic.qefto
++
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.asImageBitmap
++import androidx.compose.ui.semantics.SemanticsActions
++import androidx.compose.ui.semantics.SemanticsProperties
++import androidx.compose.ui.semantics.getOrNull
++import androidx.compose.ui.test.*
++import androidx.lifecycle.ViewModelProvider
++import dev.nostafobic.qefto.cloud.*
++import dev.nostafobic.qefto.design.*
++import dev.nostafobic.qefto.files.PhoneFiles
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.RobolectricTestRunner
++import org.robolectric.Shadows.shadowOf
++import org.robolectric.annotation.Config
++import org.robolectric.annotation.GraphicsMode
++import dev.nostafobic.qefto.ui.shell.Destination as Page
++
++@RunWith(RobolectricTestRunner::class)
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++@Config(sdk = [36], qualifiers = "w411dp-h891dp-xhdpi")
++internal class LangCloudTest : LangKit() {
++    @Config(sdk = [36], qualifiers = "w411dp-h1300dp-xhdpi") @Test fun connect() { app(Page.Cloud, "jade"); save("cloud-connect") }
++    @Config(sdk = [36], qualifiers = "w411dp-h1250dp-xhdpi") @Test fun home() { signedIn("Mila"); app(Page.Cloud, "jade"); save("cloud-home") }
++    @Test fun search() { signedIn("Mila"); app(Page.CloudSearch, "jade"); save("cloud-search") }
++    @Config(sdk = [36], qualifiers = "w411dp-h1300dp-xhdpi") @Test fun backup() { signedIn("Mila"); val folders = listOf("DCIM/Camera", "Pictures/Screenshots", "Download").map { java.io.File(PhoneFiles.root, it).apply { mkdirs() }.path }
++        CameraBackup.save(context, folders.fold(CameraBackup.Settings()) { s, f -> if (f.endsWith("Download")) s else s.withFolder(f, CloudAccounts.FIRST) }); app(Page.CloudBackup, "jade"); save("cloud-backup") }
++    @Config(sdk = [36], qualifiers = "w411dp-h3000dp-xhdpi") @Test fun settings() { signedIn("Mila"); val folders = listOf("DCIM/Camera", "Pictures/Screenshots").map { java.io.File(PhoneFiles.root, it).apply { mkdirs() }.path }
++        CameraBackup.save(context, folders.fold(CameraBackup.Settings()) { s, f -> s.withFolder(f, CloudAccounts.FIRST) }); app(Page.CloudSettings, "jade"); save("settings-cloud") }
++    @Test fun safe() { signedIn("Mila"); app(Page.Cloud, "orchid")
++        tap(SemanticsMatcher("opens the Safe") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open the Safe" || it.config.getOrNull(SemanticsProperties.ContentDescription)?.any { d -> d.contains("Open the Safe") } == true })
++        save("safe-locked") }
++    @Test fun safeInfo() { wear("orchid"); compose.setContent { QeftoTheme(look = QeftoLooks.of("orchid")) { Box(Modifier.fillMaxSize().qeftoBackdrop()) { SafeInfoDialog {} } } }; settle(); save("safe-info") }
++    @Test fun freeUp() { signedIn("Mila"); photos(); others()
++        fun copy(path: String, size: Long) = CloudAccounts.FIRST to PhoneSpace.Copy(java.io.File(PhoneFiles.root, path), CloudNode("n-$path", CloudIndex.ROOT, path.substringAfterLast('/'), folder = false, encrypted = true, size = size))
++        val free = FreeUp(listOf(copy("Movies/Mountain timelapse.mp4", 2_100_000_000), copy("Movies/Garden in spring.mp4", 640_000_000), copy("DCIM/Camera/IMG_0412.jpg", 9_300_000)))
++        app(Page.CloudSettings, "linen") { FreeUpSheet(free, many = false, close = {}, delete = {}) }; save("free-up") }
++}
+diff --git a/app/src/test/java/dev/nostafobic/qefto/LangFilesTest.kt b/app/src/test/java/dev/nostafobic/qefto/LangFilesTest.kt
+new file mode 100644
+index 0000000..6d51dfc
+--- /dev/null
++++ b/app/src/test/java/dev/nostafobic/qefto/LangFilesTest.kt
+@@ -0,0 +1,35 @@
++package dev.nostafobic.qefto
++
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.asImageBitmap
++import androidx.compose.ui.semantics.SemanticsActions
++import androidx.compose.ui.semantics.SemanticsProperties
++import androidx.compose.ui.semantics.getOrNull
++import androidx.compose.ui.test.*
++import androidx.lifecycle.ViewModelProvider
++import dev.nostafobic.qefto.cloud.*
++import dev.nostafobic.qefto.design.*
++import dev.nostafobic.qefto.files.PhoneFiles
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.RobolectricTestRunner
++import org.robolectric.Shadows.shadowOf
++import org.robolectric.annotation.Config
++import org.robolectric.annotation.GraphicsMode
++import dev.nostafobic.qefto.ui.shell.Destination as Page
++
++@RunWith(RobolectricTestRunner::class)
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++@Config(sdk = [36], qualifiers = "w411dp-h891dp-xhdpi")
++internal class LangFilesTest : LangKit() {
++    @Config(sdk = [36], qualifiers = "w411dp-h1250dp-xhdpi") @Test fun browse() { photos(); others(); app(Page.Files, "linen"); until("Images"); settle(1_500); save("files") }
++    @Config(sdk = [36], qualifiers = "w411dp-h1100dp-xhdpi") @Test fun albums() { photos(); others(); app(Page.Files, "linen"); until("Images"); tap("Images"); until("Albums"); tap("Albums"); until("Sort photos"); save("albums-start"); tap("Sort photos"); until("Nature & travel"); settle(2_000); save("albums") }
++    @Test fun search() { photos(); others(); app(Page.FilesSearch, "linen"); settle(1_000); save("files-search") }
++    @Test fun clean() { photos(); others(); app(Page.FilesClean, "linen"); settle(2_000); save("clean-large"); tap("Duplicates"); settle(2_000); save("clean-duplicates") }
++    @Test fun apps() { app(Page.FilesApps, "linen"); settle(1_500); save("apps") }
++    @Config(sdk = [36], qualifiers = "w411dp-h1300dp-xhdpi") @Test fun settings() { app(Page.FilesSettings, "linen"); save("settings-files") }
++    @Test fun walk() { photos(); others(); context.getSharedPreferences("qefto.tips", 0).edit().clear().commit(); Tips.forget()
++        app(Page.Files, "linen"); settle(1_500); save("tips"); context.getSharedPreferences("qefto.tips", 0).edit().clear().commit(); Tips.forget() }
++}
+diff --git a/app/src/test/java/dev/nostafobic/qefto/LangHubTest.kt b/app/src/test/java/dev/nostafobic/qefto/LangHubTest.kt
+new file mode 100644
+index 0000000..0c85ea7
+--- /dev/null
++++ b/app/src/test/java/dev/nostafobic/qefto/LangHubTest.kt
+@@ -0,0 +1,33 @@
++package dev.nostafobic.qefto
++
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.asImageBitmap
++import androidx.compose.ui.semantics.SemanticsActions
++import androidx.compose.ui.semantics.SemanticsProperties
++import androidx.compose.ui.semantics.getOrNull
++import androidx.compose.ui.test.*
++import androidx.lifecycle.ViewModelProvider
++import dev.nostafobic.qefto.cloud.*
++import dev.nostafobic.qefto.design.*
++import dev.nostafobic.qefto.files.PhoneFiles
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.RobolectricTestRunner
++import org.robolectric.Shadows.shadowOf
++import org.robolectric.annotation.Config
++import org.robolectric.annotation.GraphicsMode
++import dev.nostafobic.qefto.ui.shell.Destination as Page
++
++@RunWith(RobolectricTestRunner::class)
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++@Config(sdk = [36], qualifiers = "w411dp-h891dp-xhdpi")
++internal class LangHubTest : LangKit() {
++    @Config(sdk = [36], qualifiers = "w411dp-h1300dp-xhdpi") @Test fun off() { app(Page.Hub, "cobalt"); save("hub-off") }
++    @Config(sdk = [36], qualifiers = "w411dp-h1700dp-xhdpi") @Test fun running() { startHub(); app(Page.Hub, "cobalt"); settle(1_500); save("hub-on") }
++    @Test fun code() { startHub(); app(Page.Hub, "cobalt"); settle(800); tap("Pairing code"); settle(1_500); save("hub-code") }
++    @Config(sdk = [36], qualifiers = "w411dp-h1200dp-xhdpi") @Test fun share() { startHub(); photos(); others(); app(Page.HubShare, "cobalt"); settle(1_500); save("share-send"); tap("Receive"); settle(1_200); save("share-receive"); tap("Clipboard"); settle(1_200); save("clipboard") }
++    @Config(sdk = [36], qualifiers = "w411dp-h1200dp-xhdpi") @Test fun broadcast() { startHub(); app(Page.HubBroadcast, "cobalt"); settle(1_500); save("broadcast-live"); tap("Watch"); settle(1_200); save("broadcast-watch") }
++    @Config(sdk = [36], qualifiers = "w411dp-h2200dp-xhdpi") @Test fun settings() { startHub(); app(Page.HubSettings, "cobalt"); save("settings-hub") }
++}
+diff --git a/app/src/test/java/dev/nostafobic/qefto/LangKit.kt b/app/src/test/java/dev/nostafobic/qefto/LangKit.kt
+new file mode 100644
+index 0000000..6c8a9d4
+--- /dev/null
++++ b/app/src/test/java/dev/nostafobic/qefto/LangKit.kt
+@@ -0,0 +1,415 @@
++package dev.nostafobic.qefto
++
++import android.app.KeyguardManager
++import android.graphics.Bitmap
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.LinearGradient
++import android.graphics.Paint
++import android.graphics.Path
++import android.graphics.Shader
++import android.net.ConnectivityManager
++import android.net.NetworkCapabilities
++import android.os.Environment
++import android.os.Handler
++import android.os.Looper
++import android.view.PixelCopy
++import android.view.View
++import androidx.activity.ComponentActivity
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.asImageBitmap
++import androidx.compose.ui.semantics.SemanticsActions
++import androidx.compose.ui.semantics.SemanticsProperties
++import androidx.compose.ui.semantics.getOrNull
++import androidx.compose.ui.test.SemanticsMatcher
++import androidx.compose.ui.test.hasClickAction
++import androidx.compose.ui.test.hasScrollAction
++import androidx.compose.ui.test.hasText
++import androidx.compose.ui.test.junit4.createAndroidComposeRule
++import androidx.compose.ui.test.onFirst
++import androidx.compose.ui.test.onLast
++import androidx.compose.ui.test.onNodeWithContentDescription
++import androidx.compose.ui.test.performSemanticsAction
++import androidx.compose.ui.test.performTouchInput
++import androidx.core.graphics.Insets
++import androidx.core.view.ViewCompat
++import androidx.core.view.WindowInsetsCompat
++import androidx.lifecycle.ViewModelProvider
++import dev.nostafobic.qefto.cloud.CameraBackup
++import dev.nostafobic.qefto.cloud.ChannelMessage
++import dev.nostafobic.qefto.cloud.Cloud
++import dev.nostafobic.qefto.cloud.CloudAccounts
++import dev.nostafobic.qefto.cloud.CloudBackend
++import dev.nostafobic.qefto.cloud.CloudCrypto
++import dev.nostafobic.qefto.cloud.CloudEngine
++import dev.nostafobic.qefto.cloud.CloudIndex
++import dev.nostafobic.qefto.cloud.CloudNode
++import dev.nostafobic.qefto.cloud.CloudOp
++import dev.nostafobic.qefto.cloud.CloudPhase
++import dev.nostafobic.qefto.cloud.CloudProfile
++import dev.nostafobic.qefto.cloud.PhoneSpace
++import dev.nostafobic.qefto.cloud.SafePhase
++import dev.nostafobic.qefto.cloud.close
++import dev.nostafobic.qefto.cloud.openForTest
++import dev.nostafobic.qefto.design.QeftoLooks
++import dev.nostafobic.qefto.design.QeftoTheme
++import dev.nostafobic.qefto.design.Textures
++import dev.nostafobic.qefto.design.qeftoBackdrop
++import dev.nostafobic.qefto.files.PhoneFiles
++import dev.nostafobic.qefto.photos.Faces
++import dev.nostafobic.qefto.photos.Kind
++import dev.nostafobic.qefto.photos.PhotoAlbums
++import dev.nostafobic.qefto.photos.PhotoEyes
++import kotlinx.coroutines.flow.MutableStateFlow
++import org.junit.After
++import org.junit.Assume.assumeTrue
++import org.junit.Before
++import org.junit.Rule
++import org.junit.Test
++import org.junit.rules.TemporaryFolder
++import org.junit.runner.RunWith
++import org.robolectric.Robolectric
++import org.robolectric.RobolectricTestRunner
++import org.robolectric.RuntimeEnvironment
++import org.robolectric.Shadows.shadowOf
++import org.robolectric.annotation.Config
++import org.robolectric.annotation.GraphicsMode
++import org.robolectric.shadows.ShadowNetworkCapabilities
++import org.robolectric.shadows.ShadowStatFs
++import java.io.File
++import java.io.RandomAccessFile
++import java.net.DatagramSocket
++import java.net.Inet4Address
++import java.net.InetAddress
++import java.security.KeyPairGenerator
++import java.security.spec.ECGenParameterSpec
++import java.time.Duration
++import javax.net.ssl.SSLContext
++import dev.nostafobic.qefto.ui.shell.Destination as Page
++
++internal abstract class LangKit {
++    // As a phone draws it, with the blur behind the bars and the sides menu.
++    init { System.setProperty("robolectric.pixelCopyRenderMode", "hardware") }
++
++    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
++    @get:Rule val temp = TemporaryFolder()
++    internal var hub: HubRuntime? = null
++    internal val context get() = compose.activity.applicationContext
++    internal val store get() = GrabStore.get(compose.activity)
++    internal val root get() = Environment.getExternalStorageDirectory()
++
++    @Before fun start() {
++        assumeTrue(System.getenv("QEFTO_README_SHOTS") == "1")
++        noAccounts()
++        FakeMedia.rows.clear()
++        Robolectric.buildContentProvider(FakeMedia::class.java).create("media")
++        PhoneFiles.accessCheck = { true }
++        warmPictureDecoding(context.cacheDir)
++        Tips.setOn(context, false)
++        runCatching { androidx.work.WorkManager.initialize(context, androidx.work.Configuration.Builder().build()) }
++        shadowOf(context.getSystemService(android.os.PowerManager::class.java)).setIgnoringBatteryOptimizations(context.packageName, true)
++        val net = context.getSystemService(ConnectivityManager::class.java)
++        val wifi = ShadowNetworkCapabilities.newInstance().also { shadowOf(it).addTransportType(NetworkCapabilities.TRANSPORT_WIFI) }
++        shadowOf(net).setNetworkCapabilities(net.activeNetwork, wifi)
++    }
++
++    @get:Rule val named = org.junit.rules.TestName()
++    @After fun words() {
++        val folder = File(System.getProperty("qefto.screenshots") ?: "build/screenshots").apply { mkdirs() }
++        val b = dev.nostafobic.qefto.design.Bn
++        File(folder, "words-$tag-${javaClass.simpleName}-${named.methodName}.txt").writeText(synchronized(b.seen) { b.seen.joinToString("\n") { it.replace("\n", "\\n") } })
++        File(folder, "missed-$tag-${javaClass.simpleName}-${named.methodName}.txt").writeText(synchronized(b.missed) { b.missed.joinToString("\n") { it.replace("\n", "\\n") } })
++        File(folder, "pairs-$tag-${javaClass.simpleName}-${named.methodName}.txt").writeText(synchronized(b.pairs) { b.pairs.entries.joinToString("\n") { (e, t) -> e.replace("\n", "\\n") + "\t" + t.replace("\n", "\\n") } })
++        b.seen.clear(); b.missed.clear(); b.pairs.clear()
++    }
++
++    @After fun tidy() {
++        if (System.getenv("QEFTO_README_SHOTS") != "1") return
++        // The queue is shared by the whole class: an unfinished download would open its pop-up over the next picture.
++        store.downloads.value.forEach { store.drop(it.id) }
++        HubService.current.value = null
++        hub?.close(); Sharing.hosting(null); Sharing.reset()
++        CameraBackup.save(context, CameraBackup.Settings()); CameraBackup.stop(context)
++        AppLock.set(context, false); AppLock.unlock()
++        PhotoAlbums.reset()
++        FakeMedia.rows.clear()
++        noAccounts()
++    }
++
++    internal fun noAccounts() { Cloud.live().forEach { Cloud.forget(it.accountId)?.close() }; CloudAccounts.resetForTest(context) }
++
++    // --- Drawing -----------------------------------------------------------------------------------------------------
++
++    internal val tag = if (dev.nostafobic.qefto.design.Bn.on) (System.getenv("QEFTO_BN_TAG") ?: "bn") else "en"
++
++    internal fun settle(ms: Long = 2_500) {
++        val end = System.currentTimeMillis() + ms
++        while (System.currentTimeMillis() < end) {
++            Thread.sleep(40); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(80)); compose.mainClock.advanceTimeBy(80)
++        }
++    }
++
++    /** The app's window, with its pop-ups over it where Android puts them. */
++    internal fun save(name: String) {
++        val base = compose.activity.window.decorView
++        val bitmap = Bitmap.createBitmap(base.width, base.height, Bitmap.Config.ARGB_8888)
++        var copied = -1
++        PixelCopy.request(compose.activity.window, bitmap, { copied = it }, Handler(Looper.getMainLooper()))
++        shadowOf(Looper.getMainLooper()).idle()
++        compose.runOnUiThread {
++            val canvas = Canvas(bitmap)
++            if (copied != PixelCopy.SUCCESS) base.draw(canvas)
++            val global = Class.forName("android.view.WindowManagerGlobal")
++            @Suppress("UNCHECKED_CAST")
++            val views = global.getDeclaredField("mViews").apply { isAccessible = true }.get(global.getMethod("getInstance").invoke(null)) as List<View>
++            views.filter { it !== base && it.isShown && it.width > 0 }.forEach { v ->
++                val at = IntArray(2); v.getLocationOnScreen(at)
++                canvas.save(); canvas.translate(at[0].toFloat(), at[1].toFloat()); v.draw(canvas); canvas.restore()
++            }
++        }
++        val folder = File(System.getProperty("qefto.screenshots") ?: "build/screenshots").apply { mkdirs() }
++        File(folder, "$tag-$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
++    }
++
++    internal fun wear(look: String) {
++        val day = look in setOf("light", "linen", "matcha", "zest", "murano", "pitlane")
++        store.setPreferences { p ->
++            val worn = p.copy(toured = true, sideHint = true, bar = "glass")
++            if (day) worn.copy(theme = "light", dayLook = look) else worn.copy(theme = "dark", nightLook = look)
++        }
++        Textures.load(RuntimeEnvironment.getApplication(), look)
++        compose.mainClock.autoAdvance = false
++    }
++
++    /** The whole app on [page], in the theme [look]: top bar, page and tab bar. */
++    internal fun app(page: Page, look: String, link: String? = null, over: @Composable () -> Unit = {}) {
++        wear(look)
++        val incoming = if (link == null) Incoming() else Incoming(link)
++        compose.setContent {
++            AppLockGate { QeftoApp(store, incoming, {}, page) }
++            QeftoTheme(look = QeftoLooks.of(look)) { over() }
++        }
++        settle()
++    }
++
++    internal fun tap(what: SemanticsMatcher) { compose.onAllNodes(what and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick); settle(1_200) }
++    internal fun tap(text: String) = tap(hasText(dev.nostafobic.qefto.design.Bn.of(text)))
++    internal fun until(text: String, seconds: Int = 15) {
++        val end = System.currentTimeMillis() + seconds * 1_000
++        while (compose.onAllNodes(hasText(dev.nostafobic.qefto.design.Bn.of(text))).fetchSemanticsNodes().isEmpty()) {
++            check(System.currentTimeMillis() < end) { "$text never came" }
++            settle(150)
++        }
++    }
++
++    // --- Media -------------------------------------------------------------------------------------------------------
++
++    internal val link = "https://www.youtube.com/watch?v=timelapse"
++
++
++
++    // --- Cloud -------------------------------------------------------------------------------------------------------
++
++    class NoChannel : CloudBackend {
++        override val maxPart: Long = 1L shl 30
++        override suspend fun sendText(text: String) = 1L
++        override suspend fun sendFile(file: File, caption: String?, progress: (Long) -> Unit) = 1L
++        override suspend fun messages() = emptyList<ChannelMessage>()
++        override suspend fun fetch(id: Long, progress: (Long) -> Unit): File = error("no files here")
++        override suspend fun delete(ids: List<Long>) = Unit
++        override suspend fun release(id: Long) = Unit
++        override suspend fun texts(after: Long) = emptyList<Pair<Long, String>>()
++        override suspend fun pinned(): Pair<Long, String>? = null
++        override suspend fun pin(id: Long) = Unit
++    }
++
++    /** A signed-in account with 497 made-up files in 12 folders. */
++    internal fun signedIn(name: String = "You") {
++        val then = 1_784_500_000_000L
++        val index = CloudIndex().apply {
++            var n = 1L
++            repeat(12) { apply(CloudOp.MakeFolder("d$it", CloudIndex.ROOT, "Folder ${it + 1}", true, then), n++) }
++            fun files(count: Int, bytes: Long, ext: String, mime: String) = repeat(count) {
++                apply(CloudOp.AddFile("$ext$it", "d${it % 12}", "$ext $it.$ext", bytes / count, mime, then + it, "%064x".format(n), true, ByteArray(32), listOf(n), at = then + it), n++)
++            }
++            files(339, 1_900_000_000, "jpg", "image/jpeg"); files(58, 14_200_000_000, "mp4", "video/mp4")
++            files(24, 182_000_000, "m4a", "audio/mp4"); files(76, 640_000_000, "pdf", "application/pdf")
++        }
++        val cloud = Cloud.of(context, CloudAccounts.FIRST)
++        cloud.profileState.value = CloudProfile(name, name.lowercase())
++        cloud.phaseState.value = CloudPhase.Ready(name)
++        cloud.safeState.value = SafePhase.Locked()
++        cloud.openForTest(CloudEngine(NoChannel(), CloudCrypto.randomKey(), temp.newFolder(), index = index), null, null)
++    }
++
++
++
++    // --- Files -------------------------------------------------------------------------------------------------------
++
++    internal val ink = Paint(Paint.ANTI_ALIAS_FLAG)
++
++    /** A drawn picture: a soft sky from [top] to [low], and what [scene] puts in front of it. */
++    internal fun photo(path: String, top: Int, low: Int, age: Int, scene: (Canvas) -> Unit) {
++        val b = Bitmap.createBitmap(640, 480, Bitmap.Config.ARGB_8888); val c = Canvas(b)
++        c.drawRect(0f, 0f, 640f, 480f, Paint().apply { shader = LinearGradient(0f, 60f, 0f, 420f, top, low, Shader.TileMode.CLAMP) })
++        scene(c)
++        val file = File(root, path).apply { parentFile!!.mkdirs() }
++        file.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 92, it) }
++        // As big as a camera's photo: what follows a JPEG's end isn't read.
++        RandomAccessFile(file, "rw").use { it.setLength(3_200_000L + age * 140_000L) }
++        FakeMedia.rows += FakeMedia.Row(file, "image/jpeg", System.currentTimeMillis() - age * 3_600_000L)
++    }
++
++    internal fun hills(c: Canvas, seed: Int, colours: List<Int>) = colours.forEachIndexed { layer, colour ->
++        val base = 230f + layer * 75f
++        val p = Path().apply {
++            moveTo(0f, 480f); lineTo(0f, base)
++            for (x in 0..640 step 8) lineTo(x.toFloat(), base + (kotlin.math.sin((x + seed * 97) / (70.0 + 18 * layer)) * 34 + kotlin.math.sin((x + seed * 31) / 31.0) * 9).toFloat())
++            lineTo(640f, 480f); close()
++        }
++        c.drawPath(p, ink.apply { color = colour })
++    }
++
++    internal fun skyline(c: Canvas, seed: Int, colour: Int, windows: Int) {
++        val r = kotlin.random.Random(seed); var x = -10f
++        while (x < 640f) {
++            val w = 46f + r.nextFloat() * 50f; val h = 120f + r.nextFloat() * 210f
++            c.drawRect(x, 480f - h, x + w, 480f, ink.apply { color = colour })
++            var y = 480f - h + 16f
++            while (y < 465f) { var wx = x + 9f; while (wx < x + w - 14f) { if (r.nextFloat() < 0.42f) c.drawRect(wx, y, wx + 7f, y + 10f, ink.apply { color = windows }); wx += 15f }; y += 22f }
++            x += w + 5f
++        }
++    }
++
++    internal fun dot(c: Canvas, x: Float, y: Float, r: Float, colour: Int) = c.drawCircle(x, y, r, ink.apply { color = colour })
++
++    internal fun plate(c: Canvas, food: List<Int>) {
++        dot(c, 320f, 250f, 196f, Color.argb(40, 0, 0, 0)); dot(c, 320f, 240f, 190f, 0xFFF7F3EC.toInt()); dot(c, 320f, 240f, 148f, 0xFFEDE6DA.toInt())
++        val r = kotlin.random.Random(food.size)
++        repeat(26) { val a = r.nextDouble() * 6.28; val d = r.nextFloat() * 100f; dot(c, 320f + (kotlin.math.cos(a) * d).toFloat(), 240f + (kotlin.math.sin(a) * d).toFloat(), 22f + r.nextFloat() * 14f, food[it % food.size]) }
++    }
++
++    /** The scenes' skies tell the stand-in for the image model what each picture is. */
++    class SceneEyes : PhotoEyes {
++        override fun kinds(picture: Bitmap): FloatArray {
++            val c = picture.getPixel(3, 3)
++            val near = SKIES.minBy { (s, _) -> kotlin.math.abs(Color.red(s) - Color.red(c)) + kotlin.math.abs(Color.green(s) - Color.green(c)) + kotlin.math.abs(Color.blue(s) - Color.blue(c)) }
++            return FloatArray(Kind.entries.size).also { it[near.second.ordinal] = 0.95f }
++        }
++        override fun faces(picture: Bitmap) = Faces.None
++        override fun close() = Unit
++    }
++
++    internal fun photos() {
++        PhotoAlbums.reset()
++        PhotoAlbums.eyes = { SceneEyes() }
++        PhotoAlbums.sealer = { _ -> { bytes: ByteArray -> String(bytes) } to { text: String -> text.toByteArray() } }
++        File(context.filesDir, "photos").deleteRecursively()
++        context.getSharedPreferences(PhotoAlbums.PREFS, 0).edit().clear().commit()
++        photo("DCIM/Camera/IMG_0412.jpg", DAWN, 0xFFF6D9B8.toInt(), 1) { dot(it, 450f, 170f, 38f, 0xFFFFF1D6.toInt()); hills(it, 1, listOf(0xFF8FA6BF.toInt(), 0xFF5E7C94.toInt(), 0xFF2F4B5C.toInt())) }
++        photo("DCIM/Camera/IMG_0398.jpg", DAWN, 0xFFE8EDF2.toInt(), 5) { hills(it, 4, listOf(0xFF9DBE9B.toInt(), 0xFF5F8F6B.toInt(), 0xFF2E5B45.toInt())) }
++        photo("DCIM/Camera/IMG_0391.jpg", DAWN, 0xFFFBE3C4.toInt(), 7) { hills(it, 9, listOf(0xFFD7A98C.toInt(), 0xFFA66F5B.toInt(), 0xFF5B3A3A.toInt())) }
++        photo("DCIM/Camera/IMG_0377.jpg", DUSK, 0xFFE59A7B.toInt(), 9) { skyline(it, 3, 0xFF2A2744.toInt(), 0xFFFFD98A.toInt()) }
++        photo("DCIM/Camera/IMG_0371.jpg", DUSK, 0xFFB8799A.toInt(), 11) { skyline(it, 8, 0xFF1F2038.toInt(), 0xFFFFE7B0.toInt()) }
++        photo("DCIM/Camera/IMG_0360.jpg", TABLE, 0xFF8A5A3C.toInt(), 13) { plate(it, listOf(0xFFD8452E.toInt(), 0xFF6FA34A.toInt(), 0xFFF2C14E.toInt())) }
++        photo("DCIM/Camera/IMG_0355.jpg", TABLE, 0xFF93624A.toInt(), 15) { plate(it, listOf(0xFFF2C14E.toInt(), 0xFFE58B3A.toInt(), 0xFFB23A2E.toInt(), 0xFF7BAA55.toInt())) }
++        photo("DCIM/Camera/IMG_0349.jpg", WALL, 0xFFDCD3C6.toInt(), 17) { c ->
++            c.drawRect(0f, 380f, 640f, 480f, ink.apply { color = 0xFFB89878.toInt() }); c.drawRoundRect(120f, 250f, 520f, 420f, 34f, 34f, ink.apply { color = 0xFF6E8A86.toInt() })
++            c.drawRoundRect(150f, 230f, 490f, 330f, 26f, 26f, ink.apply { color = 0xFF84A09B.toInt() }); dot(c, 560f, 150f, 46f, 0xFFFFE9B8.toInt())
++        }
++    }
++
++    /** Sizes only: the files are empty inside. */
++    internal fun others() {
++        ShadowStatFs.registerStats(root, 31_250_000, 9_800_000, 9_800_000)
++        fun add(path: String, size: Long, mime: String) {
++            val f = File(root, path).apply { parentFile!!.mkdirs() }
++            RandomAccessFile(f, "rw").use { it.setLength(size) }
++            FakeMedia.rows += FakeMedia.Row(f, mime, System.currentTimeMillis() - 86_400_000L)
++        }
++        add("Movies/Mountain timelapse.mp4", 184_300_000, "video/mp4"); add("Movies/Garden in spring.mp4", 96_000_000, "video/mp4")
++        add("Music/Evening podcast 112.mp3", 41_400_000, "audio/mpeg"); add("Music/Rain sounds.mp3", 7_400_000, "audio/mpeg")
++        add("Documents/Bus timetable.pdf", 412_000, "application/pdf"); add("Documents/Recipes.pdf", 1_800_000, "application/pdf")
++        add("Download/Holiday photos.zip", 88_000_000, "application/zip"); add("Download/Notes app.apk", 12_000_000, "application/vnd.android.package-archive")
++    }
++
++
++
++    // --- Hub ---------------------------------------------------------------------------------------------------------
++
++    internal fun startHub() {
++        val lan = HubLan(InetAddress.getByName("192.168.1.23") as Inet4Address, 24, null)
++        val port = DatagramSocket(0).use { it.localPort }
++        hub = HubRuntime(RuntimeEnvironment.getApplication(), port = 31125, names = NameResponder(null, port) { listOf(lan) }).also { h ->
++            val pair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
++            val ca = HubTls.certificate(pair, pair, null, emptySet())
++            h.tls = HubTls(ca, ca, SSLContext.getDefault())
++            h.urls = listOf("http://192.168.1.23:31125")
++            h.access.pair("Tablet", h.access.issue("pair").code, "192.168.1.40", app = true)
++            h.access.pair("Laptop", h.access.issue("pair").code, "192.168.1.41")
++            for (i in 0 until 200) { if (h.nameSettled.value) break; Thread.sleep(50) }
++        }
++        HubService.current.value = hub
++        Sharing.hosting(HostRoom(hub!!.access, hub!!.library, hub!!.board))
++    }
++
++
++
++    // --- Privacy and help ----------------------------------------------------------------------------------------------
++
++
++
++
++
++
++    // --- The store listing -------------------------------------------------------------------------------------------
++
++    /** Room for a phone's status bar (36 dp), as the app leaves it on a phone; tools/readme/store.mjs draws the bar itself. */
++    internal fun statusBar() {
++        val bar = Insets.of(0, 108, 0, 0); val type = WindowInsetsCompat.Type.statusBars()
++        compose.runOnUiThread {
++            ViewCompat.dispatchApplyWindowInsets(compose.activity.window.decorView, WindowInsetsCompat.Builder()
++                .setInsets(type, bar).setInsetsIgnoringVisibility(type, bar).setVisible(type, true).build())
++        }
++        settle(1_500)
++    }
++
++    internal fun lake(c: Canvas) {
++        dot(c, 430f, 188f, 44f, 0xFFFFF1D6.toInt())
++        hills(c, 1, listOf(0xFFC98A7A.toInt(), 0xFF8E5058.toInt(), 0xFF4E2B3E.toInt()))
++    }
++
++    internal fun cat(c: Canvas) {
++        c.drawOval(-80f, 380f, 720f, 620f, ink.apply { color = 0xFF6FA765.toInt() })
++        val fur = 0xFFE39A4F.toInt(); val dark = 0xFF3A2A22.toInt()
++        c.drawOval(205f, 270f, 435f, 520f, ink.apply { color = fur })
++        for (side in listOf(-1, 1)) c.drawPath(Path().apply { moveTo(320f + side * 98, 200f); lineTo(320f + side * 92, 78f); lineTo(320f + side * 18, 130f); close() }, ink.apply { color = fur })
++        c.drawOval(215f, 110f, 425f, 300f, ink.apply { color = fur })
++        c.drawOval(275f, 215f, 365f, 285f, ink.apply { color = 0xFFFBE9D2.toInt() })
++        dot(c, 278f, 200f, 13f, dark); dot(c, 362f, 200f, 13f, dark); dot(c, 320f, 236f, 9f, 0xFFB5574A.toInt())
++    }
++
++    internal fun picture(width: Int, height: Int, scene: (Canvas) -> Unit): Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { b ->
++        val c = Canvas(b); val k = maxOf(width / 640f, height / 480f)
++        c.translate((width - 640f * k) / 2, 0f); c.scale(k, k)
++        c.drawRect(0f, 0f, 640f, 480f, Paint().apply { shader = LinearGradient(0f, 60f, 0f, 420f, 0xFFF0B58F.toInt(), 0xFFFBE3C4.toInt(), Shader.TileMode.CLAMP) })
++        scene(c)
++    }
++
++
++
++    internal fun storeCloud(look: String) { signedIn("Mila"); app(Page.Cloud, look); statusBar(); save("store-cloud-$look") }
++
++
++
++
++    internal companion object {
++        val DAWN = 0xFF9CC4E4.toInt(); val DUSK = 0xFF4A3F73.toInt(); val TABLE = 0xFF6B4028.toInt(); val WALL = 0xFFEFE8DC.toInt()
++        val LAWN = 0xFFCDE8F0.toInt(); val DESK = 0xFF8FA0B3.toInt()
++        val SKIES = listOf(DAWN to Kind.Nature, DUSK to Kind.City, TABLE to Kind.Food, WALL to Kind.Thing,
++            LAWN to Kind.Animal, DESK to Kind.Document)
++    }
++}
+diff --git a/app/src/test/java/dev/nostafobic/qefto/LangMediaTest.kt b/app/src/test/java/dev/nostafobic/qefto/LangMediaTest.kt
+new file mode 100644
+index 0000000..63076b5
+--- /dev/null
++++ b/app/src/test/java/dev/nostafobic/qefto/LangMediaTest.kt
+@@ -0,0 +1,49 @@
++package dev.nostafobic.qefto
++
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.asImageBitmap
++import androidx.compose.ui.semantics.SemanticsActions
++import androidx.compose.ui.semantics.SemanticsProperties
++import androidx.compose.ui.semantics.getOrNull
++import androidx.compose.ui.test.*
++import androidx.lifecycle.ViewModelProvider
++import dev.nostafobic.qefto.cloud.*
++import dev.nostafobic.qefto.design.*
++import dev.nostafobic.qefto.files.PhoneFiles
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.RobolectricTestRunner
++import org.robolectric.Shadows.shadowOf
++import org.robolectric.annotation.Config
++import org.robolectric.annotation.GraphicsMode
++import dev.nostafobic.qefto.ui.shell.Destination as Page
++
++@RunWith(RobolectricTestRunner::class)
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++@Config(sdk = [36], qualifiers = "w411dp-h891dp-xhdpi")
++internal class LangMediaTest : LangKit() {
++    @Test fun tour() { wear("light"); compose.setContent { QeftoTheme(look = QeftoLooks.Light) { WelcomeTour {} } }; settle(); save("tour1"); for (i in 2..5) { tap("Next"); settle(1_200); save("tour$i") } }
++    @Test fun download() { app(Page.Download, "zest"); save("download") }
++    @Config(sdk = [36], qualifiers = "w411dp-h1500dp-xhdpi") @Test fun found() { app(Page.Download, "zest", link); val model = ViewModelProvider(compose.activity)[DownloadModel::class.java]; compose.runOnUiThread { model.info = MediaDetails(link, "Mountain timelapse in 4K", "Quiet Hills", 252, "", true, listOf(2160, 1440, 1080, 720, 480, 360), emptyList(), emptyList()) }; settle(2_500); save("found") }
++    @Test fun queue() { val add = { title: String, audio: Boolean, change: (DownloadJob) -> DownloadJob ->
++            val plan = DownloadPlan("https://example.com/$title", title, "", audio, if (audio) "mp3" else "mp4", if (audio) 0 else 1080, "", "", emptyList(), Destination().forMedia(audio))
++            store.enqueue(plan).also { store.update(it.id, change) }; Unit }
++        add("Rain sounds for sleeping", true) { it }; add("How to repair a bike tyre", false) { it }; add("Evening podcast, episode 112", true) { it }
++        add("Mountain timelapse in 4K", false) { it.copy(state = JobState.DOWNLOADING, percent = 64f, status = "8.4 MB/s · 0:21 left") }
++        app(Page.Queue, "zest"); save("queue") }
++    @Test fun queueEmpty() { app(Page.Queue, "zest"); save("queue-empty") }
++    @Test fun library() { photos(); others(); app(Page.Library, "murano"); settle(1_500); save("library") }
++    @Config(sdk = [36], qualifiers = "w411dp-h1700dp-xhdpi") @Test fun mediaSettings() { app(Page.MediaSettings, "murano"); save("settings-media") }
++    @Test fun player() { wear("murano"); val art = picture(900, 900, ::lake)
++        val queue = listOf("Mountain timelapse.mp4", "Evening podcast 112.mp3", "Rain sounds.mp3").mapIndexed { i, n -> QueueEntry(android.net.Uri.parse("content://media/$i"), n) }
++        val clock = PlayerClock().apply { position = 83_000; duration = 252_000; buffered = 150_000 }
++        val still = object : PlayerActions {
++            override fun playPause() {}; override fun seekTo(ms: Long) {}; override fun skip(ms: Long) {}; override fun next() {}; override fun previous() {}
++            override fun jump(index: Int) {}; override fun cycleRepeat() {}; override fun toggleShuffle() {}; override fun setSpeed(speed: Float) {}
++            override fun setSleep(minutes: Int) {}; override fun pip() {}; override fun close() {}; override fun fullscreen(on: Boolean) {}
++        }
++        compose.setContent { QeftoTheme(look = QeftoLooks.of("murano")) { PlayerUi(PlayerView("Mountain timelapse", playing = true, index = 0, queue = queue, speed = 1f), clock, still, art.asImageBitmap(), PlayerArt.tint(art), false) { Box(it) } } }
++        settle(); save("player") }
++}
+diff --git a/app/src/test/java/dev/nostafobic/qefto/LangYouTest.kt b/app/src/test/java/dev/nostafobic/qefto/LangYouTest.kt
+new file mode 100644
+index 0000000..3badbe3
+--- /dev/null
++++ b/app/src/test/java/dev/nostafobic/qefto/LangYouTest.kt
+@@ -0,0 +1,33 @@
++package dev.nostafobic.qefto
++
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.asImageBitmap
++import androidx.compose.ui.semantics.SemanticsActions
++import androidx.compose.ui.semantics.SemanticsProperties
++import androidx.compose.ui.semantics.getOrNull
++import androidx.compose.ui.test.*
++import androidx.lifecycle.ViewModelProvider
++import dev.nostafobic.qefto.cloud.*
++import dev.nostafobic.qefto.design.*
++import dev.nostafobic.qefto.files.PhoneFiles
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.RobolectricTestRunner
++import org.robolectric.Shadows.shadowOf
++import org.robolectric.annotation.Config
++import org.robolectric.annotation.GraphicsMode
++import dev.nostafobic.qefto.ui.shell.Destination as Page
++
++@RunWith(RobolectricTestRunner::class)
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++@Config(sdk = [36], qualifiers = "w411dp-h891dp-xhdpi")
++internal class LangYouTest : LangKit() {
++    @Config(sdk = [36], qualifiers = "w411dp-h2950dp-xhdpi") @Test fun you() { signedIn("Mila"); app(Page.Download, "light"); tap(SemanticsMatcher("You's button") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "App settings" }); settle(1_500); save("you") }
++    @Config(sdk = [36], qualifiers = "w411dp-h1500dp-xhdpi") @Test fun about() { wear("light"); compose.setContent { QeftoTheme(look = QeftoLooks.Light) { Box(Modifier.fillMaxSize().qeftoBackdrop()) { AboutDialog {} } } }; settle(); save("about") }
++    @Test fun privacy() { wear("orchid"); compose.setContent { QeftoTheme(look = QeftoLooks.of("orchid")) { Box(Modifier.fillMaxSize().qeftoBackdrop()) { PrivacyAgreement({}, {}) } } }; settle(); save("privacy") }
++    @Test fun lock() { shadowOf(context.getSystemService(android.app.KeyguardManager::class.java)).setIsDeviceSecure(true); AppLock.set(context, true); AppLock.processStarted(context, false); app(Page.Download, "orchid"); save("app-lock") }
++    @Test fun sides() { app(Page.Download, "zest"); compose.onNodeWithContentDescription("Qefto, Media side", substring = true).performTouchInput { down(center) }
++        repeat(100) { compose.mainClock.advanceTimeByFrame(); shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16)); Thread.sleep(5) }; save("sides") }
++}
+diff --git a/app/src/test/java/dev/nostafobic/qefto/ShotsATest.kt b/app/src/test/java/dev/nostafobic/qefto/ShotsATest.kt
+new file mode 100644
+index 0000000..48aa30d
+--- /dev/null
++++ b/app/src/test/java/dev/nostafobic/qefto/ShotsATest.kt
+@@ -0,0 +1,165 @@
++package dev.nostafobic.qefto
++
++import android.app.KeyguardManager
++import android.graphics.Bitmap
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.LinearGradient
++import android.graphics.Paint
++import android.graphics.Path
++import android.graphics.Shader
++import android.net.ConnectivityManager
++import android.net.NetworkCapabilities
++import android.os.Environment
++import android.os.Handler
++import android.os.Looper
++import android.view.PixelCopy
++import android.view.View
++import androidx.activity.ComponentActivity
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.asImageBitmap
++import androidx.compose.ui.semantics.SemanticsActions
++import androidx.compose.ui.semantics.SemanticsProperties
++import androidx.compose.ui.semantics.getOrNull
++import androidx.compose.ui.test.SemanticsMatcher
++import androidx.compose.ui.test.hasClickAction
++import androidx.compose.ui.test.hasScrollAction
++import androidx.compose.ui.test.hasText
++import androidx.compose.ui.test.junit4.createAndroidComposeRule
++import androidx.compose.ui.test.onFirst
++import androidx.compose.ui.test.onLast
++import androidx.compose.ui.test.onNodeWithContentDescription
++import androidx.compose.ui.test.performSemanticsAction
++import androidx.compose.ui.test.performTouchInput
++import androidx.core.graphics.Insets
++import androidx.core.view.ViewCompat
++import androidx.core.view.WindowInsetsCompat
++import androidx.lifecycle.ViewModelProvider
++import dev.nostafobic.qefto.cloud.CameraBackup
++import dev.nostafobic.qefto.cloud.ChannelMessage
++import dev.nostafobic.qefto.cloud.Cloud
++import dev.nostafobic.qefto.cloud.CloudAccounts
++import dev.nostafobic.qefto.cloud.CloudBackend
++import dev.nostafobic.qefto.cloud.CloudCrypto
++import dev.nostafobic.qefto.cloud.CloudEngine
++import dev.nostafobic.qefto.cloud.CloudIndex
++import dev.nostafobic.qefto.cloud.CloudNode
++import dev.nostafobic.qefto.cloud.CloudOp
++import dev.nostafobic.qefto.cloud.CloudPhase
++import dev.nostafobic.qefto.cloud.CloudProfile
++import dev.nostafobic.qefto.cloud.PhoneSpace
++import dev.nostafobic.qefto.cloud.SafePhase
++import dev.nostafobic.qefto.cloud.close
++import dev.nostafobic.qefto.cloud.openForTest
++import dev.nostafobic.qefto.design.QeftoLooks
++import dev.nostafobic.qefto.design.QeftoTheme
++import dev.nostafobic.qefto.design.Textures
++import dev.nostafobic.qefto.design.qeftoBackdrop
++import dev.nostafobic.qefto.files.PhoneFiles
++import dev.nostafobic.qefto.photos.Faces
++import dev.nostafobic.qefto.photos.Kind
++import dev.nostafobic.qefto.photos.PhotoAlbums
++import dev.nostafobic.qefto.photos.PhotoEyes
++import kotlinx.coroutines.flow.MutableStateFlow
++import org.junit.After
++import org.junit.Assume.assumeTrue
++import org.junit.Before
++import org.junit.Rule
++import org.junit.Test
++import org.junit.rules.TemporaryFolder
++import org.junit.runner.RunWith
++import org.robolectric.Robolectric
++import org.robolectric.RobolectricTestRunner
++import org.robolectric.RuntimeEnvironment
++import org.robolectric.Shadows.shadowOf
++import org.robolectric.annotation.Config
++import org.robolectric.annotation.GraphicsMode
++import org.robolectric.shadows.ShadowNetworkCapabilities
++import org.robolectric.shadows.ShadowStatFs
++import java.io.File
++import java.io.RandomAccessFile
++import java.net.DatagramSocket
++import java.net.Inet4Address
++import java.net.InetAddress
++import java.security.KeyPairGenerator
++import java.security.spec.ECGenParameterSpec
++import java.time.Duration
++import javax.net.ssl.SSLContext
++import dev.nostafobic.qefto.ui.shell.Destination as Page
++
++
++@RunWith(RobolectricTestRunner::class)
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++@Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
++internal class ShotsATest : LangKit() {
++    @Test fun storeMedia() {
++        val bytes = java.io.ByteArrayOutputStream().also { picture(640, 360, ::lake).compress(Bitmap.CompressFormat.JPEG, 92, it) }.toByteArray()
++        val server = java.net.ServerSocket(0, 5, InetAddress.getByName("127.0.0.1"))
++        kotlin.concurrent.thread(isDaemon = true) {
++            while (!server.isClosed) runCatching {
++                server.accept().use { s ->
++                    s.getInputStream().bufferedReader().run { while (!readLine().isNullOrEmpty()) Unit }
++                    s.getOutputStream().apply { write("HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray()); write(bytes); flush() }
++                }
++            }
++        }
++        try {
++            app(Page.Download, "zest", link)
++            val model = ViewModelProvider(compose.activity)[DownloadModel::class.java]
++            compose.runOnUiThread {
++                model.info = MediaDetails(link, "Mountain timelapse in 4K", "Quiet Hills", 252, "http://127.0.0.1:${server.localPort}/lake.jpg", true,
++                    listOf(2160, 1440, 1080, 720, 480, 360), emptyList(), emptyList())
++            }
++            statusBar(); settle(3_000)
++            // The page follows to the found video; back up, so its title shows.
++            compose.onAllNodes(hasScrollAction()).onFirst().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -5_000f) }
++            settle(1_500); save("store-media")
++        } finally { server.close() }
++    }
++    @Test fun storePlayer() {
++        wear("murano")
++        val art = picture(900, 900, ::lake)
++        val queue = listOf("Mountain timelapse.mp4", "Evening podcast 112.mp3", "Rain sounds.mp3").mapIndexed { i, n -> QueueEntry(android.net.Uri.parse("content://media/$i"), n) }
++        val clock = PlayerClock().apply { position = 83_000; duration = 252_000; buffered = 150_000 }
++        val still = object : PlayerActions {
++            override fun playPause() {}
++            override fun seekTo(ms: Long) {}
++            override fun skip(ms: Long) {}
++            override fun next() {}
++            override fun previous() {}
++            override fun jump(index: Int) {}
++            override fun cycleRepeat() {}
++            override fun toggleShuffle() {}
++            override fun setSpeed(speed: Float) {}
++            override fun setSleep(minutes: Int) {}
++            override fun pip() {}
++            override fun close() {}
++            override fun fullscreen(on: Boolean) {}
++        }
++        compose.setContent {
++            QeftoTheme(look = QeftoLooks.of("murano")) {
++                PlayerUi(PlayerView("Mountain timelapse", playing = true, index = 0, queue = queue, speed = 1f), clock, still, art.asImageBitmap(), PlayerArt.tint(art), false) { Box(it) }
++            }
++        }
++        settle(); statusBar(); save("store-player")
++    }
++    @Test fun downloadPageAndSidesMenu() {
++        app(Page.Download, "zest", link); save("media-download")
++        compose.onNodeWithContentDescription("Qefto, Media side", substring = true).performTouchInput { down(center) }
++        repeat(100) { compose.mainClock.advanceTimeByFrame(); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16)); Thread.sleep(5) }
++        save("sides")
++    }
++    @Test fun storeSafe() {
++        signedIn("Mila"); app(Page.Cloud, "orchid"); statusBar()
++        tap(SemanticsMatcher("opens the Safe") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open the Safe" ||
++            it.config.getOrNull(SemanticsProperties.ContentDescription)?.any { d -> d.contains("Open the Safe") } == true })
++        if (compose.onAllNodes(hasText(dev.nostafobic.qefto.design.Bn.of("Use PIN instead"))).fetchSemanticsNodes().isNotEmpty()) tap("Use PIN instead")
++        for (digit in listOf("4", "0", "7", "2")) {
++            compose.onAllNodes(hasText(dev.nostafobic.qefto.design.Bn.of(digit))).onFirst().performTouchInput { down(center); up() }; settle(400)
++        }
++        save("store-safe")
++    }
++}
+diff --git a/app/src/test/java/dev/nostafobic/qefto/ShotsBTest.kt b/app/src/test/java/dev/nostafobic/qefto/ShotsBTest.kt
+new file mode 100644
+index 0000000..a99cae7
+--- /dev/null
++++ b/app/src/test/java/dev/nostafobic/qefto/ShotsBTest.kt
+@@ -0,0 +1,126 @@
++package dev.nostafobic.qefto
++
++import android.app.KeyguardManager
++import android.graphics.Bitmap
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.LinearGradient
++import android.graphics.Paint
++import android.graphics.Path
++import android.graphics.Shader
++import android.net.ConnectivityManager
++import android.net.NetworkCapabilities
++import android.os.Environment
++import android.os.Handler
++import android.os.Looper
++import android.view.PixelCopy
++import android.view.View
++import androidx.activity.ComponentActivity
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.asImageBitmap
++import androidx.compose.ui.semantics.SemanticsActions
++import androidx.compose.ui.semantics.SemanticsProperties
++import androidx.compose.ui.semantics.getOrNull
++import androidx.compose.ui.test.SemanticsMatcher
++import androidx.compose.ui.test.hasClickAction
++import androidx.compose.ui.test.hasScrollAction
++import androidx.compose.ui.test.hasText
++import androidx.compose.ui.test.junit4.createAndroidComposeRule
++import androidx.compose.ui.test.onFirst
++import androidx.compose.ui.test.onLast
++import androidx.compose.ui.test.onNodeWithContentDescription
++import androidx.compose.ui.test.performSemanticsAction
++import androidx.compose.ui.test.performTouchInput
++import androidx.core.graphics.Insets
++import androidx.core.view.ViewCompat
++import androidx.core.view.WindowInsetsCompat
++import androidx.lifecycle.ViewModelProvider
++import dev.nostafobic.qefto.cloud.CameraBackup
++import dev.nostafobic.qefto.cloud.ChannelMessage
++import dev.nostafobic.qefto.cloud.Cloud
++import dev.nostafobic.qefto.cloud.CloudAccounts
++import dev.nostafobic.qefto.cloud.CloudBackend
++import dev.nostafobic.qefto.cloud.CloudCrypto
++import dev.nostafobic.qefto.cloud.CloudEngine
++import dev.nostafobic.qefto.cloud.CloudIndex
++import dev.nostafobic.qefto.cloud.CloudNode
++import dev.nostafobic.qefto.cloud.CloudOp
++import dev.nostafobic.qefto.cloud.CloudPhase
++import dev.nostafobic.qefto.cloud.CloudProfile
++import dev.nostafobic.qefto.cloud.PhoneSpace
++import dev.nostafobic.qefto.cloud.SafePhase
++import dev.nostafobic.qefto.cloud.close
++import dev.nostafobic.qefto.cloud.openForTest
++import dev.nostafobic.qefto.design.QeftoLooks
++import dev.nostafobic.qefto.design.QeftoTheme
++import dev.nostafobic.qefto.design.Textures
++import dev.nostafobic.qefto.design.qeftoBackdrop
++import dev.nostafobic.qefto.files.PhoneFiles
++import dev.nostafobic.qefto.photos.Faces
++import dev.nostafobic.qefto.photos.Kind
++import dev.nostafobic.qefto.photos.PhotoAlbums
++import dev.nostafobic.qefto.photos.PhotoEyes
++import kotlinx.coroutines.flow.MutableStateFlow
++import org.junit.After
++import org.junit.Assume.assumeTrue
++import org.junit.Before
++import org.junit.Rule
++import org.junit.Test
++import org.junit.rules.TemporaryFolder
++import org.junit.runner.RunWith
++import org.robolectric.Robolectric
++import org.robolectric.RobolectricTestRunner
++import org.robolectric.RuntimeEnvironment
++import org.robolectric.Shadows.shadowOf
++import org.robolectric.annotation.Config
++import org.robolectric.annotation.GraphicsMode
++import org.robolectric.shadows.ShadowNetworkCapabilities
++import org.robolectric.shadows.ShadowStatFs
++import java.io.File
++import java.io.RandomAccessFile
++import java.net.DatagramSocket
++import java.net.Inet4Address
++import java.net.InetAddress
++import java.security.KeyPairGenerator
++import java.security.spec.ECGenParameterSpec
++import java.time.Duration
++import javax.net.ssl.SSLContext
++import dev.nostafobic.qefto.ui.shell.Destination as Page
++
++
++@RunWith(RobolectricTestRunner::class)
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++@Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
++internal class ShotsBTest : LangKit() {
++    @Test fun storeFiles() {
++        photos(); others()
++        photo("DCIM/Camera/IMG_0342.jpg", DAWN, 0xFFF9E7C8.toInt(), 19) { dot(it, 180f, 150f, 30f, 0xFFFFF6E0.toInt()); hills(it, 14, listOf(0xFF86B3B0.toInt(), 0xFF4D8583.toInt(), 0xFF22504F.toInt())) }
++        photo("DCIM/Camera/IMG_0338.jpg", TABLE, 0xFF7E5238.toInt(), 21) { plate(it, listOf(0xFF7BAA55.toInt(), 0xFFF7F3EC.toInt(), 0xFFD8452E.toInt())) }
++        photo("DCIM/Camera/IMG_0329.jpg", LAWN, 0xFF9CCB86.toInt(), 23, ::cat)
++        photo("DCIM/Camera/IMG_0321.jpg", LAWN, 0xFF9CCB86.toInt(), 25, ::cat)
++        photo("DCIM/Camera/IMG_0317.jpg", DESK, 0xFFAEB9C6.toInt(), 27) { c ->
++            c.drawRoundRect(200f, 70f, 440f, 420f, 12f, 12f, ink.apply { color = 0xFFFFFFFF.toInt() })
++            c.drawRoundRect(230f, 105f, 330f, 125f, 8f, 8f, ink.apply { color = 0xFF2F4B5C.toInt() })
++            for (y in 150..330 step 26) c.drawRoundRect(230f, y.toFloat(), if (y % 4 == 0) 410f else 380f, y + 10f, 5f, 5f, ink.apply { color = 0xFFC3CCD6.toInt() })
++            c.drawRoundRect(230f, 365f, 410f, 392f, 8f, 8f, ink.apply { color = 0xFFE58B3A.toInt() })
++        }
++        app(Page.Files, "linen"); until("Images"); statusBar()
++        tap("Images"); until("Albums"); tap("Albums"); until("Sort photos"); tap("Sort photos")
++        until("Nature & travel"); settle(2_500); save("store-albums")
++    }
++    @Test fun storeHub() {
++        startHub(); app(Page.Hub, "cobalt"); statusBar(); settle(1_000); save("store-hub")
++        tap("Pairing code"); settle(1_500); save("store-hub-code")
++        // The same code goes into the browser's page beside the phone (tools/readme/hub-page.mjs).
++        @Suppress("UNCHECKED_CAST")
++        val tickets = HubAccess::class.java.getDeclaredField("tickets").apply { isAccessible = true }.get(hub!!.access) as Map<String, Ticket>
++        File(System.getProperty("qefto.screenshots") ?: "build/screenshots", "readme-store-hub-code.txt").writeText(tickets.getValue("pair").code)
++    }
++    @Test fun storeCloudJade() = storeCloud("jade")
++    @Test fun storeCloudLight() = storeCloud("light")
++    @Test fun storeCloudMatcha() = storeCloud("matcha")
++    @Test fun storeCloudZest() = storeCloud("zest")
++}
+diff --git a/app/src/test/java/dev/nostafobic/qefto/ShotsCTest.kt b/app/src/test/java/dev/nostafobic/qefto/ShotsCTest.kt
+new file mode 100644
+index 0000000..f1c3363
+--- /dev/null
++++ b/app/src/test/java/dev/nostafobic/qefto/ShotsCTest.kt
+@@ -0,0 +1,106 @@
++package dev.nostafobic.qefto
++
++import android.app.KeyguardManager
++import android.graphics.Bitmap
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.LinearGradient
++import android.graphics.Paint
++import android.graphics.Path
++import android.graphics.Shader
++import android.net.ConnectivityManager
++import android.net.NetworkCapabilities
++import android.os.Environment
++import android.os.Handler
++import android.os.Looper
++import android.view.PixelCopy
++import android.view.View
++import androidx.activity.ComponentActivity
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.asImageBitmap
++import androidx.compose.ui.semantics.SemanticsActions
++import androidx.compose.ui.semantics.SemanticsProperties
++import androidx.compose.ui.semantics.getOrNull
++import androidx.compose.ui.test.SemanticsMatcher
++import androidx.compose.ui.test.hasClickAction
++import androidx.compose.ui.test.hasScrollAction
++import androidx.compose.ui.test.hasText
++import androidx.compose.ui.test.junit4.createAndroidComposeRule
++import androidx.compose.ui.test.onFirst
++import androidx.compose.ui.test.onLast
++import androidx.compose.ui.test.onNodeWithContentDescription
++import androidx.compose.ui.test.performSemanticsAction
++import androidx.compose.ui.test.performTouchInput
++import androidx.core.graphics.Insets
++import androidx.core.view.ViewCompat
++import androidx.core.view.WindowInsetsCompat
++import androidx.lifecycle.ViewModelProvider
++import dev.nostafobic.qefto.cloud.CameraBackup
++import dev.nostafobic.qefto.cloud.ChannelMessage
++import dev.nostafobic.qefto.cloud.Cloud
++import dev.nostafobic.qefto.cloud.CloudAccounts
++import dev.nostafobic.qefto.cloud.CloudBackend
++import dev.nostafobic.qefto.cloud.CloudCrypto
++import dev.nostafobic.qefto.cloud.CloudEngine
++import dev.nostafobic.qefto.cloud.CloudIndex
++import dev.nostafobic.qefto.cloud.CloudNode
++import dev.nostafobic.qefto.cloud.CloudOp
++import dev.nostafobic.qefto.cloud.CloudPhase
++import dev.nostafobic.qefto.cloud.CloudProfile
++import dev.nostafobic.qefto.cloud.PhoneSpace
++import dev.nostafobic.qefto.cloud.SafePhase
++import dev.nostafobic.qefto.cloud.close
++import dev.nostafobic.qefto.cloud.openForTest
++import dev.nostafobic.qefto.design.QeftoLooks
++import dev.nostafobic.qefto.design.QeftoTheme
++import dev.nostafobic.qefto.design.Textures
++import dev.nostafobic.qefto.design.qeftoBackdrop
++import dev.nostafobic.qefto.files.PhoneFiles
++import dev.nostafobic.qefto.photos.Faces
++import dev.nostafobic.qefto.photos.Kind
++import dev.nostafobic.qefto.photos.PhotoAlbums
++import dev.nostafobic.qefto.photos.PhotoEyes
++import kotlinx.coroutines.flow.MutableStateFlow
++import org.junit.After
++import org.junit.Assume.assumeTrue
++import org.junit.Before
++import org.junit.Rule
++import org.junit.Test
++import org.junit.rules.TemporaryFolder
++import org.junit.runner.RunWith
++import org.robolectric.Robolectric
++import org.robolectric.RobolectricTestRunner
++import org.robolectric.RuntimeEnvironment
++import org.robolectric.Shadows.shadowOf
++import org.robolectric.annotation.Config
++import org.robolectric.annotation.GraphicsMode
++import org.robolectric.shadows.ShadowNetworkCapabilities
++import org.robolectric.shadows.ShadowStatFs
++import java.io.File
++import java.io.RandomAccessFile
++import java.net.DatagramSocket
++import java.net.Inet4Address
++import java.net.InetAddress
++import java.security.KeyPairGenerator
++import java.security.spec.ECGenParameterSpec
++import java.time.Duration
++import javax.net.ssl.SSLContext
++import dev.nostafobic.qefto.ui.shell.Destination as Page
++
++
++@RunWith(RobolectricTestRunner::class)
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++@Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
++internal class ShotsCTest : LangKit() {
++    @Test fun storeCloudOrchid() = storeCloud("orchid")
++    @Test fun storeCloudEspresso() = storeCloud("espresso")
++    @Test fun storeCloudDark() = storeCloud("dark")
++    @Test fun storeCloudLinen() = storeCloud("linen")
++    @Test fun storeCloudMurano() = storeCloud("murano")
++    @Test fun storeCloudPitlane() = storeCloud("pitlane")
++    @Test fun storeCloudCobalt() = storeCloud("cobalt")
++    @Test fun storeCloudRadar() = storeCloud("radar")
++}
+diff --git a/tools/readme/draw.mjs b/tools/readme/draw.mjs
+index f5aea61..99ace0d 100644
+--- a/tools/readme/draw.mjs
++++ b/tools/readme/draw.mjs
+@@ -7,10 +7,11 @@ import {fileURLToPath, pathToFileURL} from "node:url";
+ 
+ const {chromium} = createRequire(import.meta.url)("playwright");
+ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
++const BN = process.env.LANG_PIC === "bn";
+ const raw = path.join(root, "app/build/screenshots");
+ const only = process.argv[2];
+ export const pic = (name) => {
+-  const file = path.join(raw, `readme-${name}.png`);
++  const file = path.join(raw, `${process.env.LANG_PIC || "readme"}-${name}.png`);
+   if (!fs.existsSync(file)) { console.error("Missing " + file + ": see the top of store.mjs and pages.mjs."); process.exit(2); }
+   return pathToFileURL(file).href;
+ };
+@@ -31,7 +32,7 @@ export function phone({screen, w, ink, scroll = 0, style = ""}) {
+     <i class="key" style="top:${w * .36}px;height:${w * .2}px"></i><i class="key" style="top:${w * .64}px;height:${w * .11}px"></i>
+     <div class="rim" style="border-radius:${r - edge}px;padding:${rim}px"><div class="screen" style="border-radius:${r - edge - rim}px">
+       <img src="${pic(screen)}" style="margin-top:${-scroll * k}px">${scroll ? `<div class="top" style="height:${bar}px;background-image:url(${pic(screen)})"></div>` : ""}
+-      <div class="bar" style="height:${bar}px;color:${ink};font-size:${bar * .4}px;padding:0 ${sw * .075}px"><b>12:30</b><span style="zoom:${bar / 88}">${icons(ink)}</span></div>
++      <div class="bar" style="height:${bar}px;color:${ink};font-size:${bar * .4}px;padding:0 ${sw * .075}px"><b>${BN ? "১২:৩০" : "12:30"}</b><span style="zoom:${bar / 88}">${icons(ink)}</span></div>
+       <i class="lens" style="width:${bar * .46}px;height:${bar * .46}px;top:${bar * .27}px"></i>
+     </div></div></div>`;
+ }
+@@ -59,9 +60,9 @@ export const wall = (w, gap) => {
+ };
+ 
+ const css = `
+-@font-face{font-family:Host;font-weight:400;src:url(${font(400)})} @font-face{font-family:Host;font-weight:600;src:url(${font(600)})}
+-*{box-sizing:border-box;margin:0;padding:0} body{width:100vw;height:100vh;overflow:hidden;position:relative;font-family:Host;color:var(--ink)}
+-h1{position:absolute;left:84px;top:112px;font-size:98px;line-height:104px;font-weight:400;letter-spacing:-.03em;white-space:nowrap} h1 b{font-weight:600}
++@font-face{font-family:Bangla;font-weight:400;src:url(file:///tmp/claude-0/s/893293192216/scratchpad/fonts/cut2/anek_500.ttf)} @font-face{font-family:Bangla;font-weight:600;src:url(file:///tmp/claude-0/s/893293192216/scratchpad/fonts/cut2/anek_800.ttf)} @font-face{font-family:Host;font-weight:400;src:url(${font(400)})} @font-face{font-family:Host;font-weight:600;src:url(${font(600)})}
++*{box-sizing:border-box;margin:0;padding:0} body{width:100vw;height:100vh;overflow:hidden;position:relative;font-family:Host,Bangla;color:var(--ink)}
++h1{position:absolute;left:84px;top:112px;font-size:98px;line-height:104px;font-weight:400;letter-spacing:${BN ? 0 : "-.03em"};white-space:nowrap} h1 b{font-weight:600}
+ .panel{position:absolute;overflow:hidden} .label{letter-spacing:-.015em;top:40px;font-size:36px;line-height:44px} .label span{opacity:.72;margin-right:.55em}
+ .card{position:absolute;overflow:hidden;border-radius:36px;box-shadow:0 0 0 1px rgba(20,21,28,.10),0 6px 14px rgba(0,0,0,.10),0 24px 50px rgba(0,0,0,.20)} .card img{position:absolute;left:0}
+ .facet{position:absolute}
+diff --git a/tools/readme/hub-page.mjs b/tools/readme/hub-page.mjs
+index 5f381de..9b205b7 100644
+--- a/tools/readme/hub-page.mjs
++++ b/tools/readme/hub-page.mjs
+@@ -14,7 +14,7 @@ import {fileURLToPath} from "node:url";
+ const {chromium} = createRequire(import.meta.url)("playwright");
+ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+ const assets = path.join(root, "app/src/main/assets/hub");
+-const themes = path.join(root, "app/build/hub-themes");
++const themes = process.env.HUB_THEMES || path.join(root, "app/build/hub-themes");
+ const out = path.join(root, "app/build/screenshots");
+ if (!fs.existsSync(path.join(themes, "theme-cobalt.css"))) { console.error("Run Rc18TextureTest first (no " + themes + ")."); process.exit(2); }
+ 
+@@ -29,17 +29,25 @@ const server = http.createServer((req, res) => {
+   fs.createReadStream(file).pipe(res);
+ });
+ await new Promise((r) => server.listen(0, "127.0.0.1", r));
++const LP = process.env.LANG_PIC || "readme";
+ const store = process.argv[2] === "store";
+ const browser = await chromium.launch();
+ // As tall as a phone's screen, so it stands beside the others.
+ const page = await browser.newPage(store ? {viewport: {width: 620, height: 660}, deviceScaleFactor: 2, colorScheme: "dark"}
+   : {viewport: {width: 411, height: 891}, deviceScaleFactor: 3, colorScheme: "dark", isMobile: true, hasTouch: true});
+ await page.goto(`http://127.0.0.1:${server.address().port}/`, {waitUntil: "networkidle"});
++if (LP === "bn") await page.evaluate(([table, css]) => {
++  const st = document.createElement("style"); st.textContent = css; document.head.append(st);
++  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), all = []; while (walk.nextNode()) all.push(walk.currentNode);
++  const left = []; for (const n of all) { const t = n.nodeValue.trim().replace(/\s+/g, " "); if (!t || /SCRIPT|STYLE/.test(n.parentElement.tagName)) continue; if (table[t]) n.nodeValue = n.nodeValue.replace(/\S[\s\S]*\S|\S/, table[t]); else left.push(t); }
++  document.title = left.join(" | ");
++}, [JSON.parse(fs.readFileSync(process.env.HUB_BN, "utf8")), process.env.HUB_CSS]);
+ await page.fill("#device-name", "Laptop");
+-await page.fill("#pair-code", store ? fs.readFileSync(path.join(out, "readme-store-hub-code.txt"), "utf8") : "K7M2QX4R");
++await page.fill("#pair-code", store ? fs.readFileSync(path.join(out, `${LP}-store-hub-code.txt`), "utf8") : "K7M2QX4R");
+ await page.evaluate(() => document.activeElement?.blur());
+ if (store) await page.click("#plain-note button");   // the note once read and closed
+ await page.waitForTimeout(600);
+ fs.mkdirSync(out, {recursive: true});
+-await page.screenshot({path: path.join(out, store ? "readme-store-hub-page.png" : "readme-hub-page.png")});
++await page.screenshot({path: path.join(out, store ? `${LP}-store-hub-page.png` : `${LP}-hub-page.png`)});
++if (LP === "bn") console.log("left:", await page.title());
+ await browser.close(); server.close();
+diff --git a/tools/readme/pages-bn.mjs b/tools/readme/pages-bn.mjs
+new file mode 100644
+index 0000000..208a4ab
+--- /dev/null
++++ b/tools/readme/pages-bn.mjs
+@@ -0,0 +1,69 @@
++// The README's, guide's and install page's pictures, in the store listing's style (store.mjs): a banner, four tiles that
++// link to their sections, a strip of themes, and a row of three screens for each part of the guide.
++//
++//   QEFTO_README_SHOTS=1 ./gradlew … :app:testDebugUnitTest --tests '*ReadmeShotsTest*' --rerun
++//   node tools/readme/hub-page.mjs && node tools/readme/hub-page.mjs store
++//   node tools/readme/pages.mjs [name,name]  → app/build/pages/*.png at twice the size
++//   python3 tools/readme/shots.py            → docs/screenshots/*.webp
++import {at, claim, draw, facet, lift, mark, phone, pic, scale, wall} from "./draw.mjs";
++
++const LEMON = "#FCDA25", MINT = "#92D69F", BLUE = "#2346FF", PINK = "#FFB1C5", LIME = "#B1D180", CREAM = "#F5EFE3", INK = "#171A1E";
++
++/** One of the README's four: two sit side by side with 20 between them, so each leaves 10 on its inner edge. */
++const T = 750, TW = 520, TTOP = 212, TK = scale(TW);
++const line = (y) => TTOP + TW * 0.022 + y * TK;       // where raw line [y], less the scroll, is on a tile
++const tile = (inner, bg, ink, html) => ({size: [T + 10, 736], round: 36, pad: inner === "right" ? [3, 10, 3, 0] : [3, 0, 3, 10], bg, ink, html});
++const words = (bold, plain) => claim(bold, plain, "left:48px;top:44px;font-size:66px;line-height:70px");
++
++/** Three screens side by side that run off the bottom edge: [screen, first raw line shown, words over it]. */
++const row = (bg, ink, behind, screens, height = 528) => ({size: [1400, height], round: 36, bg, ink, html: () => behind + screens.map(([screen, y, label], i) => {
++  const w = 392, top = label ? 108 : 60, step = /^\d /.test(label || "");
++  return (label ? `<h1 class="label" style="left:${76 + i * 428}px">${step ? `<span>${label[0]}</span>` : ""}<b>${step ? label.slice(2) : label}</b></h1>` : "") +
++    `<div class="card" style="left:${72 + i * 428}px;top:${top}px;width:${w}px;height:${height - top + 40}px"><img src="${pic(screen)}" style="width:${w}px;top:${-y * w / 1233}px"></div>`;
++}).join("")});
++
++const scenes = {
++  hero: {size: [1400, 500], round: 36, bg: INK, ink: "#FFFFFF", html: () => `<div style="position:absolute;left:730px;top:-960px;width:1100px;height:900px">${wall(300, 22)}</div>
++    <div style="${at(64, 64)}">${mark(104, "#fff")}</div><h1 style="left:62px;top:186px;font-size:112px;line-height:116px"><b>Qefto</b></h1>
++    <h1 style="left:66px;top:322px;font-size:48px;line-height:58px;letter-spacing:0">নামিয়ে নিন। আগলে রাখুন।<br>যেকোনো পর্দায় দেখুন।</h1>`},
++
++  "tile-media": tile("right", LEMON, "#2A272C", () => facet("media", "#F3CC05", {size: 1400, left: -480, top: -60}) + words("লিংক দিন,", "ভিডিও রেখে দিন") +
++    phone({screen: "store-media", w: TW, ink: "#2A272C", scroll: 545, style: at((T - TW) / 2, TTOP)}) +
++    lift({screen: "store-media", part: [48, 1384, 1137, 262], k: TK, grow: 1.2, middle: T / 2, top: line(1384 - 545) - 20, round: 72, line: "rgba(42,39,44,.10)", fill: "#FFFEF8"})),
++  "tile-cloud": tile("left", MINT, "#0B3B30", () => facet("cloud", "#7FC98E", {size: 1400, left: -60, top: -420}) + words("এনক্রিপ্ট করা ব্যাকআপ", "নিজের টেলিগ্রামে") +
++    phone({screen: "store-cloud-jade", w: TW, ink: "#F8F3E8", scroll: 368, style: at((T - TW) / 2, TTOP)}) +
++    lift({screen: "store-cloud-jade", part: [47, 600, 1139, 752], k: TK, grow: 1.2, middle: T / 2, top: line(600 - 368) - 14, line: "rgba(248,243,232,.16)"})),
++  "tile-files": tile("right", BLUE, "#FFFFFF", () => facet("files", "#3A5AFF", {size: 1400, left: -40, top: 0}) + words("ছবি গুছিয়ে যায়", "আপনার ফোনেই") +
++    phone({screen: "store-albums", w: TW, ink: "#222222", scroll: 474, style: at((T - TW) / 2, TTOP)}) +
++    lift({screen: "store-albums", part: [48, 612, 550, 516], k: TK, grow: 1.38, left: 64, top: line(612 - 474) - 16, line: "rgba(34,34,34,.08)"})),
++  "tile-hub": tile("left", PINK, "#14151C", () => facet("hub", "#F79DB4", {size: 1400, left: -640, top: -160}) + words("কাছেই শেয়ার,", "লাগবে শুধু ব্রাউজার") +
++    `<div class="browser" style="left:48px;top:226px;transform:scale(.579);transform-origin:0 0"><div class="tabs"><i></i><i></i><i></i><span>qefto.local:31125</span></div><img src="${pic("store-hub-page")}"></div>` +
++    phone({screen: "store-hub-code", w: 242, ink: "#F0EDF1", style: at(480, 298)}) +
++    lift({screen: "store-hub-code", part: [66, 1842, 1096, 210], k: scale(242), grow: 1.95, left: 314, top: 632, round: 72, line: "rgba(240,237,241,.18)", fill: "#1F1F25"})),
++
++  themes: {size: [1400, 400], round: 36, bg: CREAM, ink: "#222222", html: () => {
++    const looks = [["linen", 0], ["orchid", 1], ["murano", 0], ["cobalt", 1], ["jade", 1], ["zest", 0], ["dark", 1], ["matcha", 0], ["light", 0], ["espresso", 1], ["pitlane", 0], ["radar", 1]];
++    const w = 206, gap = 16, h = 226;
++    return claim("বারোটি থিম", "দিনের আর রাতের", "left:64px;top:120px;font-size:72px;line-height:78px") +
++      `<div style="position:absolute;left:700px;top:-150px;transform:rotate(-12deg);transform-origin:0 0">` + looks.map(([look, night], i) =>
++        `<div style="${at((i % 4) * (w + gap), Math.floor(i / 4) * (h + gap))};width:${w}px;height:${h}px;overflow:hidden;border-radius:23px">${phone({screen: "store-cloud-" + look, w, ink: night ? "#fff" : "#222"})}</div>`).join("") + `</div>`;
++  }},
++
++  sides: {size: [1400, 440], round: 36, bg: LEMON, ink: "#2A272C", html: () => facet("media", "#F3CC05", {left: -760, top: -500}) +
++    claim("লোগো চেপে ধরুন,", "যেদিকে খুশি টানুন", "left:64px;top:140px;font-size:72px;line-height:78px") +
++    `<div class="card" style="left:800px;top:44px;width:480px;height:440px"><img src="${pic("sides")}" style="width:480px;top:${-705 * 480 / 1233}px"></div>`},
++  media: row(LEMON, "#2A272C", facet("media", "#F3CC05", {left: -760, top: -500}), [["media-download", 0, "1 Paste a link"], ["store-media", 1345, "2 Pick the quality"], ["media-queue", 0, "3 Watch it download"]]),
++  cloud: row(MINT, "#0B3B30", facet("cloud", "#7FC98E", {left: 120, top: -1000}), [["cloud-connect", 0, "1 Connect Telegram"], ["store-cloud-jade", 100, "2 See your files"], ["cloud-backup", 962, "3 Turn on backup"]]),
++  files: row(BLUE, "#FFFFFF", facet("files", "#3A5AFF", {left: 60, top: -800}), [["files-browse", 0, "Browse by kind"], ["store-albums", 100, "Sorted into albums"], ["files-freeup", 0, "Free up space"]]),
++  hub: row(PINK, "#14151C", facet("hub", "#F79DB4", {left: -400, top: -900}), [["hub-running", 0, "1 Start the hub"], ["hub-page", 190, "2 Type the code"], ["hub-share", 0, "3 Share"]]),
++  private: row(LIME, "#2D1238", facet("cloud", "#A2C46D", {left: 120, top: -1000}), [["store-safe", 496, "The Safe"], ["app-lock", 560, "App lock"], ["privacy", 0, "Privacy page"]]),
++  help: row(CREAM, "#222222", "", [["you", 0, "Everything in You"], ["tips-walk", 0, "Tips"], ["you-log", 1290, "Troubleshooting log"]]),
++  install: row(INK, "#FFFFFF", "", [["tour-1", 740], ["tour-2", 740], ["tour-3", 740]], 470),
++
++  // GitHub's preview for shared links, uploaded by hand (Settings › General › Social preview): not in the repository.
++  // The logo and words keep clear of the 80 px border GitHub asks for; only the phones run past it.
++  social: {size: [1280, 640], bg: INK, ink: "#FFFFFF", html: () => `<div style="position:absolute;left:652px;top:-1010px;width:1100px;height:900px">${wall(310, 24)}</div>
++    <div style="${at(100, 120)}">${mark(116, "#fff")}</div><h1 style="left:98px;top:260px;font-size:118px;line-height:122px"><b>Qefto</b></h1>
++    <h1 style="left:102px;top:408px;font-size:46px;line-height:58px;letter-spacing:0">নামিয়ে নিন। আগলে রাখুন।<br>যেকোনো পর্দায় দেখুন।</h1>`},
++};
++await draw("pages", scenes);
+diff --git a/tools/readme/store-bn.mjs b/tools/readme/store-bn.mjs
+new file mode 100644
+index 0000000..82f2420
+--- /dev/null
++++ b/tools/readme/store-bn.mjs
+@@ -0,0 +1,63 @@
++// The store listing's pictures (F-Droid, and any other store): a claim, a phone with the app's real screen, and one piece
++// of that screen lifted out. Each background is a colour of the theme on the screen, and behind the phone stands the
++// logo's piece for that side (Media top, Hub right, Cloud bottom, Files left), as in the app's sides menu.
++//
++//   QEFTO_README_SHOTS=1 ./gradlew … :app:testDebugUnitTest --tests '*ReadmeShotsTest.store*' --rerun
++//   node tools/readme/hub-page.mjs store   → the browser's page, with the pairing code the phone shows
++//   node tools/readme/store.mjs            → app/build/store/*.png at twice the size
++//   python3 tools/readme/store.py          → fastlane/metadata/android/en-US/images
++import {at, claim, draw, facet, lift, mark, phone, pic, scale, wall} from "./draw.mjs";
++
++const [W, H] = [1080, 1920];
++// What is lifted out, in a raw picture's pixels: measure again when a screen changes.
++const MEDIA = [48, 1384, 1137, 664], ART = [84, 540, 1064, 1060], ALBUM = [48, 612, 550, 516], PIN = [48, 543, 1137, 324], CODE = [66, 1842, 1096, 210];
++const PW = 820, K = scale(PW), TOP = 408;                           // the phone most pictures use
++const straight = at((W - PW) / 2, TOP);
++/** Where raw line [y] of the straight phone's screen is on the picture. */
++const line = (y, w = PW, top = TOP) => top + w * (0.0155 + 0.0065) + y * scale(w);
++
++
++const scenes = {
++  1: {bg: "#171A1E", ink: "#FFFFFF", html: () => {
++    return wall(404, 28) + `
++      <div style="${at(80, 104)}">${mark(112, "#fff")}</div>${claim("চারটি দরকারি টুল", "এক ফ্রি অ্যাপে", "top:244px")}`;
++  }},
++  2: {bg: "#FCDA25", ink: "#2A272C", html: () => facet("media", "#F3CC05", {left: -830, top: 40}) + claim("লিংক দিন,", "ভিডিও রেখে দিন") +
++    phone({screen: "store-media", w: PW, ink: "#2A272C", style: straight}) +
++    lift({screen: "store-media", part: MEDIA, k: K, grow: 1.17, top: line(MEDIA[1]) - 14, line: "rgba(42,39,44,.10)", fill: "#FFFEF8", more: 16})},
++  3: {bg: "#DCA997", ink: "#4A0F0C", html: () => {
++    const w = 716, k = scale(w), top = 424;
++    return facet("media", "#D19A86", {left: -830, top: 40}) + claim("স্ক্রিন বন্ধ,", "তবু গান চলবে") +
++      phone({screen: "store-player", w, ink: "#481B17", style: at((W - w) / 2, top)}) +
++      lift({screen: "store-player", part: ART, k, grow: 1.3, top: line(ART[1], w, top) - 70, round: 96, line: "rgba(74,15,12,.06)"});
++  }},
++  4: {bg: "#92D69F", ink: "#0B3B30", html: () => facet("cloud", "#7FC98E", {left: -130, top: -560}) + claim("এনক্রিপ্ট করা ব্যাকআপ", "নিজের টেলিগ্রামে") +
++    phone({screen: "store-cloud-jade", w: PW, ink: "#F8F3E8", style: straight}) +
++    lift({screen: "store-cloud-jade", part: [47, 600, 1139, 752], k: K, grow: 1.17, top: line(600) - 24, line: "rgba(248,243,232,.16)"})},
++  5: {bg: "#2346FF", ink: "#FFFFFF", html: () => facet("files", "#3A5AFF", {left: -60, top: 100}) + claim("ছবি গুছিয়ে যায়", "আপনার ফোনেই") +
++    phone({screen: "store-albums", w: PW, ink: "#222222", style: straight}) +
++    lift({screen: "store-albums", part: ALBUM, k: K, grow: 1.3, left: 84, top: line(ALBUM[1]) - 62, line: "rgba(34,34,34,.08)"})},
++  6: {bg: "#B1D180", ink: "#2D1238", html: () => facet("cloud", "#A2C46D", {left: -130, top: -560}) + claim("বাড়তি এক তালা", "গোপন ফাইলের জন্য") +
++    phone({screen: "store-safe", w: PW, ink: "#F6F1FC", style: straight}) +
++    lift({screen: "store-safe", part: PIN, k: K, grow: 1.17, top: line(PIN[1]) - 34, line: "rgba(246,241,252,.16)", fill: "#35203D", more: 22})},
++  7: {bg: "#FFB1C5", ink: "#14151C", html: () => facet("hub", "#F79DB4", {left: -1000, top: -300}) + claim("কাছেই শেয়ার,", "লাগবে শুধু ব্রাউজার") +
++    `<div class="browser"><div class="tabs"><i></i><i></i><i></i><span>qefto.local:31125</span></div><img src="${pic("store-hub-page")}"></div>` +
++    phone({screen: "store-hub-code", w: 540, ink: "#F0EDF1", style: at(84, 968)}) +
++    lift({screen: "store-hub-code", part: CODE, k: scale(540), grow: 1.955, left: 100, top: 1668, round: 72, line: "rgba(240,237,241,.18)", fill: "#1F1F25"})},
++  8: {bg: "#F5EFE3", ink: "#222222", html: () => {
++    const looks = [["light", 0], ["jade", 1], ["zest", 0], ["orchid", 1], ["cobalt", 1], ["linen", 0], ["espresso", 1], ["matcha", 0], ["murano", 0], ["radar", 1], ["pitlane", 0], ["dark", 1]];
++    const w = 316, gap = 26, h = 686;
++    // Three columns of four, each column starting a little lower than the last.
++    return claim("বারোটি থিম", "দিনের আর রাতের") + looks.map(([look, night], i) => {
++      const col = i % 3, row = Math.floor(i / 3);
++      return `<div style="${at(40 + col * (w + gap), 400 + row * 366)};width:${w}px;height:${row === 3 ? h : 340}px;overflow:hidden;border-radius:34px 34px ${row === 3 ? "0 0" : "34px 34px"}">${phone({screen: "store-cloud-" + look, w, ink: night ? "#fff" : "#222"})}</div>`;
++    }).join("");
++  }},
++  // The wide banner over the listing.
++  feature: {size: [1024, 500], bg: "#171A1E", ink: "#FFFFFF", html: () => `<div style="position:absolute;left:500px;top:-930px;width:900px;height:900px">${wall(232, 18)}</div>
++    <div style="${at(56, 92)}">${mark(84, "#fff")}</div><h1 style="left:56px;top:196px;font-size:84px;line-height:88px"><b>Qefto</b></h1>
++    <h1 style="left:58px;top:304px;font-size:36px;line-height:46px;letter-spacing:0">নামান, আগলে রাখুন,<br>কাছেই শেয়ার করুন</h1>`},
++};
++
++for (const s of Object.values(scenes)) s.size ??= [W, H];
++await draw("store", scenes);
