@@ -4,7 +4,7 @@ Newest first.
 
 ## 2.1.0 (376) · 2026-12-23 · final, waiting for your test
 
-The crash from your log of 375, and the motion that was missing, the Safe's first. It replaces 370 to 375, which weren't released, and installs over them: your data stays. Everything in 375 below is in it.
+The crash from your log of 375, leaving and rejoining a broadcast in a browser, and the motion that was missing, the Safe's first. It replaces 370 to 375, which weren't released, and installs over them: your data stays. Everything in 375 below is in it.
 
 **Changed**
 - **The Safe opens and locks.** A padlock swings open as the lock's page gives way and your files come up behind it. Locking, it swings shut and the lock closes in front of them. The fingerprint prompt waits until the padlock has shut; it used to cover the page the moment you tapped **Lock now**. The Safe's own steps ("Unlocking…", the PIN again after a wrong one) give way to each other too.
@@ -15,6 +15,9 @@ The crash from your log of 375, and the motion that was missing, the Safe's firs
 
 **Fixed**
 - **Qefto closed while you looked at cloud photos and deleted others.** Each photo that has to be fetched starts the background service that keeps transfers going, and the last one to finish stopped it. If you opened the next photo in that same moment, its start was lost, and Android closes an app for that. The service now stays when another start is on its way. Downloads in Media and copying, moving or deleting files on the phone had the same gap; both are closed.
+- **Join again needed two taps in a browser, and the hub page could come without its design.** Not your phone's memory: the hub. Leaving a broadcast cut the browser's connection before the answer, and what was left over from it spoiled the next request, so Join again said "Can't reach the host", or the hub page came without its stylesheet. Now leaving is answered, and nothing is left over from any request.
+- **A page or file could fail now and then in a browser.** When the browser already had the hub's files, each "nothing new" answer carried a few bytes too many, and at a bad moment they broke the next request.
+- **"Pair this browser first" after leaving,** though the browser was paired. The page now says "You left". A broadcast left in one tab also plays on in another, and someone the host removes is told so.
 - **Very long transfers in the background.** Android gives this kind of service six hours a day while Qefto isn't on screen, and closes an app that doesn't stop in time. The cloud's service and the one for files on the phone now stop when Android says so. The transfer goes on for as long as Android leaves Qefto running, but its notification goes.
 - **The Safe's files can't be captured while they leave the screen either.** The block on screenshots ended the moment you locked it or went Back, with the files still sliding away. If the Safe locks while Qefto is in the background, you come back to the lock at once, without the motion.
 
@@ -22,6 +25,7 @@ The crash from your log of 375, and the motion that was missing, the Safe's firs
 - **You → About** reads `2.1.0 (376)`.
 - Cloud → Safe: unlock it with your fingerprint, then with the PIN or password. Its settings → **Lock now**: the padlock shuts, then the fingerprint prompt comes. Type a wrong PIN once.
 - Lock Qefto (You → App lock) and unlock it. With two accounts, switch between them on the Cloud tab.
+- Broadcast in a browser: leave with the button at the top right and tap **Join again**, five times in a row; one tap each time. Then leave, open the hub page and look at its design.
 - Hub: connect a second phone or a browser while you look at the hub's page, then end it. Clipboard: send a text and remove it.
 - Cloud → Photos: delete ten or so photos, and while they go, open others and swipe quickly from one to the next. Pick photos you haven't opened before, so they have to be fetched. Go back and open more, for a minute.
 - The same while a folder backup or an upload runs.

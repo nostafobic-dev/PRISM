@@ -168,20 +168,22 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
     /** Remembers an open connection of [viewerId] so removing the viewer cuts its stream at once. */
     @Synchronized fun tie(viewerId: String, connection: java.io.Closeable) { wires.getOrPut(viewerId) { mutableSetOf() }.add(connection) }
     @Synchronized fun untie(viewerId: String, connection: java.io.Closeable) { wires[viewerId]?.remove(connection) }
-    private fun closeWires(ids: List<String>) {
-        ids.flatMap { wires.remove(it)?.toList().orEmpty() }.forEach { runCatching { it.close() } }
+    /** [but]: the connection that asked for it. 376: it was cut as well, before its answer, so the browser asked again or gave up. */
+    private fun closeWires(ids: List<String>, but: java.io.Closeable? = null) {
+        ids.flatMap { wires.remove(it)?.toList().orEmpty() }.forEach { if (it !== but) runCatching { it.close() } }
     }
 
     /**
      * The paired device [peer] joins broadcast [id] under its paired name; returns the viewer's cookie token. The same
-     * device joining again (a reload, the app reopening) takes its old place instead of a second one.
+     * device joining again (a reload, the app reopening) takes its old place instead of a second one; what the old one had
+     * open is cut, but not [over], the connection this came on.
      */
-    @Synchronized fun join(id: String, peer: HubPeer, client: String): String {
+    @Synchronized fun join(id: String, peer: HubPeer, client: String, over: java.io.Closeable? = null): String {
         val b = current?.takeIf { it.id == id } ?: throw HubError(404, "This broadcast has ended.")
         insist(peer.id !in blocked, 403, "The host removed you from this broadcast.")
         val time = clock()
         expire(time)
-        viewers.entries.filter { it.value.peerId == peer.id }.forEach { (key, old) -> viewers.remove(key); closeWires(listOf(old.id)) }
+        viewers.entries.filter { it.value.peerId == peer.id }.forEach { (key, old) -> viewers.remove(key); closeWires(listOf(old.id), over) }
         insist(viewers.size < b.maxViewers, 409, "This broadcast is full. Try again later.")
         val label = peer.name.filter { !it.isISOControl() }.trim().take(40).ifBlank { "Viewer" }
         val key = token(32)
@@ -204,7 +206,8 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
         return b to v
     }
 
-    @Synchronized fun leave(key: String) { viewers.remove(key)?.let { closeWires(listOf(it.id)); changed() } }
+    /** [over]: the connection the goodbye came on, kept for its answer. */
+    @Synchronized fun leave(key: String, over: java.io.Closeable? = null) { viewers.remove(key)?.let { closeWires(listOf(it.id), over); changed() } }
 
     /** Host removes a viewer: its cookie stops working and its open streams are closed. */
     @Synchronized fun remove(viewerId: String) {

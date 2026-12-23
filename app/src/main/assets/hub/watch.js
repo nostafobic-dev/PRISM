@@ -83,22 +83,27 @@ function pairFirst(text) {
   by("exit").hidden = true; by("to-hub").hidden = false;
 }
 
+const join = () => api("/join", {method: "POST", body: "{}"});
 async function boot() {
   show("loading");
   if (!/^[A-Za-z0-9_-]{8,40}$/.test(id)) return ended("This isn't a Qefto broadcast page.", "Not a broadcast");
   // Joining is the browser's pairing: no code to type. Opening the page again keeps this browser's one place.
-  try { enter(await api("/join", {method: "POST", body: "{}"})); } catch (e) {
-    if (e.status === 401) return pairFirst();
-    if (e.status === 403) return ended(e.message, "You were removed");
-    if (e.status === 404 || e.status === 410) return ended("The host stopped this broadcast.");
-    if (e.status === 409) return ended(e.message, "Broadcast full", "Try again");
-    return ended(e.status ? e.message : "The host phone didn't answer. Check you're on the same Wi-Fi.", "Can't reach the host", "Try again");
-  }
+  try { enter(await join()); } catch (e) { refused(e); }
+}
+/** Why this browser can't join; [unpaired]: what to say when it isn't paired. */
+function refused(e, unpaired) {
+  if (e.status === 401) return pairFirst(unpaired);
+  if (e.status === 403) return ended(e.message, "You were removed");
+  if (e.status === 404 || e.status === 410) return ended("The host stopped this broadcast.");
+  if (e.status === 409) return ended(e.message, "Broadcast full", "Try again");
+  return ended(e.status ? e.message : "The host phone didn't answer. Check you're on the same Wi-Fi.", "Can't reach the host", "Try again");
 }
 
 by("retry").addEventListener("click", boot);
 by("exit").addEventListener("click", exitPage);
 by("leave").addEventListener("click", async () => {
+  // 376: an answer still on its way found this browser gone from the broadcast and said "Pair this browser first".
+  stopPolling();
   try { await api("/leave", {method: "POST", body: "{}"}); } catch {}
   ended("You left the broadcast.", "You left", "Join again");
 });
@@ -118,26 +123,39 @@ function enter(data) {
   startPolling();
 }
 
+/** Which run of polling is on: an answer to one that has stopped is dropped, and doesn't set it going again (376). */
+let polling = 0;
 function startPolling() {
   stopPolling();
+  const mine = polling;
   const tick = async () => {
     try {
       const playing = liveMode ? "" : queue[index]?.id || "";
       const data = await api("/state" + (playing ? "?watching=" + encodeURIComponent(playing) : ""));
+      if (mine !== polling) return;
       if (liveMode && !data.screen?.live) return ended("The host stopped sharing their screen.");
       const changed = JSON.stringify(data.items) !== JSON.stringify(items);
       state = data; items = data.items || [];
       if (changed && !liveMode) render();
       if (!liveMode) applyParty(data.party || null);
     } catch (e) {
-      if (e.status === 401) return pairFirst("This browser isn't paired with the hub any more, or the host ended its session. Pair again on the hub page.");
+      if (mine !== polling) return;
+      // 376: its place is gone, not always its pairing: left in another tab it takes the place back and plays on, and one
+      // the host removed is told so.
+      if (e.status === 401) {
+        try { await join(); } catch (why) {
+          if (mine === polling) refused(why, "This browser isn't paired with the hub any more, or the host ended its session. Pair again on the hub page.");
+          return;
+        }
+        if (mine !== polling) return;
+      }
       if (e.status === 410 || e.status === 404) return ended("The host stopped this broadcast.");
     }
     pollTimer = setTimeout(tick, party ? 1000 : document.hidden ? 15000 : 5000);
   };
   pollTimer = setTimeout(tick, party ? 1000 : 5000);
 }
-function stopPolling() { clearTimeout(pollTimer); }
+function stopPolling() { clearTimeout(pollTimer); polling++; }
 
 // ---------- watch party: plays live, as the host plays it ----------
 // beta69 (owner): "remove every control from the watch party player as it's playing live, just a live logo at the top

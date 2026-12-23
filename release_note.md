@@ -76,6 +76,7 @@ Qefto 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 
 - **Installed apps sent to a browser** arrive as the app. Qefto deleted its copy as soon as the browser accepted, so Save file saved a small error file. "Sent" now means the browser has saved it.
 - **Stop while receiving from a hub** really stops the download.
+- **Broadcasts in a browser:** after leaving, Join again works with the first tap, and the hub page no longer comes without its design.
 - **Play at a video's end** starts the same video again; it went on to the next one. The picture also keeps its shape under Up next.
 - **Moving a folder into the Safe** no longer leaves empty folders on the phone.
 - **Rows and pages that jumped:** Folder backup when a folder is turned on, the Safe's fingerprint switch, and names at the end of a row slide or fade in place.

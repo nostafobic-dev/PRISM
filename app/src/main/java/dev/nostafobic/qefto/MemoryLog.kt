@@ -61,9 +61,17 @@ internal object MemoryLog {
         context.getSystemService(ActivityManager::class.java)?.getHistoricalProcessExitReasons(context.packageName, 0, 3).orEmpty().map { e ->
             val at = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(java.util.Date(e.timestamp))
             "Ended before ($at): ${reason(e.reason)}" + (if (e.reason == ApplicationExitInfo.REASON_SIGNALED) " ${e.status}" else "") +
-                " · ${if (e.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE) "on screen" else "in the background"}" +
+                " · ${place(e.importance)}" + (e.description?.take(80)?.let { " · $it" } ?: "") +
                 (if (e.pss > 0) " · held ${e.pss / 1024} MB" else "")
         }
+
+    /** 376: with the hub on or files moving (a foreground service) it read "on screen", though another app was. */
+    fun place(importance: Int) = when {
+        importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND -> "on screen"
+        importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE -> "in the background, at work"
+        importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE -> "partly on screen"
+        else -> "in the background"
+    }
 
     fun reason(code: Int): String = when (code) {
         ApplicationExitInfo.REASON_LOW_MEMORY -> "the phone was out of memory"

@@ -65,6 +65,8 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
     private val plainWire = ThreadLocal<Boolean>()
     /** Untie callbacks for every session this connection served; run when the connection ends. */
     private val ties = ThreadLocal<MutableList<() -> Unit>>()
+    /** Whether the body of the request this thread serves has been read ([body]). */
+    private val bodyRead = ThreadLocal<Boolean>()
     private val connections = ConcurrentHashMap.newKeySet<Socket>()
 
     /**
@@ -205,7 +207,15 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         }
     }
 
+    /**
+     * 376: "not modified" has no body, but NanoHTTPD zipped its empty text and sent those 44 bytes to every browser. When
+     * they came after the browser had put its next request on that connection, they were read as the start of its answer,
+     * and a page came without its stylesheet or couldn't join.
+     */
+    override fun useGzipWhenAccepted(r: Response): Boolean = r.status != Response.Status.NOT_MODIFIED && super.useGzipWhenAccepted(r)
+
     override fun serve(req: IHTTPSession): Response {
+        bodyRead.set(false)
         val response = try { handle(req) }
         catch (e: HubError) { json(e.status, obj("error" to e.message)) }
         catch (_: org.json.JSONException) { json(400, obj("error" to "Invalid request.")) }
@@ -221,7 +231,30 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         response.addHeader("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
             "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; " +
             "frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'")
+        // NanoHTTPD sends a HEAD's body too: nothing may come after it on this connection.
+        if (!emptied(req) || req.method == Method.HEAD) response.closeConnection(true)
         return response
+    }
+
+    /**
+     * 376 (the owner: "I need to press the try again button twice", "the web structure collapsed"): a request that was
+     * refused, or didn't need its body, left that body on the connection, and it was taken for the start of the next
+     * request there ("{}POST"), which failed whatever it was: joining again, or a page's stylesheet. What's left is read
+     * away before the answer; false when it can't be, so the connection ends with this answer.
+     */
+    private fun emptied(req: IHTTPSession): Boolean {
+        if (bodyRead.get() == true) return true
+        if (req.headers["transfer-encoding"] != null) return false
+        var left = (req.headers["content-length"] ?: return true).toLongOrNull() ?: return false
+        if (left !in 0..HubLibrary.MAX_CHUNK.toLong()) return false
+        return runCatching {
+            val sink = ByteArray(16 * 1024)
+            while (left > 0) {
+                val n = req.inputStream.read(sink, 0, minOf(left, sink.size.toLong()).toInt())
+                if (n < 0) return false
+                left -= n
+            }
+        }.isSuccess
     }
 
     private fun handle(req: IHTTPSession): Response {
@@ -366,7 +399,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
             op == "join" && req.method == Method.POST -> {
                 bodyJson(req)
                 val peer = session(req, plain)
-                val key = hub.join(id, peer, req.remoteIpAddress)
+                val key = hub.join(id, peer, req.remoteIpAddress, socket.get())
                 val (b, v) = hub.viewer(id, key)
                 return json(200, hub.state(b, v)).also {
                     it.addHeader("Set-Cookie", "${viewerCookie(plain)}=$key; ${cookieRules(plain)}; Max-Age=14400")
@@ -384,7 +417,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
                 json(200, hub.state(b, viewer))
             }
             op == "leave" && req.method == Method.POST -> {
-                hub.leave(key)
+                hub.leave(key, socket.get())
                 json(200, obj("ok" to true)).also { it.addHeader("Set-Cookie", "${viewerCookie(plain)}=; ${cookieRules(plain)}; Max-Age=0") }
             }
             op == "file" && (req.method == Method.GET || req.method == Method.HEAD) -> {
@@ -462,7 +495,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
     private fun body(req: IHTTPSession, limit: Int): ByteArray {
         val length = req.headers["content-length"]?.toLongOrNull() ?: throw HubError(411, "Missing content length.")
         insist(length in 0..limit.toLong(), 413, "Request is too large.")
-        return ByteArray(length.toInt()).also { DataInputStream(req.inputStream).readFully(it) }
+        return ByteArray(length.toInt()).also { DataInputStream(req.inputStream).readFully(it); bodyRead.set(true) }
     }
 
     /** beta94: the tag of a theme's stylesheet, as /theme.css's ETag and every API answer's X-Qefto-Theme. */
