@@ -61,8 +61,9 @@ const scenes = {
   install: row(INK, "#FFFFFF", "", [["tour-1", 740], ["tour-2", 740], ["tour-3", 740]], 470),
 
   // GitHub's preview for shared links, uploaded by hand (Settings › General › Social preview): not in the repository.
-  social: {size: [1280, 640], bg: INK, ink: "#FFFFFF", html: () => `<div style="position:absolute;left:640px;top:-1010px;width:1100px;height:900px">${wall(310, 24)}</div>
-    <div style="${at(80, 116)}">${mark(116, "#fff")}</div><h1 style="left:78px;top:256px;font-size:118px;line-height:122px"><b>Qefto</b></h1>
-    <h1 style="left:82px;top:404px;font-size:46px;line-height:58px;letter-spacing:-.02em">Download it. Back it up.<br>Beam it to any screen.</h1>`},
+  // The logo and words keep clear of the 80 px border GitHub asks for; only the phones run past it.
+  social: {size: [1280, 640], bg: INK, ink: "#FFFFFF", html: () => `<div style="position:absolute;left:652px;top:-1010px;width:1100px;height:900px">${wall(310, 24)}</div>
+    <div style="${at(100, 120)}">${mark(116, "#fff")}</div><h1 style="left:98px;top:260px;font-size:118px;line-height:122px"><b>Qefto</b></h1>
+    <h1 style="left:102px;top:408px;font-size:46px;line-height:58px;letter-spacing:-.02em">Download it. Back it up.<br>Beam it to any screen.</h1>`},
 };
 await draw("pages", scenes);
