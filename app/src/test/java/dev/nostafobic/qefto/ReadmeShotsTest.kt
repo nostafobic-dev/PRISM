@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -33,6 +34,9 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.ViewModelProvider
 import dev.nostafobic.qefto.cloud.CameraBackup
 import dev.nostafobic.qefto.cloud.ChannelMessage
@@ -90,6 +94,7 @@ import dev.nostafobic.qefto.ui.shell.Destination as Page
  * The README's pictures: the app's real screens with made-up data. Skipped in the normal suite; to draw them:
  * QEFTO_README_SHOTS=1 ./gradlew :app:testDebugUnitTest --tests '*ReadmeShotsTest*' --rerun
  * Pictures: app/build/screenshots/readme-*.png; tools/readme/shots.py makes the small ones in docs/screenshots.
+ * The readme-store-* ones leave room for a status bar; tools/readme/store.mjs puts them in the store listing's pictures.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -247,7 +252,7 @@ class ReadmeShotsTest {
     }
 
     /** A signed-in account with 497 made-up files in 12 folders. */
-    private fun signedIn() {
+    private fun signedIn(name: String = "You") {
         val then = 1_784_500_000_000L
         val index = CloudIndex().apply {
             var n = 1L
@@ -259,8 +264,8 @@ class ReadmeShotsTest {
             files(24, 182_000_000, "m4a", "audio/mp4"); files(76, 640_000_000, "pdf", "application/pdf")
         }
         val cloud = Cloud.of(context, CloudAccounts.FIRST)
-        cloud.profileState.value = CloudProfile("You", "you")
-        cloud.phaseState.value = CloudPhase.Ready("You")
+        cloud.profileState.value = CloudProfile(name, name.lowercase())
+        cloud.phaseState.value = CloudPhase.Ready(name)
         cloud.safeState.value = SafePhase.Locked()
         cloud.openForTest(CloudEngine(NoChannel(), CloudCrypto.randomKey(), temp.newFolder(), index = index), null, null)
     }
@@ -467,8 +472,149 @@ class ReadmeShotsTest {
         settle(); save("tour-1"); tap("Next"); settle(1_500); save("tour-2"); tap("Next"); settle(1_500); save("tour-3")
     }
 
+    // --- The store listing -------------------------------------------------------------------------------------------
+
+    /** Room for a phone's status bar (36 dp), as the app leaves it on a phone; tools/readme/store.mjs draws the bar itself. */
+    private fun statusBar() {
+        val bar = Insets.of(0, 108, 0, 0); val type = WindowInsetsCompat.Type.statusBars()
+        compose.runOnUiThread {
+            ViewCompat.dispatchApplyWindowInsets(compose.activity.window.decorView, WindowInsetsCompat.Builder()
+                .setInsets(type, bar).setInsetsIgnoringVisibility(type, bar).setVisible(type, true).build())
+        }
+        settle(1_500)
+    }
+
+    private fun lake(c: Canvas) {
+        dot(c, 430f, 188f, 44f, 0xFFFFF1D6.toInt())
+        hills(c, 1, listOf(0xFFC98A7A.toInt(), 0xFF8E5058.toInt(), 0xFF4E2B3E.toInt()))
+    }
+
+    private fun cat(c: Canvas) {
+        c.drawOval(-80f, 380f, 720f, 620f, ink.apply { color = 0xFF6FA765.toInt() })
+        val fur = 0xFFE39A4F.toInt(); val dark = 0xFF3A2A22.toInt()
+        c.drawOval(205f, 270f, 435f, 520f, ink.apply { color = fur })
+        for (side in listOf(-1, 1)) c.drawPath(Path().apply { moveTo(320f + side * 98, 200f); lineTo(320f + side * 92, 78f); lineTo(320f + side * 18, 130f); close() }, ink.apply { color = fur })
+        c.drawOval(215f, 110f, 425f, 300f, ink.apply { color = fur })
+        c.drawOval(275f, 215f, 365f, 285f, ink.apply { color = 0xFFFBE9D2.toInt() })
+        dot(c, 278f, 200f, 13f, dark); dot(c, 362f, 200f, 13f, dark); dot(c, 320f, 236f, 9f, 0xFFB5574A.toInt())
+    }
+
+    private fun picture(width: Int, height: Int, scene: (Canvas) -> Unit): Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { b ->
+        val c = Canvas(b); val k = maxOf(width / 640f, height / 480f)
+        c.translate((width - 640f * k) / 2, 0f); c.scale(k, k)
+        c.drawRect(0f, 0f, 640f, 480f, Paint().apply { shader = LinearGradient(0f, 60f, 0f, 420f, 0xFFF0B58F.toInt(), 0xFFFBE3C4.toInt(), Shader.TileMode.CLAMP) })
+        scene(c)
+    }
+
+    /** The found video's picture comes from the web in the app, so a small server here gives it. */
+    @Test fun storeMedia() {
+        val bytes = java.io.ByteArrayOutputStream().also { picture(640, 360, ::lake).compress(Bitmap.CompressFormat.JPEG, 92, it) }.toByteArray()
+        val server = java.net.ServerSocket(0, 5, InetAddress.getByName("127.0.0.1"))
+        kotlin.concurrent.thread(isDaemon = true) {
+            while (!server.isClosed) runCatching {
+                server.accept().use { s ->
+                    s.getInputStream().bufferedReader().run { while (!readLine().isNullOrEmpty()) Unit }
+                    s.getOutputStream().apply { write("HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray()); write(bytes); flush() }
+                }
+            }
+        }
+        try {
+            app(Page.Download, "zest", link)
+            val model = ViewModelProvider(compose.activity)[DownloadModel::class.java]
+            compose.runOnUiThread {
+                model.info = MediaDetails(link, "Mountain timelapse in 4K", "Quiet Hills", 252, "http://127.0.0.1:${server.localPort}/lake.jpg", true,
+                    listOf(2160, 1440, 1080, 720, 480, 360), emptyList(), emptyList())
+            }
+            statusBar(); settle(3_000)
+            // The page follows to the found video; back up, so its title shows.
+            compose.onAllNodes(hasScrollAction()).onFirst().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -5_000f) }
+            settle(1_500); save("store-media")
+        } finally { server.close() }
+    }
+
+    @Test fun storePlayer() {
+        wear("murano")
+        val art = picture(900, 900, ::lake)
+        val queue = listOf("Mountain timelapse.mp4", "Evening podcast 112.mp3", "Rain sounds.mp3").mapIndexed { i, n -> QueueEntry(android.net.Uri.parse("content://media/$i"), n) }
+        val clock = PlayerClock().apply { position = 83_000; duration = 252_000; buffered = 150_000 }
+        val still = object : PlayerActions {
+            override fun playPause() {}
+            override fun seekTo(ms: Long) {}
+            override fun skip(ms: Long) {}
+            override fun next() {}
+            override fun previous() {}
+            override fun jump(index: Int) {}
+            override fun cycleRepeat() {}
+            override fun toggleShuffle() {}
+            override fun setSpeed(speed: Float) {}
+            override fun setSleep(minutes: Int) {}
+            override fun pip() {}
+            override fun close() {}
+            override fun fullscreen(on: Boolean) {}
+        }
+        compose.setContent {
+            QeftoTheme(look = QeftoLooks.of("murano")) {
+                PlayerUi(PlayerView("Mountain timelapse", playing = true, index = 0, queue = queue, speed = 1f), clock, still, art.asImageBitmap(), PlayerArt.tint(art), false) { Box(it) }
+            }
+        }
+        settle(); statusBar(); save("store-player")
+    }
+
+    private fun storeCloud(look: String) { signedIn("Mila"); app(Page.Cloud, look); statusBar(); save("store-cloud-$look") }
+    @Test fun storeCloudJade() = storeCloud("jade")
+    @Test fun storeCloudLight() = storeCloud("light")
+    @Test fun storeCloudMatcha() = storeCloud("matcha")
+    @Test fun storeCloudZest() = storeCloud("zest")
+    @Test fun storeCloudOrchid() = storeCloud("orchid")
+    @Test fun storeCloudEspresso() = storeCloud("espresso")
+    @Test fun storeCloudDark() = storeCloud("dark")
+    @Test fun storeCloudLinen() = storeCloud("linen")
+    @Test fun storeCloudMurano() = storeCloud("murano")
+    @Test fun storeCloudPitlane() = storeCloud("pitlane")
+    @Test fun storeCloudCobalt() = storeCloud("cobalt")
+    @Test fun storeCloudRadar() = storeCloud("radar")
+
+    @Test fun storeSafe() {
+        signedIn("Mila"); app(Page.Cloud, "orchid"); statusBar()
+        tap(SemanticsMatcher("opens the Safe") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open the Safe" ||
+            it.config.getOrNull(SemanticsProperties.ContentDescription)?.any { d -> d.contains("Open the Safe") } == true })
+        if (compose.onAllNodes(hasText("Use PIN instead")).fetchSemanticsNodes().isNotEmpty()) tap("Use PIN instead")
+        for (digit in listOf("4", "0", "7", "2")) {
+            compose.onAllNodes(hasText(digit)).onFirst().performTouchInput { down(center); up() }; settle(400)
+        }
+        save("store-safe")
+    }
+
+    @Test fun storeFiles() {
+        photos(); others()
+        photo("DCIM/Camera/IMG_0342.jpg", DAWN, 0xFFF9E7C8.toInt(), 19) { dot(it, 180f, 150f, 30f, 0xFFFFF6E0.toInt()); hills(it, 14, listOf(0xFF86B3B0.toInt(), 0xFF4D8583.toInt(), 0xFF22504F.toInt())) }
+        photo("DCIM/Camera/IMG_0338.jpg", TABLE, 0xFF7E5238.toInt(), 21) { plate(it, listOf(0xFF7BAA55.toInt(), 0xFFF7F3EC.toInt(), 0xFFD8452E.toInt())) }
+        photo("DCIM/Camera/IMG_0329.jpg", LAWN, 0xFF9CCB86.toInt(), 23, ::cat)
+        photo("DCIM/Camera/IMG_0321.jpg", LAWN, 0xFF9CCB86.toInt(), 25, ::cat)
+        photo("DCIM/Camera/IMG_0317.jpg", DESK, 0xFFAEB9C6.toInt(), 27) { c ->
+            c.drawRoundRect(200f, 70f, 440f, 420f, 12f, 12f, ink.apply { color = 0xFFFFFFFF.toInt() })
+            c.drawRoundRect(230f, 105f, 330f, 125f, 8f, 8f, ink.apply { color = 0xFF2F4B5C.toInt() })
+            for (y in 150..330 step 26) c.drawRoundRect(230f, y.toFloat(), if (y % 4 == 0) 410f else 380f, y + 10f, 5f, 5f, ink.apply { color = 0xFFC3CCD6.toInt() })
+            c.drawRoundRect(230f, 365f, 410f, 392f, 8f, 8f, ink.apply { color = 0xFFE58B3A.toInt() })
+        }
+        app(Page.Files, "linen"); until("Images"); statusBar()
+        tap("Images"); until("Albums"); tap("Albums"); until("Sort photos"); tap("Sort photos")
+        until("Nature & travel"); settle(2_500); save("store-albums")
+    }
+
+    @Test fun storeHub() {
+        startHub(); app(Page.Hub, "cobalt"); statusBar(); settle(1_000); save("store-hub")
+        tap("Pairing code"); settle(1_500); save("store-hub-code")
+        // The same code goes into the browser's page beside the phone (tools/readme/hub-page.mjs).
+        @Suppress("UNCHECKED_CAST")
+        val tickets = HubAccess::class.java.getDeclaredField("tickets").apply { isAccessible = true }.get(hub!!.access) as Map<String, Ticket>
+        File(System.getProperty("qefto.screenshots") ?: "build/screenshots", "readme-store-hub-code.txt").writeText(tickets.getValue("pair").code)
+    }
+
     private companion object {
         val DAWN = 0xFF9CC4E4.toInt(); val DUSK = 0xFF4A3F73.toInt(); val TABLE = 0xFF6B4028.toInt(); val WALL = 0xFFEFE8DC.toInt()
-        val SKIES = listOf(DAWN to Kind.Nature, DUSK to Kind.City, TABLE to Kind.Food, WALL to Kind.Thing)
+        val LAWN = 0xFFCDE8F0.toInt(); val DESK = 0xFF8FA0B3.toInt()
+        val SKIES = listOf(DAWN to Kind.Nature, DUSK to Kind.City, TABLE to Kind.Food, WALL to Kind.Thing,
+            LAWN to Kind.Animal, DESK to Kind.Document)
     }
 }

@@ -3,6 +3,8 @@
 //
 //   ./gradlew … :app:testDebugUnitTest --tests '*Rc18TextureTest*'
 //   node tools/readme/hub-page.mjs        → app/build/screenshots/readme-hub-page.png
+//   node tools/readme/hub-page.mjs store  → readme-store-hub-page.png: a computer's window, with the code the phone shows in
+//                                           readme-store-hub-code.png (both for tools/readme/store.mjs)
 import {createRequire} from "node:module";
 import http from "node:http";
 import fs from "node:fs";
@@ -27,14 +29,17 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(file).pipe(res);
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const store = process.argv[2] === "store";
 const browser = await chromium.launch();
 // As tall as a phone's screen, so it stands beside the others.
-const page = await browser.newPage({viewport: {width: 411, height: 891}, deviceScaleFactor: 3, colorScheme: "dark", isMobile: true, hasTouch: true});
+const page = await browser.newPage(store ? {viewport: {width: 620, height: 660}, deviceScaleFactor: 2, colorScheme: "dark"}
+  : {viewport: {width: 411, height: 891}, deviceScaleFactor: 3, colorScheme: "dark", isMobile: true, hasTouch: true});
 await page.goto(`http://127.0.0.1:${server.address().port}/`, {waitUntil: "networkidle"});
 await page.fill("#device-name", "Laptop");
-await page.fill("#pair-code", "K7M2QX4R");
+await page.fill("#pair-code", store ? fs.readFileSync(path.join(out, "readme-store-hub-code.txt"), "utf8") : "K7M2QX4R");
 await page.evaluate(() => document.activeElement?.blur());
+if (store) await page.click("#plain-note button");   // the note once read and closed
 await page.waitForTimeout(600);
 fs.mkdirSync(out, {recursive: true});
-await page.screenshot({path: path.join(out, "readme-hub-page.png")});
+await page.screenshot({path: path.join(out, store ? "readme-store-hub-page.png" : "readme-hub-page.png")});
 await browser.close(); server.close();

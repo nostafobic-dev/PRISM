@@ -14,7 +14,7 @@ The repo's page and guides, written again for people who have never heard of Qef
 - PRISM's and QEFTO's old names are gone from every document people read, except where they explain the move or are part of a real name (links, APK files, `QEFTO_…`).
 
 - **Obtainium:** README and the install guide say how to be told about new versions.
-- **Store listing** for F-Droid: name, descriptions, what's new and pictures (`fastlane/`).
+- **Store listing** for F-Droid: name, descriptions, what's new, eight designed pictures and a banner (`fastlane/`).
 
 **Test this**
 - On your phone with Obtainium installed: the install guide's **Add Qefto to Obtainium** opens it with Qefto's address filled in, and it finds 2.1.0.
