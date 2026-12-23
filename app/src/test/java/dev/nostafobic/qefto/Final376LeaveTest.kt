@@ -62,7 +62,7 @@ class Final376LeaveTest {
                 val headers = generateSequence { line()?.takeIf { it.isNotEmpty() } }.associate { it.substringBefore(':').lowercase() to it.substringAfter(':').trim() }
                 val text = if (headers["transfer-encoding"] == "chunked") buildString {
                     while (true) { val n = line()!!.toInt(16); append(String(input.readNBytes(n))); line(); if (n == 0) break }
-                } else String(input.readNBytes(headers["content-length"]?.toInt() ?: 0))
+                } else if (method == "HEAD") "" else String(input.readNBytes(headers["content-length"]?.toInt() ?: 0))
                 Answer(status, headers, text)
             }.getOrNull()
         }
