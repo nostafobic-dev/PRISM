@@ -1,23 +1,22 @@
 # 2.1.0 (373): the owner's five points, the demo and what was found
 
-The owner's list of 2026-12-23, after testing 2.1.0 (372). Points 1, 3 and 4 are built (part 1). Points 2 and 5 wait for the owner's picks ("show a demo first. Add you suggestion there too").
+The owner's list of 2026-12-23, after testing 2.1.0 (372). Points 1, 3 and 4 are part 1. Points 2 and 5 had a demo first ("show a demo first. Add you suggestion there too") and are part 2, with the answers below.
 
 - `index.html`: the before and after demo of points 2 and 5 and of ten other places without a motion, with eight questions (artifact "Qefto 373 picks").
 
-## The owner's picks
+## The owner's picks (2026-12-23)
 
-Not in yet. The questions and my suggestions, by the names the page copies:
-
-| | My suggestion |
+| | Pick |
 |---|---|
-| 2 The hub's link | **A**: one link; a tap opens the list right there (B: a pop-up with a QR code and the list) |
-| 5 Change folder | **A**: slides in the direction you go, as signing in to the cloud does (B: fades in place) |
+| 2 The hub's link | **A**: one link; a tap opens the list right there |
+| 5 Change folder | **A**: slides in the direction you go, as signing in to the cloud does |
 | 5, folder list | "Phone storage" instead of "0", and a way back up by one folder |
 | Other places | All of them |
-| 1, privacy policy | A line about the two Xiaomi switches (`PrivacyPolicy.VERSION` goes up, so everyone agrees again) |
-| 3, LIVE badge | Readable in every theme (`LiveBadge` in `design/Interaction.kt` has one fixed pale pink) |
-| 4, joined phones | The Clipboard page on a phone that joined a hub too (`HubScreen.kt` ~221 says "This works on the hub phone") |
+| 1, privacy policy | No new line: the one in the guide is enough |
+| 3, LIVE badge | Readable in every theme |
+| 4, joined phones | The Clipboard page there too, with the same Send to |
 | APK | One, once the picks are built too |
+| Note | "There's no need to show the text if qefto.local isn't available": no word about a missing name; the address simply stands in its place |
 
 ## What was found
 
