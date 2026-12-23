@@ -15,7 +15,7 @@ Read `docs/NEXT_SESSION.md` › Now and the latest few Live log entries first (s
 ## Ground rules
 - **Use independent judgment.** Check the owner's proposed approach against their goal and the evidence. If an assumption looks wrong or a different approach would work better, say so before acting. Explain the risk or trade-off, recommend a concrete alternative when possible, and respect the owner's informed choice.
 - Do only the step that was asked. No drive-by refactors, renames or reformatting.
-- Work on `main` (owner's decision, 2026-12-03: all work happens there now). Commit each step that compiles and passes tests, then push `main`.
+- Work on `main` (owner's decision, 2026-12-03: all work happens there now). Commit each step that compiles and passes tests, then push `main`. **Except F-Droid build work** (WebP, yt-dlp, TDLib, the dependency list; N-386): it stays on its own branch until the owner has tested it on a real phone and asks for the merge; its rules are in NEXT_SESSION › Now.
 - Update docs in the same commit as the code, and only these: CHANGELOG (with **Test this**), the NEXT_SESSION Live log and Now line, `docs/SKELETON.md` if files moved or sides got linked, DECISIONS only when a real choice was made, the README's version and APK table when the version changes. STATUS, RECALL and ROADMAP are frozen at 2.0.0-rc1 (history only); don't update them, except STATUS's Bucket list.
 - Ask the owner before anything that changes privacy, security, licensing, package ID or signing.
 - Never log or commit codes, cookies, tokens, passphrases or release keys. `app/debug.keystore` is a deliberate public debug key.
