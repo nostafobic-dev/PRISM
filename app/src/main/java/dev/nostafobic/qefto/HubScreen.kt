@@ -775,24 +775,33 @@ private fun ClipboardPage(snapshot: HubSnapshot, model: HubViewModel, back: (() 
     val toast = LocalToast.current
     var text by rememberSaveable { mutableStateOf("") }
     val sent = dev.nostafobic.qefto.design.rememberSentFx("Sent")
+    // 373 (the owner: "there's no device selection menu in the clipboard section, implement one like the send section").
+    val devices by Sharing.devices.collectAsStateWithLifecycle()
+    var to by rememberSaveable(stateSaver = SendTo.Saver) { mutableStateOf(SendTo()) }
+    var choosing by remember { mutableStateOf(false) }
+    fun send() {
+        if (model.postClip(text, to)) { text = ""; sent.sent(); toast.show(if (to.everyone) "Shared with everyone in the hub" else "Sent to ${to.words(devices)}") }
+    }
     QeftoPage {
-        LargeTitle(title, onBack = back, intro = PageIntro("hub.clipboard", "Send text and links between this phone and paired browsers. Cleared when the hub stops."))
+        LargeTitle(title, onBack = back, intro = PageIntro("hub.clipboard", "Send text and links between this phone and the devices in the hub. Cleared when the hub stops."))
+        // A text can wait for a device that joins later, so Everyone can be sent to with nobody here yet.
+        Tile("Send to", if (devices.isEmpty() && to.everyone) "Everyone · nobody here yet" else to.words(devices), R.drawable.ic_people, Modifier.fillMaxWidth(), wide = true) { choosing = true }
         GlassPanel {
             GlassField(text, { text = it.take(HubBoard.MAX_CHARS) }, label = "Text or link", placeholder = "Type or paste here", singleLine = false)
             dev.nostafobic.qefto.design.ButtonRow {
                 // N-354: once the hub has it, the sweep and "Sent" on the button.
-                GlassButton("Send", { if (model.postClip(text)) { text = ""; sent.sent(); toast.show("Shared with paired devices") } }, Modifier.weight(1f),
-                    icon = R.drawable.ic_link, kind = ButtonKind.Primary, enabled = text.isNotBlank(), sent = sent)
+                GlassButton("Send", ::send, Modifier.weight(1f),
+                    icon = R.drawable.ic_link, kind = ButtonKind.Primary, enabled = text.isNotBlank() && (to.everyone || to.devices(devices).isNotEmpty()), sent = sent)
                 GlassButton("Paste", {
                     context.getSystemService(android.content.ClipboardManager::class.java)?.primaryClip?.getItemAt(0)?.coerceToText(context)
                         ?.toString()?.let { text = it.take(HubBoard.MAX_CHARS) }
                 }, Modifier.weight(1f), icon = R.drawable.ic_clipboard, kind = ButtonKind.Secondary)
             }
         }
-        if (snapshot.clips.isEmpty()) EmptyState(R.drawable.ic_clipboard, "Nothing shared yet", "Items sent from here or from a paired browser appear on every device.")
+        if (snapshot.clips.isEmpty()) EmptyState(R.drawable.ic_clipboard, "Nothing shared yet", "What you send, and what others send to this phone, appears here.")
         snapshot.clips.forEach { clip ->
             GlassPanel {
-                Note("From ${if (clip.fromId == "host") "this phone" else clip.fromName}")
+                Note(listOf("From ${if (clip.fromId == "host") "this phone" else clip.fromName}", clip.audience("host")).filter { it.isNotEmpty() }.joinToString(" · "))
                 QeftoText(clip.text, style = Qefto.type.body, maxLines = 12)
                 dev.nostafobic.qefto.design.ButtonRow {
                     GlassButton("Copy", {
@@ -808,6 +817,7 @@ private fun ClipboardPage(snapshot: HubSnapshot, model: HubViewModel, back: (() 
             }
         }
     }
+    if (choosing) SendToSheet(to, devices, close = { choosing = false }) { to = it }
 }
 
 /** Not on Wi-Fi (owner, beta11): join one, turn on the hotspot, or use remote access. */

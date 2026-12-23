@@ -2,6 +2,30 @@
 
 Newest first.
 
+## 2.1.0 (373) · not built yet
+
+Your five points after testing 372. Points 1, 3 and 4 are done here. Points 2 (the hub's link) and 5 (Change folder, and other places without a motion) wait for your picks from the demo.
+
+### Part 1 · Keep Qefto connected, the screen share and the clipboard (your points 1, 3 and 4)
+
+**Changed**
+- **Keep Qefto connected (1)** names many phone makers now, then says which one yours is. Meizu, ZTE, nubia and Lenovo phones have their own steps too, and Black Shark has Xiaomi's.
+- **The autostart step (1)** opens the maker's own autostart list and never App info. If your phone has moved that list, Qefto looks for it in the maker's own app. If there's none it may open, the step says what to search for and the button opens your phone's settings.
+- **Checks (1):** on Xiaomi, Redmi and POCO phones the guide says whether Autostart is on, and whether Qefto is locked in recent apps, where the phone tells. Other makers don't show apps either one, so there a step is still ticked once you open or mark it.
+- **Screen share (3):** Starting and Stopping show from your tap, with a sign that lights up outwards and goes out inwards like the hub's. The page stays in place, dimmed, and changes once when it's done. Stopping a broadcast of files looks the same.
+- **Clipboard (4)** has Send to, in the app and in a browser. In the app it's the same list as on Send: Everyone, or the devices you tick. In a browser you pick Everyone or one device. A text for some is shown only to them and to its sender, and each text says who got it.
+
+**Fixed**
+- **Stopping the screen share (3)** froze the page twice for about a fifth of a second.
+
+**Test this**
+- You → Settings → Cloud → Keep Qefto connected → **Turn on Autostart** (its name depends on the phone): your phone's list opens, not App info. If it's still the wrong page, send me You → Troubleshooting log: it says which screen opened.
+- On a Xiaomi phone: turn Autostart off and on there and come back. The step says "Your phone says it's off" or "on". The same for the lock in recent apps.
+- Broadcast → Screen → Share my screen, then Stop, also from the notification. It says Starting and Stopping, nothing freezes, and the page changes once.
+- Stop the share, then start another one straight away.
+- Clipboard with two devices connected: send a text to one of them. The other one doesn't get it. Then the same from a browser, and once to Everyone.
+- In a browser, pick a device in Clipboard and disconnect it: the page asks who gets it, and doesn't send to everyone instead.
+
 ## 2.1.0 (372) · 2026-12-23 · final, waiting for your test
 
 Your twelve points after testing 370, and tips and Playback, in four parts. Each part has its own **Test this**. It replaces 370 and 371, which weren't released, and installs over them: your data stays.

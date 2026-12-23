@@ -148,7 +148,7 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
         val who = peer.id
         // stable prep: only what the pages and QEFTO phones read (the old jobs, files, presets and notices are gone).
         return obj("self" to peer.json(), "devices" to array(access.peers().map { it.json() }),
-            "offers" to array(library.offered(who).map { it.json() }), "broadcast" to broadcastSummary(), "clips" to board.json())
+            "offers" to array(library.offered(who).map { it.json() }), "broadcast" to broadcastSummary(), "clips" to board.json(who))
     }
 
     /**
@@ -192,7 +192,9 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
                 library.finish(key, who, data.getString("sha256"))
                 library.takeAutoSave(key)?.let { offer -> workers.launch { autoSave(offer) } }
             }
-            "clip" -> board.post(peer, data.optString("text"))
+            // 373: "to" names the devices it's for; without it (older pages and phones, Everyone) it's for all of them.
+            "clip" -> board.post(peer, data.optString("text"), data.optJSONArray("to")?.let { ids ->
+                HubBoard.targets(who, (0 until ids.length()).map { ids.optString(it) }, access.peers()) })
             "clipRemove" -> board.remove(key, who)
             "revoke" -> { insist(key != "host", 403, "The host owns this room."); access.revoke(key) }
             else -> throw HubError(404, "Unknown action.")

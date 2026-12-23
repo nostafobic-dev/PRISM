@@ -135,7 +135,14 @@ internal class ScreenCaster(
 
     private fun align(v: Int) = max(16, v / 16 * 16)
 
-    fun stop() {
+    /**
+     * Ends the capture on its own thread ([onStopped] says when it's done): waiting for the encoder there takes up to half
+     * a second, which froze the page when the main thread did it (2.1.0, 373). False when it has ended already.
+     */
+    fun end(): Boolean = handler.post(::stop)
+
+    /** On the capture's own thread. */
+    private fun stop() {
         if (stopped) return
         stopped = true
         runCatching { displays.unregisterDisplayListener(rotation) }

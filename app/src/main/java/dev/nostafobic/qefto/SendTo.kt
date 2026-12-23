@@ -25,8 +25,8 @@ import dev.nostafobic.qefto.design.TickRowIcon
 import dev.nostafobic.qefto.design.Unfold
 
 /*
- * Hub › Share › Send: who gets the files (2.1.0, 371, the owner's pick B). One line on the page says it; a tap opens the
- * list: Everyone, then Qefto phones, then browsers, by name, so a device is always in the same place.
+ * Hub › Share › Send and Clipboard (373): who gets it (2.1.0, 371, the owner's pick B). One line on the page says it; a tap
+ * opens the list: Everyone, then Qefto phones, then browsers, by name, so a device is always in the same place.
  */
 
 /** Everyone in the hub (devices that join later too), or only the ticked ones ([ids]). Nobody ticked is nobody. */

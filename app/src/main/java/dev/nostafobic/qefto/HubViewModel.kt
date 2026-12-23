@@ -94,7 +94,7 @@ internal class HubViewModel(app: Application, private val saved: SavedStateHandl
             broadcastScreen = broadcast?.live == true,
             viewers = if (broadcast == null) 0 else hub.broadcast.activeViewers(),
             port = hub.port,
-            clips = hub.board.list(),
+            clips = hub.board.list("host"),
         )
     }
 
@@ -112,7 +112,9 @@ internal class HubViewModel(app: Application, private val saved: SavedStateHandl
         }
     }
 
-    fun postClip(text: String): Boolean = runCatching { runtime.value?.board?.post(runtime.value!!.access.host, text) }
-        .onFailure { say(userError(it)) }.isSuccess
+    /** Puts [text] on the clipboard, for everyone or the devices ticked in [to]. */
+    fun postClip(text: String, to: SendTo): Boolean = runCatching {
+        runtime.value?.let { hub -> hub.board.post(hub.access.host, text, if (to.everyone) null else HubBoard.targets("host", to.ids, hub.access.peers())) }
+    }.onFailure { say(userError(it)) }.isSuccess
     fun removeClip(id: String) { runCatching { runtime.value?.board?.remove(id, "host") } }
 }

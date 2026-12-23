@@ -16,8 +16,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.qefto.design.QeftoColors
@@ -25,7 +30,7 @@ import dev.nostafobic.qefto.design.rememberReducedMotion
 import kotlin.math.PI
 import kotlin.math.cos
 
-/** What the hub's sign shows. */
+/** What the hub's sign, or the screen share's, shows. */
 internal enum class HubLight { Off, Starting, On, Stopping, Problem }
 
 /**
@@ -35,7 +40,40 @@ internal enum class HubLight { Off, Starting, On, Stopping, Problem }
  * colour and light change.
  */
 @Composable
-internal fun HubSign(light: HubLight, modifier: Modifier = Modifier) {
+internal fun HubSign(light: HubLight, modifier: Modifier = Modifier) = LitSign(light, modifier) { c, parts, unit, corner ->
+    drawCircle(c.copy(alpha = c.alpha * parts[0]), 1.5f * unit, corner + Offset(12f, 19.5f) * unit)
+    val line = Stroke(2f * unit, cap = StrokeCap.Round)
+    ARCS.forEachIndexed { i, a ->
+        drawArc(c.copy(alpha = c.alpha * parts[i + 1]), 270f - a.half, 2 * a.half, false,
+            corner + Offset(12f - a.radius, a.middle - a.radius) * unit, Size(2 * a.radius * unit, 2 * a.radius * unit), style = line)
+    }
+}
+
+/**
+ * The screen share's sign (2.1.0, 373), lit as the hub's is: a dot, two waves and the screen they come from, as on the
+ * Broadcast tab's icon.
+ */
+@Composable
+internal fun CastSign(light: HubLight, modifier: Modifier = Modifier) = LitSign(light, modifier) { c, parts, unit, corner ->
+    fun lit(part: Int) = c.copy(alpha = c.alpha * parts[part])
+    fun at(x: Float, y: Float) = corner + Offset(x, y) * unit
+    val line = Stroke(1.9f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    drawCircle(lit(0), 1.2f * unit, at(3.5f, 19.5f))
+    listOf(3.5f, 7f).forEachIndexed { i, r ->
+        drawArc(lit(i + 1), 270f, 90f, false, at(3.5f - r, 19.5f - r), Size(2 * r * unit, 2 * r * unit), style = line)
+    }
+    val screen = Path().apply {
+        fun turn(x: Float, y: Float, from: Float) = arcTo(Rect(at(x, y), Size(5f * unit, 5f * unit)), from, 90f, false)
+        at(3.5f, 8.5f).let { moveTo(it.x, it.y) }
+        turn(3.5f, 4.5f, 180f); turn(15.5f, 4.5f, 270f); turn(15.5f, 14.5f, 0f)
+        at(13.5f, 19.5f).let { lineTo(it.x, it.y) }
+    }
+    drawPath(screen, lit(3), style = line)
+}
+
+/** A sign of [PARTS] parts on its round well: how lit each is, from the first to the last; [draw] gets a 24-unit square's unit and corner. */
+@Composable
+private fun LitSign(light: HubLight, modifier: Modifier, draw: DrawScope.(Color, FloatArray, Float, Offset) -> Unit) {
     val colour = animateColorAsState(when (light) {
         HubLight.Off -> QeftoColors.Muted
         HubLight.Starting, HubLight.Stopping -> QeftoColors.Caution
@@ -73,13 +111,7 @@ internal fun HubSign(light: HubLight, modifier: Modifier = Modifier) {
         // Drawn on a 24-unit square, 26 dp wide, in the middle of the circle.
         val unit = 26.dp.toPx() / 24f
         val corner = Offset((size.width - 24 * unit) / 2, (size.height - 24 * unit) / 2)
-        val c = colour.value
-        drawCircle(c.copy(alpha = c.alpha * parts[0]), 1.5f * unit, corner + Offset(12f, 19.5f) * unit)
-        val line = Stroke(2f * unit, cap = StrokeCap.Round)
-        ARCS.forEachIndexed { i, a ->
-            drawArc(c.copy(alpha = c.alpha * parts[i + 1]), 270f - a.half, 2 * a.half, false,
-                corner + Offset(12f - a.radius, a.middle - a.radius) * unit, Size(2 * a.radius * unit, 2 * a.radius * unit), style = line)
-        }
+        draw(colour.value, parts, unit, corner)
     })
 }
 

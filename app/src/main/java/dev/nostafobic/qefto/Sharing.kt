@@ -101,7 +101,7 @@ internal class HostRoom(private val access: HubAccess, private val library: HubL
     override suspend fun look() = RoomState(me,
         access.peers().filter { it.id != me }.map { ShareDevice(it.id, it.name, false, it.app) },
         library.offered(me).map { it.row() },
-        clips = board?.list().orEmpty().map { RoomClip(it.id, it.fromId, it.fromName, it.text) })
+        clips = board?.list(me).orEmpty().map { RoomClip(it.id, it.fromId, it.fromName, it.text) })
     override suspend fun offer(to: String, file: ShareFile): String = withContext(Dispatchers.IO) {
         val source = file.file()
         // The offer points at the file itself; an offer for an existing file never deletes it.

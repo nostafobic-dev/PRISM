@@ -42,6 +42,7 @@ import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoIcon
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
+import dev.nostafobic.qefto.design.Unfold
 import dev.nostafobic.qefto.design.glass
 
 /*
@@ -129,8 +130,8 @@ internal fun CloudConnectionCard(cloud: Cloud, problem: CloudProblem?) {
 
 /**
  * The background guide (beta51): what to turn on for this phone's maker, each step opening the right settings screen
- * where there is one. QEFTO can't read the makers' own switches, so a step counts as done once it was opened; only
- * Android's battery setting can be checked.
+ * where there is one. Android's battery setting is checked, and so are the maker's switches the phone shows QEFTO (2.1.0,
+ * 373, [MakerSwitches]); any other step counts as done once it was opened or marked.
  */
 @Composable
 internal fun BackgroundGuide(dismiss: () -> Unit) {
@@ -139,9 +140,13 @@ internal fun BackgroundGuide(dismiss: () -> Unit) {
     val steps = remember { BackgroundSteps.of(maker, context) }
     var done by remember { mutableStateOf(BackgroundSteps.done(context)) }
     var unrestricted by remember { mutableStateOf(BackgroundSteps.unrestricted(context)) }
-    // Coming back from a settings screen: check Android's battery setting again.
+    var switches by remember { mutableStateOf(MakerSwitches.read(maker, context)) }
+    // The lists this phone didn't open, by their step.
+    var closed by remember { mutableStateOf(emptySet<String>()) }
+    // Coming back from a settings screen: check Android's battery setting and the maker's switches again.
     LifecycleResumeEffect(Unit) {
         unrestricted = BackgroundSteps.unrestricted(context)
+        switches = MakerSwitches.read(maker, context)
         onPauseOrDispose {}
     }
     // 2.1.0 part 3 (N5, N-330): one filled button: Allow while Android may still pause QEFTO, then Done.
@@ -150,8 +155,11 @@ internal fun BackgroundGuide(dismiss: () -> Unit) {
     }) {
         GuideSteps(maker, steps, done, unrestricted,
             open = { step ->
-                // The last screen is QEFTO's App info, which every phone has.
-                if (BackgroundSteps.open(context, step)) { BackgroundSteps.markDone(context, step.key); done = BackgroundSteps.done(context) }
+                when {
+                    step.key in closed -> BackgroundSteps.openSettings(context)
+                    BackgroundSteps.open(context, step) -> { BackgroundSteps.markDone(context, step.key); done = BackgroundSteps.done(context) }
+                    else -> closed = closed + step.key
+                }
             },
             markDone = { key -> BackgroundSteps.markDone(context, key); done = BackgroundSteps.done(context) },
             openBattery = {
@@ -160,20 +168,27 @@ internal fun BackgroundGuide(dismiss: () -> Unit) {
                 runCatching { context.startActivity(BackgroundSteps.askUnrestricted(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     .recoverCatching { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     .onFailure { runCatching { context.startActivity(BackgroundSteps.appInfo(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
-            })
+            }, switches = switches, closed = closed)
     }
 }
 
-/** The guide's content, for the dialog and its screenshot test: the steps for [maker], then Android's own battery setting. */
+/**
+ * The guide's content, for the dialog and its screenshot test: the steps for [maker], then Android's own battery setting.
+ * [switches]: what the phone says about the maker's; [closed]: the steps whose list it didn't open.
+ */
 @Composable
 internal fun GuideSteps(maker: PhoneMaker, steps: List<BackgroundStep>, done: Set<String>, unrestricted: Boolean, open: (BackgroundStep) -> Unit,
-    markDone: (String) -> Unit, openBattery: () -> Unit) {
+    markDone: (String) -> Unit, openBattery: () -> Unit, switches: Map<String, SwitchState> = emptyMap(), closed: Set<String> = emptySet()) {
     Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
         Note(if (maker == PhoneMaker.Other) "Android can pause apps in the background to save battery. This keeps Qefto Cloud connected while Qefto waits in recent apps."
-            else "${maker.label} phones (${maker.system}) stop apps in the background on top of Android's own rules. Turn these on so Qefto Cloud stays connected while Qefto waits in recent apps.")
+            // 373 (the owner: "it only mentions Xiaomi, but every Chinese variant has the same problem"): the makers first, then this phone.
+            else "Many phone makers (Xiaomi, OPPO, realme, OnePlus, vivo, Huawei, Honor, Samsung and more) stop apps in the background, on top of Android's own rules. " +
+                "This phone is from ${maker.label} (${maker.system}): with these on, Qefto Cloud stays connected while Qefto waits in recent apps.")
         steps.forEachIndexed { i, step ->
-            val checked = step.key in done || (step.key == "battery" && unrestricted)
-            GuideStep(i + 1, step, checked, onOpen = if (step.screens.isEmpty()) null else ({ open(step) }), onDone = { markDone(step.key) })
+            val says = switches[step.key] ?: SwitchState.Unknown
+            // What the phone says counts; opened or marked is all there is where it says nothing.
+            val checked = when (says) { SwitchState.On -> true; SwitchState.Off -> false; SwitchState.Unknown -> step.key in done || (step.key == "battery" && unrestricted) }
+            GuideStep(i + 1, step, checked, says, step.key in closed, onOpen = if (step.screens.isEmpty()) null else ({ open(step) }), onDone = { markDone(step.key) })
         }
         GlassDivider()
         Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
@@ -184,13 +199,19 @@ internal fun GuideSteps(maker: PhoneMaker, steps: List<BackgroundStep>, done: Se
             }
             if (!unrestricted) GlassButton("Allow", openBattery, icon = R.drawable.ic_battery, kind = ButtonKind.Primary)
         }
-        Note("Only your phone's maker name is read, on this phone. Allow asks Android's own question, which you can change back in Android's battery settings; each step opens your phone's own settings.")
+        Note((if (switches.values.any { it != SwitchState.Unknown }) "Qefto reads your phone's maker name and whether these switches are on for Qefto; it stays on this phone. "
+            else if (maker.strict) "Only your phone's maker name is read, and it stays on this phone. Your phone doesn't show Qefto its own switches, so a step is ticked once you open or mark it. "
+            else "Only your phone's maker name is read, and it stays on this phone. ") +
+            "Allow asks Android's own question, which you can change back in Android's battery settings.")
     }
 }
 
-/** One numbered step: its title and how, Open (when there's a screen for it) or a tick once done. */
+/**
+ * One numbered step: its title and how, what the phone [says] about it, Open (when there's a screen for it) and a tick
+ * once done. [closed]: the phone didn't open its list, so the step says what to search for and opens Settings.
+ */
 @Composable
-private fun GuideStep(number: Int, step: BackgroundStep, checked: Boolean, onOpen: (() -> Unit)?, onDone: () -> Unit) {
+private fun GuideStep(number: Int, step: BackgroundStep, checked: Boolean, says: SwitchState, closed: Boolean, onOpen: (() -> Unit)?, onDone: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.Top) {
         Box(Modifier.padding(top = 2.dp).size(26.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.size(26.dp).background(QeftoColors.Well, CircleShape), contentAlignment = Alignment.Center) {
@@ -201,10 +222,20 @@ private fun GuideStep(number: Int, step: BackgroundStep, checked: Boolean, onOpe
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
             QeftoText(step.title, style = Qefto.type.label)
-            Note(step.how)
+            // Kept while the line folds away.
+            val said = remember { mutableStateOf(says) }
+            if (says != SwitchState.Unknown) said.value = says
+            Unfold(closed, gap = QeftoSpace.xs, above = {
+                Unfold(says != SwitchState.Unknown, gap = QeftoSpace.xs, above = { Note(step.how) }) {
+                    Note(if (said.value == SwitchState.On) "Your phone says it's on." else "Your phone says it's off.",
+                        if (said.value == SwitchState.On) QeftoColors.Success else QeftoColors.Caution)
+                }
+            }) {
+                Note("Your phone didn't open this list for Qefto. In its settings, search for ${step.list ?: step.title}, then turn Qefto on.", QeftoColors.Caution)
+            }
             dev.nostafobic.qefto.design.ButtonRow {
-                if (onOpen != null) GlassButton("Open", onOpen, Modifier.weight(1f), icon = R.drawable.ic_settings)
-                if (!checked) GlassButton(if (onOpen == null) "Done" else "Already on", onDone, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_check, kind = ButtonKind.Secondary)
+                if (onOpen != null) GlassButton(if (closed) "Open settings" else "Open", onOpen, Modifier.weight(1f), icon = R.drawable.ic_settings)
+                if (!checked && says == SwitchState.Unknown) GlassButton(if (onOpen == null) "Done" else "Already on", onDone, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_check, kind = ButtonKind.Secondary)
             }
         }
     }

@@ -98,11 +98,12 @@
         </section>
 
         <section data-pane="clipboard" class="pane" hidden>
-          <div class="page-head"><h1 tabindex="-1">Clipboard</h1><p>Share text and links with the phone and other paired devices. Cleared when the hub stops.</p></div>
+          <div class="page-head"><h1 tabindex="-1">Clipboard</h1><p>Send text and links to the phone and other paired devices. Cleared when the hub stops.</p></div>
           <form id="clip-form" class="glass panel">
+            <label for="clip-to">Send to</label><select id="clip-to" required><option value="all">Everyone</option></select>
             <label for="clip-text">Text or link</label>
             <textarea id="clip-text" rows="3" maxlength="10000" placeholder="Type or paste here"></textarea>
-            <button type="submit" class="silver">Send to devices</button>
+            <button type="submit" class="silver">Send</button>
           </form>
           <div id="clips" class="rows"></div>
         </section>

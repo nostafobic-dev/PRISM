@@ -2,6 +2,12 @@ import {by,node,button,busy,notify,message,row,rows,bytes,setOptions,readCode,wi
 
 // beta83: 8 MiB pieces (from 1 MiB), so a browser makes eight times fewer round trips.
 const chunkSize = 8 * 1024 * 1024;
+/** Who this device can send to, for a select: the others in the hub, the hub's phone always. */
+export function targets(state) {
+  const id = String(state.self.id), others = state.devices.filter(device => String(device.id) !== id);
+  if (id !== "host" && !others.some(device => device.id === "host")) others.unshift({id:"host",name:"Host phone"});
+  return others.map(device => [String(device.id),device.name]);
+}
 const active = status => ["accepted","uploading","transferring"].includes(status);
 const done = status => ["complete","completed","ready"].includes(status);
 const waiting = status => ["pending","offered"].includes(status);
@@ -237,9 +243,7 @@ export function createTransfers(api) {
   function render(state) {
     if (!state?.self) return;
     const id = String(state.self.id);
-    const targets = state.devices.filter(device => String(device.id) !== id);
-    if (id !== "host" && !targets.some(device => device.id === "host")) targets.unshift({id:"host",name:"Host phone"});
-    setOptions(by("recipient"),targets.map(device => [device.id,device.name]),"Choose a recipient");
+    setOptions(by("recipient"),targets(state),"Choose a recipient");
     for (const item of state.offers) {
       const status = statusOf(item), key = String(item.id);
       if (!waiting(status)) codes.delete(key);

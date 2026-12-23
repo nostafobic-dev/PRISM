@@ -102,10 +102,12 @@ class Beta51Test {
         assertEquals(listOf("autostart", "battery", "recents"), xiaomi.map { it.key })
         assertEquals("com.miui.securitycenter", xiaomi[0].screens.first().component?.packageName)
         assertEquals(context.packageName, xiaomi[1].screens.first().getStringExtra("package_name"))
-        // Every step with a screen ends with QEFTO's App info, which every phone has; locking in recents is by hand.
+        // A battery step ends with QEFTO's App info, which every phone has; locking in recents is by hand. 373: a list of
+        // apps that may start on their own isn't in App info everywhere, so its step never ends there (Final373GuideTest).
         PhoneMaker.entries.forEach { maker ->
             BackgroundSteps.of(maker, context).forEach { step ->
                 if (step.key == "recents") assertTrue(step.screens.isEmpty())
+                else if (step.list != null) assertTrue(step.screens.none { it.action == android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS })
                 else assertEquals(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, step.screens.last().action)
             }
         }

@@ -36,7 +36,7 @@ class BoardPartyTest {
         assertEquals(403, status { board.remove(clip.id, bob.id) })
         board.remove(clip.id, "host")
         assertFalse(board.list().any { it.id == clip.id })
-        val json = board.json(time + 5_000).getJSONObject(0)
+        val json = board.json(alice.id, time + 5_000).getJSONObject(0)
         assertTrue(json.getLong("ageMs") >= 5_000)
     }
 

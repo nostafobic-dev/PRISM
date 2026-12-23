@@ -82,9 +82,14 @@ import dev.nostafobic.qefto.design.rememberQeftoFx
 import dev.nostafobic.qefto.ui.shell.LargeTitle
 import dev.nostafobic.qefto.ui.shell.PageIntro
 import dev.nostafobic.qefto.ui.shell.LocalPagePadding
+import dev.nostafobic.qefto.design.resting
 import dev.nostafobic.qefto.ui.shell.QeftoPage
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -138,8 +143,12 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
     // Poll the small live state while visible; the broadcast itself lives in HubService.
     var tick by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (true) { delay(1_000); tick++ } }
-    val broadcast = remember(hub, tick) { hub?.broadcast?.current }
-    val viewers = remember(hub, tick) { hub?.broadcast?.viewers().orEmpty() }
+    // 2.1.0 (373): the screen share says Starting and Stopping from the tap; so does a broadcast of files that's stopped.
+    val castTurn by ScreenCastService.turn.collectAsState()
+    var closing by remember { mutableStateOf(false) }
+    val turn = castTurn ?: if (closing) CastTurn.Stopping else null
+    val broadcast = remember(hub, tick, turn) { hub?.broadcast?.current }
+    val viewers = remember(hub, tick, turn) { hub?.broadcast?.viewers().orEmpty() }
     var title by rememberSaveable { mutableStateOf("") }
     var maxViewers by rememberSaveable { mutableStateOf("8") }
     var preparing by remember { mutableStateOf(false) }
@@ -150,6 +159,8 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
     var quality by rememberSaveable { mutableStateOf(CastQuality.Smooth.name) }
     var sound by rememberSaveable { mutableStateOf(false) }
     val cast by ScreenCastService.state.collectAsState()
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(turn) { if (turn != null) { focus.clearFocus(); confirmStop = false } }
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val data = result.data
         if (result.resultCode == Activity.RESULT_OK && data != null) {
@@ -226,9 +237,13 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
         LargeTitle("Broadcast", onBack = onClose, intro = PageIntro("hub.broadcast", "Stream your videos or screen to the devices connected to this hub."))
         // beta53 (owner: the Hub felt static): the studio moves between its states (hub off, new broadcast, on air)
         // instead of swapping, and the panel that leaves keeps what it showed while it goes.
-        val stage = when { hub == null -> 0; broadcast == null -> 1; else -> 2 }
-        val kept = remember { mutableStateOf<Broadcast?>(null) }
-        if (broadcast != null) kept.value = broadcast
+        // 373: while it starts or stops the page stays as it is, dimmed under its first line, and changes once when that's done.
+        val now = when { hub == null -> 0; broadcast == null -> 1; else -> 2 }
+        val held = remember { intArrayOf(now) }
+        val stage = if (turn != null && now != 0) (if (turn == CastTurn.Starting) 1 else held[0]) else now
+        held[0] = stage
+        val kept = remember { mutableStateOf<OnAir?>(null) }
+        if (broadcast != null && turn == null) kept.value = remember(broadcast, viewers, cast, tick) { OnAir(broadcast, viewers, cast, tick) }
         androidx.compose.animation.AnimatedContent(stage, transitionSpec = {
             val up = targetState > initialState
             (androidx.compose.animation.slideInVertically(androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 360f)) { if (up) it / 6 else -it / 10 } +
@@ -239,14 +254,20 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                 androidx.compose.animation.SizeTransform(clip = false)
         }, label = "Broadcast studio") { shown ->
         val runtime = hub
-        val broadcast = if (shown == 2) broadcast ?: kept.value else null
+        val air = if (shown != 2) null else kept.value ?: broadcast?.let { OnAir(it, viewers, cast, tick) }
+        val broadcast = air?.broadcast
+        // The panel that leaves keeps its last line while it goes.
+        val line = remember { arrayOfNulls<CastTurn>(1) }
+        if (shown == stage) line[0] = turn
+        val busy = line[0]
         Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.l)) {
         when {
             shown == 0 || runtime == null -> EmptyState(R.drawable.ic_hub, "Start the hub", "Broadcasting runs on this phone's hub.") {
                 StartHubButton()
             }
             broadcast == null -> GlassPanel(Modifier.qeftoFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.qefto.design.QeftoRadius.card))) {
-                SectionTitle("New broadcast")
+                TurnLine(busy, { if (busy == CastTurn.Stopping) "Closing the screen share" else "Getting your screen ready" }) { SectionTitle("New broadcast") }
+                Column(Modifier.resting(busy != null), verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
                 GlassSegmented(listOf(MODE_FILES to "Files", MODE_SCREEN to "Screen"), mode, { mode = it }, Modifier.fillMaxWidth())
                 GlassField(title, { title = it.take(80) }, label = "Title", placeholder = if (mode == MODE_SCREEN) "My screen" else "Movie night")
                 // beta69 (owner): no links or viewer codes; only devices connected to this hub can watch.
@@ -269,15 +290,19 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                     }
                     Note("Videos stream straight from your storage; nothing is copied. Viewers can pick the audio language and subtitles inside a video, or a matching .srt next to it in a chosen folder.")
                 }
+                }
             }
             else -> {
                 GlassPanel(Modifier.qeftoFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.qefto.design.QeftoRadius.card))) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-                        if (broadcast.live) LiveBadge() else StatusDot(QeftoColors.Mint)
-                        QeftoText(broadcast.title, Modifier.weight(1f), style = Qefto.type.title, maxLines = 2)
-                        if (!broadcast.live) GlassChip("${broadcast.items.size} files")
+                    TurnLine(busy, { when (val n = air.watching()) { 0 -> if (broadcast.live) "Closing the screen share" else "Closing the broadcast"; 1 -> "Disconnecting 1 viewer"; else -> "Disconnecting $n viewers" } }) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
+                            if (broadcast.live) LiveBadge() else StatusDot(QeftoColors.Mint)
+                            QeftoText(broadcast.title, Modifier.weight(1f), style = Qefto.type.title, maxLines = 2)
+                            if (!broadcast.live) GlassChip("${broadcast.items.size} files")
+                        }
                     }
-                    broadcast.screen?.let { feed -> CastStats(feed, cast, tick) }
+                    Column(Modifier.resting(busy != null), verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
+                    broadcast.screen?.let { feed -> CastStats(feed, air.cast, air.tick) }
                     Note("Devices connected to this hub see it in their Broadcast tab and can join from there.")
                     if (runtime.urls.isEmpty()) WarningNote("Connect to Wi-Fi or turn on this phone's hotspot so connected devices can reach this phone.")
                     // beta53 (owner): more videos while it's on.
@@ -289,12 +314,13 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                         }
                     }
                     GlassButton("Stop", { confirmStop = true }, Modifier.fillMaxWidth(), kind = ButtonKind.Danger, icon = R.drawable.ic_stop)
+                    }
                 }
-                GlassPanel {
-                    val now = System.currentTimeMillis()
-                    SectionTitle("Viewers", "${viewers.count { now - it.lastSeen < BroadcastHub.PRESENCE_MS }} watching · up to ${broadcast.maxViewers}")
-                    if (viewers.isEmpty()) Note("Nobody has joined yet.")
-                    viewers.forEach { v ->
+                GlassPanel(Modifier.resting(busy != null)) {
+                    val now = air.at
+                    SectionTitle("Viewers", "${air.watching()} watching · up to ${broadcast.maxViewers}")
+                    if (air.viewers.isEmpty()) Note("Nobody has joined yet.")
+                    air.viewers.forEach { v ->
                         val active = now - v.lastSeen < BroadcastHub.PRESENCE_MS
                         val playing = if (v.watching == HubHttp.LIVE_WATCHING) "your screen" else broadcast.items.firstOrNull { it.id == v.watching }?.name
                         // beta53: a viewer who joins slides in; the dot changes colour smoothly when they come and go.
@@ -314,7 +340,7 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                         GlassDivider()
                     }
                 }
-                if (!broadcast.live) PartyPanel(runtime.broadcast, broadcast, tick)
+                if (!broadcast.live) Box(Modifier.resting(busy != null)) { PartyPanel(runtime.broadcast, broadcast, air.tick) }
                 Note(if (broadcast.live) "You can leave Qefto and use any app: viewers see it live until you stop sharing."
                     else "You can leave this screen or lock the phone; the broadcast keeps running until you stop it.")
             }
@@ -326,8 +352,17 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
     if (confirmStop) GlassDialog(onDismiss = { confirmStop = false }, title = if (broadcast?.live == true) "Stop sharing your screen?" else "Stop broadcast?", actions = {
         GlassButton("Keep going", { confirmStop = false }, icon = dev.nostafobic.qefto.R.drawable.ic_check, kind = ButtonKind.Quiet)
         GlassButton("Stop", {
-            if (broadcast?.live == true) ScreenCastService.stop(context)
-            hub?.broadcast?.stop(); confirmStop = false; toast.show(if (broadcast?.live == true) "Screen sharing stopped" else "Broadcast stopped")
+            val screen = broadcast?.live == true
+            val running = hub?.broadcast
+            confirmStop = false
+            if (screen) ScreenCastService.stop(context) else closing = true
+            // Undispatched: a broadcast that was told to stop stops, even if the page is left at once.
+            scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                // 373: said once it has stopped; until then the page says Stopping.
+                if (screen) ScreenCastService.turn.first { it == null }
+                else { withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { launch { delay(HubService.HOLD_MS) }; running?.stop() }; closing = false }
+                toast.show(if (screen) "Screen sharing stopped" else "Broadcast stopped")
+            }
         }, icon = dev.nostafobic.qefto.R.drawable.ic_stop, kind = ButtonKind.Danger)
     }) { Note("Every viewer is disconnected at once.") }
 }
@@ -369,6 +404,35 @@ private fun PartyPanel(hub: BroadcastHub, broadcast: Broadcast, tick: Int) {
                 GlassButton("End", { hub.stopParty() }, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_stop, kind = ButtonKind.Danger)
             }
             GlassSelect("Switch file", party.itemId, broadcast.items.take(500).map { it.id to it.name }, { hub.startParty(it) })
+        }
+    }
+}
+
+/** What the studio shows of a running broadcast, as it was last looked at; it stays so while the broadcast stops. */
+private class OnAir(val broadcast: Broadcast, val viewers: List<BroadcastViewer>, val cast: ScreenCastService.Live?, val tick: Int) {
+    val at = System.currentTimeMillis()
+    fun watching() = viewers.count { at - it.lastSeen < BroadcastHub.PRESENCE_MS }
+}
+
+/**
+ * 2.1.0 (373): the first line of the studio's panel. While the broadcast starts or stops ([turn]) the sign and the words
+ * take [calm]'s place, as on the Hub page: they roll in, and [calm] comes back the same way. [line]: what's being done.
+ */
+@Composable
+private fun TurnLine(turn: CastTurn?, line: () -> String, calm: @Composable () -> Unit) {
+    androidx.compose.animation.AnimatedContent(turn, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, contentAlignment = Alignment.CenterStart, transitionSpec = {
+        (androidx.compose.animation.slideInVertically(androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 420f)) { it / 3 } +
+            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200, delayMillis = 40))) togetherWith
+            (androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(160)) { -it / 4 } +
+                androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120))) using androidx.compose.animation.SizeTransform(clip = false)
+    }, label = "Broadcast turn") { now ->
+        if (now == null) calm()
+        else Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
+            CastSign(if (now == CastTurn.Starting) HubLight.Starting else HubLight.Stopping)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
+                QeftoText(if (now == CastTurn.Starting) "Starting…" else "Stopping…", style = Qefto.type.headline)
+                Note(line())
+            }
         }
     }
 }

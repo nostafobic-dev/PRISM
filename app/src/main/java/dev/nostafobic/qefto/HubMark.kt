@@ -88,9 +88,9 @@ internal fun hubActivity(hosting: Boolean, joined: Boolean, live: Boolean, total
     else -> HubActivity(if (hosting) "Hub" else "Joined", false, null)
 }
 
-/** The broadcast this phone's own hub runs (its title), or null; read every couple of seconds while it hosts. */
+/** The broadcast this phone's own hub runs (its title), or null; read every couple of seconds while it hosts, and as a screen share has started or stopped. */
 @Composable
-private fun hostBroadcast(hosting: HubRuntime?): String? = produceState<String?>(null, hosting) {
+private fun hostBroadcast(hosting: HubRuntime?): String? = produceState<String?>(null, hosting, ScreenCastService.turn.collectAsState().value) {
     if (hosting == null) { value = null; return@produceState }
     while (true) {
         value = hosting.broadcast.current?.let { b -> b.title.ifBlank { "Broadcast" } }

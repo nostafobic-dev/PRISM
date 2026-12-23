@@ -1,5 +1,5 @@
 import {by,node,button,busy,notify,message,setOptions,row,rows,readCode,wireCode,turnOffPlayer,copyText,plainLink} from "./ui.js";
-import {createTransfers} from "./transfer.js";
+import {createTransfers,targets} from "./transfer.js";
 import {followTheme} from "./theme.js";
 
 let current = null, sessionEpoch = 0, pendingRefresh = null, refreshAgain = false;
@@ -26,7 +26,7 @@ function resetSession(ended) {
   by("workspace").hidden = true; by("gate").hidden = false;
   by("pair-code").value = "";
   by("devices").replaceChildren(); by("credential-value").replaceChildren();
-  setOptions(by("recipient"),[]);
+  setOptions(by("recipient"),[]); by("clip-to").value = ""; setOptions(by("clip-to"),[["all","Everyone"]],"","all");
   view = "transfers";
   seenTexts = null; toldTexts.clear(); liveSeen = ""; liveDismissed = ""; by("live-banner").hidden = true; by("live-dot").hidden = true;
   by("received-texts").replaceChildren(); by("texts-head").hidden = true;
@@ -177,10 +177,19 @@ function renderDevices(state) {
     })); return tile.wrap;
   },"No paired devices","Devices appear here after they enter a pairing code.");
 }
+/** 373 (owner): who a text is for, like Send's recipient, with Everyone first. When the chosen one leaves it asks again: a text meant for one device never goes to all of them instead. */
+function renderClipTo(state) {
+  const select = by("clip-to"), others = targets(state);
+  const chosen = select.value === "all" || others.some(([id]) => id === select.value);
+  setOptions(select, [["all","Everyone"],...others], chosen ? "" : "Choose who gets it", chosen ? select.value : "");
+}
+const audience = item => item.audience ? " · " + item.audience : "";
 /** Shared clipboard: newest first; copy or open links; remove your own posts. */
 function renderClips(state) {
+  renderClipTo(state);
   rows(by("clips"), state.clips || [], item => JSON.stringify([item.id, item.text]), item => {
-    const tile = row(item.from === "host" ? "From the host phone" : "From " + (item.fromName || "a device"), "", "send");
+    const own = String(item.from) === String(state.self.id);
+    const tile = row((own ? "From this device" : item.from === "host" ? "From the host phone" : "From " + (item.fromName || "a device")) + audience(item), "", "send");
     const text = node("p", item.text, "clip-text");
     tile.body.insertBefore(text, tile.controls);
     tile.controls.append(button("Copy", async () => { await copyText(item.text); notify("Copied."); }));
@@ -197,7 +206,11 @@ by("clip-form").addEventListener("submit", event => {
   busy(event.submitter || by("clip-form").querySelector("button"), async () => {
     const text = by("clip-text").value.trim();
     if (!text) throw Error("Type something to share.");
-    await action("clip", {text}); by("clip-text").value = ""; await refresh(); notify("Shared with your devices.");
+    const to = by("clip-to"), everyone = to.value === "all";
+    if (!to.value) throw Error("Choose who gets it.");
+    const name = to.selectedOptions[0].textContent;
+    await action("clip", everyone ? {text} : {text, to:[to.value]});
+    by("clip-text").value = ""; await refresh(); notify(everyone ? "Shared with everyone in the hub." : "Sent to " + name + ".");
   });
 });
 /** Texts from the phone and other devices on Receive, newest first, with Copy; unseen ones count on the tab. */
@@ -215,7 +228,7 @@ function renderTexts(state) {
   badge.hidden = total === 0; badge.textContent = String(total);
   by("texts-head").hidden = theirs.length === 0;
   rows(by("received-texts"), theirs.slice(0, 20), item => JSON.stringify([item.id, item.text, unseen.includes(item)]), item => {
-    const tile = row(item.from === "host" ? "From the host phone" : "From " + (item.fromName || "a device"), "", "list");
+    const tile = row((item.from === "host" ? "From the host phone" : "From " + (item.fromName || "a device")) + audience(item), "", "list");
     if (unseen.includes(item)) tile.wrap.classList.add("unseen");
     tile.body.insertBefore(node("p", item.text, "clip-text"), tile.controls);
     tile.controls.append(button("Copy", async () => { await copyText(item.text); notify("Copied."); }));

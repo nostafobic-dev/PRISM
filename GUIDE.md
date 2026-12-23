@@ -113,7 +113,7 @@ QEFTO can use **your own Telegram account** as cloud storage. Files go into a pr
 
 ### Keep QEFTO connected
 
-Some phones pause apps in the background to save battery, which stops uploads. **You → Settings → Cloud → Keep QEFTO connected** has **Allow**, which asks Android to let QEFTO run, plus your phone maker's own switches.
+Some phones pause apps in the background to save battery, which stops uploads. **You → Settings → Cloud → Keep QEFTO connected** has **Allow**, which asks Android to let QEFTO run, plus your phone maker's own switches. Where your phone tells QEFTO whether one is on (Xiaomi, Redmi and POCO), the step says so.
 
 ### Signing out and starting over
 
@@ -177,7 +177,7 @@ On the second phone: **Hub → Join a hub**, then scan the first phone's pairing
 
 - **Send:** pick files, folders or apps and the devices to send them to.
 - **Receive:** what's sent to you. Nothing arrives until you tap **Accept**; files are saved in *Received*.
-- **Clipboard:** send a text or link to every paired device, which can **Copy** or **Open** it.
+- **Clipboard:** send a text or link to every paired device or only the ones you pick in **Send to**. They can **Copy** or **Open** it.
 - **From any app:** Share → **Send with QEFTO Hub**.
 
 ## Broadcast and screen sharing
