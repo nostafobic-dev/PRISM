@@ -91,10 +91,10 @@ import javax.net.ssl.SSLContext
 import dev.nostafobic.qefto.ui.shell.Destination as Page
 
 /**
- * The README's pictures: the app's real screens with made-up data. Skipped in the normal suite; to draw them:
- * QEFTO_README_SHOTS=1 ./gradlew :app:testDebugUnitTest --tests '*ReadmeShotsTest*' --rerun
- * Pictures: app/build/screenshots/readme-*.png; tools/readme/shots.py makes the small ones in docs/screenshots.
- * The readme-store-* ones leave room for a status bar; tools/readme/store.mjs puts them in the store listing's pictures.
+ * The app's real screens with made-up data, for the README, the guide and the store listing. Skipped in the normal suite;
+ * to draw them: QEFTO_README_SHOTS=1 ./gradlew :app:testDebugUnitTest --tests '*ReadmeShotsTest*' --rerun
+ * Pictures: app/build/screenshots/readme-*.png. The readme-store-* ones leave room for a status bar. tools/readme/pages.mjs
+ * lays them out for the documents, tools/readme/store.mjs for the store listing.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -216,24 +216,14 @@ class ReadmeShotsTest {
         add("How to repair a bike tyre", false) { it }
         add("Evening podcast, episode 112", true) { it }
         add("Mountain timelapse in 4K", false) { it.copy(state = JobState.DOWNLOADING, percent = 64f, status = "8.4 MB/s · 0:21 left") }
-        app(Page.Queue, "light"); save("media-queue")
+        app(Page.Queue, "zest"); save("media-queue")
     }
 
     @Test fun downloadPageAndSidesMenu() {
-        app(Page.Download, "light", link); save("media-download")
+        app(Page.Download, "zest", link); save("media-download")
         compose.onNodeWithContentDescription("Qefto, Media side", substring = true).performTouchInput { down(center) }
         repeat(100) { compose.mainClock.advanceTimeByFrame(); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16)); Thread.sleep(5) }
         save("sides")
-    }
-
-    @Test fun mediaQuality() {
-        app(Page.Download, "light", link)
-        val model = ViewModelProvider(compose.activity)[DownloadModel::class.java]
-        compose.runOnUiThread {
-            model.info = MediaDetails(link, "Mountain timelapse in 4K", "Quiet Hills", 252, "", true, listOf(2160, 1440, 1080, 720, 480, 360),
-                emptyList(), emptyList())
-        }
-        settle(2_000); save("media-quality")
     }
 
     // --- Cloud -------------------------------------------------------------------------------------------------------
@@ -269,14 +259,6 @@ class ReadmeShotsTest {
         cloud.safeState.value = SafePhase.Locked()
         cloud.openForTest(CloudEngine(NoChannel(), CloudCrypto.randomKey(), temp.newFolder(), index = index), null, null)
     }
-
-    private fun cloudHome(look: String) { signedIn(); app(Page.Cloud, look); save("cloud-home-$look") }
-    @Test fun cloudJade() = cloudHome("jade")
-    @Test fun cloudLight() = cloudHome("light")
-    @Test fun cloudMatcha() = cloudHome("matcha")
-    @Test fun cloudZest() = cloudHome("zest")
-    @Test fun cloudOrchid() = cloudHome("orchid")
-    @Test fun cloudEspresso() = cloudHome("espresso")
 
     @Test fun cloudConnect() { app(Page.Cloud, "jade"); save("cloud-connect") }
 
@@ -426,29 +408,20 @@ class ReadmeShotsTest {
 
     // --- Privacy and help ----------------------------------------------------------------------------------------------
 
-    @Test fun safePin() {
-        signedIn(); app(Page.Cloud, "dark")
-        val opens = SemanticsMatcher("opens the Safe") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open the Safe" ||
-            it.config.getOrNull(SemanticsProperties.ContentDescription)?.any { d -> d.contains("Open the Safe") } == true }
-        tap(opens)
-        if (compose.onAllNodes(hasText("Use PIN instead")).fetchSemanticsNodes().isNotEmpty()) tap("Use PIN instead")
-        save("safe-pin")
-    }
-
     @Test fun appLock() {
         shadowOf(context.getSystemService(KeyguardManager::class.java)).setIsDeviceSecure(true)
         AppLock.set(context, true); AppLock.processStarted(context, false)
-        app(Page.Download, "dark"); save("app-lock")
+        app(Page.Download, "orchid"); save("app-lock")
     }
 
     @Test fun privacyPage() {
-        wear("dark")
-        compose.setContent { QeftoTheme(look = QeftoLooks.of("dark")) { Box(Modifier.fillMaxSize().qeftoBackdrop()) { PrivacyAgreement({}, {}) } } }
+        wear("orchid")
+        compose.setContent { QeftoTheme(look = QeftoLooks.of("orchid")) { Box(Modifier.fillMaxSize().qeftoBackdrop()) { PrivacyAgreement({}, {}) } } }
         settle(); save("privacy")
     }
 
     @Test fun you() {
-        signedIn(); app(Page.Download, "light")
+        signedIn("Mila"); app(Page.Download, "linen")
         tap(SemanticsMatcher("You's button") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "App settings" })
         settle(1_200); save("you")
         fun down(to: String) { repeat(60) {
@@ -462,7 +435,7 @@ class ReadmeShotsTest {
     @Test fun walk() {
         photos(); others()
         context.getSharedPreferences("qefto.tips", 0).edit().clear().commit(); Tips.forget()
-        app(Page.Files, "light"); settle(1_500); save("tips-walk")
+        app(Page.Files, "linen"); settle(1_500); save("tips-walk")
         context.getSharedPreferences("qefto.tips", 0).edit().clear().commit(); Tips.forget()
     }
 

@@ -1,15 +1,11 @@
 <div align="center">
 
-<img src="docs/screenshots/logo.png" width="88" alt="Qefto logo">
-
-# Qefto
-
-### Download it. Back it up. Beam it to any screen.
+<p><img src="docs/screenshots/hero.webp" width="100%" alt="Qefto. Download it. Back it up. Beam it to any screen. Beside the words, the app's downloads, cloud, hub and Safe on four phones"></p>
 
 Videos, files, an encrypted cloud and nearby sharing, in one beautiful Android app.<br>
 No ads. No tracking. No Qefto account.
 
-[![Download](https://img.shields.io/github/v/release/nostafobic-dev/QEFTO?label=Download%20APK&style=for-the-badge&color=171A1E)](https://github.com/nostafobic-dev/QEFTO/releases/latest)
+[![Download](https://img.shields.io/github/v/release/nostafobic-dev/QEFTO?label=Download%20APK&style=for-the-badge&labelColor=2346FF&color=2346FF)](https://github.com/nostafobic-dev/QEFTO/releases/latest)
 
 [![Android 11+](https://img.shields.io/badge/Android-11%2B-3DDC84?logo=android&logoColor=white)](INSTALL.md)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
@@ -17,30 +13,19 @@ No ads. No tracking. No Qefto account.
 
 [Install](#install-in-2-minutes) · [Media](#media-save-what-you-watch) · [Cloud](#cloud-your-telegram-encrypted) · [Files](#files-find-it-clean-it) · [Hub](#hub-share-without-cables) · [Privacy](#private-by-design) · [Help](#help) · [What's new](https://github.com/nostafobic-dev/QEFTO/releases)
 
-<img src="docs/screenshots/hero.webp" width="820" alt="Three Qefto screens: videos downloading, the encrypted cloud with 497 files, and the hub with two devices connected">
-
 </div>
 
 ## One app, four sides
 
-| Side | What you get |
-|---|---|
-| 🎬 **Media** | Save videos and music from a link, then play them |
-| ☁️ **Cloud** | Your own Telegram as encrypted cloud storage |
-| 📁 **Files** | Find, sort and clean up what's on your phone |
-| 📡 **Hub** | Send and stream to the devices around you |
+<p><a href="#media-save-what-you-watch"><img src="docs/screenshots/tile-media.webp" width="50%" alt="Media: paste a link, keep the video"></a><a href="#cloud-your-telegram-encrypted"><img src="docs/screenshots/tile-cloud.webp" width="50%" alt="Cloud: encrypted backup to your Telegram"></a><a href="#files-find-it-clean-it"><img src="docs/screenshots/tile-files.webp" width="50%" alt="Files: photos sorted right on your phone"></a><a href="#hub-share-without-cables"><img src="docs/screenshots/tile-hub.webp" width="50%" alt="Hub: share nearby with just a browser"></a></p>
 
-**Hold the Qefto logo** at the top left, then slide to the side you want.
-
-<img src="docs/screenshots/sides.webp" width="240" alt="The menu with Media, Hub, Cloud and Files, opened by holding the Qefto logo">
+**Media** saves and plays, **Cloud** backs up, **Files** sorts and cleans, **Hub** shares. To switch, hold the Qefto logo at the top left and slide to a side. Every step with pictures is in the **[user guide](GUIDE.md)**.
 
 ## Install in 2 minutes
 
 1. On your phone, open the **[latest release](https://github.com/nostafobic-dev/QEFTO/releases/latest)** and tap the file ending in **`arm64-v8a.apk`**. It fits almost every phone.
 2. If Android asks, allow your browser to install apps.
-3. Tap **Install**, then **Open**. A short tour shows you around:
-
-<img src="docs/screenshots/install.webp" width="760" alt="The first three pages of the welcome tour you see when you open Qefto">
+3. Tap **Install**, then **Open**. A short tour shows you around.
 
 You need Android 11 or newer. Something went wrong? **[INSTALL.md](INSTALL.md)** has the fixes, and shows how to check that the file is genuine.
 
@@ -49,8 +34,6 @@ You need Android 11 or newer. Something went wrong? **[INSTALL.md](INSTALL.md)**
 > **Coming from PRISM?** Qefto is its new name. [Here's how to move over.](INSTALL.md#coming-from-prism)
 
 ## Media: save what you watch
-
-<img src="docs/screenshots/media.webp" width="760" alt="Step 1: paste a link. Step 2: pick the quality. Step 3: watch it download">
 
 1. Copy a link from YouTube or [one of many other sites](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md), and paste it in **Media → Download**.
 2. Tap **Analyze**, then pick video or audio and the quality.
@@ -70,8 +53,6 @@ You need Android 11 or newer. Something went wrong? **[INSTALL.md](INSTALL.md)**
 Download only what you have the right to save.
 
 ## Cloud: your Telegram, encrypted
-
-<img src="docs/screenshots/cloud.webp" width="760" alt="Step 1: connect Telegram. Step 2: see your files. Step 3: turn on automatic backup">
 
 1. Open **Cloud → Connect Telegram** and sign in.
 2. Choose a passphrase. Your files are locked **on your phone** before they're uploaded, so Telegram can't read them.
@@ -93,16 +74,12 @@ There's no monthly fee and no Qefto server in between. Telegram sets the limits 
 
 ## Files: find it, clean it
 
-<img src="docs/screenshots/files.webp" width="760" alt="Browsing files by kind, photo albums sorted automatically, and a list of files that can be freed up">
-
 - **Browse** by kind or folder, and search the whole phone.
 - **Albums** sort your photos into people, pets, food, travel and more. It all happens on your phone.
 - **Clean** finds large files and exact duplicates. Nothing goes until you confirm.
 - **Apps** backs up the install file of any app.
 
 ## Hub: share without cables
-
-<img src="docs/screenshots/hub.webp" width="760" alt="Step 1: start the hub. Step 2: type the pairing code on the laptop. Step 3: share files">
 
 1. Open **Hub → Start**.
 2. On a laptop, tablet or another phone on the same Wi-Fi or hotspot, open the address Qefto shows in a browser and type the code.
@@ -111,8 +88,6 @@ There's no monthly fee and no Qefto server in between. Telegram sets the limits 
 The other device needs only a browser. It works without the internet.
 
 ## Private by design
-
-<img src="docs/screenshots/private.webp" width="760" alt="The Safe's PIN pad, the app lock and the privacy page">
 
 - **No Qefto servers, accounts, analytics or ads.** The developer never receives your data.
 - **Encrypted before upload** with AES-256-GCM and a key made from your passphrase (Argon2id).
@@ -124,13 +99,11 @@ Every connection and permission is explained in plain words in the **[privacy po
 
 ## Make it yours
 
-<img src="docs/screenshots/themes.webp" width="820" alt="The same page in six themes: Light, Matcha, Zest, Jade, Orchid and Espresso">
+<p><img src="docs/screenshots/themes.webp" width="100%" alt="Twelve themes for day and night: the same Cloud page in several of them"></p>
 
-Twelve themes, six for the day and six for the night, each with its own colours, titles and app icon. Qefto can switch between two of them with day and night.
+Six for the day and six for the night, each with its own colours, titles and app icon. Qefto can switch between two of them with day and night.
 
 ## Help
-
-<img src="docs/screenshots/help.webp" width="760" alt="The You page, a tip on the Files page, and the troubleshooting log with its Share button">
 
 <details><summary><b>Is it really free?</b></summary>
 

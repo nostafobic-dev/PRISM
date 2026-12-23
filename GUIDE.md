@@ -24,7 +24,7 @@ Everything Qefto can do, in plain words. New here? Install it first: **[INSTALL.
 
 Qefto has four **sides**. The logo at the top left shows which side you're on: **hold the Qefto logo**, then slide to another side or tap it. (A quick tap only shows "Hold to switch".)
 
-<img src="docs/screenshots/sides.webp" width="240" alt="The menu with Media, Hub, Cloud and Files, opened by holding the Qefto logo">
+<p><img src="docs/screenshots/sides.webp" width="820" alt="Hold the logo, slide to a side: the menu with Media, Hub, Cloud and Files around the logo"></p>
 
 | Side | Tabs |
 |---|---|
@@ -44,7 +44,7 @@ Qefto has four **sides**. The logo at the top left shows which side you're on: *
 
 ### Download a video or song
 
-<img src="docs/screenshots/media.webp" width="760" alt="Step 1: paste a link. Step 2: pick the quality. Step 3: watch it download">
+<p><img src="docs/screenshots/media.webp" width="820" alt="1: paste a link. 2: pick the quality. 3: watch it download"></p>
 
 1. Copy a link (YouTube, or [one of many other sites](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md)).
 2. Go to **Media → Download**, paste the link and tap **Analyze**.
@@ -92,7 +92,7 @@ Qefto can use **your own Telegram account** as cloud storage. Files go into a pr
 
 ### Set it up (once)
 
-<img src="docs/screenshots/cloud.webp" width="760" alt="Step 1: connect Telegram. Step 2: see your files. Step 3: turn on automatic backup">
+<p><img src="docs/screenshots/cloud.webp" width="820" alt="1: connect Telegram. 2: see your files. 3: turn on backup"></p>
 
 1. **Cloud → Connect Telegram**, read what Qefto will and won't do, and agree.
 2. Sign in with your **phone number** and the **code** Telegram sends to your Telegram app, or tap **Sign in with a QR code instead** and scan it from Telegram on another device (Settings → Devices → Link Desktop Device). Enter your Telegram password if you use two-step verification; **Forgot password?** resets it with a code sent to your recovery email.
@@ -147,7 +147,7 @@ A second lock inside the Cloud, for your most private files, with **its own PIN 
 
 ## Files: your phone's storage
 
-<img src="docs/screenshots/files.webp" width="760" alt="Browsing files by kind, photo albums sorted automatically, and a list of files that can be freed up">
+<p><img src="docs/screenshots/files.webp" width="820" alt="Browse by kind, photos sorted into albums, and a list of files that free up space"></p>
 
 Qefto needs **All files access** for this side; it asks the first time.
 
@@ -175,7 +175,7 @@ The hub turns your phone into a small private server for the devices around you:
 
 ### Connect a browser (laptop, tablet, PC)
 
-<img src="docs/screenshots/hub.webp" width="760" alt="Step 1: start the hub. Step 2: type the pairing code in the browser. Step 3: share files">
+<p><img src="docs/screenshots/hub.webp" width="820" alt="1: start the hub. 2: type the pairing code in the browser. 3: share files"></p>
 
 1. **Hub → Start**.
 2. On the other device, open the link the phone shows in a browser on the **same Wi-Fi or hotspot**: the hub's name, `http://qefto.local:31125`. If the name doesn't open there, tap the link on the phone: under it are the addresses with numbers (like `http://192.168.1.20:31125`), which work on every network. Each has a QR code and Copy.
@@ -228,7 +228,7 @@ Only devices in your own Tailscale network can reach the hub. **Never open or fo
 
 Tap your photo (top right).
 
-<img src="docs/screenshots/themes.webp" width="820" alt="The same page in six themes: Light, Matcha, Zest, Jade, Orchid and Espresso">
+<p><img src="docs/screenshots/themes.webp" width="820" alt="Twelve themes for day and night: the same Cloud page in several of them"></p>
 
 - **Themes:** six for the day and six for the night, each with its own colours and titles. Choose one of each and Qefto switches with day and night, or stay on one.
 - **App icon:** pick any theme's icon, or let it change with day and night. (Some launchers need Qefto added to the home screen again afterwards.)
@@ -239,11 +239,11 @@ Tap your photo (top right).
 - **About Qefto:** the version you have, the welcome tour and the privacy policy.
 - **About:** who makes Qefto, its source code and how to get in touch.
 
-<img src="docs/screenshots/private.webp" width="760" alt="The Safe's PIN pad, the app lock and the privacy page">
+<p><img src="docs/screenshots/private.webp" width="820" alt="The Safe's PIN pad, the app lock and the privacy page"></p>
 
 ## Troubleshooting
 
-<img src="docs/screenshots/help.webp" width="760" alt="The You page, a tip on the Files page, and the troubleshooting log with its Share button">
+<p><img src="docs/screenshots/help.webp" width="820" alt="Everything in You, a tip on the Files page, and the troubleshooting log with its Share button"></p>
 
 ### Downloads
 

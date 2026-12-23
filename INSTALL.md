@@ -33,7 +33,7 @@ If you pick the wrong one, Android says *"App not installed"* or *"problem parsi
 
 1. A short tour shows Qefto's four sides: **Media**, **Hub**, **Cloud** and **Files**.
 
-   <img src="docs/screenshots/install.webp" width="600" alt="The first three pages of the welcome tour you see when you open Qefto">
+   <img src="docs/screenshots/install.webp" width="680" alt="The first three pages of the welcome tour: Welcome to Qefto, Media and Hub">
 
 2. Read the **privacy policy** and tap **Agree**. In short: Qefto has no servers, no analytics and no ads, and nothing leaves your phone unless you use a feature that needs it. The full text is in [PRIVACY.md](PRIVACY.md).
 3. Allow **notifications** when Android asks, so you can see downloads and transfers.
