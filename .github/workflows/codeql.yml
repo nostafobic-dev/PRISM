@@ -1,0 +1,82 @@
+name: Code scanning
+
+# GitHub's own set-up can't scan the Kotlin code: it builds three versions of the app at once and runs out of memory.
+# This one compiles only the debug version. It replaces "Default setup" (Settings → Advanced Security → CodeQL
+# analysis), which has to be off: GitHub refuses these results while it's on.
+#
+# The quick languages run on every push to main. Kotlin takes a whole compile, so it runs once a week and by hand
+# (Actions → Code scanning → Run workflow); owner, 2026-12-11: no build on every push.
+on:
+  push:
+    branches: [main, claude/nice-newton-f5wer8]
+  workflow_dispatch:
+  schedule:
+    # Mondays 04:23 UTC.
+    - cron: "23 4 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  quick:
+    name: Scan (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, javascript-typescript, python]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          config-file: ./.github/codeql.yml
+
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}
+          upload: never
+
+  kotlin:
+    name: Scan (java-kotlin)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: java-kotlin
+          build-mode: manual
+          config-file: ./.github/codeql.yml
+
+      # The scanner watches the compiler, so nothing may come from a cache or run in a background process.
+      - name: Compile the app
+        run: >
+          ./gradlew :app:compileDebugKotlin :app:compileDebugJavaWithJavac --console=plain
+          --no-daemon --no-build-cache --no-configuration-cache --max-workers=2
+          -Pkotlin.compiler.execution.strategy=in-process
+          "-Dorg.gradle.jvmargs=-Xmx10g -XX:MaxMetaspaceSize=2g -Dfile.encoding=UTF-8"
+
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:java-kotlin
+          upload: never

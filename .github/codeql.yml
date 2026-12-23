@@ -1,0 +1,7 @@
+# What GitHub's code scanning leaves out (used by workflows/codeql.yml).
+paths-ignore:
+  # yt-dlp as its makers ship it: a zip file that starts like a Python script, so the scanner can't read it.
+  - app/src/main/res/raw/ytdlp
+  # Not part of the app: code taken out of it, and Claude's helper files.
+  - removed_features
+  - .claude
