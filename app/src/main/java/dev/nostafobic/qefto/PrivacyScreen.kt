@@ -7,8 +7,6 @@ import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -93,7 +92,7 @@ internal fun PolicyText(text: String) {
             when {
                 line.isBlank() -> Unit
                 line.startsWith("# ") -> Unit // the dialog's own title
-                line.startsWith("## ") -> QeftoText(PrivacyPolicy.clean(line.removePrefix("## ")), Modifier.padding(top = QeftoSpace.s), style = Qefto.type.headline)
+                line.startsWith("## ") -> QeftoText(PrivacyPolicy.clean(line.removePrefix("## ")), Modifier.padding(top = QeftoSpace.s).semantics { heading() }, style = Qefto.type.headline)
                 line.startsWith("- ") -> Bullet(PrivacyPolicy.clean(line.removePrefix("- ")))
                 else -> QeftoText(PrivacyPolicy.clean(line), style = Qefto.type.callout, color = QeftoColors.Silver)
             }
@@ -151,9 +150,9 @@ internal fun PrivacyAgreement(
     }
     BackHandler { if (full) full = false else onDecline() }
     QeftoSystemBars()
-    // Takes every touch, so nothing under it can be reached while it fades.
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = page.value }.background(QeftoColors.Background)
-        .clickable(remember { MutableInteractionSource() }, null) {}) {
+    // Takes every touch, so nothing under it can be reached while it fades. After 373: with no click of its own, which made
+    // the whole page one button to TalkBack; now it goes line by line, and from heading to heading.
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = page.value }.background(QeftoColors.Background).pointerInput(Unit) {}) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
             .graphicsLayer { alpha = rise.value; translationY = (1f - rise.value) * PRIVACY_RISE.toPx() }) {
             Row(Modifier.fillMaxWidth().padding(horizontal = QeftoSpace.l, vertical = QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {

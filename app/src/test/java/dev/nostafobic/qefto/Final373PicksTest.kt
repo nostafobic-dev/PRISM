@@ -7,6 +7,7 @@ import android.os.Looper
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +30,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -39,6 +41,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.qefto.cloud.Cloud
 import dev.nostafobic.qefto.cloud.SafePhase
@@ -500,8 +503,7 @@ class Final373PicksTest {
         compose.mainClock.autoAdvance = false
         compose.setContent { QeftoTheme(look = QeftoLooks.of("dark")) { PrivacyAgreement(onAgree = {}, onDecline = {}, leaving = false, onGone = {}) } }
         compose.mainClock.advanceTimeBy(1_500)
-        // The page takes every touch, which makes it one node with all its words; the title alone is in the unmerged tree.
-        fun at(text: String) = compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().positionInRoot
+        fun at(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot
         val top = at("Before you start"); assertTrue("$top", top.x > 0 && top.y > 0)
         tap(button("Read the full policy"))
         repeat(3) { compose.mainClock.advanceTimeByFrame() }
@@ -513,6 +515,36 @@ class Final373PicksTest {
         assertFalse(shows("Before you start"))
         tap(button("Short version")); compose.mainClock.advanceTimeBy(1_500)
         assertEquals(top, at("Before you start")); assertFalse(shows("Short version"))
+    }
+
+    /** After 373 (the owner: "fix the privacy page for TalkBack"): the page was one button with all its words in it. */
+    @Test fun talkBackReadsThePrivacyPageLineByLine() {
+        var under = 0
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            QeftoTheme(look = QeftoLooks.of("dark")) {
+                Box(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize().clickable { under++ })
+                    PrivacyAgreement(onAgree = {}, onDecline = {}, leaving = false, onGone = {})
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(1_500)
+        val policy = PrivacyPolicy.text(compose.activity)
+        fun alone(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().config.also {
+            assertEquals("$text is read by itself", listOf(text), it[SemanticsProperties.Text].map { t -> t.text })
+            assertFalse("$text is no button", SemanticsActions.OnClick in it)
+        }
+        fun headings() = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].single().text }
+        alone("Before you start"); PrivacyPolicy.summary(policy).forEach { alone(it) }
+        assertEquals(listOf("Before you start"), headings())
+        // It still takes every touch where it has no button.
+        compose.onNodeWithText("Before you start").performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(500); assertEquals("nothing under the page is reached", 0, under)
+        tap(button("Read the full policy")); compose.mainClock.advanceTimeBy(1_500)
+        val sections = policy.lines().filter { it.startsWith("## ") }.map { PrivacyPolicy.clean(it.removePrefix("## ")) }
+        assertTrue("$sections", sections.size > 3)
+        assertEquals("the title and every section", listOf("Privacy policy") + sections, headings())
     }
 
     @Test fun aSheetOfStepsGlidesToItsNewHeight() {

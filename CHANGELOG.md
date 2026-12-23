@@ -2,6 +2,16 @@
 
 Newest first.
 
+## Next build · not built yet
+
+After 2.1.0 (373), which doesn't have this.
+
+**Fixed**
+- **The first-run privacy page with TalkBack:** it read the whole page as one button. Now it reads line by line, and you can go from heading to heading, also in the full policy and in Settings.
+
+**Test this**
+- Turn TalkBack on and open Qefto after a fresh install (or after clearing its storage): swipe right through the page, open the full policy and go by headings, then Agree and continue.
+
 ## 2.1.0 (373) · 2026-12-23 · final, waiting for your test
 
 Your five points after testing 372, in two parts. Each part has its own **Test this**. It replaces 370, 371 and 372, which weren't released, and installs over them: your data stays.
