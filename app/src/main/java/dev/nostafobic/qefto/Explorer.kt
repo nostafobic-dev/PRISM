@@ -49,7 +49,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -121,25 +120,38 @@ internal val LocalCardSpot = androidx.compose.runtime.compositionLocalOf<CardSpo
 
 /**
  * A list's rows as one card with hairlines (the checkup's E4: each file was a card of its own, 80 dp from one to the
- * next; the rows of one card are 64). The page spaces its items [QeftoSpace.l] apart, so every row but the last takes
- * that much less room than it draws and the next one meets it.
+ * next; the rows of one card are 64). They stand edge to edge in the page's list ([dev.nostafobic.qefto.ui.shell.PageRows]),
+ * each as tall as it's drawn, so a row that fades in or out is whole all the way (374).
  */
 internal fun <T> androidx.compose.foundation.lazy.LazyListScope.cardItems(rows: List<T>, key: (T) -> Any,
-    row: @Composable androidx.compose.foundation.lazy.LazyItemScope.(T) -> Unit) = items(rows.size, key = { key(rows[it]) }) { i ->
-    val spot = CardSpot(i == 0, i == rows.lastIndex)
-    Box(Modifier.animateItem().joined(!spot.last)) {
-        androidx.compose.runtime.CompositionLocalProvider(LocalCardSpot provides spot) { row(rows[i]) }
+    row: @Composable androidx.compose.foundation.lazy.LazyItemScope.(T) -> Unit) =
+    (this as dev.nostafobic.qefto.ui.shell.PageRows).joined(rows.size, key = { key(rows[it]) }, contentType = { CARD_ITEM }) { i ->
+        Box(Modifier.animateItem()) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalCardSpot provides CardSpot(i == 0, i == rows.lastIndex)) { row(rows[i]) }
+        }
     }
-}
 
-private fun Modifier.joined(toNext: Boolean) = if (!toNext) this else layout { row, c ->
-    val p = row.measure(c)
-    layout(p.width, (p.height - QeftoSpace.l.roundToPx()).coerceAtLeast(0)) { p.place(0, 0) }
-}
+/** What a card's rows are to the list, so a row scrolled away lends its parts to the next one. */
+private const val CARD_ITEM = "card"
 
 /** [count] rows standing in while a list loads, in its card. */
 internal fun androidx.compose.foundation.lazy.LazyListScope.cardSkeleton(count: Int) = cardItems(List(count) { it }, key = { "loading-$it" }) { i ->
     dev.nostafobic.qefto.design.SkeletonRow(i, thumb = CARD_PREVIEW, padding = QeftoSpace.m, shape = LocalCardSpot.current?.shape)
+}
+
+/**
+ * What a row of a list's card is drawn on: the card's surface with its corners at [spot] (null: a card of its own), and a
+ * hairline to the next row [from] the words on, so the previews' column stays clear.
+ */
+@Composable
+internal fun Modifier.cardRow(spot: CardSpot?, picked: Boolean = false, from: androidx.compose.ui.unit.Dp = QeftoSpace.m * 2 + CARD_PREVIEW): Modifier {
+    val shape = spot?.shape ?: RoundedCornerShape(QeftoRadius.tile)
+    val hairline = Qefto.palette.let { if (it.dark) it.ink.copy(alpha = dev.nostafobic.qefto.design.NIGHT_HAIRLINE) else it.line }
+    return clip(shape).background(Qefto.palette.let { if (picked) it.well else it.surface }, shape)
+        .then(if (spot == null || spot.last) Modifier else Modifier.drawBehind {
+            drawRect(hairline, androidx.compose.ui.geometry.Offset(from.toPx(), size.height - 1.dp.toPx()),
+                androidx.compose.ui.geometry.Size(size.width - from.toPx(), 1.dp.toPx()))
+        })
 }
 
 /** A row's height in a list's card, and its preview's side. */
@@ -160,7 +172,6 @@ internal fun ExplorerRow(name: String, detail: String, @DrawableRes icon: Int, f
     marks: @Composable RowScope.() -> Unit = {}) {
     val spot = LocalCardSpot.current
     val shape = spot?.shape ?: RoundedCornerShape(QeftoRadius.tile)
-    val hairline = Qefto.palette.let { if (it.dark) it.ink.copy(alpha = dev.nostafobic.qefto.design.NIGHT_HAIRLINE) else it.line }
     // beta22: a picked row sank a touch and its check popped in on a bouncy spring. N-350 (the owner: no squish on cards
     // and rows): the row keeps its size and its check grows in on the buttons' curve, without overshooting.
     val pick by androidx.compose.animation.core.animateFloatAsState(if (selecting && selected) 1f else 0f,
@@ -171,13 +182,9 @@ internal fun ExplorerRow(name: String, detail: String, @DrawableRes icon: Int, f
             .then(if (onLongClick != null) Modifier.qeftoCombinedClickable(label = label, longLabel = "Select",
                 shape = shape, onLongClick = onLongClick, onClick = onClick)
                 else Modifier.qeftoClickable(label = label, shape = shape, onClick = onClick))
-            .clip(shape).background(Qefto.palette.let { if (selected) it.well else it.surface }, shape)
-            .then(if (spot == null) Modifier.padding(QeftoSpace.s) else Modifier.drawBehind {
-                // From the words to the edge, so the previews' column stays clear.
-                val from = (QeftoSpace.m * 2 + CARD_PREVIEW).toPx()
-                if (!spot.last) drawRect(hairline, androidx.compose.ui.geometry.Offset(from, size.height - 1.dp.toPx()),
-                    androidx.compose.ui.geometry.Size(size.width - from, 1.dp.toPx()))
-            }.heightIn(min = CARD_ROW).padding(horizontal = QeftoSpace.m, vertical = QeftoSpace.s)),
+            .cardRow(spot, picked = selected)
+            .then(if (spot == null) Modifier.padding(QeftoSpace.s)
+                else Modifier.heightIn(min = CARD_ROW).padding(horizontal = QeftoSpace.m, vertical = QeftoSpace.s)),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically,
     ) {
         val preview by produceState<Bitmap?>(null, thumbKey) { if (thumb != null) value = thumb() }

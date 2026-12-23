@@ -473,7 +473,8 @@ private fun UpNextCard(card: UpNext.Card?, actions: PlayerActions, modifier: Mod
                 Box(Modifier.weight(1f).background(Color.White.copy(alpha = 0.14f), key)
                     .buttonClickable(key, label = "Cancel up next", ink = Color.White) { actions.cancelNext() }
                     .padding(vertical = QeftoSpace.s), contentAlignment = Alignment.Center) { QeftoText("Cancel", style = Qefto.type.label, color = Color.White) }
-                Box(Modifier.weight(1f).background(Color.White, key)
+                // 374: in the theme's colour, the one its ring counts down in (it was white in every theme).
+                Box(Modifier.weight(1f).background(dev.nostafobic.qefto.design.brightAccent(), key)
                     .buttonClickable(key, label = "Play the next video now", ink = Color(0xFF0E0E10)) { actions.playNext() }
                     .padding(vertical = QeftoSpace.s), contentAlignment = Alignment.Center) { QeftoText("Play now", style = Qefto.type.label, color = Color(0xFF0E0E10)) }
             }
@@ -794,13 +795,22 @@ private fun SkipBadge(side: Int, count: Int, alpha: () -> Float, modifier: Modif
             repeat(3) { i ->
                 val step = if (side > 0) i else 2 - i
                 QeftoIcon(R.drawable.ic_play, null, size = 14.dp, tint = Color.White, modifier = Modifier.graphicsLayer {
-                    this.alpha = 0.35f + 0.65f * (1f - kotlin.math.abs(run - step - 0.5f).coerceAtMost(1f))
+                    this.alpha = 0.35f + 0.65f * skipLight(run, step)
                     rotationZ = if (side < 0) 180f else 0f
                 })
             }
         }
         QeftoText("${count * 10} seconds", style = Qefto.type.caption, color = Color.White)
     }
+}
+
+/**
+ * How lit arrow [step] (0…2) of the skip badge is as [run] goes 0…3 without end. 374: the light goes round, from the last
+ * arrow on to the first; it was cut off half lit on the last one and started half lit on the first.
+ */
+internal fun skipLight(run: Float, step: Int): Float {
+    val off = kotlin.math.abs(run - step - 0.5f)
+    return 1f - minOf(off, 3f - off).coerceIn(0f, 1f)
 }
 
 /** A double tap's "±10 s" wash on one side; repeated taps add up. */

@@ -249,7 +249,8 @@ object QeftoLooks {
      * look's near-black navy); cards and the tab bar are one step above it in its own hue ([QeftoPalette.surface]),
      * buttons, fields, chips and icon wells one more ([QeftoPalette.well]), solid, with a hairline and no shadow
      * ([glass], [buttonSurface]); the bold colour is toned (its hue, HCT chroma at most 40, tone 80) and kept to the
-     * selection and one key figure; the main button is off-white with dark words ([QeftoPalette.primaryFill]). Every
+     * selection and one key figure. 374 (the owner, of the off-white main button: "still doesn't follow the theme colour preset"):
+     * the main button is the bold colour with its dark words again ([QeftoPalette.primaryFill]). Every
      * colour is docs/redesign/tools/night_sets.py's: each word colour 4.5:1 on page, card and well (lifted in tone only as
      * far as that takes), the control outline 3:1. Jade's page is a mid tone: steps upward left its error a pale pink as
      * near its words as a plain line (Beta80Test), so its cards step down (-3, -6, -9 in tone) and keep its own words and
@@ -264,7 +265,6 @@ object QeftoLooks {
             background = Color(0xFF2D1238), surface = Color(0xFF35203D), well = Color(0xFF3F2C45), line = Color(0xFF44314C),
             ink = Color(0xFFF6F1FC), secondary = Color(0xFFB0ACB6), muted = Color(0xFF9F9BA5), faint = Color(0xFF7F7B85),
             accent = Color(0xFFB1D180), onAccent = Color(0xFF27132F),
-            primaryFill = Color(0xFFF6F1FC), onPrimaryFill = Color(0xFF27132F),
             hero = Color(0xFF35203D), heroRaised = Color(0xFF49384D), onHero = Color(0xFFF6F1FC),
             success = Color(0xFF65D68A), fault = Color(0xFFFB716D), caution = Color(0xFFF8B05D),
             blue = Color(0xFFB1D180), violet = Color(0xFFF6F1FC), green = Color(0xFF65D68A), orange = Color(0xFFF8B05D), rose = Color(0xFFB1D180),
@@ -281,7 +281,6 @@ object QeftoLooks {
             background = Color(0xFF14151C), surface = Color(0xFF1F1F25), well = Color(0xFF29292E), line = Color(0xFF302F35),
             ink = Color(0xFFF0EDF1), secondary = Color(0xFFACAAB1), muted = Color(0xFF929198), faint = Color(0xFF74737A),
             accent = Color(0xFFFFB1C5), onAccent = Color(0xFF1A1B22),
-            primaryFill = Color(0xFFF0EDF1), onPrimaryFill = Color(0xFF1A1B22),
             hero = Color(0xFF1F1F25), heroRaised = Color(0xFF343438), onHero = Color(0xFFF0EDF1),
             success = Color(0xFF65D68A), fault = Color(0xFFFB716D), caution = Color(0xFFF8B05D),
             blue = Color(0xFFFFB1C5), violet = Color(0xFFF0EDF1), green = Color(0xFF65D68A), orange = Color(0xFFF8B05D), rose = Color(0xFFFFB1C5),
@@ -298,7 +297,6 @@ object QeftoLooks {
             background = Color(0xFF3A1D12), surface = Color(0xFF432920), well = Color(0xFF4D352C), line = Color(0xFF523930),
             ink = Color(0xFFFAF2E9), secondary = Color(0xFFBEB6AC), muted = Color(0xFFACA59B), faint = Color(0xFF8B847B),
             accent = Color(0xFF74D5E2), onAccent = Color(0xFF2F140A),
-            primaryFill = Color(0xFFFAF2E9), onPrimaryFill = Color(0xFF2F140A),
             hero = Color(0xFF432920), heroRaised = Color(0xFF574139), onHero = Color(0xFFFAF2E9),
             success = Color(0xFF65D68A), fault = Color(0xFFFF7F7A), caution = Color(0xFFF8B05D),
             blue = Color(0xFF74D5E2), violet = Color(0xFFFAF2E9), green = Color(0xFF65D68A), orange = Color(0xFFF8B05D), rose = Color(0xFF74D5E2),
@@ -315,7 +313,6 @@ object QeftoLooks {
             background = Color(0xFF111A2B), surface = Color(0xFF1E2432), well = Color(0xFF2A2F3A), line = Color(0xFF2F3542),
             ink = Color(0xFFEDF4FE), secondary = Color(0xFFA3A9B3), muted = Color(0xFF9198A1), faint = Color(0xFF737A83),
             accent = Color(0xFF92D69F), onAccent = Color(0xFF131C2D),
-            primaryFill = Color(0xFFEDF4FE), onPrimaryFill = Color(0xFF131C2D),
             hero = Color(0xFF1E2432), heroRaised = Color(0xFF363A44), onHero = Color(0xFFEDF4FE),
             success = Color(0xFF9ADA5E), fault = Color(0xFFFB716D), caution = Color(0xFFF8B05D),
             blue = Color(0xFF92D69F), violet = Color(0xFFEDF4FE), green = Color(0xFF9ADA5E), orange = Color(0xFFF8B05D), rose = Color(0xFF92D69F),
@@ -332,7 +329,6 @@ object QeftoLooks {
             background = Color(0xFF0F5B4A), surface = Color(0xFF215244), well = Color(0xFF22493E), line = Color(0xFF325F51),
             ink = Color(0xFFF8F3E8), secondary = Color(0xFFE4DFD4), muted = Color(0xFFC9C4B9), faint = Color(0xFFA5A095),
             accent = Color(0xFFE0C563), onAccent = Color(0xFF002019),
-            primaryFill = Color(0xFFF8F3E8), onPrimaryFill = Color(0xFF002019),
             hero = Color(0xFF215244), heroRaised = Color(0xFF224138), onHero = Color(0xFFF8F3E8),
             success = Color(0xFF6ADA8E), fault = Color(0xFFFFB0AA), caution = Color(0xFFFFB731),
             blue = Color(0xFFE0C563), violet = Color(0xFFF8F3E8), green = Color(0xFF6ADA8E), orange = Color(0xFFFFB731), rose = Color(0xFFE0C563),

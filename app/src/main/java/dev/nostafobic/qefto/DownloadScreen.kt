@@ -1,6 +1,6 @@
 package dev.nostafobic.qefto
 
-import dev.nostafobic.qefto.design.qeftoClickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,8 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -31,7 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -46,11 +45,13 @@ import dev.nostafobic.qefto.design.GlassDivider
 import dev.nostafobic.qefto.design.GlassField
 import dev.nostafobic.qefto.design.GlassIconButton
 import dev.nostafobic.qefto.design.GlassPanel
+import dev.nostafobic.qefto.design.GlassProgress
 import dev.nostafobic.qefto.design.GlassSegmented
 import dev.nostafobic.qefto.design.GlassSelect
 import dev.nostafobic.qefto.design.GlassStyle
 import dev.nostafobic.qefto.design.LocalToast
 import dev.nostafobic.qefto.design.Note
+import dev.nostafobic.qefto.design.NoteFold
 import dev.nostafobic.qefto.design.NoteUnder
 import dev.nostafobic.qefto.design.PairOrOne
 import dev.nostafobic.qefto.design.Qefto
@@ -59,14 +60,16 @@ import dev.nostafobic.qefto.design.QeftoIcon
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.SectionTitle
+import dev.nostafobic.qefto.design.TickRow
 import dev.nostafobic.qefto.design.ToggleRow
+import dev.nostafobic.qefto.design.Unfold
 import dev.nostafobic.qefto.design.ViewSwitch
 import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.design.qeftoFx
 import dev.nostafobic.qefto.design.rememberQeftoFx
 import dev.nostafobic.qefto.ui.shell.LargeTitle
 import dev.nostafobic.qefto.ui.shell.PageIntro
-import dev.nostafobic.qefto.ui.shell.QeftoPage
+import dev.nostafobic.qefto.ui.shell.QeftoLazyPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -79,7 +82,7 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
     val clipboard = LocalClipboard.current
     val toast = LocalToast.current
     val scope = rememberCoroutineScope()
-    val configuration = remember { BringIntoViewRequester() }
+    val page = rememberLazyListState()
     val fx = rememberQeftoFx()
     var tabName by rememberSaveable { mutableStateOf(MediaTab.VIDEO.name) }
     val tab = MediaTab.valueOf(tabName)
@@ -88,6 +91,7 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
     var info by model::info
     var list by model::list
     var picked by model::picked
+    var more by model::more
     var inspecting by model::inspecting
     var error by model::error
     var audio by rememberSaveable { mutableStateOf(false) }
@@ -125,8 +129,8 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
         model.viewModelScope.launch {
             try {
                 if (tab == MediaTab.PLAYLIST) {
-                    val next = withContext(Dispatchers.IO) { MediaEngine.analyzePlaylist(context, url) }
-                    list = next; picked = next.entries.map { it.url }.toSet(); presets(false)
+                    presets(false)
+                    model.read(context.applicationContext, url)
                 } else {
                     val next = withContext(Dispatchers.IO) { MediaEngine.analyze(context, url) }
                     info = next; presets(tab == MediaTab.AUDIO || !next.hasVideo); selectedCaptions = emptySet()
@@ -145,9 +149,7 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
 
     fun queue(plans: List<DownloadPlan>) {
         val store = GrabStore.get(context)
-        val jobs = plans.map { p -> store.enqueue(p).also { job ->
-            if (p.scheduled) store.update(job.id) { it.copy(status = DownloadScheduler.waitingText(p)) }
-        } }
+        val jobs = store.enqueue(plans) { p -> if (p.scheduled) DownloadScheduler.waitingText(p) else null }
         try {
             if (plans.any { !it.scheduled }) { DownloadService.start(context); requestNotifications() }
             DownloadScheduler.schedule(context)
@@ -159,9 +161,21 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
         }
     }
 
-    QeftoPage {
-        LargeTitle("Download", intro = PageIntro("download", "Paste a link, choose the quality and Qefto saves it on this phone."))
-        GlassPanel(Modifier.qeftoFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.qefto.design.QeftoRadius.card))) {
+    // What was found comes up under the top bar once, as it arrives; coming back to the page leaves it where it was.
+    val found = info?.takeIf { it.url == normalized }?.url ?: list?.url
+    LaunchedEffect(found) {
+        if (found == null || found == model.arrived) return@LaunchedEffect
+        model.arrived = found
+        fx.confirm()
+        page.animateScrollToItem(FOUND_ITEM)
+    }
+
+    // 374 (the owner: "it can't handle all 300 videos from a channel at once"): a list that makes only the rows on screen.
+    // It was one column: 300 rows, their glass and their pictures were made, measured and drawn every time, and each tick
+    // rebuilt them all.
+    QeftoLazyPage(state = page) {
+        item(key = "title") { LargeTitle("Download", intro = PageIntro("download", "Paste a link, choose the quality and Qefto saves it on this phone.")) }
+        item(key = "link") { GlassPanel(Modifier.qeftoFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.qefto.design.QeftoRadius.card))) {
             GlassSegmented(MediaTab.entries.map { it to it.label }, tab, { tabName = it.name; info = null; list = null },
                 Modifier.fillMaxWidth(), enabled = !inspecting)
             GlassField(
@@ -197,12 +211,11 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
                 if (validation != null && tab != MediaTab.PLAYLIST && normalized != null && Playlists.looksLikeList(normalized))
                     GlassButton("Open in Playlist tab", { tabName = MediaTab.PLAYLIST.name }, icon = dev.nostafobic.qefto.R.drawable.ic_queue, kind = ButtonKind.Link)
             }
-        }
+        } }
 
         val media = info?.takeIf { it.url == normalized }
-        if (media != null) {
-            LaunchedEffect(media.url) { configuration.bringIntoView(); fx.confirm() }
-            GlassPanel(Modifier.bringIntoViewRequester(configuration)) {
+        if (media != null) item(key = "media") {
+            GlassPanel {
                 Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(96.dp, 60.dp).clip(RoundedCornerShape(14.dp)).glass(RoundedCornerShape(14.dp), GlassStyle.Tinted),
                         contentAlignment = Alignment.Center) {
@@ -253,48 +266,83 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
 
         val playlist = list
         if (playlist != null) {
-            LaunchedEffect(playlist.url) { configuration.bringIntoView(); fx.confirm() }
-            GlassPanel(Modifier.bringIntoViewRequester(configuration)) {
-                SectionTitle(playlist.title, listOf(playlist.owner, "${playlist.entries.size} items" +
-                    if (playlist.truncated) " (first ${Playlists.LIMIT})" else "").filter { it.isNotBlank() }.joinToString(" · "))
-                Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
-                    GlassButton("Select all", { picked = playlist.entries.map { it.url }.toSet() }, icon = dev.nostafobic.qefto.R.drawable.ic_check, kind = ButtonKind.Chip)
-                    GlassButton("None", { picked = emptySet() }, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Chip)
-                    Box(Modifier.weight(1f))
-                    QeftoText("${picked.size} chosen", style = Qefto.type.caption, color = QeftoColors.Muted)
-                }
-                playlist.entries.forEach { entry ->
-                    val on = entry.url in picked
-                    Row(
-                        // rc6 (owner's item 10): the row ticks like every other tappable surface (N-350: it tints, no squish).
-                        Modifier.fillMaxWidth().qeftoClickable(role = Role.Checkbox,
-                            shape = RoundedCornerShape(10.dp)) { picked = if (on) picked - entry.url else picked + entry.url }
-                            .padding(vertical = QeftoSpace.xs),
-                        horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(Modifier.size(72.dp, 44.dp).clip(RoundedCornerShape(10.dp)).glass(RoundedCornerShape(10.dp), GlassStyle.Tinted),
-                            contentAlignment = Alignment.Center) {
-                            if (entry.thumbnail.startsWith("http")) AsyncImage(entry.thumbnail, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        }
-                        Column(Modifier.weight(1f)) {
-                            QeftoText(entry.title, style = Qefto.type.callout, maxLines = 2, color = if (on) QeftoColors.White else QeftoColors.Faint)
-                            if (entry.durationSec > 0) Note(durationText(entry.durationSec))
-                        }
-                        GlassChoiceChip(if (on) "✓" else "+", on, { picked = if (on) picked - entry.url else picked + entry.url })
-                    }
-                }
+            item(key = "found") {
+                ListHead(playlist, picked.size, inspecting, all = { model.pickAll(playlist) }, none = { model.pickNone() }, stop = model::stop)
             }
-            GlassPanel {
-                GlassSegmented(listOf(false to "Video", true to "Audio"), audio, { presets(it) }, Modifier.fillMaxWidth())
-                QualityRow(audio, format, { format = it }, height, { height = it }, bitrate, { bitrate = it }, emptyList())
-                WhenRow(whenName, { whenName = it }, wifiOnly, { wifiOnly = it }, customAt, { customAt = it })
-                GlassButton("Queue ${picked.size} ${if (picked.size == 1) "item" else "items"}", {
-                    queue(playlist.entries.filter { it.url in picked }.map { plan(it.url, it.title, it.thumbnail, emptyList()) })
-                }, Modifier.fillMaxWidth(), icon = R.drawable.ic_download, kind = ButtonKind.Primary, enabled = picked.isNotEmpty())
-                Note("Downloads run one at a time. Saves to ${prefs.destination.forMedia(audio).display}")
+            cardItems(playlist.entries.take(more), key = { it.url }) { entry ->
+                val on = entry.url in picked
+                PlaylistRow(entry, on) { picked = if (on) picked - entry.url else picked + entry.url }
+            }
+            if (playlist.entries.size > more) item(key = "more") {
+                ShowMore(playlist.entries.size, more, remember(playlist, picked, more) { playlist.entries.drop(more).count { it.url in picked } }) { more += Playlists.STEP }
+            }
+            item(key = "options") {
+                GlassPanel {
+                    GlassSegmented(listOf(false to "Video", true to "Audio"), audio, { presets(it) }, Modifier.fillMaxWidth())
+                    QualityRow(audio, format, { format = it }, height, { height = it }, bitrate, { bitrate = it }, emptyList())
+                    WhenRow(whenName, { whenName = it }, wifiOnly, { wifiOnly = it }, customAt, { customAt = it })
+                    // Not before the list is whole: it would queue only what has come so far.
+                    GlassButton(if (inspecting) "Reading the list…" else "Queue ${picked.size} ${if (picked.size == 1) "item" else "items"}", {
+                        queue(playlist.entries.filter { it.url in picked }.map { plan(it.url, it.title, it.thumbnail, emptyList()) })
+                    }, Modifier.fillMaxWidth(), icon = R.drawable.ic_download, kind = ButtonKind.Primary, enabled = picked.isNotEmpty() && !inspecting)
+                    Note("Downloads run one at a time. Saves to ${prefs.destination.forMedia(audio).display}")
+                }
             }
         }
     }
+}
+
+/** Where what was found stands in the page: after the title and the link. */
+private const val FOUND_ITEM = 2
+
+/** A playlist's or channel's name, how much of it is here, and ticking all or none. While it's still being read it says so and can be stopped. */
+@Composable
+internal fun ListHead(list: PlaylistDetails, picked: Int, reading: Boolean, all: () -> Unit, none: () -> Unit, stop: () -> Unit) = GlassPanel {
+    val count = list.entries.size
+    val size = when {
+        reading -> "$count so far…"
+        list.stopped -> "$count items (stopped early)"
+        list.truncated -> "$count items (first ${Playlists.LIMIT})"
+        else -> "$count item${if (count == 1) "" else "s"}"
+    }
+    SectionTitle(list.title, listOf(list.owner, size).filter { it.isNotBlank() }.joinToString(" · "))
+    NoteFold(list.trouble, dev.nostafobic.qefto.design.StatusTone.Warning, gap = 0.dp)
+    Unfold(reading, above = {
+        Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
+            GlassButton("Select all", all, icon = R.drawable.ic_check, kind = ButtonKind.Chip)
+            GlassButton("None", none, icon = R.drawable.ic_close, kind = ButtonKind.Chip)
+            Box(Modifier.weight(1f))
+            QeftoText("$picked chosen", style = Qefto.type.caption, color = QeftoColors.Muted)
+        }
+    }) {
+        Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
+            GlassProgress(null, Modifier.weight(1f))
+            GlassButton("Stop here", stop, kind = ButtonKind.Quiet)
+        }
+    }
+}
+
+/** One video of a list: ticked anywhere on it, with the round tick of Qefto's other lists (374; it was a "✓" typed in a chip). */
+@Composable
+internal fun PlaylistRow(entry: PlaylistEntry, on: Boolean, toggle: () -> Unit) = Box(Modifier.cardRow(LocalCardSpot.current, from = PLAYLIST_WORDS).padding(horizontal = QeftoSpace.xs)) {
+    TickRow(entry.title, if (entry.durationSec > 0) durationText(entry.durationSec) else "", ToggleableState(on), toggle, quiet = true) {
+        Box(Modifier.size(72.dp, 44.dp).clip(RoundedCornerShape(10.dp)).background(QeftoColors.Well), contentAlignment = Alignment.Center) {
+            if (entry.preview.startsWith("http")) AsyncImage(entry.preview, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
+    }
+}
+
+/** Where a [PlaylistRow]'s words start: after its picture. */
+private val PLAYLIST_WORDS = QeftoSpace.xs + QeftoSpace.s + 72.dp + QeftoSpace.m
+
+/** The way to the next rows, and how many of those not shown are ticked ([hidden]): they're queued too. */
+@Composable
+internal fun ShowMore(all: Int, shown: Int, hidden: Int, more: () -> Unit) = Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
+    val next = minOf(Playlists.STEP, all - shown)
+    GlassButton("Show $next more", more, Modifier.fillMaxWidth())
+    val left = all - shown
+    Note("Showing $shown of $all" + when (hidden) { 0 -> ""; left -> ". The other $left are chosen too."; else -> ". $hidden of the other $left are chosen too." })
 }
 
 /** What the Download screen has analyzed; kept for the life of the activity. */
@@ -302,10 +350,44 @@ internal class DownloadModel : ViewModel() {
     var info by mutableStateOf<MediaDetails?>(null)
     var list by mutableStateOf<PlaylistDetails?>(null)
     var picked by mutableStateOf(emptySet<String>())
+    /** How many of [list]'s rows the page shows. */
+    var more by mutableIntStateOf(Playlists.STEP)
+    /** The link whose finds were brought into view. */
+    var arrived: String? = null
     var inspecting by mutableStateOf(false)
     var error by mutableStateOf("")
     var selectedCaptions by mutableStateOf(emptySet<String>())
     var savingSubs by mutableStateOf(false)
+
+    /** Items that arrive while the list is read are ticked, until None was tapped. */
+    private var ticking = true
+    private var reading: String? = null
+
+    /** Reads the list at [url], showing it as it comes. */
+    suspend fun read(context: android.content.Context, url: String) {
+        val id = "list-" + java.util.UUID.randomUUID()
+        reading = id; ticking = true; picked = emptySet(); more = Playlists.STEP; arrived = null
+        try {
+            arrive(withContext(Dispatchers.IO) {
+                MediaEngine.analyzePlaylist(context, url, id) { part -> viewModelScope.launch { if (reading == id) arrive(part) } }
+            })
+        } finally { reading = null }
+    }
+
+    /** [next] is the list so far, or whole: what's new in it is ticked. */
+    internal fun arrive(next: PlaylistDetails) {
+        val before = list?.takeIf { it.url == next.url }?.entries?.size ?: 0
+        if (ticking) picked = picked + next.entries.drop(before).map { it.url }
+        list = next
+    }
+
+    fun pickAll(of: PlaylistDetails) { ticking = true; picked = of.entries.mapTo(LinkedHashSet()) { it.url } }
+    fun pickNone() { ticking = false; picked = emptySet() }
+
+    /** Ends the reading with what has come. */
+    fun stop() { reading?.let(MediaEngine::stopListing) }
+
+    override fun onCleared() = stop()
 }
 
 @Composable

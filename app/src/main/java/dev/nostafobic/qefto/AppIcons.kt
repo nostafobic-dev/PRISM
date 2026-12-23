@@ -226,47 +226,72 @@ internal fun AppIconFollowDialog(dayLook: String, nightLook: String, done: () ->
 }
 
 /**
- * beta98: one app icon turning from the day theme's to the night theme's and back, as the phone does at dusk and dawn:
- * the night icon rises over the day one from the lower left, a soft line (the horizon) sweeping across the tile, with
+ * beta98: one app icon turning from the day theme's to the night theme's and on, as the phone does at dusk and dawn, with
  * Day and Night under it lighting in turn. No sun or moon. With reduced motion it shows the two halves, still.
+ *
+ * 374 (the owner: "the animation doesn't look like a loop … like a video is being played non-stop"): it swept forward,
+ * stopped, and ran the same sweep backwards. Now every sweep goes the same way ([DayNight]): the night icon comes over the
+ * day one from the lower left, then the day icon over the night one from the same corner, at the same pace, so where it
+ * ends is where it starts. Everything that moves is read while drawing.
  */
 @Composable
 internal fun DayNightTile(dayLook: String, nightLook: String, size: Dp, modifier: Modifier = Modifier) {
     val reduced = dev.nostafobic.qefto.design.rememberReducedMotion()
-    val turn = androidx.compose.animation.core.rememberInfiniteTransition(label = "Day and night")
-    val night by turn.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(
-        androidx.compose.animation.core.keyframes {
-            durationMillis = 5_600
-            0f at 0; 0f at 1_000 using androidx.compose.animation.core.FastOutSlowInEasing
-            1f at 2_400; 1f at 3_800 using androidx.compose.animation.core.FastOutSlowInEasing
-            0f at 5_200
-        }), label = "Night")
-    val t = if (reduced) 0.5f else night
+    val turn = if (reduced) null else androidx.compose.animation.core.rememberInfiniteTransition(label = "Day and night").animateFloat(0f, 2f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(DayNight.LOOP_MS, easing = androidx.compose.animation.core.LinearEasing)),
+        label = "Turn")
+    fun now() = DayNight.at(turn?.value ?: 0.5f)
     val shape = RoundedCornerShape(size * 0.26f)
+    val bright = QeftoColors.White
+    val quiet = QeftoColors.Faint
     androidx.compose.foundation.layout.Column(modifier, horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
         Box(Modifier.size(size).clip(shape)
             .semantics { contentDescription = "The app icon: ${AppIcons.name(dayLook)} by day, ${AppIcons.name(nightLook)} by night" }) {
             AppIconImage(dayLook, size)
-            // The night icon inside a circle growing from the lower left corner; its edge is the horizon.
+            // The night icon inside the sweep's circle, or what a sweep of day has left of it. The circle grows from the lower
+            // left corner; its edge is the horizon.
+            val circle = remember { androidx.compose.ui.graphics.Path() }
             AppIconImage(nightLook, size, Modifier.drawWithContent {
-                val r = t * size.toPx() * 1.5f
-                if (r <= 0f) return@drawWithContent
-                val circle = androidx.compose.ui.graphics.Path().apply {
-                    addOval(androidx.compose.ui.geometry.Rect(androidx.compose.ui.geometry.Offset(0f, this@drawWithContent.size.height), r))
+                val t = now()
+                val r = t.sweep * this.size.width * DayNight.REACH
+                circle.rewind()
+                circle.addOval(androidx.compose.ui.geometry.Rect(androidx.compose.ui.geometry.Offset(0f, this.size.height), r))
+                clipPath(circle, if (t.toNight) androidx.compose.ui.graphics.ClipOp.Intersect else androidx.compose.ui.graphics.ClipOp.Difference) {
+                    this@drawWithContent.drawContent()
                 }
-                clipPath(circle) { this@drawWithContent.drawContent() }
             })
             androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
-                val r = t * this.size.width * 1.5f
-                val glow = (kotlin.math.sin(t * Math.PI).toFloat()).coerceIn(0f, 1f)
-                if (glow > 0.02f) drawCircle(Color.White.copy(alpha = 0.55f * glow), r, androidx.compose.ui.geometry.Offset(0f, this.size.height),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+                val t = now()
+                val glow = kotlin.math.sin(t.sweep * Math.PI).toFloat().coerceIn(0f, 1f)
+                if (glow > 0.02f) drawCircle(Color.White.copy(alpha = 0.55f * glow), t.sweep * this.size.width * DayNight.REACH,
+                    androidx.compose.ui.geometry.Offset(0f, this.size.height), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.l), verticalAlignment = Alignment.CenterVertically) {
-            QeftoText("Day", style = Qefto.type.label, color = if (t < 0.5f) QeftoColors.White else QeftoColors.Faint)
-            QeftoText("Night", style = Qefto.type.label, color = if (t >= 0.5f) QeftoColors.White else QeftoColors.Faint)
+            QeftoText("Day", style = Qefto.type.label, tint = { androidx.compose.ui.graphics.lerp(bright, quiet, now().night) })
+            QeftoText("Night", style = Qefto.type.label, tint = { androidx.compose.ui.graphics.lerp(quiet, bright, now().night) })
+        }
+    }
+}
+
+/** 374: where [DayNightTile] is in its loop: which icon is coming ([toNight]), how far its sweep is, how much it's night. */
+internal class DayNight private constructor(val toNight: Boolean, val sweep: Float) {
+    val night: Float get() = if (toNight) sweep else 1f - sweep
+
+    companion object {
+        /** Dusk and dawn together. */
+        const val LOOP_MS = 4_800
+        /** How far the sweep's circle reaches past the tile's far corner (√2 of its side away). */
+        const val REACH = 1.5f
+        /** The share of each half the icon stands still, before its sweep. */
+        private const val REST = 0.14f
+
+        /** [turn] runs 0…2 without end: 0…1 dusk, 1…2 dawn. Each sweep eases in and out alike. */
+        fun at(turn: Float): DayNight {
+            val t = turn.mod(2f)
+            val along = ((t % 1f - REST) / (1f - REST)).coerceIn(0f, 1f)
+            return DayNight(t < 1f, (1f - kotlin.math.cos(along * Math.PI).toFloat()) / 2f)
         }
     }
 }

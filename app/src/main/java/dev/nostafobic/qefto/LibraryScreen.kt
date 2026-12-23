@@ -318,10 +318,10 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
     }
     fun toggleGroup(list: List<LibraryItem>) {
         val keys = list.map(::keyOf)
-        if (keys.all { it in selected }) { selected.removeAll(keys.toSet()); dev.nostafobic.qefto.design.QeftoHaptics.tick(view) }
-        else { selected.addAll(keys.filter { it !in selected }); dev.nostafobic.qefto.design.QeftoHaptics.select(view) }
+        if (keys.all { it in selected.asSet() }) { selected.removeAll(keys.toSet()); dev.nostafobic.qefto.design.QeftoHaptics.tick(view) }
+        else { selected.addAll(keys.filter { it !in selected.asSet() }); dev.nostafobic.qefto.design.QeftoHaptics.select(view) }
     }
-    fun hold(list: List<LibraryItem>) { if (!selecting) { selecting = true; selected.addAll(list.map(::keyOf).filter { it !in selected }) } else toggleGroup(list) }
+    fun hold(list: List<LibraryItem>) { if (!selecting) { selecting = true; selected.addAll(list.map(::keyOf).filter { it !in selected.asSet() }) } else toggleGroup(list) }
     // rc35 (N-309): hold a video or row and move to pick everything between (DragSelect.kt).
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val drag = rememberDragSelect(selected, { selecting }) {
@@ -336,15 +336,15 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
     // What Select all covers: what the page shows (inside a series, that series).
     val selectable by androidx.compose.runtime.rememberUpdatedState(if (group != null && kind == LibraryKind.Video) group.items else shown)
     PruneSelection(selected, media?.map(::keyOf))
-    val chosen = { media.orEmpty().filter { keyOf(it) in selected } }
+    val chosen = { media.orEmpty().filter { keyOf(it) in selected.asSet() } }
     val bars = dev.nostafobic.qefto.ui.shell.LocalShellBars.current
     androidx.compose.runtime.DisposableEffect(selecting) {
         if (selecting) {
             bars.top = {
                 val all = selectable
-                SelectionTop(selected.size, chosen().sumOf { it.size }.takeIf { selected.isNotEmpty() }, all.isNotEmpty() && all.all { keyOf(it) in selected },
+                SelectionTop(selected.size, chosen().sumOf { it.size }.takeIf { selected.isNotEmpty() }, all.isNotEmpty() && all.all { keyOf(it) in selected.asSet() },
                     close = { stop() }, toggleAll = {
-                        if (all.all { keyOf(it) in selected }) selected.clear() else { selected.clear(); selected.addAll(all.map(::keyOf)) }
+                        if (all.all { keyOf(it) in selected.asSet() }) selected.clear() else { selected.clear(); selected.addAll(all.map(::keyOf)) }
                         dev.nostafobic.qefto.design.QeftoHaptics.select(view)
                     })
             }
@@ -405,7 +405,7 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
                 }
                 videoGrid(group.items.map { VideoGroups.Entry.Single(it) },
                     onOpen = { item -> if (selecting) toggle(item) else onPlay(group.items, group.items.indexOf(item)) },
-                    onGroup = {}, onHold = { hold(listOf(it)) }, numbered = true, selectedOf = { if (selecting) keyOf(it) in selected else null }, drag = drag)
+                    onGroup = {}, onHold = { hold(listOf(it)) }, numbered = true, selectedOf = { if (selecting) keyOf(it) in selected.asSet() else null }, drag = drag)
                 return@QeftoLazyPage
             }
             item(key = "title", contentType = "title") {
@@ -445,7 +445,7 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
                 // beta47 (owner, like VLC): videos in two columns, groups as one card.
                 kind == LibraryKind.Video -> videoGrid(entries, onOpen = { item -> if (selecting) toggle(item) else onPlay(playable, playable.indexOf(item)) },
                     onGroup = { if (selecting) toggleGroup(it.items) else openGroup = it.title }, onHold = { hold(listOf(it)) },
-                    selectedOf = { if (selecting) keyOf(it) in selected else null }, onHoldGroup = { hold(it.items) }, drag = drag)
+                    selectedOf = { if (selecting) keyOf(it) in selected.asSet() else null }, onHoldGroup = { hold(it.items) }, drag = drag)
                 else -> items(shown, key = { it.uri.toString() }, contentType = { "file" }) { item ->
                     // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
                     Box(Modifier.animateItem().dragSelectable(drag, keyOf(item))) {
@@ -453,7 +453,7 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
                         if (selecting) toggle(item)
                         else if (item.playable) onPlay(playable, playable.indexOf(item))
                         else runCatching { GrabFiles.open(context, item.uri, item.name) }
-                    }, onShare = { share(item) }, selected = if (selecting) keyOf(item) in selected else null, onHold = { hold(listOf(item)) })
+                    }, onShare = { share(item) }, selected = if (selecting) keyOf(item) in selected.asSet() else null, onHold = { hold(listOf(item)) })
                     }
                 }
             }

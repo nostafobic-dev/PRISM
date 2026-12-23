@@ -43,7 +43,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--ground) 78%,transparent)}
 .nav-dot{background:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}
 .rail button[aria-current=page] .nav-dot{background:var(--on-accent)}
 
-/* Buttons: the main one in the main fill (the accent by day, off-white at night: the calmer night, N-362); the rest
+/* Buttons: the main one in the main fill (the accent; 374: at night too); the rest
    quiet, in the theme's well colour. */
 .silver,a.silver,.button.silver,.button.primary{background:var(--primary,var(--accent));color:var(--on-primary,var(--on-accent));border:1px solid var(--primary,var(--accent));box-shadow:none}
 .neutral,a.neutral,.icon-button,.button.secondary{background:var(--well);color:var(--ink);border:1px solid var(--line);box-shadow:none}

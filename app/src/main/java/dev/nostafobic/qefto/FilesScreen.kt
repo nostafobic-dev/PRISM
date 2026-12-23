@@ -490,8 +490,8 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
     val slide = dev.nostafobic.qefto.design.rememberPartSlide(shownGroup?.title) { _, to -> to != null }
     /** A group card picks or drops all of its videos at once (beta94, owner: "I can't select a video group"). */
     fun toggleGroup(paths: List<String>) {
-        if (paths.all { it in selected }) { selected.removeAll(paths.toSet()); dev.nostafobic.qefto.design.QeftoHaptics.tick(view) }
-        else { selected.addAll(paths.filter { it !in selected }); dev.nostafobic.qefto.design.QeftoHaptics.select(view) }
+        if (paths.all { it in selected.asSet() }) { selected.removeAll(paths.toSet()); dev.nostafobic.qefto.design.QeftoHaptics.tick(view) }
+        else { selected.addAll(paths.filter { it !in selected.asSet() }); dev.nostafobic.qefto.design.QeftoHaptics.select(view) }
     }
 
     // N-366: grouped by day once for these files, not each time the grid is built.
@@ -596,7 +596,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
                     }
                 }
                 videoRows(group.items, { it.path }) { file, modifier, index ->
-                    VideoCard(file.asLibraryItem(), modifier.partSlide(slide).dragSelectable(drag, file.path), number = index + 1, selected = if (selecting) file.path in selected else null, longLabel = "Select", backedUp = backedUp(file),
+                    VideoCard(file.asLibraryItem(), modifier.partSlide(slide).dragSelectable(drag, file.path), number = index + 1, selected = if (selecting) file.path in selected.asSet() else null, longLabel = "Select", backedUp = backedUp(file),
                         onClick = {
                             if (selecting) toggle(file)
                             else PlayerActivity.open(context, group.items.map { GrabFiles.uriFor(context, it.file) }, group.items.map { it.name }, index)
@@ -606,23 +606,23 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
             }
             videos -> videoRows(groupEntries, { e -> when (e) { is VideoGroups.Entry.Single -> e.item.path; is VideoGroups.Entry.Group -> "group:" + e.title } }) { e, modifier, _ ->
                 when (e) {
-                    is VideoGroups.Entry.Single -> VideoCard(e.item.asLibraryItem(), modifier.partSlide(slide).dragSelectable(drag, e.item.path), selected = if (selecting) e.item.path in selected else null, longLabel = "Select", backedUp = backedUp(e.item),
+                    is VideoGroups.Entry.Single -> VideoCard(e.item.asLibraryItem(), modifier.partSlide(slide).dragSelectable(drag, e.item.path), selected = if (selecting) e.item.path in selected.asSet() else null, longLabel = "Select", backedUp = backedUp(e.item),
                         onClick = { tap(e.item) },
                         onHold = { if (!selecting) { selecting = true; selected.add(e.item.path) } else toggle(e.item) })
                     is VideoGroups.Entry.Group -> {
                         val paths = e.items.map { it.path }
                         VideoCard(e.items.first().asLibraryItem(), modifier.partSlide(slide).dragSelectable(drag, "group:" + e.title),
                             group = VideoGroups.Entry.Group(e.title, e.items.map { it.asLibraryItem() }),
-                            selected = if (selecting) paths.all { it in selected } else null, longLabel = "Select", backedUp = e.items.all(backedUp),
+                            selected = if (selecting) paths.all { it in selected.asSet() } else null, longLabel = "Select", backedUp = e.items.all(backedUp),
                             onClick = { if (selecting) toggleGroup(paths) else openGroup = e.title },
-                            onHold = { if (!selecting) { selecting = true; selected.addAll(paths.filter { it !in selected }) } else toggleGroup(paths) })
+                            onHold = { if (!selecting) { selecting = true; selected.addAll(paths.filter { it !in selected.asSet() }) } else toggleGroup(paths) })
                     }
                 }
             }
             // beta27: rows slide into place, and out when they're deleted or moved.
             else -> cardItems(list, key = { it.path }) { file ->
                 Box(Modifier.dragSelectable(drag, file.path)) {
-                    FileRow(file, file.path in starred, selecting, file.path in selected,
+                    FileRow(file, file.path in starred, selecting, file.path in selected.asSet(),
                         onClick = { tap(file) },
                         detail = if (file.path in appOnPhone) "Installed · " + describe(context, file) else null,
                         onLongClick = { if (!selecting) { selecting = true; selected.add(file.path) } else toggle(file) },
@@ -802,7 +802,7 @@ private fun PhoneSelectionTools(selecting: Boolean, selected: SnapshotStateList<
             },
             dev.nostafobic.qefto.design.MenuItem(R.drawable.ic_invert, "Invert selection") {
                 val all = selectable.map { it.path }
-                val now = all.filter { it !in selected }
+                val now = all.filter { it !in selected.asSet() }
                 selected.clear(); selected.addAll(now)
                 dev.nostafobic.qefto.design.QeftoHaptics.select(view)
             },
@@ -1105,7 +1105,7 @@ private fun FilesSearchPage(prefs: Preferences) {
                 // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
                 cardItems(list, key = { it.path }) { file ->
                     Box(Modifier.dragSelectable(drag, file.path)) {
-                    FileRow(file, file.path in starred, selecting, file.path in selected, onClick = {
+                    FileRow(file, file.path in starred, selecting, file.path in selected.asSet(), onClick = {
                         when {
                             selecting -> toggle(file)
                             file.kind == FileKind.Apk -> install(file.file, file.name.substringBeforeLast('.'))
@@ -1158,7 +1158,7 @@ private fun LargeFiles(prefs: Preferences) {
     var confirm by remember { mutableStateOf(false) }
     val files by produceState<List<PhoneFile>?>(null, reload, prefs.largeMb) { value = PhoneFiles.large(context, prefs.largeMb * 1024L * 1024L) }
     PruneSelection(selected, files?.map { it.path })
-    val chosen = files.orEmpty().filter { it.path in selected }
+    val chosen = files.orEmpty().filter { it.path in selected.asSet() }
     QeftoLazyPage {
         item(key = "title") { LargeTitle("Clean", intro = PageIntro("files.clean", "Free space: the biggest files, and copies of the same file.")) }
         // 2.0.1 part 5b: an inline tip until it's closed (in either panel).
@@ -1180,7 +1180,7 @@ private fun LargeFiles(prefs: Preferences) {
         // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
         else cardItems(list, key = { it.path }) { file ->
             Box {
-            FileRow(file, false, true, file.path in selected, onClick = { if (file.path in selected) selected.remove(file.path) else selected.add(file.path) },
+            FileRow(file, false, true, file.path in selected.asSet(), onClick = { if (file.path in selected) selected.remove(file.path) else selected.add(file.path) },
                 detail = "${Formatter.formatShortFileSize(context, file.size)} · ${file.path.removePrefix(PhoneFiles.root.path).trimStart('/').substringBeforeLast('/', "")}")
             }
         }
@@ -1232,7 +1232,7 @@ private fun Duplicates() {
         }
     }
     PruneSelection(selected, groups?.flatten()?.map { it.path })
-    val chosen = groups.orEmpty().flatten().filter { it.path in selected }
+    val chosen = groups.orEmpty().flatten().filter { it.path in selected.asSet() }
     QeftoLazyPage {
         item(key = "title") { LargeTitle("Clean", intro = PageIntro("files.clean", "Free space: the biggest files, and copies of the same file.")) }
         // 2.0.1 part 5b: an inline tip until it's closed (in either panel).
@@ -1275,7 +1275,7 @@ private fun Duplicates() {
             // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
             cardItems(group, key = { "dup-$key-${it.path}" }) { file ->
                 Box {
-                    FileRow(file, false, true, file.path in selected, onClick = { if (file.path in selected) selected.remove(file.path) else selected.add(file.path) },
+                    FileRow(file, false, true, file.path in selected.asSet(), onClick = { if (file.path in selected) selected.remove(file.path) else selected.add(file.path) },
                         detail = file.path.removePrefix(PhoneFiles.root.path).trimStart('/').substringBeforeLast('/', "Internal storage"))
                 }
             }
@@ -1415,7 +1415,7 @@ private fun AppsPage(prefs: Preferences) {
                 val w = working
                 if (w != null) { Note(w); GlassProgress(null, Modifier.fillMaxWidth()) }
                 else if (selected.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-                    val targets = apps.orEmpty().filter { it.pkg in selected }
+                    val targets = apps.orEmpty().filter { it.pkg in selected.asSet() }
                     GlassButton("Save ${targets.size} to phone", { backup(targets, false) }, icon = R.drawable.ic_download, kind = ButtonKind.Primary)
                     if (cloudOn) GlassButton("To cloud", { backup(targets, true) }, icon = R.drawable.ic_cloud_upload)
                 } else Note("Tap apps to pick them. Apps from the Play Store that come in parts are saved as one .apks file.")
@@ -1476,7 +1476,7 @@ internal fun CloudAppsPicker(target: String, space: dev.nostafobic.qefto.cloud.C
                 val w = working
                 if (w != null) { Note(w); GlassProgress(null, Modifier.fillMaxWidth()) }
                 else if (selected.isNotEmpty()) {
-                    val targets = apps.orEmpty().filter { it.pkg in selected }
+                    val targets = apps.orEmpty().filter { it.pkg in selected.asSet() }
                     GlassButton("Upload ${targets.size}", { upload(targets) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud_upload, kind = ButtonKind.Primary)
                 } else Note("Apps from the Play Store that come in parts go up as one .apks file.")
             }

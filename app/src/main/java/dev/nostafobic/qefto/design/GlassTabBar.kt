@@ -281,17 +281,34 @@ fun GlassTabBar(
  */
 @androidx.compose.runtime.Stable
 internal class PillEdges {
+    private val l = Chase()
+    private val r = Chase()
     var left by mutableFloatStateOf(Float.NaN)
+        private set
     var right by mutableFloatStateOf(Float.NaN)
+        private set
     var aimL by mutableFloatStateOf(0f)
     var aimR by mutableFloatStateOf(0f)
     var moving = false
     /** beta98: the Motion style whose tab spring the edges follow (Classic gives the beta78 feel). */
     var style: MotionStyle = MotionStyle.Classic
-    private var speedL = 0f
-    private var speedR = 0f
 
-    fun snap() { if (aimR > aimL) { left = aimL; right = aimR; speedL = 0f; speedR = 0f } }
+    fun snap() { if (aimR > aimL) { l.snap(aimL); r.snap(aimR); left = aimL; right = aimR } }
+
+    /** One frame of [nanos] (374: [Chase], exact however long the frame was). True once both edges rest. */
+    internal fun step(nanos: Long): Boolean {
+        if (aimR <= aimL) return false
+        val rightward = aimL + aimR > left + right
+        val lead = lead(style); val trail = trail(style)
+        val (kL, zL) = if (rightward) trail else lead
+        val (kR, zR) = if (rightward) lead else trail
+        l.step(aimL, nanos, kL, zL)
+        r.step(aimR, nanos, kR, zR)
+        left = l.at; right = r.at
+        if (!l.rests(aimL) || !r.rests(aimR)) return false
+        snap()
+        return true
+    }
 
     suspend fun glide() {
         moving = true
@@ -299,20 +316,9 @@ internal class PillEdges {
             var last = androidx.compose.runtime.withFrameNanos { it }
             while (true) {
                 val now = androidx.compose.runtime.withFrameNanos { it }
-                val dt = ((now - last) / 1e9f).coerceIn(0f, 1f / 30f)
+                val rests = step(now - last)
                 last = now
-                if (aimR <= aimL) continue
-                val rightward = aimL + aimR > left + right
-                val lead = lead(style); val trail = trail(style)
-                val (kL, zL) = if (rightward) trail else lead
-                val (kR, zR) = if (rightward) lead else trail
-                speedL += (kL * (aimL - left) - 2f * zL * kotlin.math.sqrt(kL) * speedL) * dt
-                speedR += (kR * (aimR - right) - 2f * zR * kotlin.math.sqrt(kR) * speedR) * dt
-                left += speedL * dt
-                right += speedR * dt
-                if (kotlin.math.abs(aimL - left) < 0.5f && kotlin.math.abs(aimR - right) < 0.5f && kotlin.math.abs(speedL) < 8f && kotlin.math.abs(speedR) < 8f) {
-                    snap(); break
-                }
+                if (rests) break
             }
         } finally { moving = false }
     }

@@ -264,11 +264,17 @@ internal object Jobs {
         val hub = combine(Sharing.outgoing, Sharing.incoming) { o, i -> o to i }
         val cloud = combine(Cloud.ownedTransfers(context), CameraBackup.pass) { rows, pass -> rows to pass }
         return combine(hub, FileJobs.running, downloads, cloud, tracked) { (outgoing, incoming), files, media, (rows, pass), pushed ->
-            val many = rows.map { it.first.accountId }.distinct().size > 1
-            val byId = rows.associate { it.first.accountId to it.first }
+            val byId = HashMap<String, Cloud>()
+            // 374: the finished ones, thousands after a long backup, are passed over once.
+            val going = ArrayList<Pair<String, CloudTransfer>>()
+            for ((c, t) in rows) {
+                byId[c.accountId] = c
+                if (t.state == CloudTransfer.State.Waiting || t.state == CloudTransfer.State.Running) going += c.accountId to t
+            }
+            val many = byId.size > 1
             val list = runs.look {
                 hubJobs(outgoing, incoming, runs) + listOfNotNull(fileJob(files), downloadJob(media, runs)) +
-                    cloudJobs(rows.map { it.first.accountId to it.second }, pass, runs) { id -> if (many) byId[id]?.profile?.value?.handle else null } +
+                    cloudJobs(going, pass, runs) { id -> if (many) byId[id]?.profile?.value?.handle else null } +
                     pushed.values
             }
             order.keys.retainAll(list.map { it.key }.toSet())

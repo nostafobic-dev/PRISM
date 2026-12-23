@@ -278,7 +278,7 @@ internal fun Modifier.mediaGridTouch(touch: MediaGridTouch, selected: SnapshotSt
             if (!selecting()) startSelecting()
             val tiles = touch.tiles
             val first = tiles.indexOfFirst { it.key == start.first.key }
-            val adding = start.first.key !in selected
+            val adding = start.first.key !in selected.asSet()
             val before = selected.toSet()
             var ticked = 0L
             fun sweep(to: Int) {
@@ -330,7 +330,7 @@ internal fun LazyGridScope.mediaTiles(pictures: MediaGroups, selecting: Boolean,
         }
         items(list, key = { it.key }) { tile ->
             // beta27: tiles slide into place, and out when they're deleted or moved.
-            Box(Modifier.animateItem()) { MediaTile(tile, selecting, tile.key in selected, touch, { tap(tile) }, { hold(tile) }) }
+            Box(Modifier.animateItem()) { MediaTile(tile, selecting, tile.key in selected.asSet(), touch, { tap(tile) }, { hold(tile) }) }
         }
     }
 }
@@ -338,7 +338,7 @@ internal fun LazyGridScope.mediaTiles(pictures: MediaGroups, selecting: Boolean,
 @Composable
 private fun DayHeader(day: Long, list: List<GridTile>, selecting: Boolean, selected: SnapshotStateList<String>) {
     val view = LocalView.current
-    val all = list.all { it.key in selected }
+    val all = list.all { it.key in selected.asSet() }
     Row(Modifier.fillMaxWidth().padding(top = QeftoSpace.m, bottom = QeftoSpace.xs, start = QeftoSpace.xxs), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
         if (selecting) Box(Modifier.size(22.dp).clip(CircleShape).background(if (all) QeftoColors.Accent else Color.Transparent)
@@ -349,7 +349,7 @@ private fun DayHeader(day: Long, list: List<GridTile>, selecting: Boolean, selec
                     awaitFirstDown()
                     val up = waitForUpOrCancellation() ?: return@awaitEachGesture
                     up.consume()
-                    if (all) selected.removeAll(list.map { it.key }.toSet()) else selected.addAll(list.map { it.key }.filter { it !in selected })
+                    if (all) selected.removeAll(list.map { it.key }.toSet()) else selected.addAll(list.map { it.key }.filter { it !in selected.asSet() })
                     QeftoHaptics.select(view)
                 }
             }, contentAlignment = Alignment.Center) {

@@ -130,7 +130,7 @@ private fun Cloud.uploadFilesIn(engine: CloudEngine, files: List<File>, parent: 
             val result = runCatching {
                 stoppable(transfer.id) {
                     withJournal(engine, transfer.id, space, "file:${file.path}", parent) { journal, resume ->
-                        engine.upload(fileSource(file), parent, journal, resume, stops) { d, t -> set(transfer.id) { it.copy(done = d, total = t) } }
+                        engine.upload(fileSource(file), parent, journal, resume, stops, progressOf(transfer.id))
                     }
                 }
             }
@@ -259,7 +259,7 @@ suspend fun Cloud.uploadSources(sources: List<CloudSource>, parent: String, onEa
             val result = runCatching {
                 stoppable(transfer.id) {
                     withJournal(engine, transfer.id, CloudSpace.Cloud, from, parent) { journal, resume ->
-                        engine.upload(source, parent, journal, resume, stops) { d, t -> set(transfer.id) { it.copy(done = d, total = t) } }
+                        engine.upload(source, parent, journal, resume, stops, progressOf(transfer.id))
                     }
                 }
             }

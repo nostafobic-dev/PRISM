@@ -282,10 +282,11 @@ internal fun BackupPage(cloud: Cloud) {
     // their own lists, with Clear (and Retry all on Failed).
     var viewName by rememberSaveable { mutableStateOf(BackupView.Active.name) }
     val view = BackupView.valueOf(viewName)
-    val running = transfers.filter { it.state == CloudTransfer.State.Running }
-    val waiting = transfers.filter { it.state == CloudTransfer.State.Waiting }
-    val failed = transfers.filter { it.state == CloudTransfer.State.Failed }.asReversed()
-    val done = transfers.filter { it.state == CloudTransfer.State.Done }.asReversed()
+    val byState = remember(transfers) { transfers.groupBy { it.state } }
+    val running = byState[CloudTransfer.State.Running].orEmpty()
+    val waiting = byState[CloudTransfer.State.Waiting].orEmpty()
+    val failed = byState[CloudTransfer.State.Failed].orEmpty().asReversed()
+    val done = byState[CloudTransfer.State.Done].orEmpty().asReversed()
     QeftoLazyPage {
         item(key = "title") {
             val quiet = transfers.isEmpty() && queue.isEmpty()

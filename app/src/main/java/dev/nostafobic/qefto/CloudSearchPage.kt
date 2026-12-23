@@ -147,7 +147,7 @@ internal fun CloudSearchPage(cloud: Cloud, prefs: Preferences, openFolder: (acco
                 // beta34: the explorer's row, with where it is as the second line (like the Files side's search).
                 // rc33: from all accounts, the account first. rc38: holding a result picks it (it opened its folder).
                 val where = owner.location(CloudSpace.Cloud, node)
-                CloudEntryRow(node, 0, CloudSpace.Cloud, selecting = selecting, selected = owner.accountId == account && node.id in selected,
+                CloudEntryRow(node, 0, CloudSpace.Cloud, selecting = selecting, selected = owner.accountId == account && node.id in selected.asSet(),
                     detail = if (all) (owner.profile.value?.at() ?: "Account") + " · " + where else where,
                     thumb = if (node.thumb != null || node.kind == CloudNode.Kind.Audio) ({ owner.cover(node, CloudSpace.Cloud) }) else null, onClick = {
                         if (selecting) pick(owner, node)

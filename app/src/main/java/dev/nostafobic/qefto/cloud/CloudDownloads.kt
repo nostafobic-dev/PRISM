@@ -64,7 +64,7 @@ private suspend fun Cloud.fetchNow(asked: CloudNode, space: CloudSpace): File {
         downloadGate.withPermit {
             set(transfer.id) { it.copy(state = CloudTransfer.State.Running) }
             val partial = File(folder, target.name + ".part")
-            partial.outputStream().use { out -> engine.download(node, out) { d, t -> set(transfer.id) { it.copy(done = d, total = t) } } }
+            partial.outputStream().use { out -> engine.download(node, out, progressOf(transfer.id)) }
             partial.renameTo(target)
             set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total) }
         }

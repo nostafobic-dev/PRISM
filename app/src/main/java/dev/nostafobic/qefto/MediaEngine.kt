@@ -101,22 +101,48 @@ object MediaEngine {
         }
     }
 
-    /** Lists a playlist or channel without fetching each video (fast), up to [Playlists.LIMIT] items. */
-    fun analyzePlaylist(context: Context, url: String): PlaylistDetails {
+    /**
+     * Lists a playlist or channel without fetching each video (fast), up to [Playlists.LIMIT] items. 374: [part] gets what
+     * has come so far, from the first page on and then a few times a second ([Playlists.Reading]): a channel's 300 took nine
+     * seconds on the owner's phone before the first one showed. [stopListing] with the same [id] ends it with what it has;
+     * so does a site that stops answering half way.
+     */
+    fun analyzePlaylist(context: Context, url: String, id: String, part: (PlaylistDetails) -> Unit = {}): PlaylistDetails {
         init(context)
         val target = Playlists.normalize(url)
+        val reading = Playlists.Reading(target)
         val task = request(context, target, useCookies = true, playlist = true).apply {
             addOption("--flat-playlist")
-            addOption("--dump-single-json")
+            addOption("--lazy-playlist")
             addOption("--playlist-end", Playlists.LIMIT + 1)
+            addOption("--print", Playlists.LINE)
         }
-        val text = YoutubeDL.execute(task, processId = null, redirectErrorStream = false).out
-        val json = JSONObject(text.lineSequence().lastOrNull { it.trimStart().startsWith('{') }
-            ?: throw IOException("The site returned no list."))
-        val details = Playlists.parse(target, json)
-        if (details.entries.isEmpty()) throw IOException("No videos were found at this link.")
-        return details
+        var told = 0L
+        try {
+            YoutubeDL.execute(task, processId = id, redirectErrorStream = false) { _, _, line ->
+                val now = android.os.SystemClock.elapsedRealtime()
+                // A page's items come within a few ms; the first look waits for them, so the list opens a page long.
+                if (reading.take(line) && reading.size >= FIRST_PART && now - told >= PART_MS) { told = now; part(reading.details()) }
+            }
+        } catch (e: Exception) {
+            if (e is InterruptedException || reading.size == 0) throw e
+            val stopped = listings.remove(id)
+            return reading.details(stopped = true, trouble = if (stopped) "" else userError(e))
+        } finally { listings.remove(id) }
+        if (reading.size == 0) throw IOException("No videos were found at this link.")
+        return reading.details()
     }
+
+    /** Listings the user stopped, so an ended process isn't told as trouble. */
+    private val listings: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    fun stopListing(id: String) {
+        listings += id
+        runCatching { YoutubeDL.destroyProcessById(id) }
+    }
+
+    private const val FIRST_PART = 10
+    private const val PART_MS = 300L
 
     /** Saves the chosen subtitle tracks as files (no video), into the Subtitles folder. Returns saved names. */
     fun saveSubtitles(context: Context, media: MediaDetails, keys: Collection<String>, destination: Destination): List<String> {

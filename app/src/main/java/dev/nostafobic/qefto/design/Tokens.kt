@@ -53,9 +53,8 @@ data class QeftoPalette(
     val title: Color = ink,
     /**
      * The main action's fill and its words (the calmer night plan, N-359/N-361): [ButtonKind.Primary], the floating
-     * button, a dialog's main answer. By day the bold colour ([accent], [onAccent]); at night off-white with dark words
-     * (unslop: on dark, the main button may be the words' colour), so the toned [accent] is left to the selection (the tab
-     * pill, a toggle that's on, a chosen chip, the segmented pill) and one key figure.
+     * button, a dialog's main answer. The theme's bold colour ([accent], [onAccent]), by day and by night. From rc15 to 373
+     * it was off-white at night; the owner took it for a button that had missed the theme (374, N-378).
      */
     val primaryFill: Color = accent,
     val onPrimaryFill: Color = onAccent,
@@ -96,7 +95,7 @@ object QeftoColors {
     val Line: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.line
     val Accent: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.accent
     val OnAccent: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.onAccent
-    /** The main action's fill and words ([QeftoPalette.primaryFill]): the accent by day, off-white at night. */
+    /** The main action's fill and words ([QeftoPalette.primaryFill]): the theme's bold colour. */
     val PrimaryFill: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.primaryFill
     val OnPrimaryFill: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.onPrimaryFill
 

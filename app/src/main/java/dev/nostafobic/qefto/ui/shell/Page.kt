@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -68,17 +71,42 @@ fun QeftoPage(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
 @Composable
 fun QeftoLazyPage(modifier: Modifier = Modifier, state: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit) {
     ReportCollapse(state)
+    // 374: the page's gap comes after each item instead of from the list, so rows of one card can go without it
+    // ([PageRows]); the last item's comes off the page's end.
+    val padding = LocalPagePadding.current
+    val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
+    val inner = PaddingValues(padding.calculateStartPadding(direction), padding.calculateTopPadding(), padding.calculateEndPadding(direction),
+        (padding.calculateBottomPadding() - QeftoSpace.l).coerceAtLeast(0.dp))
     // 2.1.0 part 3 (N7): the visit belongs to the page, not to the title's row, which a list lets go of off screen.
     CompositionLocalProvider(LocalPageVisit provides rememberPageVisit()) {
         LazyColumn(
             modifier.fillMaxSize().imePadding(),
             state = state,
-            contentPadding = LocalPagePadding.current,
-            verticalArrangement = Arrangement.spacedBy(QeftoSpace.l),
-            content = content,
-        )
+            contentPadding = inner,
+        ) { PageRows(this, QeftoSpace.l).content() }
     }
 }
+
+/**
+ * 374 (the owner: "the lists got cut and then the bottom part of every list restored"): a [QeftoLazyPage]'s items, each
+ * with the page's [gap] after it, but for the rows of one card ([joined]), which stand edge to edge. They used to take
+ * 16 dp less room than they drew, to close the list's own gap; a row fading in or out is drawn in a layer as big as its
+ * room, so its last 16 dp were cut off until the fade was over. Now a row's room is what it draws.
+ */
+internal class PageRows(private val list: LazyListScope, private val gap: androidx.compose.ui.unit.Dp) : LazyListScope by list {
+    override fun item(key: Any?, contentType: Any?, content: @Composable androidx.compose.foundation.lazy.LazyItemScope.() -> Unit) =
+        list.item(key, contentType) { content(); PageGap(this@PageRows.gap) }
+
+    override fun items(count: Int, key: ((index: Int) -> Any)?, contentType: (index: Int) -> Any?,
+        itemContent: @Composable androidx.compose.foundation.lazy.LazyItemScope.(index: Int) -> Unit) =
+        list.items(count, key, contentType) { itemContent(it); PageGap(this@PageRows.gap) }
+
+    /** Rows of one card: the gap comes after the last one only. */
+    fun joined(count: Int, key: (Int) -> Any, contentType: (Int) -> Any?, row: @Composable androidx.compose.foundation.lazy.LazyItemScope.(Int) -> Unit) =
+        list.items(count, key, contentType) { row(it); if (it == count - 1) PageGap(this@PageRows.gap) }
+}
+
+@Composable private fun PageGap(gap: androidx.compose.ui.unit.Dp) = androidx.compose.foundation.layout.Spacer(Modifier.height(gap))
 
 /** How far a page scrolls before its title counts as gone (beta21: a little further, so small scrolls don't swap names). */
 private val CollapseSpan = 80.dp

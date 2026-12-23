@@ -44,6 +44,7 @@ import dev.nostafobic.qefto.design.qeftoFx
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -302,11 +303,12 @@ private fun SendPage(onBack: (() -> Unit)?) {
                                 })
                             }
                         }
-                        if ((shown == APPS && apps == null) || (shown != APPS && files == null)) GlassProgress(null)
                         if (shown != APPS && !granted) WarningNote("Allow Qefto to see your files first (on the previous screen).")
                     }
                 }
-                if (shown == APPS) cardItems(apps.orEmpty(), key = { "a:" + it.pkg }) { app ->
+                // 374: rows stand in while the list is read, as in Files (it was a bar across the top that came and went, moving the rest).
+                if (shown != HOME && (if (shown == APPS) apps == null else files == null)) cardSkeleton(8)
+                else if (shown == APPS) cardItems(apps.orEmpty(), key = { "a:" + it.pkg }) { app ->
                     val pick = Pick.App(app)
                     ExplorerRow(app.label, listOf(app.version.takeIf { it.isNotBlank() }?.let { "v$it" }, Formatter.formatShortFileSize(context, app.size),
                         if (app.split) "in parts" else null).filterNotNull().joinToString(" · "), R.drawable.ic_apps, folder = false, selecting = true,
@@ -538,8 +540,13 @@ private fun SendingPanel(outgoing: List<Sharing.Outgoing>) {
     fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes.coerceAtLeast(0))
     GlassPanel {
         val active = outgoing.count { it.phase.active }
-        SectionTitle("Sending", if (active > 0) "${outgoing.map { it.batch }.distinct().size} files · live" else "All done")
-        outgoing.groupBy { it.batch }.entries.reversed().forEachIndexed { index, (batch, rows) ->
+        // 374: a folder's files count one by one, up to [MOST_FILES]: the first [SENDING_FIRST], what's moving on top, then
+        // more at a time (they were all made at once, as the playlist's rows were).
+        val batches = outgoing.groupBy { it.batch }.entries.reversed()
+        var most by rememberSaveable { mutableIntStateOf(SENDING_FIRST) }
+        val shown = if (batches.size <= most) batches else batches.sortedBy { (_, rows) -> rows.none { it.phase.active && it.phase != Sharing.Phase.Waiting } }.take(most)
+        SectionTitle("Sending", if (active > 0) "${batches.size} files · live" else "All done")
+        shown.forEachIndexed { index, (batch, rows) -> androidx.compose.runtime.key(batch) {
             if (index > 0) GlassDivider()
             Column(Modifier.entrance(), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
@@ -574,13 +581,18 @@ private fun SendingPanel(outgoing: List<Sharing.Outgoing>) {
                     }
                 }
             }
-        }
+        } }
+        if (batches.size > most) GlassButton("Show ${minOf(SENDING_MORE, batches.size - most)} more · ${filesWord(batches.size - most)} below", { most += SENDING_MORE }, Modifier.fillMaxWidth())
         ButtonRow {
             if (outgoing.any { it.phase.active }) GlassButton("Stop all", { Sharing.stop() }, Modifier.weight(1f), icon = R.drawable.ic_stop, kind = ButtonKind.Danger)
             if (outgoing.any { !it.phase.active }) GlassButton("Clear finished", Sharing::clearFinished, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_clean, kind = ButtonKind.Secondary)
         }
     }
 }
+
+/** 374: how many files [SendingPanel] lists at first, and adds at a time. */
+private const val SENDING_FIRST = 20
+private const val SENDING_MORE = 50
 
 /** At most this many files go in one send (a folder's files count one by one). */
 private const val MOST_FILES = 1000
@@ -622,49 +634,58 @@ private fun ReceivePage() {
 
 @Composable
 private fun ReceivedList(onAdd: () -> Unit) {
-    val context = LocalContext.current
     val incoming by Sharing.incoming.collectAsStateWithLifecycle()
-    fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes.coerceAtLeast(0))
+    // rc10 (owner: the incoming card "occupies too much horizontal space"): narrower than the page, centred.
+    val inset = incomingInset()
     Box(Modifier.fillMaxSize()) {
-        QeftoPage {
-            LargeTitle("Share", intro = PageIntro("share.receive", "Files sent to this phone. You're asked first; accepted files are saved in Received."))
-            if (incoming.isEmpty()) EmptyState(R.drawable.ic_download, "Nothing received yet", "Files sent to this phone show here. Tap + to send files back.")
-            // rc10 (owner: the incoming card "occupies too much horizontal space"): narrower than the page, centred.
-            else GlassPanel(Modifier.padding(horizontal = incomingInset())) {
-                incoming.asReversed().forEachIndexed { index, o ->
-                    if (index > 0) GlassDivider()
-                    Column(Modifier.entrance(), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
-                        // beta53: a file that's saved gets a check drawn beside it.
-                        Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
-                            QeftoText(o.name, Modifier.weight(1f), style = Qefto.type.body, maxLines = 3)
-                            dev.nostafobic.qefto.design.DrawnCheck(o.phase == Sharing.InPhase.Saved, Modifier.size(22.dp), color = QeftoColors.Mint,
-                                ink = QeftoColors.Background, label = "Saved")
-                        }
-                        val (text, color) = when (o.phase) {
-                            Sharing.InPhase.Asking -> "wants to send you this" to QeftoColors.Caution
-                            Sharing.InPhase.Receiving -> "${size(o.done)} of ${size(o.size)}" to QeftoColors.Muted
-                            Sharing.InPhase.Saving -> "saving…" to QeftoColors.Muted
-                            Sharing.InPhase.Saved -> (if (o.savedAs.isNotBlank() && o.savedAs != o.name) "saved in Received as ${o.savedAs}" else "saved in Received") to QeftoColors.Mint
-                            Sharing.InPhase.Declined -> (o.message.ifBlank { "declined" }).lowercase() to QeftoColors.Muted
-                            Sharing.InPhase.Failed -> o.message.ifBlank { "didn't arrive" } to QeftoColors.Fault
-                        }
-                        Note("From ${senderName(o.fromId, o.fromName)} · ${size(o.size)} · $text", color)
-                        if (o.phase == Sharing.InPhase.Receiving) {
-                            GlassProgress(o.progress)
-                            dev.nostafobic.qefto.design.TransferRateNote("in:${o.id}", o.done, o.size)
-                        }
-                        if (o.phase == Sharing.InPhase.Asking) ButtonRow {
-                            GlassButton("Decline", { Sharing.answer(listOf(o.id), false) }, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
-                            GlassButton("Accept", { Sharing.answer(listOf(o.id), true) }, Modifier.weight(1f), icon = R.drawable.ic_download, kind = ButtonKind.Primary)
-                        } else if (o.phase == Sharing.InPhase.Receiving) GlassButton("Stop", { Sharing.stopReceiving(o.id) }, Modifier.fillMaxWidth(), icon = dev.nostafobic.qefto.R.drawable.ic_stop, kind = ButtonKind.Danger)
-                    }
+        // 374: only the rows on screen are made, however many files came in.
+        QeftoLazyPage {
+            item(key = "title") { LargeTitle("Share", intro = PageIntro("share.receive", "Files sent to this phone. You're asked first; accepted files are saved in Received.")) }
+            if (incoming.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_download, "Nothing received yet", "Files sent to this phone show here. Tap + to send files back.") }
+            else {
+                cardItems(incoming.asReversed(), key = { it.id }) { o ->
+                    Box(Modifier.padding(horizontal = inset).cardRow(LocalCardSpot.current, from = QeftoSpace.l)) { IncomingRow(o) }
                 }
-                if (incoming.any { !it.phase.active }) GlassButton("Clear finished", Sharing::clearReceived, Modifier.fillMaxWidth(), icon = dev.nostafobic.qefto.R.drawable.ic_clean, kind = ButtonKind.Secondary)
+                if (incoming.any { !it.phase.active }) item(key = "clear") {
+                    GlassButton("Clear finished", Sharing::clearReceived, Modifier.fillMaxWidth().padding(horizontal = inset), icon = dev.nostafobic.qefto.R.drawable.ic_clean, kind = ButtonKind.Secondary)
+                }
             }
-            ReceivedTexts()
+            item(key = "texts") { ReceivedTexts() }
         }
         GlassFab(R.drawable.ic_add, "Send files", onAdd, Modifier.align(Alignment.BottomEnd)
             .padding(end = QeftoSpace.l, bottom = dev.nostafobic.qefto.design.LocalPullBottomInset.current))
+    }
+}
+
+/** One file sent to this phone: its name, where it is, and Accept or Stop. */
+@Composable
+private fun IncomingRow(o: Sharing.Incoming) {
+    val context = LocalContext.current
+    fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes.coerceAtLeast(0))
+    Column(Modifier.fillMaxWidth().padding(QeftoSpace.l), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
+        // beta53: a file that's saved gets a check drawn beside it.
+        Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
+            QeftoText(o.name, Modifier.weight(1f), style = Qefto.type.body, maxLines = 3)
+            dev.nostafobic.qefto.design.DrawnCheck(o.phase == Sharing.InPhase.Saved, Modifier.size(22.dp), color = QeftoColors.Mint,
+                ink = QeftoColors.Background, label = "Saved")
+        }
+        val (text, color) = when (o.phase) {
+            Sharing.InPhase.Asking -> "wants to send you this" to QeftoColors.Caution
+            Sharing.InPhase.Receiving -> "${size(o.done)} of ${size(o.size)}" to QeftoColors.Muted
+            Sharing.InPhase.Saving -> "saving…" to QeftoColors.Muted
+            Sharing.InPhase.Saved -> (if (o.savedAs.isNotBlank() && o.savedAs != o.name) "saved in Received as ${o.savedAs}" else "saved in Received") to QeftoColors.Mint
+            Sharing.InPhase.Declined -> (o.message.ifBlank { "declined" }).lowercase() to QeftoColors.Muted
+            Sharing.InPhase.Failed -> o.message.ifBlank { "didn't arrive" } to QeftoColors.Fault
+        }
+        Note("From ${senderName(o.fromId, o.fromName)} · ${size(o.size)} · $text", color)
+        if (o.phase == Sharing.InPhase.Receiving) {
+            GlassProgress(o.progress)
+            dev.nostafobic.qefto.design.TransferRateNote("in:${o.id}", o.done, o.size)
+        }
+        if (o.phase == Sharing.InPhase.Asking) ButtonRow {
+            GlassButton("Decline", { Sharing.answer(listOf(o.id), false) }, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
+            GlassButton("Accept", { Sharing.answer(listOf(o.id), true) }, Modifier.weight(1f), icon = R.drawable.ic_download, kind = ButtonKind.Primary)
+        } else if (o.phase == Sharing.InPhase.Receiving) GlassButton("Stop", { Sharing.stopReceiving(o.id) }, Modifier.fillMaxWidth(), icon = dev.nostafobic.qefto.R.drawable.ic_stop, kind = ButtonKind.Danger)
     }
 }
 

@@ -127,7 +127,7 @@ fun QeftoSheet(
 ) = SheetWindow(onDismiss, title, modifier, actions, sectioned) {
     val scroll = scroll ?: rememberScrollState()
     Column(
-        Modifier.weight(1f, fill = false).bleedVertical(PulseRoom).softEdges(scroll).verticalScroll(scroll).padding(vertical = PulseRoom),
+        Modifier.weight(1f, fill = false).bleedVertical(PulseRoom).glidingHeight().softEdges(scroll).verticalScroll(scroll).padding(vertical = PulseRoom),
         verticalArrangement = Arrangement.spacedBy(QeftoSpace.m),
         content = content,
     )
@@ -143,7 +143,7 @@ fun QeftoListSheet(
     onDismiss: () -> Unit,
     title: String,
     list: androidx.compose.foundation.lazy.LazyListState,
-    actions: @Composable () -> Unit,
+    actions: (@Composable () -> Unit)? = null,
     under: (@Composable () -> Unit)? = null,
     rows: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
 ) = SheetWindow(onDismiss, title, Modifier, actions, sectioned = false) {
@@ -179,7 +179,7 @@ fun <S> QeftoStepSheet(
         Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
             val scroll = rememberScrollState()
             Column(
-                Modifier.weight(1f, fill = false).bleedVertical(PulseRoom).softEdges(scroll).verticalScroll(scroll).padding(vertical = PulseRoom),
+                Modifier.weight(1f, fill = false).bleedVertical(PulseRoom).glidingHeight().softEdges(scroll).verticalScroll(scroll).padding(vertical = PulseRoom),
                 verticalArrangement = Arrangement.spacedBy(QeftoSpace.m),
             ) { content(shown) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s, Alignment.End),

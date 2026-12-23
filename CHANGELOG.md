@@ -2,19 +2,43 @@
 
 Newest first.
 
-## Next build · not built yet
+## 2.1.0 (374) · 2026-12-23 · final, waiting for your test
 
-After 2.1.0 (373), which doesn't have this.
+Your list after testing 373, the app lock fix kept from last time, and the three TalkBack fixes. It replaces 370 to 373, which weren't released, and installs over them: your data stays. What was found, and four choices waiting for you: `docs/redesign/374-report/`.
+
+**Changed**
+- **A channel's 300 videos.** The page makes only the rows on your screen, about ten, instead of all 300 with their pictures. It shows 50 at first and **Show 50 more** at the end; the ones not shown are chosen too, and it says how many.
+- **The first videos show while the rest is still being read,** with "60 so far…" and **Stop here**, which keeps what has come. Before, nothing showed until all 300 were read.
+- **The tick** on those rows is Qefto's round one, as in Free up space and Send to.
+- **Main buttons at night** are in the theme's colour: gold in Jade, green in Orchid and Radar, pink in Cobalt, cyan in Espresso. They were off-white since rc15. The hub's web pages follow, and so does **Play now** in the player, which was white in every theme.
+- **The day and night icon** in "Change the app icon with day and night?" goes round without a break: night comes over day, then day over night, always from the same corner.
 
 **Fixed**
-- **The first-run privacy page with TalkBack:** it read the whole page as one button. Now it reads line by line, and you can go from heading to heading, also in the full policy and in Settings.
-- **The welcome tour and the app lock with TalkBack:** the same. The tour also says which page you're on when the slide changes, like "Media, page 2 of 5".
+- **The tab bar's pill** flew off both ends of the screen when a page was slow. It now lands on its tab however slow the page is.
+- **Queueing or cancelling a long playlist** froze the app: the whole queue was saved again for each video. It's saved once now, and not again every second while a download runs.
+- **Lists in Share, Files and the cloud:** the foot of each row was cut off while the list faded in, then came back.
+- **Share → Videos, Documents, Folders and the rest:** rows stand in while the list is read, instead of a bar that came and went.
+- **Change folder and other pop-ups** shot up and stopped dead when a long list opened, and waited before they came down. They move at one pace both ways now, and so does everything that unfolds on a page.
+- **Three more loops** had a seam: the mark and the sorting tiles in the welcome tour, and the arrows when you double-tap to skip in the player.
+- **Sending or receiving hundreds of files:** Share made a row for each at once. It makes only what you see; Sending shows 20 and then 50 more at a time, with what's moving on top.
+- **Selecting thousands of files** in Files, the cloud and the Library no longer gets slower with each one picked.
+- **App lock:** with a hardware keyboard connected, Tab and Enter could reach and press buttons behind the lock screen, and a text field kept its cursor. Nothing behind it can be reached now.
+- **The first-run privacy page, the welcome tour and the app lock with TalkBack:** each was one button. Now they read line by line, and the tour says which page you're on.
 
 **Test this**
-- Turn TalkBack on and open Qefto after a fresh install (or after clearing its storage): swipe right through the page, open the full policy and go by headings, then Agree and continue.
-- With TalkBack still on: go through the welcome tour with Next. Then turn on App lock, lock Qefto and unlock it.
+- **You → About** reads `2.1.0 (374)`.
+- Media → Download → Playlist → your channel link → Analyze. The first videos show early; scroll fast up and down, untick a few, tap Show 50 more, then switch tabs back and forth. The black pill stays in the bar.
+- The same with **Stop here** half way.
+- Queue 300 videos: the app goes to Queue at once. Then Cancel all from the progress mark.
+- Hub → Share → Videos, Folders and Documents, and Files: rows come in whole.
+- You → Settings → Media → Change folder → Custom path → Phone storage, and back up.
+- You → choose Auto for day and night, and look at the icon in the question.
+- Each night theme: Broadcast, Download and the pop-ups. Is any button still white?
+- If you have a Bluetooth keyboard: lock Qefto, press Tab a few times and Enter. Only Unlock answers.
+- With TalkBack on: the privacy page after a fresh install, the welcome tour, and the app lock.
+- On a weak phone, if you can borrow one: the 300 videos again.
 
-## 2.1.0 (373) · 2026-12-23 · final, waiting for your test
+## 2.1.0 (373) · 2026-12-23 · replaced by 374
 
 Your five points after testing 372, in two parts. Each part has its own **Test this**. It replaces 370, 371 and 372, which weren't released, and installs over them: your data stays.
 

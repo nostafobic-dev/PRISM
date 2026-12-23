@@ -43,23 +43,33 @@ fun <S> ViewSwitch(
     key: (S) -> Any? = { it },
     alignment: Alignment = Alignment.TopStart,
     forward: ((from: S, to: S) -> Boolean)? = null,
+    /**
+     * 374: it's the last thing in a pop-up and may be many screens long (Change folder's folders): it takes its new height at
+     * once, and the pop-up glides to what it shows of it ([glidingHeight]).
+     */
+    last: Boolean = false,
     content: @Composable (S) -> Unit,
 ) {
     val reduced = rememberReducedMotion()
+    val fading = heightSpring()
+    val sliding = heightSpring(SLIDE_STIFFNESS)
     AnimatedContent(target, modifier, contentKey = key, contentAlignment = alignment, label = label, transitionSpec = {
         when {
             reduced -> EnterTransition.None togetherWith ExitTransition.None using SizeTransform(clip = false) { _, _ -> snap() }
             forward == null -> fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(120)) using
-                SizeTransform(clip = false) { _, _ -> spring(dampingRatio = 1f, stiffness = UNFOLD_STIFFNESS) }
+                SizeTransform(clip = false) { _, _ -> if (last) snap() else fading }
             else -> {
                 val on = forward(initialState, targetState)
                 (slideInHorizontally(spring(dampingRatio = 1f, stiffness = 380f)) { if (on) it / 3 else -it / 3 } + fadeIn(tween(220, delayMillis = 40))) togetherWith
                     (slideOutHorizontally(tween(200)) { if (on) -it / 4 else it / 4 } + fadeOut(tween(140))) using
-                    SizeTransform(clip = false) { _, _ -> spring(dampingRatio = 1f, stiffness = 420f) }
+                    SizeTransform(clip = false) { _, _ -> if (last) snap() else sliding }
             }
         }
     }) { content(it) }
 }
+
+/** How stiff the height's spring is while a view slides in. */
+private const val SLIDE_STIFFNESS = 420f
 
 /** Nothing is drawn above or below this; [side] past its sides still is (a view on its way in or out of a pop-up). */
 internal fun Modifier.clipHeight(side: Dp): Modifier = drawWithContent {

@@ -9,6 +9,7 @@ import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -189,6 +191,17 @@ object AppLock {
 }
 
 /**
+ * Nothing under the lock's cover can have the keyboard's focus while [on] (374): a field that had it lets it go, and none
+ * can take it, so a hardware keyboard's Tab, arrows and Enter reach the cover's Unlock only.
+ */
+@Composable
+private fun Modifier.outOfReach(on: Boolean): Modifier {
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(on) { if (on) focus.clearFocus(force = true) }
+    return focusProperties { if (on) onEnter = { cancelFocusChange() } }.focusGroup()
+}
+
+/**
  * Puts the lock cover over [content] while QEFTO is locked.
  *
  * rc28 (security check before stable): the cover only took touches. A pop-up left open when QEFTO locked is a window
@@ -200,7 +213,7 @@ object AppLock {
 fun AppLockGate(content: @Composable () -> Unit) {
     val locked by AppLock.locked.collectAsState()
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().then(if (locked) Modifier.clearAndSetSemantics {} else Modifier)) {
+        Box(Modifier.fillMaxSize().outOfReach(locked).then(if (locked) Modifier.clearAndSetSemantics {} else Modifier)) {
             CompositionLocalProvider(LocalCovered provides locked) { content() }
         }
         if (locked) { val prefs = GrabStore.get(LocalContext.current).settings.value; dev.nostafobic.qefto.design.QeftoTheme(look = dev.nostafobic.qefto.design.rememberLook(prefs.dark, prefs.dayLook, prefs.nightLook)) { LockCover() } }

@@ -139,7 +139,7 @@ fun TickRow(name: String, detail: String, state: ToggleableState, onClick: () ->
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
             QeftoText(name, style = Qefto.type.headline, maxLines = lines, overflow = cut,
                 color = if (quiet && state == ToggleableState.Off) QeftoColors.Muted else Color.Unspecified)
-            Note(detail)
+            if (detail.isNotEmpty()) Note(detail)
         }
         RoundTick(state)
     }

@@ -314,8 +314,7 @@ class CalmNightScreensTest {
             val vars = WebThemes.vars(look, if (look.dark) "Night" else "Day")
             assertTrue("${look.key}: --primary (${vars.substringAfter("--primary:").take(7)})", vars.contains("--primary:" + hexOf(look.palette.primaryFill)))
             assertTrue("${look.key}: --on-primary", vars.contains("--on-primary:" + hexOf(look.palette.onPrimaryFill)))
-            if (look.dark) assertTrue("${look.key}: off-white at night", look.palette.primaryFill.luminance() > 0.8f)
-            else assertEquals("${look.key}: the accent by day", look.palette.accent, look.palette.primaryFill)
+            assertEquals("${look.key}: the theme's colour", look.palette.accent, look.palette.primaryFill)
         }
         val css = File("src/main/assets/hub/themed.css").readText()
         assertTrue("the pages' main buttons read --primary", css.contains(".button.primary{background:var(--primary,var(--accent));color:var(--on-primary,var(--on-accent))"))

@@ -294,7 +294,7 @@ fun DestinationDialog(current: Destination, onClose: () -> Unit, onChoose: (Dest
                         GlassField(path, { path = it }, Modifier.fillMaxWidth(), label = "Shared-storage folder", placeholder = "Movies/Qefto")
                     }) { Note(saves.orEmpty()) }
                     // rc29: the folders to go into are rows, as in Files, not buttons of every width.
-                    ViewSwitch(list, Modifier.clipHeight(QeftoSpace.xl), "Folders", key = { it.at }, forward = { from, to -> to.depth >= from.depth }) { shown ->
+                    ViewSwitch(list, Modifier.clipHeight(QeftoSpace.xl), "Folders", key = { it.at }, forward = { from, to -> to.depth >= from.depth }, last = true) { shown ->
                         Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
                             shown.up?.let { up ->
                                 BackRow(if (up.isEmpty()) "Back to all storage" else "Back to ${shown.name(up)}", "In ${shown.trail}") { path = up; browse(up) }

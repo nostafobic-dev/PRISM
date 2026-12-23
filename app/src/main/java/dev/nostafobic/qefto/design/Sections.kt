@@ -149,7 +149,8 @@ fun Unfold(open: Boolean, gap: androidx.compose.ui.unit.Dp = QeftoSpace.m, above
 @Composable
 internal fun ColumnScope.Unfolding(open: Boolean, gap: androidx.compose.ui.unit.Dp = QeftoSpace.m, content: @Composable ColumnScope.() -> Unit) {
     val reduced = rememberReducedMotion()
-    val unfold = spring<androidx.compose.ui.unit.IntSize>(dampingRatio = 1f, stiffness = UNFOLD_STIFFNESS)
+    // 374: content longer than the screen unfolds at the same pace as a line does.
+    val unfold = heightSpring()
     AnimatedVisibility(open, label = "Unfold",
         enter = if (reduced) EnterTransition.None else expandVertically(unfold, expandFrom = Alignment.Top) + fadeIn(tween(220, delayMillis = 60)),
         exit = if (reduced) ExitTransition.None else shrinkVertically(unfold, shrinkTowards = Alignment.Top) + fadeOut(tween(120))) {

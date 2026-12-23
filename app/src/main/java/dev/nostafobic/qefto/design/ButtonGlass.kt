@@ -90,13 +90,12 @@ enum class ButtonTone {
     Glass,
     /**
      * The main action: solid and flat, so its words always read; a hairline shadow by day. Its fill is the theme's
-     * [QeftoPalette.primaryFill]: the bold colour by day, off-white with dark words at night (the calmer night, N-361).
+     * [QeftoPalette.primaryFill]: the bold colour, by day and (374, N-378) by night.
      */
     Accent,
     /**
      * The calmer night (N-361): a chosen option drawn as a button (a chosen chip): the theme's bold colour ([accent]), solid
-     * and flat like [Accent]. By day the two look alike; at night the main action is off-white and the toned bold
-     * colour stays on the selection.
+     * and flat like [Accent], and the same colour as it.
      */
     Chosen,
     /** Risky (Delete, Sign out): frosted glass tinted with the theme's error colour. */
@@ -321,7 +320,7 @@ private fun Modifier.accentSurface(shape: Shape, p: QeftoPalette, fill: Color, h
 
 /**
  * 2.1.0 (371, N-372): a main action lit up by [share], drawn over its surface and under its word: in the theme's accent at
- * night, where the button is off-white; where the button is the accent itself, a clearly lighter shade of it (a darker one
+ * night where a theme's main fill is another colour; where the button is the accent itself, a clearly lighter shade of it (a darker one
  * of a light accent), so its word still reads.
  */
 internal fun Modifier.buttonLit(shape: Shape, share: () -> Float): Modifier = composed {

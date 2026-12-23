@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -147,8 +146,10 @@ private fun MarkArt(active: Float) {
     val reduced = rememberReducedMotion()
     val build = remember { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(active) { if (active > 0f && !reduced) { build.snapTo(0f); build.animateTo(1f, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = 90f)) } }
+    // 374: one whole breath, out and in, over and over. It ran half a sine there and back, so the pieces hit the middle at
+    // full speed and turned round in one frame, every 2.6 s.
     val breathe by rememberInfiniteTransition(label = "Mark").animateFloat(0f, 1f,
-        infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Reverse), label = "Breathe")
+        infiniteRepeatable(tween(3600, easing = LinearEasing)), label = "Breathe")
     val (tile, glyph) = QeftoMark.colors()
     Canvas(Modifier.size(200.dp)) {
         val side = size.minDimension
@@ -159,7 +160,7 @@ private fun MarkArt(active: Float) {
         val glyphSide = side * QeftoMark.GLYPH
         val origin = Offset((size.width - glyphSide) / 2, (size.height - glyphSide) / 2)
         val unit = glyphSide / 100f
-        val gap = if (reduced) 0f else (sin(breathe * PI).toFloat() * 2.5f)
+        val gap = if (reduced) 0f else breath(breathe) * 2.5f
         QeftoMark.paths.forEachIndexed { i, path ->
             val away = (QeftoMark.centroids[i] - Offset(50f, 50f))
             val out = away * ((1f - p) * 1.6f + gap / 50f)
@@ -171,6 +172,9 @@ private fun MarkArt(active: Float) {
         }
     }
 }
+
+/** 0 → 1 → 0 as [turn] goes 0…1, at rest at both ends, so a loop of it has no seam. */
+internal fun breath(turn: Float): Float = (1f - cos(turn * 2 * PI).toFloat()) / 2f
 
 /** A big icon with three smaller ones circling it. */
 @Composable
@@ -185,7 +189,7 @@ private fun OrbitArt(@DrawableRes center: Int, @DrawableRes around: List<Int>, a
             drawCircle(ring, radius = radius.toPx(), style = Stroke(1.5.dp.toPx()))
             drawCircle(ring, radius = radius.toPx() * 0.62f, style = Stroke(1.dp.toPx()))
         }
-        // The calmer night (N-362): the centre piece is the main fill (the bold colour by day, off-white at night).
+        // The calmer night (N-362): the centre piece is the main fill.
         Box(Modifier.size(92.dp).clip(RoundedCornerShape(28.dp)).background(QeftoColors.PrimaryFill), contentAlignment = Alignment.Center) {
             QeftoIcon(center, null, size = 42.dp, tint = QeftoColors.OnPrimaryFill)
         }
@@ -216,7 +220,7 @@ private fun PulseArt(@DrawableRes center: Int, @DrawableRes around: List<Int>, a
                 drawCircle(ink, radius = 46.dp.toPx() + t * (reach.toPx() - 46.dp.toPx()), alpha = (1f - t) * 0.25f, style = Stroke(2.dp.toPx()))
             }
         }
-        // The calmer night (N-362): the centre piece is the main fill (the bold colour by day, off-white at night).
+        // The calmer night (N-362): the centre piece is the main fill.
         Box(Modifier.size(92.dp).clip(RoundedCornerShape(28.dp)).background(QeftoColors.PrimaryFill), contentAlignment = Alignment.Center) {
             QeftoIcon(center, null, size = 42.dp, tint = QeftoColors.OnPrimaryFill)
         }
@@ -232,28 +236,47 @@ private fun PulseArt(@DrawableRes center: Int, @DrawableRes around: List<Int>, a
     }
 }
 
-/** File tiles that shuffle into order, like sorting. */
+/**
+ * File tiles that shuffle into order, like sorting. 374: from one jumble into order, from there into another jumble and
+ * into order again ([gridSpot]), always on; it played the one shuffle forwards and then backwards.
+ */
 @Composable
 private fun GridArt(active: Float) {
     val reduced = rememberReducedMotion()
-    val sort by rememberInfiniteTransition(label = "Sort").animateFloat(0f, 1f,
-        infiniteRepeatable(tween(2600), RepeatMode.Reverse), label = "Sort")
+    val sort by rememberInfiniteTransition(label = "Sort").animateFloat(0f, 4f,
+        infiniteRepeatable(tween(10_400, easing = LinearEasing)), label = "Sort")
     val icons = listOf(R.drawable.ic_image, R.drawable.ic_video, R.drawable.ic_music, R.drawable.ic_doc, R.drawable.ic_archive, R.drawable.ic_apps,
         R.drawable.ic_star, R.drawable.ic_duplicate, R.drawable.ic_folder)
-    val order = listOf(4, 0, 7, 2, 8, 5, 1, 6, 3)
     Box(Modifier.size(228.dp)) {
         icons.forEachIndexed { i, icon ->
-            val t = if (reduced) 1f else sort * active
-            val from = order[i]
             Box(Modifier.size(64.dp).graphicsLayer {
                 val cell = 82.dp.toPx()
-                val x = (from % 3) * (1 - t) + (i % 3) * t
-                val y = (from / 3) * (1 - t) + (i / 3) * t
-                translationX = x * cell; translationY = y * cell
-                rotationZ = (1 - t) * (if (i % 2 == 0) 8f else -8f)
+                // Coming in with its page ([active]) from the first jumble.
+                val spot = gridSpot(i, if (reduced) 1f else sort)
+                val first = gridSpot(i, 0f)
+                val t = if (reduced) 1f else active
+                translationX = (first.x + (spot.x - first.x) * t) * cell; translationY = (first.y + (spot.y - first.y) * t) * cell
+                rotationZ = first.tilt + (spot.tilt - first.tilt) * t
             }.clip(RoundedCornerShape(20.dp)).background(if (i == 6) QeftoColors.Accent else QeftoColors.Surface), contentAlignment = Alignment.Center) {
                 QeftoIcon(icon, null, size = 26.dp, tint = if (i == 6) QeftoColors.OnAccent else QeftoColors.White)
             }
         }
     }
+}
+
+/** Where a tile of the sorting grid is: its column and row (between two while it moves) and how far it leans. */
+internal class GridSpot(val x: Float, val y: Float, val tilt: Float)
+
+private val JUMBLES = listOf(listOf(4, 0, 7, 2, 8, 5, 1, 6, 3), listOf(2, 6, 1, 8, 0, 3, 7, 4, 5))
+
+/** Tile [i] as [sort] runs 0…4 without end: a jumble, in order, another jumble, in order. It rests a moment at each. */
+internal fun gridSpot(i: Int, sort: Float): GridSpot {
+    fun cell(stage: Int) = if (stage % 2 == 1) i else JUMBLES[stage / 2 % 2][i]
+    fun lean(stage: Int) = if (stage % 2 == 1) 0f else if (i % 2 == 0) 8f else -8f
+    val at = sort.mod(4f)
+    val stage = at.toInt()
+    val along = ((at - stage - 0.25f) / 0.75f).coerceIn(0f, 1f)
+    val t = (1f - cos(along * PI).toFloat()) / 2f
+    val from = cell(stage); val to = cell(stage + 1)
+    return GridSpot((from % 3) * (1 - t) + (to % 3) * t, (from / 3) * (1 - t) + (to / 3) * t, lean(stage) * (1 - t) + lean(stage + 1) * t)
 }

@@ -244,7 +244,7 @@ fun GlassButton(
     }
     val content = when {
         !looksEnabled -> QeftoColors.Faint
-        // The calmer night (N-361): the main action's fill is [QeftoPalette.primaryFill], off-white at night.
+        // The calmer night (N-361): the main action's fill is [QeftoPalette.primaryFill].
         kind == ButtonKind.Primary -> QeftoColors.OnPrimaryFill
         kind == ButtonKind.Danger -> QeftoColors.Fault
         kind == ButtonKind.Chip -> QeftoColors.Silver
@@ -774,7 +774,7 @@ fun GlassChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifi
             // rc11 (owner's example): on a pop-up's glass, an unchosen chip is only an outline; the chosen one keeps the
             // theme's accent.
             .then(when {
-                // The calmer night (N-361): the selection keeps the (toned) bold colour; the main action is off-white.
+                // The calmer night (N-361): the selection is the (toned) bold colour.
                 selected -> Modifier.buttonSurface(ButtonTone.Chosen, shape, press)
                 onGlass -> Modifier.border(CHIP_OUTLINE, Qefto.palette.ink.copy(alpha = CHIP_OUTLINE_INK), shape)
                 else -> Modifier.buttonSurface(ButtonTone.Glass, shape, press)
@@ -835,31 +835,41 @@ fun GlassSelect(
 /** A choice from a short list, on the slide-up sheet (rc5, owner's item 7), the one in use ticked. [GlassSelect] and the lists' sort use it. */
 @Composable
 internal fun ChoiceSheet(title: String, value: String, items: List<Pair<String, String>>, close: () -> Unit, onChoice: (String) -> Unit) {
-    val view = LocalView.current
-    QeftoSheet(close, title) {
-        Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
-            items.forEach { (key, name) ->
-                val active = key == value
-                // rc6 (owner's item 10) squished a choice under the finger; N-350: it tints and ripples as the
-                // buttons do, and keeps its size.
-                val press = remember { MutableInteractionSource() }
-                val option = RoundedCornerShape(16.dp)
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = MinTouch).clip(option)
-                        .then(if (active) Modifier.background(QeftoColors.Well) else Modifier)
-                        .buttonFeedback(rememberButtonPress(press), option, QeftoColors.White)
-                        .selectable(active, role = Role.RadioButton, interactionSource = press, indication = null) {
-                            QeftoHaptics.select(view); close(); onChoice(key)
-                        }
-                        .padding(horizontal = QeftoSpace.m),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s),
-                ) {
-                    QeftoText(name, Modifier.weight(1f), style = Qefto.type.body, maxLines = 1)
-                    if (active) QeftoIcon(dev.nostafobic.qefto.R.drawable.ic_check, null, size = 18.dp, tint = QeftoColors.Cyan)
-                }
-            }
+    val choose = { key: String -> close(); onChoice(key) }
+    // 374: a long one (a broadcast's files, up to 500) makes only the rows in view, and opens at the one in use.
+    if (items.size > LONG_CHOICE) {
+        val at = items.indexOfFirst { it.first == value }.coerceAtLeast(0)
+        val list = androidx.compose.foundation.lazy.rememberLazyListState((at - 2).coerceAtLeast(0))
+        QeftoListSheet(close, title, list) {
+            items(items.size, key = { items[it].first }) { ChoiceLine(items[it].second, items[it].first == value) { choose(items[it].first) } }
         }
+    } else QeftoSheet(close, title) {
+        Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
+            items.forEach { (key, name) -> ChoiceLine(name, key == value) { choose(key) } }
+        }
+    }
+}
+
+private const val LONG_CHOICE = 40
+
+@Composable
+private fun ChoiceLine(name: String, active: Boolean, onClick: () -> Unit) {
+    val view = LocalView.current
+    // rc6 (owner's item 10) squished a choice under the finger; N-350: it tints and ripples as the
+    // buttons do, and keeps its size.
+    val press = remember { MutableInteractionSource() }
+    val option = RoundedCornerShape(16.dp)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = MinTouch).clip(option)
+            .then(if (active) Modifier.background(QeftoColors.Well) else Modifier)
+            .buttonFeedback(rememberButtonPress(press), option, QeftoColors.White)
+            .selectable(active, role = Role.RadioButton, interactionSource = press, indication = null) { QeftoHaptics.select(view); onClick() }
+            .padding(horizontal = QeftoSpace.m),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s),
+    ) {
+        QeftoText(name, Modifier.weight(1f), style = Qefto.type.body, maxLines = 1)
+        if (active) QeftoIcon(dev.nostafobic.qefto.R.drawable.ic_check, null, size = 18.dp, tint = QeftoColors.Cyan)
     }
 }
 

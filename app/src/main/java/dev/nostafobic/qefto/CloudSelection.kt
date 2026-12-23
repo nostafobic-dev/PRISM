@@ -226,7 +226,7 @@ internal fun CloudSelectionTools(
         ) + extra + listOf(
             MenuItem(R.drawable.ic_info, "Details") { details = true },
             MenuItem(R.drawable.ic_invert, "Invert selection") {
-                val now = shownEntries.map { it.id }.filter { it !in selected }
+                val now = shownEntries.map { it.id }.filter { it !in selected.asSet() }
                 selected.clear(); selected.addAll(now); dev.nostafobic.qefto.design.QeftoHaptics.select(view)
             },
         ), onDismiss = { more = false })

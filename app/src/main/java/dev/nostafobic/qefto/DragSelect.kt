@@ -74,6 +74,19 @@ internal fun edgeSpeed(depth: Float, heldMs: Long): Float {
     return base * beyond * ramp
 }
 
+/**
+ * 374: this selection to look things up in. A list is searched from one end to the other, so with all of 10,000 files picked,
+ * finding the picked ones took a quarter of a second on a desktop, on every change; a set answers at once. Made once per
+ * change of the selection (what [SnapshotStateList.toList] hands out is the same list until then).
+ */
+internal fun SnapshotStateList<String>.asSet(): Set<String> {
+    val now = toList()
+    PickedSet.last.let { if (it.first === now) return it.second }
+    return now.toHashSet().also { PickedSet.last = now to it }
+}
+
+private object PickedSet { @Volatile var last: Pair<List<String>, Set<String>> = emptyList<String>() to emptySet() }
+
 /** The selection after sweeping [entries] from [anchor] to [to] (indexes), starting from [before]: picking or unpicking. */
 internal fun swept(before: Set<String>, entries: List<SweepEntry>, anchor: Int, to: Int, adding: Boolean): Set<String> {
     if (anchor !in entries.indices || to !in entries.indices) return before
@@ -132,7 +145,7 @@ internal class DragSelect(val scope: CoroutineScope, val selected: SnapshotState
     fun pickable(key: String) = !idsOf(key).isNullOrEmpty()
 
     /** Whether every selection key of item [key] is picked. */
-    fun isPicked(key: String): Boolean = idsOf(key)?.let { ids -> ids.isNotEmpty() && ids.all { it in selected } } ?: false
+    fun isPicked(key: String): Boolean = idsOf(key)?.let { ids -> ids.isNotEmpty() && ids.all { it in selected.asSet() } } ?: false
 
     /** Starts sweeping from item [key] (after [prepare]), picking or unpicking. */
     fun begin(key: String, adding: Boolean) {

@@ -8,7 +8,7 @@
 // text colour in every theme. 2.1.0 part 4 (N9): every page's text is Host Grotesk, loaded (the plain pages' own
 // host-grotesk.woff2, a theme's /font/theme_host_grotesk_*.ttf). 2.1.0 rc3 list: the "Not encrypted" note's words on its
 // band, 4.5:1 in every look. The calmer night (N-361, N-362): a night set's cards are solid, without a shadow, and its
-// main button off-white with dark words. Checkup part 4 (E19a): where the mark, the title and the words stand. Pictures go
+// main button the theme's bold colour with dark words (374). Checkup part 4 (E19a): where the mark, the title and the words stand. Pictures go
 // to the out folder.
 //
 //   ./gradlew … :app:testDebugUnitTest --tests '*Rc18TextureTest*'   (once, to write the themes)
@@ -173,7 +173,7 @@ for (const [key, scheme] of runs) {
         });
         if (named) ok(card.count > 0 && card.worst.ratio >= 4.5, `${tag}: the pairing card's words read on it (${card.worst?.ratio.toFixed(2)}:1, "${card.worst?.text}" on ${card.fill})`);
         // The calmer night (N-361, N-362): a night set's card is solid and casts no shadow, and the main button (Pair) is
-        // the off-white main fill with its dark words at 4.5:1 or more, not the bold colour.
+        // the main fill, the theme's bold colour (374), with its dark words at 4.5:1 or more.
         if (named && scheme === "dark") {
           const night = await page.evaluate(() => {
             const rgb = (c) => (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number).map((v) => c.startsWith("color(") ? v * 255 : v);
@@ -189,8 +189,8 @@ for (const [key, scheme] of runs) {
               words: ratio(rgb(button.color), rgb(button.backgroundColor)), light: lum(rgb(button.backgroundColor))};
           });
           ok(night.card.startsWith("#") && night.shadow === "none", `${tag}: the cards solid, no shadow (${night.card}, ${night.shadow})`);
-          ok(night.fill === night.primary && night.fill !== night.accent && night.light > 0.8 && night.words >= 4.5,
-            `${tag}: Pair is the off-white main fill (${night.fill}, its words ${night.words.toFixed(2)}:1; the accent ${night.accent})`);
+          ok(night.fill === night.primary && night.fill === night.accent && night.words >= 4.5,
+            `${tag}: Pair is the theme's colour (${night.fill}, its words ${night.words.toFixed(2)}:1; the accent ${night.accent})`);
         }
       }
       // Scrolling: make room to scroll, then the layer is where it was, at the top of the window, its tile unmoved.

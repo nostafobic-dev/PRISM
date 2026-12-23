@@ -285,7 +285,11 @@ fun Modifier.entrance(): Modifier = composed {
         kotlinx.coroutines.delay(minOf(order, 9) * motion.entranceStepMs)
         t.animateTo(1f, motion.fineEntrance())
     }
-    Modifier.graphicsLayer { alpha = t.value.coerceIn(0f, 1f); translationY = (1f - t.value) * motion.entranceRiseDp.dp.toPx() }
+    Modifier.graphicsLayer {
+        alpha = t.value.coerceIn(0f, 1f); translationY = (1f - t.value) * motion.entranceRiseDp.dp.toPx()
+        // 374: a shadow that reaches past the card is whole from the start (as [shadowSafeFade]); it was cut at its edge, then popped in.
+        compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
+    }
 }
 
 /** A slow, gentle float for empty-state icons. Still with reduced motion. */

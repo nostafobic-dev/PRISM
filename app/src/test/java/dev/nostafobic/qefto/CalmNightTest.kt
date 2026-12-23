@@ -162,7 +162,7 @@ class CalmNightTest {
         }
     }
 
-    @Test fun theBoldColourTonedAndTheMainButtonOffWhite() {
+    @Test fun theBoldColourTonedAndOnTheMainButton() {
         sets.forEach { key ->
             val p = QeftoLooks.of(key).palette
             // Toned: tone 80, chroma at most 40 in HCT (here CIELAB's, which runs a little higher).
@@ -172,13 +172,8 @@ class CalmNightTest {
             assertEquals("$key", p.accent, p.rose)
             assertEquals("$key: violet is the words", p.ink, p.violet)
         }
-        night.forEach { key ->
-            val p = QeftoLooks.of(key).palette
-            assertEquals("$key: the main button is the words' off-white", p.ink, p.primaryFill)
-            assertEquals("$key: with the accent's dark words", p.onAccent, p.onPrimaryFill)
-        }
-        // The day themes are as they were: the main button is their bold colour.
-        QeftoLooks.light.forEach { look ->
+        // 374 (the owner): the main button is the theme's bold colour, by night as by day.
+        QeftoLooks.all.forEach { look ->
             val p = look.palette
             assertEquals(look.name, p.accent to p.onAccent, p.primaryFill to p.onPrimaryFill)
         }
@@ -262,7 +257,7 @@ class CalmNightTest {
             assertTrue("$key: no shadow under the button (${hex(below)})", near(below, p.background))
             val primary = compose.onNodeWithTag("primary").fetchSemanticsNode().boundsInRoot
             val m = b.getPixel((primary.left + 8 * d).toInt(), primary.center.y.toInt())
-            assertTrue("$key: the main button is off-white (${hex(m)})", near(m, p.primaryFill))
+            assertTrue("$key: the main button is the theme's colour (${hex(m)})", near(m, p.primaryFill))
         }
     }
 

@@ -279,7 +279,7 @@ internal suspend fun Cloud.resumeUploads() {
                         if (skipStopped(transfer)) return@withLock
                         set(transfer) { it.copy(state = CloudTransfer.State.Running) }
                         val stops = stopsFor(transfer)
-                        val result = runCatching { stoppable(transfer) { engine.upload(source, state.parent, journal(transfer, space, from), state, stops) { d, t -> set(transfer) { it.copy(done = d, total = t) } } } }
+                        val result = runCatching { stoppable(transfer) { engine.upload(source, state.parent, journal(transfer, space, from), state, stops, progressOf(transfer)) } }
                         (result.exceptionOrNull() as? CancellationException)?.let { throw it }
                         if (result.exceptionOrNull() is RowStoppedException) { dropSharedCopy(from); return@withLock }
                         if (result.isSuccess) { set(transfer) { it.copy(state = CloudTransfer.State.Done, done = it.total) }; changed(space); dropSharedCopy(from) }
@@ -382,6 +382,21 @@ internal fun Cloud.dropBackupRows() {
     transferState.update { list -> list.filterNot { it.backup && (it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running) } }
     settle()
 }
+
+/**
+ * 374: how far row [id] is, told four times a second at most and once it's all there. Telegram tells every piece, and each
+ * change goes through the whole list of transfers, which may be thousands long (a folder's upload), on every screen that
+ * shows a mark for them.
+ */
+internal fun Cloud.progressOf(id: String): (Long, Long) -> Unit {
+    var told = 0L
+    return { done, total ->
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (done >= total || now - told >= PROGRESS_MS || told == 0L) { told = now; set(id) { it.copy(done = done, total = total) } }
+    }
+}
+
+private const val PROGRESS_MS = 250L
 
 internal fun Cloud.set(id: String, change: (CloudTransfer) -> CloudTransfer) = transferState.update { list -> list.map { if (it.id == id) change(it) else it } }
 

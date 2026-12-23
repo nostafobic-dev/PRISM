@@ -165,8 +165,8 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
     val slide = dev.nostafobic.qefto.design.rememberPartSlide(shownGroup?.title) { _, to -> to != null }
     /** A group card picks or drops all of its videos at once (beta94, owner: "I can't select a video group"). */
     fun toggleGroup(ids: List<String>) {
-        if (ids.all { it in selected }) { selected.removeAll(ids.toSet()); dev.nostafobic.qefto.design.QeftoHaptics.tick(view) }
-        else { selected.addAll(ids.filter { it !in selected }); dev.nostafobic.qefto.design.QeftoHaptics.select(view) }
+        if (ids.all { it in selected.asSet() }) { selected.removeAll(ids.toSet()); dev.nostafobic.qefto.design.QeftoHaptics.tick(view) }
+        else { selected.addAll(ids.filter { it !in selected.asSet() }); dev.nostafobic.qefto.design.QeftoHaptics.select(view) }
     }
     val bounds = remember { HashMap<String, androidx.compose.ui.geometry.Rect>() }
     // beta27: what an action did flies to where it shows: transfers to the Backup tab.
@@ -354,7 +354,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
                     }
                 }
                 videoRows(group.items, { it.id }) { node, modifier, index ->
-                    CloudVideoCard(cloud, node, space, modifier.partSlide(slide).dragSelectable(drag, node.id), if (selecting) node.id in selected else null,
+                    CloudVideoCard(cloud, node, space, modifier.partSlide(slide).dragSelectable(drag, node.id), if (selecting) node.id in selected.asSet() else null,
                         onClick = {
                             if (selecting) toggle(node.id)
                             else PlayerActivity.open(context, group.items.map { dev.nostafobic.qefto.cloud.CloudStreams.uri(space, it, cloud.accountId) }, group.items.map { it.name }, index, secure = safe)
@@ -364,21 +364,21 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
             }
             videos -> videoRows(groupEntries, { e -> when (e) { is VideoGroups.Entry.Single -> e.item.id; is VideoGroups.Entry.Group -> "group:" + e.title } }) { e, modifier, _ ->
                 when (e) {
-                    is VideoGroups.Entry.Single -> CloudVideoCard(cloud, e.item, space, modifier.partSlide(slide).dragSelectable(drag, e.item.id), if (selecting) e.item.id in selected else null,
+                    is VideoGroups.Entry.Single -> CloudVideoCard(cloud, e.item, space, modifier.partSlide(slide).dragSelectable(drag, e.item.id), if (selecting) e.item.id in selected.asSet() else null,
                         onClick = { if (selecting) toggle(e.item.id) else openNode(e.item) },
                         onHold = { if (!selecting) { selecting = true; selected.add(e.item.id) } else toggle(e.item.id) })
                     is VideoGroups.Entry.Group -> {
                         val ids = e.items.map { it.id }
-                        CloudVideoCard(cloud, e.items.first(), space, modifier.partSlide(slide).dragSelectable(drag, "group:" + e.title), if (selecting) ids.all { it in selected } else null,
+                        CloudVideoCard(cloud, e.items.first(), space, modifier.partSlide(slide).dragSelectable(drag, "group:" + e.title), if (selecting) ids.all { it in selected.asSet() } else null,
                             onClick = { if (selecting) toggleGroup(ids) else openGroup = e.title },
-                            onHold = { if (!selecting) { selecting = true; selected.addAll(ids.filter { it !in selected }) } else toggleGroup(ids) }, group = e)
+                            onHold = { if (!selecting) { selecting = true; selected.addAll(ids.filter { it !in selected.asSet() }) } else toggleGroup(ids) }, group = e)
                     }
                 }
             }
             // beta27: rows slide into place, and out when they're deleted or moved.
             else -> cardItems(entries, key = { it.id }) { node ->
                 Box(Modifier.dragSelectable(drag, node.id)) {
-                    CloudEntryRow(node, counts[node.id] ?: 0, space, selecting, node.id in selected,
+                    CloudEntryRow(node, counts[node.id] ?: 0, space, selecting, node.id in selected.asSet(),
                         onClick = { if (selecting) toggle(node.id) else openNode(node) },
                         onLongClick = { if (!selecting) { selecting = true; selected.add(node.id) } else toggle(node.id) },
                         // beta43: songs show their cover too (read once from the song when it has no preview yet).

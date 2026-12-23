@@ -213,7 +213,7 @@ fun TransportButton(playing: Boolean, onClick: () -> Unit, modifier: Modifier = 
     val iconStyle = LocalIconStyle.current
     // On the page: the theme's solid pill colour (black on light, white on dark). Over video: dark glass, any theme.
     // N-349: its edge a hairline (white at 12 %; at 20 % the ring round the circle read as a bubble's rim). The calmer
-    // night (N-362): the song screen's main action, so the main fill (the bold colour by day, off-white at night).
+    // night (N-362): the song screen's main action, so the main fill.
     val accent = QeftoColors.PrimaryFill
     val shape = TransportShape
     val surface = if (glass) Modifier.background(Color(0x59000000), shape).border(1.dp, Color(0x1FFFFFFF), shape)

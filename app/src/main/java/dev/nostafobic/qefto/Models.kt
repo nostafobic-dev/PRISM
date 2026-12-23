@@ -208,20 +208,24 @@ class GrabStore private constructor(context: Context) {
         EffectQuality.choose(next.effects)
     }
 
-    @Synchronized fun enqueue(plan: DownloadPlan): DownloadJob {
-        val job = DownloadJob(plan = plan)
-        saveJobs(listOf(job) + jobs.value)
-        return job
+    @Synchronized fun enqueue(plan: DownloadPlan): DownloadJob = enqueue(listOf(plan)).single()
+
+    /** 374: a whole playlist in one go, the first of [plans] first in line (the newest job stands at the list's top). */
+    @Synchronized fun enqueue(plans: List<DownloadPlan>, status: (DownloadPlan) -> String? = { null }): List<DownloadJob> {
+        val added = plans.map { plan -> DownloadJob(plan = plan).let { job -> status(plan)?.let { job.copy(status = it) } ?: job } }
+        saveJobs(added.asReversed() + jobs.value)
+        return added
     }
 
     fun get(id: String) = jobs.value.firstOrNull { it.id == id }
 
     @Synchronized fun update(id: String, change: (DownloadJob) -> DownloadJob) {
-        if (get(id) != null) saveJobs(jobs.value.map { job ->
-            if (job.id != id) job
-            // Speed and time left belong to the transfer; never carry them into processing or a finished state.
-            else change(job).let { if (it.state == JobState.DOWNLOADING) it else it.copy(speed = "", eta = -1, done = -1, size = -1) }
-        })
+        val before = get(id) ?: return
+        // Speed and time left belong to the transfer; never carry them into processing or a finished state.
+        val after = change(before).let { if (it.state == JobState.DOWNLOADING) it else it.copy(speed = "", eta = -1, done = -1, size = -1) }
+        saveJobs(jobs.value.map { if (it.id == id) after else it },
+            // How far a download is isn't worth a write: after a restart it's shown as interrupted, whatever it had.
+            keep = before.state != JobState.DOWNLOADING || after.state != JobState.DOWNLOADING)
     }
 
     @Synchronized fun beginCaptionRetry(id: String): DownloadJob? {
@@ -245,10 +249,21 @@ class GrabStore private constructor(context: Context) {
         if (get(job.id) == null) saveJobs((jobs.value + job).sortedByDescending { it.created })
     }
 
-    private fun saveJobs(items: List<DownloadJob>) {
-        prefs.edit().putString("queue", JSONArray(items.map { it.json() }).toString()).apply()
+    /**
+     * 374: the list changes at once and is written after, off this thread, with whatever came in the meantime: each change
+     * wrote the whole queue, so queueing a playlist of 300 wrote it 300 times on the main thread, longer each time, and so
+     * did cancelling it; a running download wrote it again every 0.65 s. [keep] false: nothing in it needs writing.
+     */
+    private fun saveJobs(items: List<DownloadJob>, keep: Boolean = true) {
         jobs.value = items
+        if (keep && !writing.getAndSet(true)) disk.execute {
+            writing.set(false)
+            prefs.edit().putString("queue", JSONArray(jobs.value.map { it.json() }).toString()).apply()
+        }
     }
+
+    private val writing = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val disk = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "qefto-queue").apply { isDaemon = true } }
 
     // rc7: downloads stopped by an older version (kept as Cancelled under Failed) are left out.
     private fun readJobs() = readArray("queue").mapNotNull { runCatching { DownloadJob.read(it) }.getOrNull() }.filter { it.state != JobState.CANCELLED }
