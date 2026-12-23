@@ -195,6 +195,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
 
     val install = rememberInstaller()
     val viewer = rememberImageViewer()
+    val page = dev.nostafobic.qefto.design.LocalPagePlace.current
     var gridTouch: MediaGridTouch? = null
     /** beta26: pictures open in QEFTO's own viewer, swiping through the others in this view. */
     fun showPictures(node: CloudNode) {
@@ -218,7 +219,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
                 }),
                 delete = { cloud.delete(n.id, space); true },
             )
-        }, pictures.indexOfFirst { it.id == node.id }.coerceAtLeast(0), boundsOf = { key -> gridTouch?.boundsOf(key) ?: bounds[key] })
+        }, pictures.indexOfFirst { it.id == node.id }.coerceAtLeast(0), boundsOf = { key -> gridTouch?.boundsOf(key) ?: bounds[key] }, page = page)
     }
     fun openNode(node: CloudNode) {
         if (node.folder) { open(dirPlace(node.id)); return }

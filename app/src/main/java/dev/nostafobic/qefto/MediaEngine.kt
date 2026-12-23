@@ -102,19 +102,20 @@ object MediaEngine {
     }
 
     /**
-     * Lists a playlist or channel without fetching each video (fast), up to [Playlists.LIMIT] items. 374: [part] gets what
+     * Lists a playlist or channel without fetching each video (fast), up to [Playlists.LIMIT] items, [from] a place in it on
+     * (375: yt-dlp pages through the ones before it again, so the next 300 take a few seconds longer to start). 374: [part] gets what
      * has come so far, from the first page on and then a few times a second ([Playlists.Reading]): a channel's 300 took nine
      * seconds on the owner's phone before the first one showed. [stopListing] with the same [id] ends it with what it has;
-     * so does a site that stops answering half way.
+     * so does a site that stops answering half way. Nothing found is an error only at the start of a list.
      */
-    fun analyzePlaylist(context: Context, url: String, id: String, part: (PlaylistDetails) -> Unit = {}): PlaylistDetails {
+    fun analyzePlaylist(context: Context, url: String, id: String, from: Int = 1, part: (PlaylistDetails) -> Unit = {}): PlaylistDetails {
         init(context)
         val target = Playlists.normalize(url)
-        val reading = Playlists.Reading(target)
+        val reading = Playlists.Reading(target, from)
         val task = request(context, target, useCookies = true, playlist = true).apply {
             addOption("--flat-playlist")
             addOption("--lazy-playlist")
-            addOption("--playlist-end", Playlists.LIMIT + 1)
+            addOption("--playlist-items", Playlists.places(from))
             addOption("--print", Playlists.LINE)
         }
         var told = 0L
@@ -125,11 +126,11 @@ object MediaEngine {
                 if (reading.take(line) && reading.size >= FIRST_PART && now - told >= PART_MS) { told = now; part(reading.details()) }
             }
         } catch (e: Exception) {
-            if (e is InterruptedException || reading.size == 0) throw e
+            if (e is InterruptedException || (reading.size == 0 && from == 1)) throw e
             val stopped = listings.remove(id)
             return reading.details(stopped = true, trouble = if (stopped) "" else userError(e))
         } finally { listings.remove(id) }
-        if (reading.size == 0) throw IOException("No videos were found at this link.")
+        if (reading.size == 0 && from == 1) throw IOException("No videos were found at this link.")
         return reading.details()
     }
 

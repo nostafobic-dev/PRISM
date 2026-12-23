@@ -2,7 +2,29 @@
 
 Newest first.
 
-## 2.1.0 (374) · 2026-12-23 · final, waiting for your test
+## 2.1.0 (375) · 2026-12-23 · final, waiting for your test
+
+Your three picks after 374, and the photo that stayed on screen when you went back twice quickly. It replaces 370 to 374, which weren't released, and installs over them: your data stays.
+
+**Changed**
+- **Queue is always in reach.** While anything in a playlist or channel is chosen, a bar stands in the tab bar's place: "300 chosen" over "MP4, best quality", with **Queue** at the end. Tap its words for the format, the quality and when to start. **×** clears the picks and brings the tab bar back, and so does queueing.
+- **More than 300 videos.** At the end of a list that goes on, **Load the next 300** reads the next ones and ticks them. It says how many have come, and **Stop here** keeps those. yt-dlp has to go past the earlier ones again, so the next ones take a few seconds longer each time.
+- **Every folder is in Custom path.** It stopped at the first 30. The list makes only the rows you see, and going back up returns to the spot you left. On a small screen, sideways, or with large text, the path field scrolls away with the folders, so there's room for them.
+
+**Fixed**
+- **A photo stayed on the next page for a moment** when you closed it and went back again at once. It's drawn over the whole app, and it kept shrinking into the spot where its tile had been. It leaves together with its page now, in Files and in the cloud.
+- **The tab bar could come back over a bar** (Send, a selection, and now Queue) when the page you had just left finished moving away.
+
+**Test this**
+- **You → About** reads `2.1.0 (375)`.
+- Files → Images, or Cloud → Photos: open a photo, then go back twice, as fast as you can. Try it a little slower too, and by pulling the photo down and then going back.
+- Media → Download → Playlist → your channel link → Analyze. The bar comes with the first videos; Queue answers once the list is read. Tap the bar's words and change the format: the line under "300 chosen" follows.
+- Tap ×, then tick two videos, then switch to Library and back.
+- Scroll to the end: Show 50 more, then **Load the next 300**. Try **Stop here** half way, and load again.
+- Queue them: the app goes to Queue and the tab bar is back.
+- You → Settings → Media → Change folder → Custom path → Phone storage: scroll to the last folder, open one, and go back up. Turn the phone sideways there.
+
+## 2.1.0 (374) · 2026-12-23 · replaced by 375
 
 Your list after testing 373, the app lock fix kept from last time, and the three TalkBack fixes. It replaces 370 to 373, which weren't released, and installs over them: your data stays. What was found, and four choices waiting for you: `docs/redesign/374-report/`.
 

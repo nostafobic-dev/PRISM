@@ -19,11 +19,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -55,7 +53,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -80,8 +77,6 @@ import dev.nostafobic.qefto.design.SectionTitle
 import dev.nostafobic.qefto.design.StatusTone
 import dev.nostafobic.qefto.design.Unfold
 import dev.nostafobic.qefto.design.entrance
-import dev.nostafobic.qefto.design.glass
-import dev.nostafobic.qefto.design.glassShadow
 import dev.nostafobic.qefto.design.rememberLast
 import dev.nostafobic.qefto.files.AppBackup
 import dev.nostafobic.qefto.files.Category
@@ -95,6 +90,8 @@ import dev.nostafobic.qefto.ui.shell.PageIntro
 import dev.nostafobic.qefto.ui.shell.LocalPageHeader
 import dev.nostafobic.qefto.ui.shell.QeftoLazyPage
 import dev.nostafobic.qefto.ui.shell.QeftoPage
+import dev.nostafobic.qefto.ui.shell.ShellBarPill
+import dev.nostafobic.qefto.ui.shell.ShellPill
 import dev.nostafobic.qefto.ui.shell.SubTabs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -244,7 +241,8 @@ private fun SendPage(onBack: (() -> Unit)?) {
             if (batches == null || picks.isNotEmpty()) SendBar(picks.size, picks.values.toList(), currentTargets, clear = { picks.clear() }, send = ::send)
             else FollowingBar(batches, hide = { following = false })
         }
-        onDispose { bars.bottom = null }
+        val leave = bars.leaving(picking || following)
+        onDispose { leave() }
     }
 
     // rc6 (owner's item 10, N-251: "a page that changes slides in from its side", Send's kinds first): a kind or a folder
@@ -365,7 +363,7 @@ private fun SendBar(count: Int, picks: List<Pick>, to: List<ShareDevice>, clear:
             picks.sumOf { p -> when (p) { is Pick.App -> p.app.size; is Pick.OnPhone -> if (p.file.folder) PhoneFiles.sizeOf(listOf(p.file.file)) else p.file.size } }
         }
     }
-    SendBarPill {
+    ShellBarPill {
         GlassIconButton(R.drawable.ic_close, "Clear the picks", clear)
         Column(Modifier.weight(1f)) {
             QeftoText("$count picked", style = Qefto.type.headline, maxLines = 1)
@@ -375,20 +373,6 @@ private fun SendBar(count: Int, picks: List<Pick>, to: List<ShareDevice>, clear:
         GlassButton("Send", send, icon = R.drawable.ic_share, kind = ButtonKind.Primary, enabled = to.isNotEmpty())
     }
 }
-
-/** The Send bar's pill, 68 dp tall in the tab bar's place; [modifier] draws over its glass, under what's on it. */
-@Composable
-private fun SendBarPill(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().height(68.dp)
-            // rc11.1: in glass themes the bar is see-through, so its shadow is drawn outside it only.
-            .glassShadow(SendPill, 18.dp, 6.dp, Color(0x2E000000))
-            .glass(SendPill, Qefto.glass, solid = dev.nostafobic.qefto.design.floatsSolid(), raised = false).then(modifier).padding(6.dp),
-        horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically,
-    ) { content() }
-}
-
-private val SendPill = RoundedCornerShape(50)
 
 /** N-356: the bar after Send, following [batches] in the Sending list until they're delivered. */
 @Composable
@@ -428,7 +412,7 @@ internal fun SendFollowBar(state: SendState, retry: (() -> Unit)?, hide: () -> U
     val shown = animateFloatAsState(target, dev.nostafobic.qefto.design.progressSpring(target), label = "Sending")
     val track = QeftoColors.Well
     val mark = Qefto.palette.accent
-    SendBarPill(
+    ShellBarPill(
         Modifier
             // The progress line, read in draw: a step forward redraws it, nothing recomposes for it.
             .drawBehind {
@@ -443,7 +427,7 @@ internal fun SendFollowBar(state: SendState, retry: (() -> Unit)?, hide: () -> U
                 val p = minOf(shown.value, target)
                 if (p > 0f) drawLine(mark, at(0f), at(p), stroke, StrokeCap.Round)
             }
-            .qeftoFx(fx, SendPill),
+            .qeftoFx(fx, ShellPill),
     ) {
         GlassIconButton(R.drawable.ic_close, if (state.kind == SendKind.Sending) "Hide; sending carries on in the list" else "Hide", hide)
         Column(Modifier.weight(1f).semantics { if (state.kind == SendKind.Sending) progressBarRangeInfo = ProgressBarRangeInfo(state.progress, 0f..1f) }) {

@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -16,12 +18,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,6 +45,7 @@ import coil.compose.AsyncImage
 import dev.nostafobic.qefto.design.ButtonKind
 import dev.nostafobic.qefto.design.GlassButton
 import dev.nostafobic.qefto.design.GlassChoiceChip
+import dev.nostafobic.qefto.design.GlassDialog
 import dev.nostafobic.qefto.design.GlassDivider
 import dev.nostafobic.qefto.design.GlassField
 import dev.nostafobic.qefto.design.GlassIconButton
@@ -50,6 +55,7 @@ import dev.nostafobic.qefto.design.GlassSegmented
 import dev.nostafobic.qefto.design.GlassSelect
 import dev.nostafobic.qefto.design.GlassStyle
 import dev.nostafobic.qefto.design.LocalToast
+import dev.nostafobic.qefto.design.MinTouch
 import dev.nostafobic.qefto.design.Note
 import dev.nostafobic.qefto.design.NoteFold
 import dev.nostafobic.qefto.design.NoteUnder
@@ -65,11 +71,14 @@ import dev.nostafobic.qefto.design.ToggleRow
 import dev.nostafobic.qefto.design.Unfold
 import dev.nostafobic.qefto.design.ViewSwitch
 import dev.nostafobic.qefto.design.glass
+import dev.nostafobic.qefto.design.qeftoClickable
 import dev.nostafobic.qefto.design.qeftoFx
 import dev.nostafobic.qefto.design.rememberQeftoFx
 import dev.nostafobic.qefto.ui.shell.LargeTitle
+import dev.nostafobic.qefto.ui.shell.LocalShellBars
 import dev.nostafobic.qefto.ui.shell.PageIntro
 import dev.nostafobic.qefto.ui.shell.QeftoLazyPage
+import dev.nostafobic.qefto.ui.shell.ShellBarPill
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -104,6 +113,7 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
     var wifiOnly by rememberSaveable { mutableStateOf(false) }
     var selectedCaptions by model::selectedCaptions
     var savingSubs by model::savingSubs
+    var choosing by model::choosing
     val normalized = normalizedLink(link)
     val validation = normalized?.let { tabError(it, tab) }
 
@@ -147,7 +157,7 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
             prefs.destination.forMedia(audio), notBefore = start, wifiOnly = wifiOnly)
     }
 
-    fun queue(plans: List<DownloadPlan>) {
+    fun queue(plans: List<DownloadPlan>): Boolean {
         val store = GrabStore.get(context)
         val jobs = store.enqueue(plans) { p -> if (p.scheduled) DownloadScheduler.waitingText(p) else null }
         try {
@@ -155,10 +165,44 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
             DownloadScheduler.schedule(context)
             if (plans.all { it.scheduled }) toast.show("${plans.size} scheduled · ${DownloadScheduler.waitingText(plans.first())}")
             onQueue()
+            return true
         } catch (e: Exception) {
             jobs.forEach { job -> store.update(job.id) { it.copy(state = JobState.FAILED, status = userError(e)) } }
             error = userError(e); fx.failure()
+            // A list's bar is there however far down the page is; the error stands at its top.
+            if (list != null) toast.show(userError(e), error = true)
+            return false
         }
+    }
+
+    /** 375: the next of a list that goes on, at its end. */
+    fun readOn() {
+        if (inspecting) return
+        inspecting = true
+        model.viewModelScope.launch { try { model.readOn(context.applicationContext) } finally { inspecting = false } }
+    }
+
+    // 375 (the owner's pick: Queue "in a bar in the tab bar's place … always in reach, like Share's Send bar"): while
+    // anything in a list is chosen. Its words open what the list's last card held.
+    val queueList by rememberUpdatedState({
+        val chosen = list?.entries.orEmpty().filter { it.url in picked }
+        if (chosen.isNotEmpty() && queue(chosen.map { plan(it.url, it.title, it.thumbnail, emptyList()) })) model.queued()
+    })
+    val bars = LocalShellBars.current
+    val barred = list != null && picked.isNotEmpty()
+    DisposableEffect(barred) {
+        if (barred) bars.bottom = {
+            QueueBar(picked.size, inspecting, listChoice(audio, format, height, bitrate, DownloadScheduler.When.valueOf(whenName), customAt, wifiOnly),
+                clear = model::pickNone, options = { choosing = true }, queue = { queueList() })
+        }
+        val leave = bars.leaving(barred)
+        onDispose { leave() }
+    }
+    if (choosing) GlassDialog({ choosing = false }, "Format and quality", actions = { GlassButton("Done", { choosing = false }, kind = ButtonKind.Primary) }) {
+        GlassSegmented(listOf(false to "Video", true to "Audio"), audio, { presets(it) }, Modifier.fillMaxWidth())
+        QualityRow(audio, format, { format = it }, height, { height = it }, bitrate, { bitrate = it }, emptyList())
+        WhenRow(whenName, { whenName = it }, wifiOnly, { wifiOnly = it }, customAt, { customAt = it })
+        Note("Downloads run one at a time. Saves to ${prefs.destination.forMedia(audio).display}")
     }
 
     // What was found comes up under the top bar once, as it arrives; coming back to the page leaves it where it was.
@@ -276,17 +320,8 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
             if (playlist.entries.size > more) item(key = "more") {
                 ShowMore(playlist.entries.size, more, remember(playlist, picked, more) { playlist.entries.drop(more).count { it.url in picked } }) { more += Playlists.STEP }
             }
-            item(key = "options") {
-                GlassPanel {
-                    GlassSegmented(listOf(false to "Video", true to "Audio"), audio, { presets(it) }, Modifier.fillMaxWidth())
-                    QualityRow(audio, format, { format = it }, height, { height = it }, bitrate, { bitrate = it }, emptyList())
-                    WhenRow(whenName, { whenName = it }, wifiOnly, { wifiOnly = it }, customAt, { customAt = it })
-                    // Not before the list is whole: it would queue only what has come so far.
-                    GlassButton(if (inspecting) "Reading the list…" else "Queue ${picked.size} ${if (picked.size == 1) "item" else "items"}", {
-                        queue(playlist.entries.filter { it.url in picked }.map { plan(it.url, it.title, it.thumbnail, emptyList()) })
-                    }, Modifier.fillMaxWidth(), icon = R.drawable.ic_download, kind = ButtonKind.Primary, enabled = picked.isNotEmpty() && !inspecting)
-                    Note("Downloads run one at a time. Saves to ${prefs.destination.forMedia(audio).display}")
-                }
+            if (model.adding || (playlist.next > 0 && !inspecting)) item(key = "next") {
+                ReadOn(model.adding, playlist.entries.size - model.before, model.stuck, ::readOn, model::stop)
             }
         }
     }
@@ -302,7 +337,7 @@ internal fun ListHead(list: PlaylistDetails, picked: Int, reading: Boolean, all:
     val size = when {
         reading -> "$count so far…"
         list.stopped -> "$count items (stopped early)"
-        list.truncated -> "$count items (first ${Playlists.LIMIT})"
+        list.truncated -> "first $count items"
         else -> "$count item${if (count == 1) "" else "s"}"
     }
     SectionTitle(list.title, listOf(list.owner, size).filter { it.isNotBlank() }.joinToString(" · "))
@@ -345,8 +380,64 @@ internal fun ShowMore(all: Int, shown: Int, hidden: Int, more: () -> Unit) = Col
     Note("Showing $shown of $all" + when (hidden) { 0 -> ""; left -> ". The other $left are chosen too."; else -> ". $hidden of the other $left are chosen too." })
 }
 
+/**
+ * 375 (the owner's pick: "load the next 300 at the end … the page can take it now"): the way on from the end of what's
+ * been read. While it reads ([reading]) it says so, how many are [here], and can be stopped, as the list's head does.
+ */
+@Composable
+internal fun ReadOn(reading: Boolean, here: Int, trouble: String, next: () -> Unit, stop: () -> Unit) = Column(Modifier.fillMaxWidth()) {
+    ViewSwitch(reading, label = "Next items") { going ->
+        if (going) Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
+            Row(Modifier.heightIn(min = MinTouch), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
+                GlassProgress(null, Modifier.weight(1f))
+                GlassButton("Stop here", stop, kind = ButtonKind.Quiet)
+            }
+            Note(if (here > 0) "$here more so far…" else "Reading the next ${Playlists.LIMIT}…")
+        } else GlassButton("Load the next ${Playlists.LIMIT}", next, Modifier.fillMaxWidth())
+    }
+    NoteFold(trouble, dev.nostafobic.qefto.design.StatusTone.Warning)
+}
+
+/** What a list is saved as, for its bar: "MP4, best quality", then when, if not now, and Wi-Fi only. */
+internal fun listChoice(audio: Boolean, format: String, height: Int, bitrate: String, whenTo: DownloadScheduler.When, customAt: Long, wifiOnly: Boolean): String {
+    val quality = when {
+        !audio -> if (height > 0) "${height}p" else "best quality"
+        format !in lossyAudio -> ""
+        else -> if (bitrate.isBlank()) "best quality" else "$bitrate kbps"
+    }
+    val start = when (whenTo) {
+        DownloadScheduler.When.Now -> ""
+        DownloadScheduler.When.Custom -> DownloadScheduler.customLabel(customAt)
+        else -> whenTo.label
+    }
+    return listOf(listOf(format.uppercase(), quality).filter { it.isNotEmpty() }.joinToString(", "), start, if (wifiOnly) "Wi-Fi only" else "")
+        .filter { it.isNotEmpty() }.joinToString(" · ")
+}
+
+/**
+ * 375: a list's bar in the tab bar's place: how many are chosen over [what] they're saved as, which opens the choices, and
+ * Queue. Not before the list is read ([reading]): it would queue only what has come so far.
+ */
+@Composable
+internal fun QueueBar(count: Int, reading: Boolean, what: String, clear: () -> Unit, options: () -> Unit, queue: () -> Unit) = ShellBarPill {
+    GlassIconButton(R.drawable.ic_close, "Clear the picks", clear)
+    val shape = RoundedCornerShape(dev.nostafobic.qefto.design.QeftoRadius.iconButton)
+    Row(Modifier.weight(1f).fillMaxHeight().qeftoClickable(label = "Choose format and quality", shape = shape, onClick = options).padding(horizontal = QeftoSpace.xs),
+        horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f, fill = false)) {
+            QeftoText("$count chosen", style = Qefto.type.headline, maxLines = 1)
+            QeftoText(if (reading) "Reading the list…" else what, style = Qefto.type.callout, color = QeftoColors.Muted, maxLines = 1)
+        }
+        QeftoIcon(R.drawable.ic_chevron, null, size = 18.dp, tint = QeftoColors.Muted)
+    }
+    GlassButton("Queue", queue, icon = R.drawable.ic_download, kind = ButtonKind.Primary, enabled = !reading)
+}
+
+/** Reads a playlist or channel, as [MediaEngine.analyzePlaylist] does. */
+internal typealias ListReader = (context: android.content.Context, url: String, id: String, from: Int, part: (PlaylistDetails) -> Unit) -> PlaylistDetails
+
 /** What the Download screen has analyzed; kept for the life of the activity. */
-internal class DownloadModel : ViewModel() {
+internal class DownloadModel(private val reader: ListReader = MediaEngine::analyzePlaylist) : ViewModel() {
     var info by mutableStateOf<MediaDetails?>(null)
     var list by mutableStateOf<PlaylistDetails?>(null)
     var picked by mutableStateOf(emptySet<String>())
@@ -354,10 +445,16 @@ internal class DownloadModel : ViewModel() {
     var more by mutableIntStateOf(Playlists.STEP)
     /** The link whose finds were brought into view. */
     var arrived: String? = null
+    /** 375: the next items of [list] are being read: it had [before] of them. [stuck]: why they didn't all come. */
+    var adding by mutableStateOf(false)
+    var before by mutableIntStateOf(0)
+    var stuck by mutableStateOf("")
     var inspecting by mutableStateOf(false)
     var error by mutableStateOf("")
     var selectedCaptions by mutableStateOf(emptySet<String>())
     var savingSubs by mutableStateOf(false)
+    /** 375: the list's bar opened its format and quality. */
+    var choosing by mutableStateOf(false)
 
     /** Items that arrive while the list is read are ticked, until None was tapped. */
     private var ticking = true
@@ -365,12 +462,31 @@ internal class DownloadModel : ViewModel() {
 
     /** Reads the list at [url], showing it as it comes. */
     suspend fun read(context: android.content.Context, url: String) {
-        val id = "list-" + java.util.UUID.randomUUID()
-        reading = id; ticking = true; picked = emptySet(); more = Playlists.STEP; arrived = null
+        ticking = true; picked = emptySet(); more = Playlists.STEP; arrived = null; stuck = ""
+        arrive(listing(context, url, 1, ::arrive))
+    }
+
+    /** 375: reads the next [Playlists.LIMIT] of [list] onto its end. What's there stays, whatever happens. */
+    suspend fun readOn(context: android.content.Context) {
+        val base = list?.takeIf { it.next > 0 } ?: return
+        before = base.entries.size; stuck = ""; adding = true
+        // At the end of all of them, the first of the next ones show as they come.
+        if (more >= before) more = before + Playlists.STEP
         try {
-            arrive(withContext(Dispatchers.IO) {
-                MediaEngine.analyzePlaylist(context, url, id) { part -> viewModelScope.launch { if (reading == id) arrive(part) } }
-            })
+            val part = listing(context, base.url, base.next) { arrive(base.followedBy(it)) }
+            arrive(base.followedBy(part)); stuck = part.trouble
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e
+        } catch (e: Exception) { stuck = userError(e) } finally { adding = false }
+    }
+
+    /** Reads a list [from] a place on; [part] gets it as it comes, on the main thread. */
+    private suspend fun listing(context: android.content.Context, url: String, from: Int, part: (PlaylistDetails) -> Unit): PlaylistDetails {
+        val id = "list-" + java.util.UUID.randomUUID()
+        reading = id
+        try {
+            return withContext(Dispatchers.IO) {
+                reader(context, url, id, from) { so -> viewModelScope.launch { if (reading == id) part(so) } }
+            }
         } finally { reading = null }
     }
 
@@ -383,6 +499,8 @@ internal class DownloadModel : ViewModel() {
 
     fun pickAll(of: PlaylistDetails) { ticking = true; picked = of.entries.mapTo(LinkedHashSet()) { it.url } }
     fun pickNone() { ticking = false; picked = emptySet() }
+    /** 375: what was chosen is in the queue. The tab bar comes back, and what's read later is ticked as before. */
+    fun queued() { picked = emptySet() }
 
     /** Ends the reading with what has come. */
     fun stop() { reading?.let(MediaEngine::stopListing) }

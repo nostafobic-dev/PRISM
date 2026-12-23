@@ -60,6 +60,8 @@ import dev.nostafobic.qefto.design.LocalPullInset
 import dev.nostafobic.qefto.design.LocalToast
 import dev.nostafobic.qefto.design.Entrance
 import dev.nostafobic.qefto.design.Qefto
+import dev.nostafobic.qefto.design.glass
+import dev.nostafobic.qefto.design.glassShadow
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.ToastState
@@ -94,9 +96,35 @@ private val MiniRoom = 64.dp + QeftoSpace.s
 class ShellBars {
     var top by androidx.compose.runtime.mutableStateOf<(@Composable () -> Unit)?>(null)
     var bottom by androidx.compose.runtime.mutableStateOf<(@Composable () -> Unit)?>(null)
+
+    /**
+     * What a page calls as it leaves or its mode ends, asked for right after it [set] its bars: those go, and bars another
+     * page has set since stay (375: the page left behind goes only once the new one is in place, and took the new one's
+     * bar with it).
+     */
+    fun leaving(set: Boolean): () -> Unit {
+        if (!set) return {}
+        val top = top
+        val bottom = bottom
+        return { if (this.top === top) this.top = null; if (this.bottom === bottom) this.bottom = null }
+    }
 }
 
 val LocalShellBars = staticCompositionLocalOf { ShellBars() }
+
+/** A bottom bar in the tab bar's place, 68 dp tall (Share's Send, Download's Queue); [modifier] draws over its glass, under what's on it. */
+@Composable
+internal fun ShellBarPill(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(68.dp)
+            // rc11.1: in glass themes the bar is see-through, so its shadow is drawn outside it only.
+            .glassShadow(ShellPill, 18.dp, 6.dp, androidx.compose.ui.graphics.Color(0x2E000000))
+            .glass(ShellPill, Qefto.glass, solid = dev.nostafobic.qefto.design.floatsSolid(), raised = false).then(modifier).padding(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically,
+    ) { content() }
+}
+
+internal val ShellPill = androidx.compose.foundation.shape.RoundedCornerShape(50)
 
 /** How far the page's large title has scrolled away (0 in view, 1 gone): the top bar then names the page. */
 class TitleCollapse { var progress by mutableFloatStateOf(0f) }

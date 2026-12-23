@@ -432,6 +432,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
     BackHandler(selecting) { stop() }
     val install = rememberInstaller()
     val viewer = rememberImageViewer()
+    val page = dev.nostafobic.qefto.design.LocalPagePlace.current
     var gridTouch: MediaGridTouch? = null
     fun openFile(file: PhoneFile) {
         if (file.folder) { open("dir:${file.path}"); return }
@@ -442,7 +443,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
             FileKind.Image -> {
                 val pictures = list.filter { it.kind == FileKind.Image }
                 viewer.showPhone(context, pictures.map { it.file }, pictures.indexOfFirst { it.path == file.path },
-                    boundsOf = { key -> gridTouch?.boundsOf(key) ?: bounds[key] }, changed = { reload++ })
+                    boundsOf = { key -> gridTouch?.boundsOf(key) ?: bounds[key] }, page = page, changed = { reload++ })
             }
             // Videos and songs play in QEFTO's player (Open in another app is in its menu).
             FileKind.Video, FileKind.Audio -> {
@@ -723,7 +724,8 @@ private fun PhoneSelectionTools(selecting: Boolean, selected: SnapshotStateList<
                     onDelete = { deleting = selected.toList() }, onMore = { more = true })
             }
         }
-        onDispose { bars.top = null; bars.bottom = null }
+        val leave = bars.leaving(selecting)
+        onDispose { leave() }
     }
     FolderTwinsGate(asking) { asking = null }
     if (deleting.isNotEmpty()) ConfirmDelete(deleting.size, { deleting = emptyList() },
@@ -1061,6 +1063,7 @@ private fun FilesSearchPage(prefs: Preferences) {
     val toast = LocalToast.current
     val view = androidx.compose.ui.platform.LocalView.current
     val searchViewer = rememberImageViewer()
+    val page = dev.nostafobic.qefto.design.LocalPagePlace.current
     var text by rememberSaveable { mutableStateOf("") }
     val starred by Starred.paths.collectAsState()
     var reload by remember { mutableIntStateOf(0) }
@@ -1111,7 +1114,7 @@ private fun FilesSearchPage(prefs: Preferences) {
                             file.kind == FileKind.Apk -> install(file.file, file.name.substringBeforeLast('.'))
                             file.kind == FileKind.Image -> {
                                 val pictures = list.filter { it.kind == FileKind.Image }
-                                searchViewer.showPhone(context, pictures.map { it.file }, pictures.indexOfFirst { it.path == file.path }, { null }) {}
+                                searchViewer.showPhone(context, pictures.map { it.file }, pictures.indexOfFirst { it.path == file.path }, { null }, page) {}
                             }
                             file.kind == FileKind.Video || file.kind == FileKind.Audio ->
                                 PlayerActivity.open(context, listOf(GrabFiles.uriFor(context, file.file)), listOf(file.name))

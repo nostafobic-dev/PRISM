@@ -12,11 +12,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,6 +51,7 @@ import dev.nostafobic.qefto.design.LocalToast
 import dev.nostafobic.qefto.design.Note
 import dev.nostafobic.qefto.design.NoteUnder
 import dev.nostafobic.qefto.design.PairOrOne
+import dev.nostafobic.qefto.design.PulseRoom
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoIcon
@@ -59,10 +63,12 @@ import dev.nostafobic.qefto.design.SectionCard
 import dev.nostafobic.qefto.design.ToggleRow
 import dev.nostafobic.qefto.design.Unfold
 import dev.nostafobic.qefto.design.ViewSwitch
-import dev.nostafobic.qefto.design.clipHeight
 import dev.nostafobic.qefto.design.qeftoClickable
 import dev.nostafobic.qefto.design.liveBlurSupported
 import dev.nostafobic.qefto.design.rememberLast
+import dev.nostafobic.qefto.design.sheetIsShort
+import dev.nostafobic.qefto.design.sheetList
+import dev.nostafobic.qefto.design.softEdges
 import dev.nostafobic.qefto.ui.shell.LargeTitle
 import dev.nostafobic.qefto.ui.shell.LocalPageBack
 import dev.nostafobic.qefto.ui.shell.PageIntro
@@ -237,6 +243,8 @@ fun DestinationDialog(current: Destination, onClose: () -> Unit, onChoose: (Dest
         }
     }
     fun custom() = browse("") { direct = true }
+    // 375: where each folder's list is scrolled, so going back up from one of hundreds comes back to it.
+    val spots = remember { HashMap<String, androidx.compose.foundation.lazy.LazyListState>() }
 
     val settings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (GrabFiles.sharedGranted) custom()
@@ -259,7 +267,7 @@ fun DestinationDialog(current: Destination, onClose: () -> Unit, onChoose: (Dest
                 }
             }, kind = ButtonKind.Primary, enabled = path.isNotBlank())
         } else GlassButton("Done", onClose, kind = ButtonKind.Primary)
-    }) { typing ->
+    }, scrolls = { typing -> !typing }) { typing ->
         if (!typing) {
             // rc29 (owner: "a poorly organized button structure"): the three ways are one set of full-width rows, the
             // one in use ticked (it was three buttons of three widths, with "Current · …" above them).
@@ -288,25 +296,33 @@ fun DestinationDialog(current: Destination, onClose: () -> Unit, onChoose: (Dest
             val roots = remember { runCatching { GrabFiles.storageRoots(context) }.getOrDefault(emptyList()) }
             val top = path.trim().takeIf { it.startsWith('/') }?.let { typed -> roots.firstOrNull { it.path == File(typed).path } }
             val saves = rememberLast(top?.let { "Saves in a new ${GrabFiles.FOLDER} folder here: ${File(it, GrabFiles.FOLDER).path}" })
-            NoteUnder(problem) {
-                Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
+            val field = @Composable {
+                NoteUnder(problem) {
                     Unfold(top != null, above = {
                         GlassField(path, { path = it }, Modifier.fillMaxWidth(), label = "Shared-storage folder", placeholder = "Movies/Qefto")
                     }) { Note(saves.orEmpty()) }
-                    // rc29: the folders to go into are rows, as in Files, not buttons of every width.
-                    ViewSwitch(list, Modifier.clipHeight(QeftoSpace.xl), "Folders", key = { it.at }, forward = { from, to -> to.depth >= from.depth }, last = true) { shown ->
-                        Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
-                            shown.up?.let { up ->
-                                BackRow(if (up.isEmpty()) "Back to all storage" else "Back to ${shown.name(up)}", "In ${shown.trail}") { path = up; browse(up) }
-                            }
-                            shown.folders.take(30).forEach { directory ->
-                                val named = directory.path in shown.names
-                                PlaceRow(if (named) R.drawable.ic_storage else R.drawable.ic_folder, shown.name(directory.path), directory.path.takeIf { named }) {
-                                    path = directory.path; browse(path)
-                                }
-                            }
-                            if (shown.up != null && shown.folders.isEmpty()) Note("No folders in here", modifier = Modifier.padding(horizontal = QeftoSpace.s, vertical = QeftoSpace.xs))
+                }
+            }
+            // rc29: the folders to go into are rows, as in Files, not buttons of every width. 375 (the owner's pick: "list
+            // every folder"; it was the first 30): only the rows in view are made. The field stays over them where there's room.
+            val short = sheetIsShort()
+            if (!short) field()
+            ViewSwitch(list, sheetList(), "Folders", key = { it.at }, forward = { from, to -> to.depth >= from.depth }, last = true) { shown ->
+                val rows = remember { spots.getOrPut(shown.at) { androidx.compose.foundation.lazy.LazyListState() } }
+                LazyColumn(Modifier.fillMaxWidth().softEdges(rows), rows, contentPadding = PaddingValues(vertical = PulseRoom),
+                    verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
+                    if (short) item(key = "field") { Box(Modifier.padding(bottom = QeftoSpace.s)) { field() } }
+                    shown.up?.let { up ->
+                        item(key = "up") { BackRow(if (up.isEmpty()) "Back to all storage" else "Back to ${shown.name(up)}", "In ${shown.trail}") { path = up; browse(up) } }
+                    }
+                    items(shown.folders, key = { it.path }) { directory ->
+                        val named = directory.path in shown.names
+                        PlaceRow(if (named) R.drawable.ic_storage else R.drawable.ic_folder, shown.name(directory.path), directory.path.takeIf { named }) {
+                            path = directory.path; spots.remove(path); browse(path)
                         }
+                    }
+                    if (shown.up != null && shown.folders.isEmpty()) item(key = "none") {
+                        Note("No folders in here", modifier = Modifier.padding(horizontal = QeftoSpace.s, vertical = QeftoSpace.xs))
                     }
                 }
             }

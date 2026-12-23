@@ -101,6 +101,7 @@ internal fun heightSpring(stiffness: Float = UNFOLD_STIFFNESS): FiniteAnimationS
  * What a pop-up shows of its content, gliding to its new height when that jumps ([JUMP] or more: another folder's list,
  * another view). It's the height on screen that glides, never the content's own, which may be many screens long. What
  * grows a little each frame by its own motion is followed as it is, and so is a new limit (the keyboard, a turned phone).
+ * 375: a limit that moves a little, as a line unfolds above a list of its own ([sheetList]), doesn't end a glide.
  */
 @Composable
 internal fun Modifier.glidingHeight(): Modifier =
@@ -123,7 +124,7 @@ private class GlidingHeightNode : Modifier.Node(), LayoutModifierNode {
         val placeable = measurable.measure(constraints)
         val height = placeable.height
         val gliding = glide?.isActive == true
-        if (target < 0 || limit != constraints.maxHeight) { glide?.cancel(); shown.snap(height.toFloat()) }
+        if (target < 0 || (limit != constraints.maxHeight && abs(constraints.maxHeight - limit) >= JUMP.roundToPx())) { glide?.cancel(); shown.snap(height.toFloat()) }
         else if (!gliding) { if (abs(height - target) < JUMP.roundToPx()) shown.snap(height.toFloat()) else if (height != target) start() }
         target = height
         limit = constraints.maxHeight

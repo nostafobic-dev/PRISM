@@ -156,7 +156,8 @@ internal fun CloudSelectionTools(
                 ))
             }
         }
-        onDispose { bars.top = null; bars.bottom = null }
+        val leave = bars.leaving(selecting)
+        onDispose { leave() }
     }
 
     if (deleting.isNotEmpty()) {

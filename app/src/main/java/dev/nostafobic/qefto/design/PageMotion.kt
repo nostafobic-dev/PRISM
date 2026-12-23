@@ -28,6 +28,7 @@ import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellati
 import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -37,6 +38,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import kotlinx.coroutines.launch
 
 /*
@@ -129,6 +131,20 @@ class HeaderPin(val offset: () -> Float) {
 }
 
 val LocalHeaderPin = compositionLocalOf<HeaderPin?> { null }
+
+/**
+ * 375 (N-381): the page around as something drawn over the whole app sees it (the picture viewer), so that can go with
+ * the page when it leaves. Both are read while drawing: [corner] is where the page is on screen now, null once it's
+ * gone; [shown] is how much of it shows ([LocalPageShown]).
+ */
+@Stable
+class PagePlace internal constructor(val shown: () -> Float) {
+    internal var at: androidx.compose.ui.layout.LayoutCoordinates? = null
+    fun corner(): androidx.compose.ui.geometry.Offset? = at?.takeIf { it.isAttached }?.localToRoot(androidx.compose.ui.geometry.Offset.Zero)
+}
+
+/** The innermost page of a [PageSwitch] around; null outside one. */
+val LocalPagePlace = staticCompositionLocalOf<PagePlace?> { null }
 
 /**
  * Swiping between pages (beta76, owner: "add the swipe move feature all over the app"). [can] says whether there's a
@@ -243,6 +259,7 @@ fun AnimatedVisibilityScope.PageFrame(forward: () -> Boolean, pinHeader: Boolean
         }
     }
     val pageShown = remember(outer, fade) { { outer() * fade() } }
+    val place = remember(pageShown) { PagePlace(pageShown) }
     val bandExtra = with(androidx.compose.ui.platform.LocalDensity.current) { 6.dp.toPx() }
     // A pinned page moves when drawn (see HeaderPin); every other page moves its whole layer.
     val split = if (pin == null) Modifier else Modifier
@@ -275,8 +292,8 @@ fun AnimatedVisibilityScope.PageFrame(forward: () -> Boolean, pinHeader: Boolean
             scaleX = s; scaleY = s
         }
         alpha = fade()
-    }) {
-        CompositionLocalProvider(LocalPageShown provides pageShown) {
+    }.onPlaced { place.at = it }) {
+        CompositionLocalProvider(LocalPageShown provides pageShown, LocalPagePlace provides place) {
             if (pin != null) CompositionLocalProvider(LocalHeaderPin provides pin) { content() } else content()
         }
     }

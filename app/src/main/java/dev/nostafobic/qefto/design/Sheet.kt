@@ -156,7 +156,8 @@ fun QeftoListSheet(
 /**
  * 2.1.0 (373; the owner's Change folder and Upload a folder): a pop-up of more than one [step]. The title, what's in it
  * and its buttons slide as one, in the direction you go ([forward]), while the pop-up stays open and its top glides to
- * the new height ([ViewSwitch]). [key]: what makes a step another one.
+ * the new height ([ViewSwitch]). [key]: what makes a step another one. [scrolls] false (375): a step with a list of its
+ * own that may be long ([sheetList]), so only the rows in view are made; what's above and under the list stays put.
  */
 @Composable
 fun <S> QeftoStepSheet(
@@ -167,6 +168,7 @@ fun <S> QeftoStepSheet(
     modifier: Modifier = Modifier,
     key: (S) -> Any? = { it },
     forward: (from: S, to: S) -> Boolean = { _, _ -> true },
+    scrolls: (S) -> Boolean = { true },
     content: @Composable ColumnScope.(S) -> Unit,
 ) = SheetWindow(onDismiss, null, modifier, null, sectioned = false, pane = title(step)) {
     ViewSwitch(step, label = "Pop-up title", key = key, forward = forward) { shown ->
@@ -177,16 +179,30 @@ fun <S> QeftoStepSheet(
     ViewSwitch(step, Modifier.weight(1f, fill = false).clipHeight(QeftoSpace.xl), "Pop-up step", key,
         if (LocalSheetSide.current) Alignment.TopStart else Alignment.BottomStart, forward) { shown ->
         Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
-            val scroll = rememberScrollState()
-            Column(
-                Modifier.weight(1f, fill = false).bleedVertical(PulseRoom).glidingHeight().softEdges(scroll).verticalScroll(scroll).padding(vertical = PulseRoom),
-                verticalArrangement = Arrangement.spacedBy(QeftoSpace.m),
-            ) { content(shown) }
+            if (scrolls(shown)) {
+                val scroll = rememberScrollState()
+                Column(
+                    Modifier.weight(1f, fill = false).bleedVertical(PulseRoom).glidingHeight().softEdges(scroll).verticalScroll(scroll).padding(vertical = PulseRoom),
+                    verticalArrangement = Arrangement.spacedBy(QeftoSpace.m),
+                ) { content(shown) }
+            } else content(shown)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically) { actions(shown) }
         }
     }
 }
+
+/**
+ * 375: whether what stands over a list in this pop-up would leave the list too little room (a phone on its side, a small
+ * one, large text): there it's the list's first item and scrolls away with it.
+ */
+@Composable
+internal fun sheetIsShort(): Boolean = LocalSheetSide.current ||
+    androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp / it.fontScale < 700f }
+
+/** 375: the place of a step's own list in a [QeftoStepSheet]: it takes the room there is and glides to its new height, as a pop-up that scrolls does. */
+@Composable
+internal fun ColumnScope.sheetList(): Modifier = Modifier.weight(1f, fill = false).bleedVertical(PulseRoom).glidingHeight()
 
 /** The window every pop-up is in: its card, the way it comes, goes and is pulled down, its title and [actions], with [body] between them. */
 @Composable

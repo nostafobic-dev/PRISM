@@ -34,7 +34,7 @@ The owner's channel, read with the app's own yt-dlp: the first 30 videos after 1
 | 3 More than 300 videos | **A**: load the next 300 at the end | Yes |
 | 4 Custom path's folders | **A**: list every folder | Yes |
 
-Nothing of 2, 3 and 4 is built yet. What the owner was told about them, and where they start:
+**2, 3 and 4 are built in 2.1.0 (375)** (N-381). What the owner was told about them, and where they started:
 
 - **2:** "It's always in reach, like Share's Send bar. A tap on its words opens the format and quality." The demo showed "300 chosen" over "MP4, best quality", and Queue at the end. `DownloadScreen.kt` (`item(key = "options")` is what it replaces), `LocalShellBars.current.bottom`, `ShareScreen.kt` (`SendBarPill` is private there: share it, don't copy it).
 - **3:** "The page can take it now." `Playlists.LIMIT`, `MediaEngine.analyzePlaylist` (`--playlist-end`), `DownloadModel`. Tried on a computer with the owner's channel: `--playlist-items 301:601` with `--lazy-playlist` works, but yt-dlp pages through the first 300 again, so the first new item came after 4.1 s and the last after 7.2 s: show that it's reading, as the list's head does.

@@ -8,13 +8,20 @@ import java.net.URI
 @androidx.compose.runtime.Immutable
 data class PlaylistEntry(val url: String, val title: String, val durationSec: Long, val thumbnail: String, val preview: String = thumbnail)
 
-/** [stopped]: the list ends early, because the user stopped it or the site did ([trouble] says what happened). */
+/**
+ * [stopped]: the list ends early, because the user stopped it or the site did ([trouble] says what happened). [next]
+ * (375): the place in the site's list, from 1, where the reading goes on; 0 when the list is all here.
+ */
 data class PlaylistDetails(val url: String, val title: String, val owner: String, val entries: List<PlaylistEntry>, val truncated: Boolean,
-    val stopped: Boolean = false, val trouble: String = "")
+    val stopped: Boolean = false, val trouble: String = "", val next: Int = if (truncated || stopped) entries.size + 1 else 0) {
+    /** This list with [part], read from [next] on, at its end. An item in both (the site's list moved meanwhile) stays where it was. */
+    fun followedBy(part: PlaylistDetails) = copy(entries = (entries + part.entries).distinctBy { it.url }, truncated = part.truncated,
+        stopped = part.stopped, trouble = "", next = part.next)
+}
 
 /** Pure helpers for playlist and channel links (unit-tested). */
 object Playlists {
-    /** Most items QEFTO lists from one link, so huge channels stay quick. */
+    /** Most items Qefto reads from one link at a time; the next as many come when they're asked for (375). */
     const val LIMIT = 300
 
     /** 374 (the owner: "load first 50 first, and add a show more button"): how many rows the page shows, and adds at a time. */
@@ -25,7 +32,7 @@ object Playlists {
      * hands over every line; the mark tells these from the rest.)
      */
     const val MARK = "[qefto] "
-    const val LINE = MARK + "%(.{url,webpage_url,id,ie_key,title,duration,thumbnail,thumbnails,playlist_title,playlist_uploader,playlist_channel})j"
+    const val LINE = MARK + "%(.{url,webpage_url,id,ie_key,title,duration,thumbnail,thumbnails,playlist_title,playlist_uploader,playlist_channel,playlist_index})j"
 
     private val channelRoot = Regex("^/(@[^/]+|channel/[^/]+|c/[^/]+|user/[^/]+)/?$")
 
@@ -85,9 +92,13 @@ object Playlists {
     /**
      * 374: a list being read, a [LINE] at a time as yt-dlp finds each item (about 30 to a page), so the first ones show
      * after a second or two and not after all [LIMIT]. Lines come on one thread, [details] may be asked for from another.
+     * 375: it starts [from] a place in the site's list, and one place more than [LIMIT] is asked for ([places]), so it's
+     * known whether the list goes on. Places are the site's own: a video that's in the list twice takes two.
      */
-    internal class Reading(private val source: String) {
+    internal class Reading(private val source: String, private val from: Int = 1) {
         private val entries = LinkedHashMap<String, PlaylistEntry>()
+        /** The last place read. */
+        private var last = from - 1
         private var title = ""
         private var owner = ""
 
@@ -97,13 +108,20 @@ object Playlists {
             val e = runCatching { JSONObject(line.substring(MARK.length)) }.getOrNull() ?: return false
             if (title.isEmpty()) title = e.text("playlist_title")
             if (owner.isEmpty()) owner = e.text("playlist_uploader").ifBlank { e.text("playlist_channel") }
+            last = maxOf(last, e.optInt("playlist_index").takeIf { it > 0 } ?: (last + 1))
             val entry = entry(e) ?: return false
             return entries.putIfAbsent(entry.url, entry) == null
         }
 
         val size: Int @Synchronized get() = entries.size
 
-        @Synchronized fun details(stopped: Boolean = false, trouble: String = "") = PlaylistDetails(source, title.ifBlank { "Playlist" }, owner,
-            entries.values.take(LIMIT), entries.size > LIMIT, stopped, trouble)
+        @Synchronized fun details(stopped: Boolean = false, trouble: String = ""): PlaylistDetails {
+            val goesOn = last >= from + LIMIT
+            return PlaylistDetails(source, title.ifBlank { "Playlist" }, owner, if (goesOn) entries.values.take(LIMIT) else entries.values.toList(), goesOn, stopped, trouble,
+                next = if (goesOn) from + LIMIT else if (stopped) last + 1 else 0)
+        }
     }
+
+    /** The places to ask yt-dlp for (`--playlist-items`): [LIMIT] of them [from] one on, and one more ([Reading]). */
+    fun places(from: Int) = "$from:${from + LIMIT}"
 }

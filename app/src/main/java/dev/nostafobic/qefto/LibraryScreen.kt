@@ -363,7 +363,8 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
                 ))
             }
         }
-        onDispose { bars.top = null; bars.bottom = null }
+        val leave = bars.leaving(selecting)
+        onDispose { leave() }
     }
     // A file QEFTO didn't make (from before a reinstall): Android asks the user, then the list is read again.
     val askDelete = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult()) {

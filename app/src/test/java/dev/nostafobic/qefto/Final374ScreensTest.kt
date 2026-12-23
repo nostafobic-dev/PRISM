@@ -135,7 +135,7 @@ class Final374ScreensTest {
         shoot("playlist-1-reading")
         change { model.arrive(channel(300)); model.inspecting = false }
         compose.mainClock.advanceTimeBy(1_500)
-        assertTrue(shows("300 items (first 300)")); assertFalse(shows("so far"))
+        assertTrue(shows("first 300 items")); assertFalse(shows("so far"))
         val made = compose.onAllNodes(boxes).fetchSemanticsNodes().size
         assertTrue("$made rows are made for 300", made in 6..24)
         shoot("playlist-2-whole")
@@ -143,18 +143,19 @@ class Final374ScreensTest {
         tap(compose.onAllNodes(boxes)[1]); compose.mainClock.advanceTimeBy(500)
         assertEquals(299, model.picked.size); assertTrue(shows("299 chosen"))
         shoot("playlist-3-ticks")
-        // The page's items: its title, the link, the list's head, the rows shown, Show more, the options.
+        // The page's items: its title, the link, the list's head, the rows shown, Show more, the way on (375; the options
+        // that stood there are in the list's bar, [Final375ScreensTest]).
         fun to(item: Int) { compose.onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollToIndex) { it(item) }; apply(); compose.mainClock.advanceTimeBy(600) }
         to(3 + 47)
         assertTrue(shows("Showing 50 of 300. The other 250 are chosen too."))
         shoot("playlist-4-more")
-        to(3 + 51); assertTrue(shows("Queue 299 items")); shoot("playlist-5-options")
+        to(3 + 51); assertTrue(shows("Load the next 300"))
         tap(compose.onNode(hasText("Show 50 more") and hasClickAction())); compose.mainClock.advanceTimeBy(800)
         assertEquals(100, model.more)
         assertTrue(compose.onAllNodes(boxes).fetchSemanticsNodes().size < 24)
         // With everything shown there's nothing more to show.
         change { model.more = 300 }; compose.mainClock.advanceTimeBy(300)
-        to(3 + 300); assertTrue(shows("Queue 299 items"))
+        to(3 + 300); assertTrue(shows("Load the next 300")); assertEquals(299, model.picked.size)
         assertFalse(shows("Show 50 more")); assertTrue(compose.onAllNodes(boxes).fetchSemanticsNodes().size < 24)
         // Coming back to a page that's scrolled leaves it there.
         assertEquals(Playlists.normalize(link), model.arrived)

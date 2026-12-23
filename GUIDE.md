@@ -49,7 +49,7 @@ QEFTO has four **sides**. The **side button** in the top bar shows which side yo
 **Faster ways:** share a link from another app to **QEFTO**, or copy a link and open QEFTO; it offers to download it (turn this off in You → Settings → Media).
 
 **More options**
-- **Playlists and channels:** paste the link, tick the items you want (up to 300: the first ones show while the rest is still being read, 50 at a time), pick one quality, then **Queue N items**.
+- **Playlists and channels:** paste the link, tick the items you want (the first 300, 50 at a time; **Load the next 300** is at the end of a longer list). The bar at the bottom says how many are chosen: tap its words for the format and quality, then **Queue**. **×** clears the picks.
 - **Subtitles only:** after Analyze, pick subtitle tracks and tap **Save subtitles only**.
 - **Later or on Wi-Fi only:** choose *In 1 hour*, *Tonight* or *Tomorrow morning*, and/or **Wi-Fi only**. QEFTO wakes up by itself at that time, even if it's closed.
 - **Song covers:** MP3, M4A, Opus and FLAC files get the video's picture as their cover.

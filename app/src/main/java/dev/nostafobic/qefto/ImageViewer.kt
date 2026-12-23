@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -56,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -77,6 +79,7 @@ import dev.nostafobic.qefto.design.ButtonKind
 import dev.nostafobic.qefto.design.GlassButton
 import dev.nostafobic.qefto.design.GlassDialog
 import dev.nostafobic.qefto.design.Note
+import dev.nostafobic.qefto.design.PagePlace
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoHaptics
 import dev.nostafobic.qefto.design.QeftoIcon
@@ -124,6 +127,9 @@ internal class ImageViewerState {
     /** The page behind tells where picture [key] is on screen, if it can (to grow out of it and back into it). */
     var boundsOf: (String) -> Rect? = { null }
         private set
+    /** 375 (N-381): the page it opened from; a closing picture goes with it when that page leaves. */
+    internal var page: PagePlace? = null
+        private set
     /** Runs after a picture was deleted here, so the page behind can refresh. */
     var deleted: (String) -> Unit = {}
         private set
@@ -135,9 +141,9 @@ internal class ImageViewerState {
     var showing by mutableStateOf<String?>(null)
         internal set
 
-    fun show(items: List<ViewerItem>, start: Int, boundsOf: (String) -> Rect?, deleted: (String) -> Unit = {}) {
+    fun show(items: List<ViewerItem>, start: Int, boundsOf: (String) -> Rect?, page: PagePlace? = null, deleted: (String) -> Unit = {}) {
         if (items.isEmpty()) return
-        this.items = items; this.start = start.coerceIn(0, items.lastIndex); this.boundsOf = boundsOf; this.deleted = deleted
+        this.items = items; this.start = start.coerceIn(0, items.lastIndex); this.boundsOf = boundsOf; this.page = page; this.deleted = deleted
         session++
         open = true
     }
@@ -190,12 +196,25 @@ internal fun ImageViewer(state: ImageViewerState) {
     var chrome by remember { mutableStateOf(true) }
     var zoomedPage by remember { mutableIntStateOf(-1) }
     var closingTo by remember { mutableStateOf<Rect?>(null) }
+    // 375 (N-381, the owner's recording: Back twice, quickly, and the photo stayed a moment on the page that came): the
+    // picture is drawn over the whole app, so when its page leaves while it closes, it goes with that page ([away]).
+    var closedAt by remember { mutableStateOf<Offset?>(null) }
+    var pageGone by remember { mutableStateOf(false) }
+    /** How far the page has gone since Back; null once there's no page left to land in. */
+    fun away(): Offset? {
+        val was = closedAt
+        if (state.open || was == null) return Offset.Zero
+        val page = state.page ?: return Offset.Zero
+        return if (page.shown() > 0f) page.corner()?.minus(was) else null
+    }
+    /** How much of the page is still here (1: it isn't leaving), for the black and the bars. */
+    fun staying(width: Float): Float = away()?.let { (1f - abs(it.x) / width.coerceAtLeast(1f)).coerceIn(0f, 1f) } ?: 0f
     var asking by remember { mutableStateOf<ViewerItem?>(null) }
     val loaded = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
     LaunchedEffect(state.open, state.session) {
         if (state.open) {
             // After rc10: a page zoomed when the last opening closed (Back closes while zoomed) no longer stops the swipe.
-            chrome = true; drop.snapTo(0f); closingTo = null; zoomedPage = -1
+            chrome = true; drop.snapTo(0f); closingTo = null; closedAt = null; pageGone = false; zoomedPage = -1
             appear.snapTo(0f)
             // Grow once the first picture is decoded (a large photo can take a moment), so it never pops in afterwards.
             val first = state.items.getOrNull(state.start)?.key
@@ -206,13 +225,14 @@ internal fun ImageViewer(state: ImageViewerState) {
             // after rc10 saw the blink: the tile came back only once the spring had settled, ~220 ms after the picture
             // had gone, an empty spot meanwhile.
             appear.animateTo(0f, if (reduced) tween(0) else dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = 340f)) {
-                if (value <= LANDED) state.showing = null
+                if (away() == null) pageGone = true
+                if (value <= LANDED || pageGone) state.showing = null
             }
             state.showing = null
             drop.snapTo(0f)
         }
     }
-    val visible by remember { derivedStateOf { state.open || appear.value > LANDED } }
+    val visible by remember { derivedStateOf { state.open || (appear.value > LANDED && !pageGone) } }
     if (!visible) return
     val items = state.items
     val pager = rememberPagerState(initialPage = state.start) { items.size }
@@ -235,6 +255,7 @@ internal fun ImageViewer(state: ImageViewerState) {
     fun close() {
         val item = items.getOrNull(pager.currentPage)
         closingTo = item?.let { state.boundsOf(it.key) }
+        closedAt = state.page?.corner()
         state.open = false
     }
     // item 21: Back lands the picture in its tile too (it only faded before).
@@ -248,8 +269,14 @@ internal fun ImageViewer(state: ImageViewerState) {
 
     Box(Modifier.fillMaxSize()) {
         // item 21: pulling down lets the page show through sooner (fully by a third of the screen), as the gallery does.
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = (appear.value * (1f - (drop.value * PULL_CLEAR).coerceAtMost(1f))).coerceIn(0f, 1f) }.background(Color.Black))
-        HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1, userScrollEnabled = zoomedPage != pager.currentPage,
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = (appear.value * (1f - (drop.value * PULL_CLEAR).coerceAtMost(1f)) * staying(size.width)).coerceIn(0f, 1f) }.background(Color.Black))
+        // Moved while drawing, after every page's layer has moved in this frame, so the two never drift apart.
+        HorizontalPager(pager, Modifier.fillMaxSize().graphicsLayer { alpha = if (state.open) 1f else (state.page?.shown?.invoke() ?: 1f).coerceIn(0f, 1f) }
+            .drawWithContent {
+                appear.value // the page's place is no state: this redraws with each frame of the closing
+                val by = away() ?: return@drawWithContent
+                translate(by.x, by.y) { this@drawWithContent.drawContent() }
+            }, beyondViewportPageCount = 1, userScrollEnabled = zoomedPage != pager.currentPage,
             key = { items.getOrNull(it)?.key ?: it }) { page ->
             val item = items.getOrNull(page) ?: return@HorizontalPager
             // A picture counts as drawn only while its page is here. The owner after rc10: the page beside the last
@@ -269,7 +296,7 @@ internal fun ImageViewer(state: ImageViewerState) {
         val barAlpha = remember { Animatable(1f) }
         LaunchedEffect(chrome) { barAlpha.animateTo(if (chrome) 1f else 0f, tween(180)) }
         Row(Modifier.align(Alignment.TopCenter).fillMaxWidth()
-            .graphicsLayer { alpha = barAlpha.value * appear.value * (1f - drop.value * 2f).coerceIn(0f, 1f) }
+            .graphicsLayer { alpha = barAlpha.value * appear.value * (1f - drop.value * 2f).coerceIn(0f, 1f) * staying(size.width) }
             .background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent)))
             .windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = QeftoSpace.s, vertical = QeftoSpace.xs),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
@@ -282,7 +309,7 @@ internal fun ImageViewer(state: ImageViewerState) {
                 modifier = Modifier.padding(end = QeftoSpace.s))
         }
         if (current != null) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-            .graphicsLayer { alpha = barAlpha.value * appear.value * (1f - drop.value * 2f).coerceIn(0f, 1f) }
+            .graphicsLayer { alpha = barAlpha.value * appear.value * (1f - drop.value * 2f).coerceIn(0f, 1f) * staying(size.width) }
             .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000))))
             .windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = QeftoSpace.l, vertical = QeftoSpace.s),
             horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -488,8 +515,8 @@ private const val PULL_SHRINK = 0.5f
 /** item 21: a flick down this fast closes the picture, however short. */
 private val PULL_FLICK = 900.dp
 
-/** Opens [files] (phone pictures) in the viewer at [start]; [boundsOf] finds a picture's tile, [changed] refreshes the page. */
-internal fun ImageViewerState.showPhone(context: android.content.Context, files: List<File>, start: Int, boundsOf: (String) -> Rect?, changed: () -> Unit) {
+/** Opens [files] (phone pictures) in the viewer at [start]; [boundsOf] finds a picture's tile on [page], [changed] refreshes the page. */
+internal fun ImageViewerState.showPhone(context: android.content.Context, files: List<File>, start: Int, boundsOf: (String) -> Rect?, page: PagePlace?, changed: () -> Unit) {
     show(files.map { file ->
         ViewerItem(file.path, file.name, file.lastModified(),
             load = { max -> withContext(Dispatchers.IO) { decodePicture(file, max) } },
@@ -504,7 +531,7 @@ internal fun ImageViewerState.showPhone(context: android.content.Context, files:
             openElsewhere = { openElsewhere(context, GrabFiles.uriFor(context, file), file.name) },
             delete = { withContext(Dispatchers.IO) { dev.nostafobic.qefto.files.PhoneFiles.delete(context, file) } },
         )
-    }, start, boundsOf) { changed() }
+    }, start, boundsOf, page) { changed() }
 }
 
 /** Another app of the user's choice for [uri], always asking which (QEFTO shows it itself otherwise). */
