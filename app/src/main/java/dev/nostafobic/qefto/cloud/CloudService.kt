@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo
 import android.os.IBinder
 import androidx.core.content.ContextCompat
 import dev.nostafobic.qefto.QeftoActivity
+import dev.nostafobic.qefto.QeftoLog
 import dev.nostafobic.qefto.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,7 +22,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Keeps cloud uploads and downloads running while QEFTO is in the background, with one quiet notification showing
- * what's moving. It stops itself when the queue is empty.
+ * what's moving. It stops itself when the queue is empty (nobody else stops it, 376).
  */
 class CloudService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -31,22 +32,30 @@ class CloudService : Service() {
     private var meterFor: String? = null
     private var lastShown = 0L
     private var lastText = ""
+    /**
+     * 376 (N-382): the newest start this service was handed. It only ever stops for that one: Android then keeps it when
+     * a newer start is on its way (the next photo, asked for as the last one ends). Stopped whatever was asked, that start
+     * was lost, and Android closes an app whose foreground service goes before it entered the foreground.
+     */
+    private var lastStart = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == STOP) { stopSelf(); return START_NOT_STICKY }
+        lastStart = startId
         // rc32 (N-305): every account's transfers stop, and the notice shows them all.
-        if (intent?.action == STOP_ALL) { Cloud.live().forEach { it.stopTransfers() }; stopSelf(); return START_NOT_STICKY }
+        if (intent?.action == STOP_ALL) { Cloud.live().forEach { it.stopTransfers() }; stopSelf(startId); return START_NOT_STICKY }
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Cloud transfers", NotificationManager.IMPORTANCE_LOW))
         runCatching { startForeground(ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) }
-            .onFailure { stopSelf(); return START_NOT_STICKY }
+            .onFailure { QeftoLog.w("cloud", "The transfers' service couldn't enter the foreground", it); stopSelf(startId); return START_NOT_STICKY }
         running = true
-        if (watch == null) watch = scope.launch {
+        // Looked at afresh for every start: one handed over after its transfer ended would find nobody to stop it.
+        watch?.cancel()
+        watch = scope.launch {
             Cloud.allTransfers().collectLatest { list ->
                 val active = noticeRows(list)
-                if (active.isEmpty()) { stopSelf(); return@collectLatest }
+                if (active.isEmpty()) { stopSelf(lastStart); return@collectLatest }
                 val current = active.firstOrNull { it.state == CloudTransfer.State.Running } ?: active.first()
                 val now = android.os.SystemClock.elapsedRealtime()
                 if (meterFor != current.id) { meterFor = current.id; meter = dev.nostafobic.qefto.design.TransferMeter() }
@@ -91,6 +100,12 @@ class CloudService : Service() {
         return builder.build()
     }
 
+    /** Android's limit for this kind of service (6 hours a day in the background): it goes, or Android closes Qefto. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        QeftoLog.i("cloud", "Android's time limit for transfers in the background is reached")
+        stopSelf(lastStart)
+    }
+
     override fun onDestroy() { running = false; scope.cancel(); super.onDestroy() }
 
     private fun CoroutineScope.cancel() = (coroutineContext[Job])?.cancel()
@@ -98,7 +113,6 @@ class CloudService : Service() {
     companion object {
         private const val CHANNEL = "qefto_cloud"
         private const val ID = 781
-        private const val STOP = "dev.nostafobic.qefto.cloud.STOP"
         private const val STOP_ALL = "dev.nostafobic.qefto.cloud.STOP_ALL"
 
         fun start(context: Context) { runCatching { ContextCompat.startForegroundService(context, Intent(context, CloudService::class.java)) } }
@@ -114,7 +128,6 @@ class CloudService : Service() {
         fun clearStale(context: Context) {
             if (!running) runCatching { context.getSystemService(NotificationManager::class.java).cancel(ID) }
         }
-        fun stop(context: Context) { runCatching { context.startService(Intent(context, CloudService::class.java).setAction(STOP)) } }
     }
 }
 

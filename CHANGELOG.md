@@ -2,7 +2,21 @@
 
 Newest first.
 
-## 2.1.0 (375) · 2026-12-23 · final, waiting for your test
+## 2.1.0 (376) · 2026-12-23 · final, waiting for your test
+
+The crash from your log of 375. It replaces 370 to 375, which weren't released, and installs over them: your data stays. Everything in 375 below is in it.
+
+**Fixed**
+- **Qefto closed while you looked at cloud photos and deleted others.** Each photo that has to be fetched starts the background service that keeps transfers going, and the last one to finish stopped it. If you opened the next photo in that same moment, its start was lost, and Android closes an app for that. The service now stays when another start is on its way. Downloads in Media and copying, moving or deleting files on the phone had the same gap; both are closed.
+- **Very long transfers in the background.** Android gives this kind of service six hours a day while Qefto isn't on screen, and closes an app that doesn't stop in time. The cloud's service and the one for files on the phone now stop when Android says so. The transfer goes on for as long as Android leaves Qefto running, but its notification goes.
+
+**Test this**
+- **You → About** reads `2.1.0 (376)`.
+- Cloud → Photos: delete ten or so photos, and while they go, open others and swipe quickly from one to the next. Pick photos you haven't opened before, so they have to be fetched. Go back and open more, for a minute.
+- The same while a folder backup or an upload runs.
+- What was in 375, if you haven't tried it yet: its **Test this**, below.
+
+## 2.1.0 (375) · 2026-12-23 · replaced by 376
 
 Your three picks after 374, and the photo that stayed on screen when you went back twice quickly. It replaces 370 to 374, which weren't released, and installs over them: your data stays.
 

@@ -1,6 +1,6 @@
 # Qefto 2.1.0 release notes
 
-**2.1.0** (versionCode 375), 2026-12-23. Compared with **2.0.0** (versionCode 351).
+**2.1.0** (versionCode 376), 2026-12-23. Compared with **2.0.0** (versionCode 351).
 
 **PRISM is now Qefto.** Same app, same signature, new name and a new package (`dev.nostafobic.qefto`), so Qefto installs beside PRISM 2.0.0 instead of over it: sign in to Telegram again and set it up again. Your cloud stays as it is: Qefto opens the "PRISM Cloud" channel with the same passphrase and renames it "Qefto Cloud". A phone still on PRISM can't join a Qefto hub (it's told to install Qefto), and the other way round.
 
@@ -95,6 +95,7 @@ Qefto 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **Video player:** paused, a tap hides the controls; brightness and volume take the outer quarter of each side.
 - **Pull to refresh:** the page takes no taps while it refreshes; the bars still work.
 - **Files to and from other devices** show on the Hub mark only, not in the progress mark too.
+- **Cloud photos:** opening one just as another finished loading could close Qefto. It no longer does.
 - **Playlists and channels:** a list of 300 videos no longer slows the app. It shows its first videos while the rest is read, 50 at a time, and queueing all of it no longer freezes anything. **Queue** stays in reach in a bar at the bottom, and **Load the next 300** goes on with a longer list.
 - **The tab bar** keeps its highlight on the tab on a slow page, and **lists** come in whole instead of cut at the foot.
 - **App lock:** a hardware keyboard can no longer reach what's behind the lock screen. **TalkBack** reads the privacy page, the welcome tour and the lock line by line.
@@ -118,7 +119,7 @@ Download `QEFTO-2.1.0-arm64-v8a.apk` (or the universal APK if you're not sure) a
 
 ## Check your download
 
-SHA-256 of each APK of **2.1.0** (versionCode 375).
+SHA-256 of each APK of **2.1.0** (versionCode 376).
 
 | File | SHA-256 |
 |---|---|

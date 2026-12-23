@@ -401,10 +401,7 @@ private const val PROGRESS_MS = 250L
 internal fun Cloud.set(id: String, change: (CloudTransfer) -> CloudTransfer) = transferState.update { list -> list.map { if (it.id == id) change(it) else it } }
 
 internal fun Cloud.settle() {
-    fun Cloud.quiet() = transferState.value.none { it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running }
-    if (quiet()) {
-        // rc32 (N-305): the notification stays while another account still moves something.
-        if (Cloud.live().all { it.quiet() }) CloudService.stop(context)
+    if (transferState.value.none { it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running }) {
         // rc26: a quiet moment: Telegram's cache is trimmed if it's been six hours.
         trimTelegramCache()
     }

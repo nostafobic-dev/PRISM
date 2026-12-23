@@ -27,6 +27,8 @@ class DownloadService : Service() {
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private var runner: Job? = null
     private var watcher: Job? = null
+    /** 376 (N-382): the newest start handed over, the only one this stops for (see CloudService). */
+    private var lastStart = 0
     private val captionQueue = linkedSetOf<String>()
     /** Jobs this run worked on, for the result left behind when the queue is done. */
     private val ran = linkedSetOf<String>()
@@ -36,6 +38,7 @@ class DownloadService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStart = startId
         DownloadNotifications.channels(this)
         // Re-show the current job, not a placeholder, when Cancel or a subtitle retry restarts the service.
         startForeground(DownloadNotifications.LIVE, DownloadNotifications.live(this, DownloadNotice.of(store.downloads.value)))
@@ -79,7 +82,7 @@ class DownloadService : Service() {
         watcher?.cancel()
         watcher = null
         stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        stopSelf(lastStart)
     }
 
     override fun onTimeout(startId: Int, fgsType: Int) {

@@ -168,20 +168,27 @@ internal fun fileJobNotice(job: FileJobs.Running, rate: Float?): FileJobNotice {
 class FileJobService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var follow: Job? = null
+    /** 376 (N-382): the newest start handed over, the only one this stops for (see CloudService). */
+    private var lastStart = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == CANCEL) { FileJobs.cancelAll(); return START_NOT_STICKY }
+        lastStart = startId
+        if (intent?.action == CANCEL) {
+            FileJobs.cancelAll()
+            if (follow?.isActive != true) stopSelf(startId)
+            return START_NOT_STICKY
+        }
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Copying and moving files", NotificationManager.IMPORTANCE_LOW))
         // Into the foreground first, always: a service started for it that stops without has QEFTO closed by Android.
         val first = FileJobs.running.value
         val notice = first?.let { fileJobNotice(it, null) } ?: FileJobNotice("Working on your files", "", null, null)
         runCatching { startForeground(ID, notification(notice), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) }
-            .onFailure { stopSelf(); return START_NOT_STICKY }
+            .onFailure { stopSelf(startId); return START_NOT_STICKY }
         // The job was over before the service started.
-        if (first == null && follow?.isActive != true) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); return START_NOT_STICKY }
+        if (first == null && follow?.isActive != true) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(startId); return START_NOT_STICKY }
         if (follow?.isActive == true) return START_NOT_STICKY
         follow = scope.launch {
             val meter = TransferMeter()
@@ -195,7 +202,7 @@ class FileJobService : Service() {
                 delay(1_000)
             }
             stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            stopSelf(lastStart)
         }
         return START_NOT_STICKY
     }
@@ -219,6 +226,9 @@ class FileJobService : Service() {
         LiveUpdate.promote(builder, notice.percent?.let { "$it%" })
         return builder.build()
     }
+
+    /** Android's limit for this kind of service (6 hours a day in the background): it goes, or Android closes Qefto. */
+    override fun onTimeout(startId: Int, fgsType: Int) = stopSelf(lastStart)
 
     override fun onDestroy() { scope.coroutineContext[Job]?.cancel(); super.onDestroy() }
 
