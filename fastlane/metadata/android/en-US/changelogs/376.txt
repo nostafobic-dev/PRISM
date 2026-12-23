@@ -1,0 +1,11 @@
+PRISM is now Qefto, a separate app: sign in again and unlock your cloud with the same passphrase.
+
+• A new look with twelve themes
+• Play any video as audio
+• Playlists of 300 videos at a time
+• One hub address, qefto.local, and safer pairing
+• Free up space lists every file before it goes
+• One Settings page and one progress mark
+• Many fixes for the player, the Safe and background transfers
+
+And many more.

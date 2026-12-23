@@ -48,6 +48,16 @@ Now see the **[user guide](GUIDE.md)** for how to use each part.
 
 When a new version comes out, download its APK the same way and install it **over** the old one. Your settings, sign-ins and files stay.
 
+### Updates with Obtainium
+
+[Obtainium](https://github.com/ImranR98/Obtainium) is a free, open-source app that watches GitHub releases and tells you when there's a new one. You need it only if you'd like to be told.
+
+1. Install Obtainium from its [releases page](https://github.com/ImranR98/Obtainium/releases).
+2. On your phone, open **[Add Qefto to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/nostafobic-dev/QEFTO)**. If the link doesn't open Obtainium, tap **Add App** in it and paste `https://github.com/nostafobic-dev/QEFTO`.
+3. Tap **Add**. If it asks which file you want, pick the one ending in **`arm64-v8a.apk`**; it fits almost every phone.
+
+Already have Qefto from this page? Obtainium updates it in place, because every release is signed with the same key.
+
 ## Coming from PRISM
 
 Qefto was called **PRISM** up to 2.0.0 (package `dev.nostafobic.prism`). The name and the package changed, so Android treats Qefto as a different app:

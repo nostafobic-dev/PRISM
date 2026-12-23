@@ -53,6 +53,6 @@ export ANDROID_HOME=/root/android-sdk     # cloud container; Android Studio sets
 ```
 - Unit + screenshot tests write `app/build/screenshots/*.png`; look at them after any UI change, cropped to what changed. Results: sum `tests`/`failures`/`errors` over `app/build/test-results/testDebugUnitTest/*.xml`.
 - APK: `app/build/outputs/apk/optimized/app-arm64-v8a-optimized.apk`; check it with `$ANDROID_HOME/build-tools/36.0.0/aapt2 dump badging <apk> | head -1`, copy it to the scratchpad as `QEFTO-<version>-arm64-v8a-optimized.apk` and send it to the owner.
-- A new release: `versionCode`/`versionName` in `app/build.gradle.kts`, the README's status line and APK table, a CHANGELOG entry with **Test this**, the Now line (next versionCode and decision number).
+- A new release: `versionCode`/`versionName` in `app/build.gradle.kts`, the README's status line and APK table, a CHANGELOG entry with **Test this**, `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (≤ 500 characters; `tools/readme/store.py --check`), the Now line (next versionCode and decision number).
 - If Maven still answers 429, retry with `--max-workers=1` after a pause.
 - Commit messages: `M<n>: <what changed>`.

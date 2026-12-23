@@ -44,6 +44,8 @@ No ads. No tracking. No Qefto account.
 
 You need Android 11 or newer. Something went wrong? **[INSTALL.md](INSTALL.md)** has the fixes, and shows how to check that the file is genuine.
 
+**Want updates without checking here?** With the free app [Obtainium](https://github.com/ImranR98/Obtainium), **[add Qefto](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/nostafobic-dev/QEFTO)** once and it tells you about new versions. [How it works](INSTALL.md#updates-with-obtainium)
+
 > **Coming from PRISM?** Qefto is its new name. [Here's how to move over.](INSTALL.md#coming-from-prism)
 
 ## Media: save what you watch
