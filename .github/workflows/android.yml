@@ -29,6 +29,10 @@ concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
 
+# It only reads the code: its token can't change anything in the repository.
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest

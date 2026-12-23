@@ -40,7 +40,7 @@ const server = http.createServer((req, res) => {
     if (at.includes("/tracks/")) return json({audio: [], text: []});
     if (at.includes("/file/")) {
       // Chromium only goes back to a file's start with ranges.
-      const [from, to] = (req.headers.range?.match(/(\d+)-(\d*)/) || [0, 0, ""]).slice(1).map((v, i) => v === "" ? wav.length - 1 : Number(v) || (i ? wav.length - 1 : 0));
+      const [from, to] = (req.headers.range?.match(/^bytes=(\d+)-(\d*)$/) || [0, 0, ""]).slice(1).map((v, i) => v === "" ? wav.length - 1 : Number(v) || (i ? wav.length - 1 : 0));
       const part = wav.subarray(from, to + 1);
       res.writeHead(req.headers.range ? 206 : 200, {"content-type": "audio/wav", "accept-ranges": "bytes", "content-length": part.length,
         ...(req.headers.range ? {"content-range": `bytes ${from}-${to}/${wav.length}`} : {})});
