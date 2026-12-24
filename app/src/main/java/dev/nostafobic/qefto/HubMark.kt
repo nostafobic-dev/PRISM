@@ -125,19 +125,21 @@ internal fun HubIndicator(ui: HubMarkUi, gap: Dp = 0.dp, onClick: () -> Unit) {
             else -> tr("Joined a hub")
         }
         // While its window is open the mark steps back, so it reads as the window it grew into.
+        // 2.1.1: on a narrow phone files going are just their share, so the page's name beside it keeps its room.
+        val tight = dev.nostafobic.qefto.design.tightScreen()
         val hidden by animateFloatAsState(if (ui.open) 0f else 1f, tween(140), label = "Hub mark under its window")
         Row(
             Modifier.padding(end = gap).heightIn(min = 36.dp).anchorBounds { ui.at = it }.graphicsLayer { alpha = hidden }
                 .buttonClickable(pill, label = tr("Open the Hub tab"), longLabel = tr("Show the hub's details"), onLongClick = { ui.open = true }, onClick = onClick)
                 .semantics { contentDescription = said }
                 .chromeTint(pill).animateContentSize(spring(dampingRatio = 1f, stiffness = 420f))
-                .padding(horizontal = QeftoSpace.m, vertical = QeftoSpace.xs),
-            horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp),
+                .padding(horizontal = if (tight) QeftoSpace.s else QeftoSpace.m, vertical = QeftoSpace.xs),
+            horizontalArrangement = Arrangement.spacedBy(if (tight) QeftoSpace.xs else QeftoSpace.xs + 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (now.progress != null) SmallRing(now.progress, Modifier.size(12.dp))
             else dev.nostafobic.qefto.design.StateDot(if (now.live) QeftoColors.Critical else QeftoColors.Mint, now.live, Modifier.size(10.dp))
-            QeftoText(now.label, style = Qefto.type.label, color = QeftoColors.White, maxLines = 1)
+            QeftoText(if (tight && now.progress != null) dev.nostafobic.qefto.design.num("${(now.progress * 100).toInt()}%") else now.label, style = Qefto.type.label, color = QeftoColors.White, maxLines = 1)
         }
     }
 }

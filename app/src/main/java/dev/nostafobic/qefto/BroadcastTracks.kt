@@ -1,6 +1,7 @@
 package dev.nostafobic.qefto
 
 import android.content.Context
+import dev.nostafobic.qefto.design.msg
 import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
@@ -28,9 +29,9 @@ internal data class MediaTrack(val n: Int, val codec: String, val language: Stri
     fun label(kind: String): String {
         val name = languageName(language)
         val parts = listOfNotNull(
-            name ?: title.takeIf { it.isNotBlank() } ?: "$kind ${n + 1}",
+            name ?: title.takeIf { it.isNotBlank() } ?: if (kind == "Audio") msg("Audio {}", n + 1) else msg("Subtitles {}", n + 1),
             title.takeIf { name != null && it.isNotBlank() && !it.equals(name, true) }?.take(40),
-            when (channels) { 0 -> null; 1 -> "Mono"; 2 -> "Stereo"; 6 -> "5.1"; 8 -> "7.1"; else -> "$channels ch" },
+            when (channels) { 0 -> null; 1 -> msg("Mono"); 2 -> msg("Stereo"); 6 -> "5.1"; 8 -> "7.1"; else -> "$channels ch" },
             CODEC_NAMES[codec],
         )
         return parts.joinToString(" · ")
@@ -155,7 +156,7 @@ internal class BroadcastTracks(private val context: Context) {
         try {
             val text = process.inputStream.bufferedReader().use { it.readText() }
             process.waitFor()
-            if (text.isBlank()) throw HubError(409, "The host phone couldn't read the tracks of this video.")
+            if (text.isBlank()) throw HubError(409, msg("The host phone couldn't read the tracks of this video."))
             MediaTracks.parse(text)
         } finally { process.destroy(); feeder?.interrupt() }
     }
@@ -163,7 +164,7 @@ internal class BroadcastTracks(private val context: Context) {
     /** Starts (or reports) the copy of [item] with audio track [n]. */
     fun prepareAudio(b: Broadcast, item: BroadcastItem, n: Int): Preparing {
         val tracks = probe(b, item)
-        val audio = tracks.audio.getOrNull(n) ?: throw HubError(404, "This video has no such audio track.")
+        val audio = tracks.audio.getOrNull(n) ?: throw HubError(404, msg("This video has no such audio track."))
         val key = key(b, item, n)
         val job = jobs[key]?.takeIf { it.state != "failed" && !it.cancelled } ?: Job(key).also { job ->
             jobs[key] = job
@@ -192,7 +193,7 @@ internal class BroadcastTracks(private val context: Context) {
         if (job.cancelled) return
         try {
             val free = context.cacheDir.usableSpace
-            if (free < item.size + SPARE_BYTES) throw HubError(409, "The host phone doesn't have enough free space to prepare this audio track.")
+            if (free < item.size + SPARE_BYTES) throw HubError(409, msg("The host phone doesn't have enough free space to prepare this audio track."))
             trim(b)
             job.state = "working"
             val part = File(target.path + ".part")
@@ -211,14 +212,14 @@ internal class BroadcastTracks(private val context: Context) {
             if (exit != 0 || !part.isFile || part.length() == 0L) {
                 part.delete()
                 QeftoLog.w("broadcast", "Audio track ${audio.n} of ${item.id} couldn't be prepared (FFmpeg exit $exit)")
-                throw HubError(409, if (item.path == null) "The host phone couldn't prepare this audio track. Giving Qefto access to all files on the host phone can help."
-                    else "The host phone couldn't prepare this audio track.")
+                throw HubError(409, if (item.path == null) msg("The host phone couldn't prepare this audio track. Giving Qefto access to all files on the host phone can help.")
+                    else msg("The host phone couldn't prepare this audio track."))
             }
             part.renameTo(target)
             job.file = target; job.progress = 1f; job.state = "ready"
             QeftoLog.i("broadcast", "Audio track ${audio.n} of ${item.id} ready (${target.length() / 1_000_000} MB)")
         } catch (e: Exception) {
-            job.error = (e as? HubError)?.message ?: "The host phone couldn't prepare this audio track."
+            job.error = (e as? HubError)?.message ?: msg("The host phone couldn't prepare this audio track.")
             job.state = "failed"
         } finally { job.process = null }
     }
@@ -232,8 +233,8 @@ internal class BroadcastTracks(private val context: Context) {
     /** WebVTT for text subtitle [n] of [item]. The first ask writes all of the file's text subtitles in one pass. */
     fun subtitle(b: Broadcast, item: BroadcastItem, n: Int): String {
         val tracks = probe(b, item)
-        val track = tracks.subtitles.getOrNull(n) ?: throw HubError(404, "This video has no such subtitles.")
-        insist(track.text, 415, "These subtitles are pictures, which a browser can't show. Qefto's own player can.")
+        val track = tracks.subtitles.getOrNull(n) ?: throw HubError(404, msg("This video has no such subtitles."))
+        insist(track.text, 415, msg("These subtitles are pictures, which a browser can't show. Qefto's own player can."))
         val dir = File(folder(b), "${item.id}-subs").apply { mkdirs() }
         fun out(t: MediaTrack) = File(dir, "s${t.n}.vtt")
         val lock = subtitles.getOrPut("${b.id}/${item.id}") { Any() }
@@ -250,7 +251,7 @@ internal class BroadcastTracks(private val context: Context) {
                 tracks.subtitles.filter { it.text }.forEach { t -> File(dir, "s${t.n}.vtt.part").takeIf { it.isFile }?.renameTo(out(t)) }
                 if (!out(track).isFile) {
                     QeftoLog.w("broadcast", "Subtitles of ${item.id} couldn't be read (FFmpeg exit $exit)")
-                    throw HubError(409, "The host phone couldn't read these subtitles.")
+                    throw HubError(409, msg("The host phone couldn't read these subtitles."))
                 }
             }
         }

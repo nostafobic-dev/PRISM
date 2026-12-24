@@ -2,6 +2,9 @@
 """Writes the app's Bangla file from the drafts: every tr("…") and msg("…") in the code, with its line from bn.tsv.
 
     python3 docs/redesign/bangla/tools/lang.py          writes app/src/main/res/raw/lang_bn.tsv, lists texts without Bangla
+
+The pages a browser opens on the hub (assets/hub) are read too: the texts in the HTML, and t("…") and say("…") in the scripts.
+assets/hub/words.txt lists what the scripts need: their own texts and the hub's answers (msg("…") in ANSWERS).
 """
 import collections, glob, os, re, sys
 
@@ -9,6 +12,9 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../..'))
 CODE = ROOT + '/app/src/main/java/dev/nostafobic/qefto/'
 PLACE = re.compile(r'\{=?\w*\}')
 plain = lambda k: PLACE.sub('{}', k)
+
+WEB = ROOT + '/app/src/main/assets/hub/'
+ANSWERS = ['HubAccess', 'HubBoard', 'HubHttp', 'HubLibrary', 'HubRuntime', 'HubPake', 'BroadcastSession', 'BroadcastTracks', 'ScreenFeed']
 
 KEPT = set()    # texts with places in msg("…", part): saved, thrown or logged in English; told() knows them by their words
 
@@ -27,6 +33,20 @@ def keys(src):
         if m.group().startswith('msg') and PLACE.search(text): KEPT.add(text)
         yield text
 
+def page(html):
+    """The texts of a page, as WebWords.kt finds them: between tags, and read out or shown in an empty field."""
+    html = re.sub(r'<svg.*?</svg>|<kbd>.*?</kbd>|<!--.*?-->|<script.*?</script>', '', html, flags=re.S)
+    plain_html = lambda t: t.replace('&lt;', '<').replace('&gt;', '>').replace('&quot;', '"').replace('&amp;', '&')
+    found = [m.group().strip() for m in re.finditer(r'(?<=>)[^<>]*[A-Za-z][^<>]*(?=<)', html)] + [m.group(2) for m in re.finditer(r'\b(aria-label|placeholder|title|alt)="([^"]*[A-Za-z][^"]*)"', html)]
+    return [plain_html(t) for t in found if t not in SAME]
+
+# The logo: the same in every language.
+SAME = {'QEFTO', 'Qefto'}
+
+def script(js):
+    """The texts in t("…") and say("…") of a script."""
+    return [m.group(1).replace('\\"', '"') for m in re.finditer(r'(?<![\w.])(?:t|say)\("((?:[^"\\]|\\.)*)"', js)]
+
 def main():
     drafts = {}
     for line in open(ROOT + '/docs/redesign/bangla/bn.tsv', encoding='utf-8'):
@@ -39,6 +59,13 @@ def main():
     for f in sorted(glob.glob(CODE + '**/*.kt', recursive=True)):
         if f.endswith('design/Lang.kt'): continue
         files[f[len(CODE):-3]] = list(keys(open(f, encoding='utf-8').read()))
+    for f in ['index.html', 'watch.html']: files['hub/' + f] = page(open(WEB + f, encoding='utf-8').read())
+    scripts = [t for f in sorted(glob.glob(WEB + '*.js')) for t in script(open(f, encoding='utf-8').read())]
+    files['hub/*.js'] = scripts
+    answers = [t for f in ANSWERS for t in re.findall(r'\bmsg\("((?:[^"\\]|\\.)*)"', open(CODE + f + '.kt', encoding='utf-8').read())]
+    names = list(dict.fromkeys(scripts + answers))
+    open(WEB + 'words.txt', 'w', encoding='utf-8').write('# What the pages\' scripts say and the hub answers, for WebWords.kt ("kept": with parts of the hub\'s). Written by docs/redesign/bangla/tools/lang.py; LangTest checks it.\n'
+        + '\n'.join(t + ('\tkept' if t in KEPT and t in answers else '') for t in names) + '\n')
     out, seen, missing = ['# Bangla, line by line: the English in the code, a tab, the Bangla ("kept": msg with parts, for told). Written by docs/redesign/bangla/tools/lang.py from bn.tsv; LangTest checks it.'], set(), []
     for name, texts in files.items():
         new = [t for t in dict.fromkeys(texts) if t not in seen]

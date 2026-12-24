@@ -19,14 +19,15 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.view.Display
 import android.view.Surface
+import dev.nostafobic.qefto.design.msg
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 /** Screen cast quality: the longer side of the picture and the target bit rate. */
 enum class CastQuality(val label: String, val longSide: Int, val bitrate: Int, val fps: Int) {
-    Smooth("720p · smooth", 1280, 5_000_000, 30),
-    Sharp("1080p · sharp", 1920, 9_000_000, 30),
-    Fluid("720p · 60 fps", 1280, 7_000_000, 60);
+    Smooth(msg("720p · smooth"), 1280, 5_000_000, 30),
+    Sharp(msg("1080p · sharp"), 1920, 9_000_000, 30),
+    Fluid(msg("720p · 60 fps"), 1280, 7_000_000, 60);
 
     companion object { fun of(name: String?) = entries.firstOrNull { it.name == name } ?: Smooth }
 }
@@ -257,7 +258,7 @@ internal class ScreenCaster(
         private var drain: Thread? = null
 
         fun start() {
-            check(record.state == AudioRecord.STATE_INITIALIZED) { "Sound capture is unavailable on this phone." }
+            check(record.state == AudioRecord.STATE_INITIALIZED) { msg("Sound capture is unavailable on this phone.") }
             val format = MediaFormat.createAudioFormat(if (opus) MediaFormat.MIMETYPE_AUDIO_OPUS else MediaFormat.MIMETYPE_AUDIO_AAC, RATE, 2).apply {
                 setInteger(MediaFormat.KEY_BIT_RATE, 128_000)
                 if (!opus) setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)

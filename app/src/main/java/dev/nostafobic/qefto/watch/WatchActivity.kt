@@ -1,5 +1,8 @@
 package dev.nostafobic.qefto.watch
 
+import dev.nostafobic.qefto.design.num
+import dev.nostafobic.qefto.design.msg
+import dev.nostafobic.qefto.design.told
 import android.media.AudioManager
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -94,6 +97,7 @@ import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.QeftoTheme
 import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.design.qeftoClickable
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.NonCancellable
@@ -169,7 +173,7 @@ class WatchActivity : ComponentActivity() {
             step = Step.Joining
             val link = (PhoneSend.state.value as? PhoneSend.State.Connected)?.link
             if (link == null || id.isBlank()) {
-                step = Step.Ended("Not connected", "Connect to the hub in Hub › Connect, then open Broadcast › Watch."); return@LaunchedEffect
+                step = Step.Ended(tr("Not connected"), tr("Connect to the hub in Hub › Connect, then open Broadcast › Watch.")); return@LaunchedEffect
             }
             val c = WatchClient(WatchLink(link.base, id, link.ca))
             step = runCatching { Step.Watching(c, c.join()) }.getOrElse(::ended)
@@ -193,15 +197,15 @@ class WatchActivity : ComponentActivity() {
         }
         val shown = step
         when {
-            shown is Step.Watching && shown.state.optJSONObject("screen") != null -> LiveScreen(shown.client) { step = Step.Ended("Screen sharing ended", it) }
+            shown is Step.Watching && shown.state.optJSONObject("screen") != null -> LiveScreen(shown.client) { step = Step.Ended(tr("Screen sharing ended"), told(it)) }
             shown is Step.Watching && shown.state.optJSONObject("party") != null -> PartyScreen(shown) { finish() }
             // 376: joining gives way to the files, and they to how it ended, under the page's own title.
             else -> Page(onClose = { finish() }) { ViewSwitch(shown, label = "Broadcast", key = { it::class }) { shown ->
                 when (shown) {
-                    Step.Joining -> GlassPanel { QeftoText("Joining the broadcast…", style = Qefto.type.headline); GlassProgress(null) }
+                    Step.Joining -> GlassPanel { QeftoText(tr("Joining the broadcast…"), style = Qefto.type.headline); GlassProgress(null) }
                     is Step.Ended -> EmptyState(R.drawable.ic_cast, shown.title, shown.message) {
-                        if (shown.retry) GlassButton("Try again", { attempt++ }, kind = ButtonKind.Primary)
-                        else GlassButton("Close", { finish() }, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
+                        if (shown.retry) GlassButton(tr("Try again"), { attempt++ }, kind = ButtonKind.Primary)
+                        else GlassButton(tr("Close"), { finish() }, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
                     }
                     is Step.Watching -> Files(shown)
                 }
@@ -210,11 +214,11 @@ class WatchActivity : ComponentActivity() {
     }
 
     private fun ended(e: Throwable): Step = when ((e as? WatchException)?.status) {
-        401 -> Step.Ended("Not connected", "This phone isn't connected to the hub any more. Connect again in Hub › Connect.")
-        403 -> Step.Ended("You were removed", e.message ?: "The host removed you from this broadcast.")
-        404, 410 -> Step.Ended("Broadcast over", "The host stopped this broadcast.")
-        409 -> Step.Ended("Broadcast full", e.message ?: "This broadcast is full. Try again later.", retry = true)
-        else -> Step.Ended("Can't reach the hub", PhoneSend.friendly(e), retry = true)
+        401 -> Step.Ended(tr("Not connected"), tr("This phone isn't connected to the hub any more. Connect again in Hub › Connect."))
+        403 -> Step.Ended(tr("You were removed"), told(e.message ?: msg("The host removed you from this broadcast.")))
+        404, 410 -> Step.Ended(tr("Broadcast over"), tr("The host stopped this broadcast."))
+        409 -> Step.Ended(tr("Broadcast full"), told(e.message ?: msg("This broadcast is full. Try again later.")), retry = true)
+        else -> Step.Ended(tr("Can't reach the hub"), told(PhoneSend.friendly(e)), retry = true)
     }
 
     @Composable
@@ -224,8 +228,8 @@ class WatchActivity : ComponentActivity() {
         Column(Modifier.fillMaxSize().background(QeftoColors.Background).statusBarsPadding().navigationBarsPadding()
             .softEdges(scroll).verticalScroll(scroll).padding(QeftoSpace.l), verticalArrangement = Arrangement.spacedBy(QeftoSpace.l)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
-                GlassIconButton(R.drawable.ic_close, "Close", onClose)
-                QeftoText("Broadcast", style = Qefto.type.title)
+                GlassIconButton(R.drawable.ic_close, tr("Close"), onClose)
+                QeftoText(tr("Broadcast"), style = Qefto.type.title)
             }
             content()
         }
@@ -239,13 +243,13 @@ class WatchActivity : ComponentActivity() {
         Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.l)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    QeftoText(step.state.optString("title").ifBlank { "Broadcast" }, style = Qefto.type.largeTitle)
-                    Note("${items.size} file${if (items.size == 1) "" else "s"} · from the hub")
+                    QeftoText(step.state.optString("title").ifBlank { tr("Broadcast") }, style = Qefto.type.largeTitle)
+                    Note(if (items.size == 1) tr("1 file · from the hub") else tr("{} files · from the hub", items.size))
                 }
             }
             // 376: a file the host adds unfolds in its place.
             ComingRows(items.withIndex().toList(), key = { it.value.optString("id").ifBlank { it.index } }, gap = QeftoSpace.l, divided = false,
-                empty = { EmptyState(R.drawable.ic_play, "Nothing to play yet", "Files the host adds appear here.") }) { (i, item) ->
+                empty = { EmptyState(R.drawable.ic_play, tr("Nothing to play yet"), tr("Files the host adds appear here.")) }) { (i, item) ->
                 ItemRow(step.client, item) {
                     PlayerActivity.open(context, items.map { Uri.parse(step.client.file(it.optString("id"))) }, items.map { it.optString("name") }, i,
                         subtitles = items.map { if (it.optBoolean("subtitles")) step.client.sub(it.optString("id")) else "" })
@@ -260,7 +264,7 @@ class WatchActivity : ComponentActivity() {
         val id = item.optString("id")
         val thumb by produceState<Bitmap?>(null, id) { value = loadThumb(client.thumb(id)) }
         val audio = item.optBoolean("audio") || item.optString("mime").startsWith("audio/")
-        Row(Modifier.fillMaxWidth().qeftoClickable(label = "Play ${item.optString("name")}", shape = shape, onClick = play)
+        Row(Modifier.fillMaxWidth().qeftoClickable(label = tr("Play {}", item.optString("name")), shape = shape, onClick = play)
             .glass(shape, Qefto.glass).padding(QeftoSpace.s),
             horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(width = 84.dp, height = 56.dp).clip(RoundedCornerShape(14.dp)).background(QeftoColors.Well), contentAlignment = Alignment.Center) {
@@ -271,8 +275,8 @@ class WatchActivity : ComponentActivity() {
             Column(Modifier.weight(1f)) {
                 QeftoText(item.optString("name"), style = Qefto.type.headline, maxLines = 2)
                 val ms = item.optLong("durationMs")
-                Note(listOfNotNull(item.optString("folder").takeIf { it.isNotBlank() }, if (ms > 0) "%d:%02d".format(ms / 60000, ms / 1000 % 60) else null,
-                    if (item.optBoolean("subtitles")) "Subtitles" else null).joinToString(" · ").ifBlank { if (audio) "Audio" else "Video" })
+                Note(listOfNotNull(item.optString("folder").takeIf { it.isNotBlank() }, if (ms > 0) num("%d:%02d".format(ms / 60000, ms / 1000 % 60)) else null,
+                    if (item.optBoolean("subtitles")) tr("Subtitles") else null).joinToString(" · ").ifBlank { if (audio) tr("Audio") else tr("Video") })
             }
             QeftoIcon(R.drawable.ic_play, null, size = 20.dp, tint = QeftoColors.White)
         }
@@ -353,7 +357,7 @@ class WatchActivity : ComponentActivity() {
         }
         BackHandler(full) { full = false }
         PartyChrome(
-            title = item?.optString("name").orEmpty().ifBlank { "Watch party" },
+            title = item?.optString("name").orEmpty().ifBlank { tr("Watch party") },
             playing = party.optBoolean("playing"), position = { position }, duration = { duration },
             chrome = chrome, full = full, onTap = { chrome = !chrome }, onLeave = leave, onFull = { full = !full },
         ) { modifier ->
@@ -382,7 +386,7 @@ class WatchActivity : ComponentActivity() {
             }, modifier = Modifier.fillMaxWidth().aspectRatio(aspect.coerceIn(0.3f, 3f)))
             // beta69: LIVE at the top right, as in the watch party.
             Row(Modifier.align(Alignment.TopStart).fillMaxWidth().statusBarsPadding().padding(QeftoSpace.l), verticalAlignment = Alignment.CenterVertically) {
-                GlassIconButton(R.drawable.ic_close, "Stop watching", { finish() }, tint = Color.White)
+                GlassIconButton(R.drawable.ic_close, tr("Stop watching"), { finish() }, tint = Color.White)
                 Box(Modifier.weight(1f))
                 dev.nostafobic.qefto.design.LiveBadge(onVideo = true)
             }
@@ -410,7 +414,7 @@ class WatchActivity : ComponentActivity() {
 
 private fun clock(ms: Long): String {
     val s = (ms / 1000).coerceAtLeast(0)
-    return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+    return num(if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60))
 }
 
 /**
@@ -428,10 +432,10 @@ internal fun PartyChrome(
         picture(Modifier.fillMaxWidth())
         if (!playing) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
             QeftoIcon(R.drawable.ic_pause, null, size = 36.dp, tint = Color.White)
-            QeftoText("Paused by the host", style = Qefto.type.label, color = Color.White)
+            QeftoText(tr("Paused by the host"), style = Qefto.type.label, color = Color.White)
         }
         Row(Modifier.align(Alignment.TopStart).fillMaxWidth().statusBarsPadding().padding(QeftoSpace.l), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.graphicsLayer { alpha = fade }) { GlassIconButton(R.drawable.ic_close, "Leave the watch party", { if (fade > 0.1f) onLeave() }, tint = Color.White) }
+            Box(Modifier.graphicsLayer { alpha = fade }) { GlassIconButton(R.drawable.ic_close, tr("Leave the watch party"), { if (fade > 0.1f) onLeave() }, tint = Color.White) }
             Box(Modifier.weight(1f))
             dev.nostafobic.qefto.design.LiveBadge(onVideo = true)
         }
@@ -441,12 +445,12 @@ internal fun PartyChrome(
                 QeftoText(title, Modifier.weight(1f), style = Qefto.type.headline, color = Color.White, maxLines = 1)
                 QeftoText("${clock(position())} / ${clock(duration())}", style = Qefto.type.label, color = Color.White.copy(alpha = 0.85f))
                 Box(Modifier.padding(start = QeftoSpace.s).graphicsLayer { alpha = fade }) {
-                    GlassIconButton(if (full) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen, if (full) "Exit full screen" else "Full screen",
+                    GlassIconButton(if (full) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen, if (full) tr("Exit full screen") else tr("Full screen"),
                         { if (fade > 0.1f) onFull() }, tint = Color.White)
                 }
             }
             // The time, never a control: it shows where the party is.
-            MediaProgress(position, duration, Modifier.semantics { contentDescription = "${clock(position())} of ${clock(duration())}" })
+            MediaProgress(position, duration, Modifier.semantics { contentDescription = tr("{} of {}", clock(position()), clock(duration())) })
         }
     }
 }

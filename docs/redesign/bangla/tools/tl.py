@@ -213,7 +213,8 @@ if __name__=='__main__':
             need=[x for x in('tr','msg') if re.search(r'\b'+x+r'\("',out) and f'import dev.nostafobic.qefto.design.{x}\n' not in out and not nm.startswith('design/')]
             for x in need:
                 new='import dev.nostafobic.qefto.design.'+x; ims=list(re.finditer(r'^import .*$',out,re.M))
-                at=next((m.start() for m in ims if m.group()>new),ims[-1].end()+1); out=out[:at]+new+'\n'+out[at:]
+                at=next((m.start() for m in ims if m.group()>new),ims[-1].end()+1) if ims else out.index('\n',out.index('package '))+1
+                out=out[:at]+('' if ims else '\n')+new+'\n'+out[at:]
             open(f,'w').write(out)
             for a,k,s,r in reversed(wr):
                 line=src.count('\n',0,a)+1

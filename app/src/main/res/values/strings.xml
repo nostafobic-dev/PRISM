@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Qefto</string>
+    <!-- 2.1.1: the names Android itself shows for Qefto's windows (the share sheet, Open with, the recent apps), in the phone's
+         language (values-bn). Everything Qefto draws goes through tr() in design/Lang.kt. -->
+    <string name="label_broadcast">Broadcast</string>
+    <string name="label_player">Qefto player</string>
+    <string name="label_quick_download">Qefto quick download</string>
+    <string name="label_hub_send">Send with Qefto Hub</string>
+    <string name="label_cloud_upload">Upload to Qefto Cloud</string>
 </resources>

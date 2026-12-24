@@ -4,6 +4,8 @@
 //
 // Frame header (16 bytes, big endian): u8 type · u8 flags · u16 reserved · u32 length · i64 timestamp (µs)
 
+import {t} from "./lang.js";
+
 const VIDEO_META = 1, VIDEO = 2, AUDIO_META = 3, AUDIO = 4, PING = 5, END = 6;
 const KEY = 1, HEADER = 16;
 /** Sound plays this far behind real time, to ride out Wi-Fi jitter. */
@@ -33,7 +35,7 @@ export class LiveScreen {
         tries = 0;
       } catch (e) {
         if (!this.running || this.ended) break;
-        if (e.status === 401 || e.status === 404 || e.status === 410) { this.finish(e.status === 401 ? "The host removed you." : "The host stopped sharing their screen."); break; }
+        if (e.status === 401 || e.status === 404 || e.status === 410) { this.finish(e.status === 401 ? t("The host removed you.") : t("The host stopped sharing their screen.")); break; }
       }
       if (!this.running || this.ended) break;
       tries++;
@@ -211,7 +213,7 @@ export class LiveScreen {
   finish(reason) {
     if (this.ended) return;
     this.ended = true;
-    this.on.onEnd(reason || "The host stopped sharing their screen.");
+    this.on.onEnd(reason || t("The host stopped sharing their screen."));
     this.stop();
   }
 

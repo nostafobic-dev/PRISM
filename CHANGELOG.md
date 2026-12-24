@@ -4,7 +4,7 @@ Newest first.
 
 ## 2.1.1 · not built yet
 
-Qefto in Bangla, part by part. Inside the Hub most words are still in English until its part is done.
+Qefto in Bangla: the whole app, and the pages a browser opens on the hub.
 
 **Films in the player** (in English too)
 
@@ -31,6 +31,26 @@ Qefto in Bangla, part by part. Inside the Hub most words are still in English un
 
 **Test this**
 - Play a long video and swipe a little to the side, slowly and quickly, upright and in full screen: the time moves 3 to 7 seconds. Then swipe across the whole screen: it still goes minutes.
+
+**Part 6: the Hub, Share and Broadcast**
+
+**Added**
+- In Bangla now: the **Hub** with its pairing, Browser setup (every step for Android, Windows, Mac, iPhone and Linux) and Remote access, **Share** (Send, Receive, Clipboard), **Broadcast** and watching one, the QR scanner, and sending to the hub from another app.
+- Also their notifications, and what a hub or another phone answers when something fails.
+- **The pages a browser opens on the hub are in your phone's language**, words, buttons, messages and letters, as they already wear its theme. A browser that's open keeps its language until it's reloaded.
+- The names Android shows in the share sheet and Open with (**Qefto ক্লাউডে আপলোড**, **Qefto হাব দিয়ে পাঠান**…) follow the phone's own language.
+- Stays as it is: names of devices, files and folders, addresses and pairing codes, and other systems' menus (Settings › Security…).
+
+**Changed** (in English too)
+- "1 file" for one file in a broadcast (it said "1 files").
+- On a small phone, or with large text: the Hub card's button stands under its words, which no longer squeeze into a thin column, and while files go the mark at the top shows just "50%", so the page's name beside it stays.
+- TalkBack reads a watch party's time in the app's language.
+
+**Test this**
+- In Bangla: start the hub, open **পেয়ারিং কোড**, **ব্রাউজার সেটআপ** and **দূরবর্তী সংযোগ**.
+- Open the hub's address in a computer's or another phone's browser, pair it with a wrong code and then the right one, send a file each way and a text, and watch a broadcast there.
+- Another phone with Qefto in English joined to a hub in Bangla (and the other way round): each shows its own language, errors too.
+- Share something from another app: the names in the share sheet, on a phone set to Bangla.
 
 **Part 5: Files**
 

@@ -1,10 +1,12 @@
 package dev.nostafobic.qefto
 
+import dev.nostafobic.qefto.design.told
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -105,12 +107,12 @@ internal class HubViewModel(app: Application, private val saved: SavedStateHandl
 
     /** Runs [action] off the main thread with one busy flag and a friendly error. */
     fun work(action: suspend (HubRuntime) -> String) {
-        val hub = runtime.value ?: return say("Start the hub first.")
+        val hub = runtime.value ?: return say(tr("Start the hub first."))
         if (busyFlow.value) return
         busyFlow.value = true; messageFlow.value = ""
         viewModelScope.launch {
             try { messageFlow.value = withContext(Dispatchers.IO) { action(hub) } }
-            catch (e: Exception) { messageFlow.value = userError(e) }
+            catch (e: Exception) { messageFlow.value = told(userError(e)) }
             finally { busyFlow.value = false }
         }
     }
@@ -118,6 +120,6 @@ internal class HubViewModel(app: Application, private val saved: SavedStateHandl
     /** Puts [text] on the clipboard, for everyone or the devices ticked in [to]. */
     fun postClip(text: String, to: SendTo): Boolean = runCatching {
         runtime.value?.let { hub -> hub.board.post(hub.access.host, text, if (to.everyone) null else HubBoard.targets("host", to.ids, hub.access.peers())) }
-    }.onFailure { say(userError(it)) }.isSuccess
+    }.onFailure { say(told(userError(it))) }.isSuccess
     fun removeClip(id: String) { runCatching { runtime.value?.board?.remove(id, "host") } }
 }

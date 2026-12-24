@@ -1,6 +1,7 @@
 package dev.nostafobic.qefto.watch
 
 import android.content.Context
+import dev.nostafobic.qefto.design.msg
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -166,7 +167,7 @@ object WatchTrust {
                 try { connect() } finally { disconnect() }
             }
         }
-        val chain = seen ?: throw IOException("Couldn't reach ${link.hostPort}. Check that both phones are on the same Wi-Fi.")
+        val chain = seen ?: throw IOException(msg("Couldn't reach {}. Check that both phones are on the same Wi-Fi.", link.hostPort))
         sha256(chain.last())
     }
 }
@@ -207,7 +208,7 @@ class WatchClient(val link: WatchLink) {
             val code = connection.responseCode
             val text = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
             val json = runCatching { JSONObject(text) }.getOrDefault(JSONObject())
-            if (code !in 200..299) throw WatchException(code, json.optString("error").ifBlank { "The other phone said no ($code)." })
+            if (code !in 200..299) throw WatchException(code, json.optString("error").ifBlank { msg("The other phone said no ({}).", code) })
             json
         } finally { connection.disconnect() }
     }

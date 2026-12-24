@@ -1,5 +1,6 @@
 package dev.nostafobic.qefto
 
+import dev.nostafobic.qefto.design.msg
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.Closeable
@@ -106,9 +107,9 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
         attempts.entries.removeAll { (_, hits) -> (hits.lastOrNull() ?: 0) <= time - 60_000 }
         val tries = attempts.getOrPut(client) { ArrayDeque() }
         while (tries.firstOrNull()?.let { it <= time - 60_000 } == true) tries.removeFirst()
-        insist(tries.size < 6 && attempts.size <= 2048, 429, "Too many attempts. Try again in a minute.")
+        insist(tries.size < 6 && attempts.size <= 2048, 429, msg("Too many attempts. Try again in a minute."))
         while (everyone.firstOrNull()?.let { it <= time - 600_000 } == true) everyone.removeFirst()
-        insist(everyone.size < GLOBAL_FAILURES, 429, "Too many wrong codes. Pairing is paused for a few minutes.")
+        insist(everyone.size < GLOBAL_FAILURES, 429, msg("Too many wrong codes. Pairing is paused for a few minutes."))
         return tries
     }
 
@@ -127,7 +128,7 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
                 graced[scope]?.let { same(it.code, code) } == true -> CodeFailure.Expired
                 else -> CodeFailure.Wrong
             }
-            throw HubError(403, "The code is incorrect or has expired.")
+            throw HubError(403, msg("The code is incorrect or has expired."))
         }
         if (match === current) tickets.remove(scope) else graced.remove(scope)
         ended[scope] = match.code to CodeStatus.Used
@@ -153,7 +154,7 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
         val time = now()
         tries(client, time)
         val live = listOfNotNull(tickets["pair"], graced["pair"]?.takeIf { it.until > time }).filter { it.until > time }
-        insist(live.isNotEmpty(), 403, "The code is incorrect or has expired.")
+        insist(live.isNotEmpty(), 403, msg("The code is incorrect or has expired."))
         return live.first().code
     }
 
@@ -172,8 +173,8 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
 
     @Synchronized fun pair(name: String, code: String, address: String, app: Boolean = false, plain: Boolean = false): String {
         val label = name.filter { !it.isISOControl() }.trim().take(48)
-        insist(label.isNotBlank(), 400, "Enter a device name.")
-        insist(peers().size <= 32, 409, "Disconnect a device before pairing another.")
+        insist(label.isNotBlank(), 400, msg("Enter a device name."))
+        insist(peers().size <= 32, 409, msg("Disconnect a device before pairing another."))
         consume("pair", code, address)
         return token().also { sessions[it] = HubPeer(id(), label, now() + 4 * 3_600_000L, app, address, plain) }
     }
@@ -184,15 +185,15 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
      * useless from another device (N-161).
      */
     @Synchronized fun session(key: String, address: String? = null, plain: Boolean = false): HubPeer {
-        val peer = sessions[key] ?: throw HubError(401, "Pair this device to continue.")
-        insist(peer.until > now(), 401, "Session expired. Pair this device again.")
-        insist(peer.plain == plain && (!plain || peer.address == address), 401, "Pair this device to continue.")
+        val peer = sessions[key] ?: throw HubError(401, msg("Pair this device to continue."))
+        insist(peer.until > now(), 401, msg("Session expired. Pair this device again."))
+        insist(peer.plain == plain && (!plain || peer.address == address), 401, msg("Pair this device to continue."))
         return peer
     }
     @Synchronized fun live(peerId: String) = peerId == "host" || sessions.values.any { it.id == peerId && it.until > now() }
     @Synchronized fun peers() = (listOf(host) + sessions.values.filter { it.id != "host" && it.until > now() })
     @Synchronized fun tie(peerId: String, connection: Closeable) {
-        insist(live(peerId), 401, "Session ended.")
+        insist(live(peerId), 401, msg("Session ended."))
         wires.getOrPut(peerId) { mutableSetOf() }.add(connection)
     }
     @Synchronized fun untie(peerId: String, connection: Closeable) { wires[peerId]?.remove(connection) }

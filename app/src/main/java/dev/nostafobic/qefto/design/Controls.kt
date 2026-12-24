@@ -1031,6 +1031,29 @@ fun GlassDialog(
     content: @Composable ColumnScope.() -> Unit,
 ) = QeftoSheet(onDismiss, title, modifier, actions, sectioned, scroll, content)
 
+/** 2.1.1: a narrow phone, or text so large that the screen holds as little: where a mark says less and a hint is shorter. */
+@Composable
+fun tightScreen(): Boolean = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp / it.fontScale < 330f }
+
+/**
+ * 2.1.1: [words] with [button] at the end of their row, or under them where less than [least] would be left for the words
+ * (a narrow phone, larger text), so they never stand in a thin column.
+ */
+@Composable
+fun WordsAndButton(least: androidx.compose.ui.unit.TextUnit, gap: Dp = QeftoSpace.m, words: @Composable () -> Unit, button: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout({ Box { words() }; Box { button() } }, Modifier.fillMaxWidth()) { (said, pressed), c ->
+        val between = gap.roundToPx()
+        val b = pressed.measure(androidx.compose.ui.unit.Constraints(maxWidth = c.maxWidth))
+        val under = c.maxWidth - b.width - between < least.roundToPx()
+        val w = said.measure(androidx.compose.ui.unit.Constraints.fixedWidth(if (under) c.maxWidth else c.maxWidth - b.width - between))
+        val tall = if (under) w.height + between + b.height else maxOf(w.height, b.height)
+        layout(c.maxWidth, tall) {
+            w.placeRelative(0, if (under) 0 else (tall - w.height) / 2)
+            b.placeRelative(c.maxWidth - b.width, if (under) tall - b.height else (tall - b.height) / 2)
+        }
+    }
+}
+
 /**
  * Buttons side by side, sharing the width equally (beta55, owner: rows of buttons of different widths wrapped onto
  * extra lines and looked untidy). Give each button `Modifier.weight(1f)`; keep labels short so they fit. 2.1.1: where a

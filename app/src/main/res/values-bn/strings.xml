@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="label_broadcast">ব্রডকাস্ট</string>
+    <string name="label_player">Qefto প্লেয়ার</string>
+    <string name="label_quick_download">Qefto দিয়ে ডাউনলোড</string>
+    <string name="label_hub_send">Qefto হাব দিয়ে পাঠান</string>
+    <string name="label_cloud_upload">Qefto ক্লাউডে আপলোড</string>
+</resources>

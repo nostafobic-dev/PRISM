@@ -1,5 +1,6 @@
 package dev.nostafobic.qefto
 
+import dev.nostafobic.qefto.design.msg
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.util.Base64
@@ -215,7 +216,7 @@ internal class ScreenFeed(val audio: Boolean, private val clock: () -> Long = Sy
         const val FLAG_KEY = 1
         const val HEADER = 16
         const val DEFAULT_CODEC = "avc1.42E01F"
-        const val END_STOPPED = "The host stopped sharing their screen."
+        val END_STOPPED = msg("The host stopped sharing their screen.")
         /** About 2 s of 1080p video: past this a viewer is too slow and skips ahead to the next key frame. */
         const val QUEUE_LIMIT = 2L * 1024 * 1024
         private const val AUDIO_SLACK = 256L * 1024

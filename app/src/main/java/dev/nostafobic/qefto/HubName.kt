@@ -1,5 +1,6 @@
 package dev.nostafobic.qefto
 
+import dev.nostafobic.qefto.design.msg
 import android.content.Context
 import android.net.wifi.WifiManager
 import kotlinx.coroutines.Dispatchers
@@ -38,7 +39,7 @@ internal object HubName {
         val host = link.hostPort.substringBeforeLast(':')
         if (!isLocal(host)) return@withContext link
         val address = resolve(host) ?: throw java.io.IOException(
-            "Couldn't find $host on this network. Some routers block names like it: type the address shown under it on the other phone.")
+            msg("Couldn't find {} on this network. Some routers block names like it: type the address shown under it on the other phone.", host))
         link.copy(base = "https://$address:${link.hostPort.substringAfterLast(':')}")
     }
 

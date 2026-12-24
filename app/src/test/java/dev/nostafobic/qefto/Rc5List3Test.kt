@@ -36,7 +36,8 @@ class Rc5List3Test {
         assertTrue(intro.contains("text = QEFTO_LOGO") && intro.contains("val name = QEFTO_LOGO"))
         val manifest = file("src/main/AndroidManifest.xml").readText()
         assertFalse(Regex("android:label=\"[^\"@]*QEFTO").containsMatchIn(manifest))
-        assertTrue(manifest.contains("android:label=\"Upload to Qefto Cloud\""))
+        assertTrue(manifest.contains("android:label=\"@string/label_cloud_upload\""))
+        assertTrue(file("src/main/res/values/strings.xml").readText().contains(">Upload to Qefto Cloud<"))
     }
 
     /** Every string a person reads says "Qefto"; the capitals stay only where something other than a person reads them. */

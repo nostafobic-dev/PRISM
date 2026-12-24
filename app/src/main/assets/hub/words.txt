@@ -1,0 +1,284 @@
+# What the pages' scripts say and the hub answers, for WebWords.kt ("kept": with parts of the hub's). Written by docs/redesign/bangla/tools/lang.py; LangTest checks it.
+Everyone
+Awaiting pairing
+Your session ended. Get a new pairing code from the host.
+This page could not read the local host.
+Pair this device to continue.
+The host could not complete the request.
+The host took too long to respond. Check the local connection.
+The phone returned an invalid session.
+Give this device a name.
+Pairing…
+Paired device
+Connected
+End session
+Session ended.
+No paired devices
+Devices appear here after they enter a pairing code.
+Choose who gets it
+From the host phone
+From {}
+From a device
+From this device
+Copy
+Copied.
+Open
+Remove
+Nothing shared yet
+Text sent from the phone or another device appears here.
+Type something to share.
+Choose who gets it.
+Shared with everyone in the hub.
+Sent to {}.
+Text from the host phone · open Receive to copy it.
+Text from {} · open Receive to copy it.
+Text from a device · open Receive to copy it.
+Host phone
+Paired
+The host phone is live
+A broadcast started
+Broadcast
+Live screen
+Watch party
+1 video
+{} videos
+1 file
+{} files
+Watch party on
+For devices paired with this hub
+Host unavailable
+Open the address shown on the host phone.
+Reconnecting
+The host removed you.
+The host stopped sharing their screen.
+Stopped
+Could not read the selected file.
+Checking the file · {}%…
+Checking the file…
+{} of {}
+{} s left
+{} min left
+Choose a connected recipient.
+Choose a file to send.
+The host could not create this offer.
+Sent. Waiting for the host phone to accept.
+Sent. Waiting for {} to accept.
+Host returned an invalid resume position.
+The file position changed. Resume to synchronize with the host.
+Transfer complete · {}
+Transfer paused. {}
+Choose the original file with the same size.
+The selected file has a different SHA-256 digest.
+Waiting for them to accept
+Wants to send you this
+Saved
+Checked
+Sending
+Declined
+Expired
+Failed
+Cancelled
+To {}
+To the host phone
+To a device
+File
+Accept
+Receiving {}.
+Receiving the file.
+Cancel
+Decline
+File transfer progress
+Choose original file to resume
+Select the original file to resume from the host’s saved position.
+Resume
+Pause
+Paused on this device.
+Save file
+Play
+Check again
+This copy isn't the same as the original. Save it again.
+Checked on this device. It's the same file.
+Choose a recipient
+Nothing received yet
+Files sent to this device appear here, for you to accept or decline.
+{} wants to send you a file · open Receive to accept it.
+A device wants to send you a file · open Receive to accept it.
+This browser couldn't copy. Select the text and copy it.
+Unknown size
+Enter all eight letters and numbers from the code.
+Check the eight-character code.
+The host did not return a valid code.
+Code {}
+Code copied.
+Code expired. Request a new one.
+Expires in {} s
+Expires in {} min
+Single-use code
+This browser could not play the media. Check host access and codec support.
+The host did not answer.
+Screen sharing ended
+Broadcast ended
+The host stopped this broadcast or removed you.
+Try again
+All done
+You can close this tab.
+Broadcasts play on devices paired with the hub. Open the hub page, pair with the code shown on the phone, then open Broadcast there.
+Pair this browser first
+This isn't a Qefto broadcast page.
+Not a broadcast
+You were removed
+The host stopped this broadcast.
+Broadcast full
+The host phone didn't answer. Check you're on the same Wi-Fi.
+Can't reach the host
+You left the broadcast.
+You left
+Join again
+This browser isn't paired with the hub any more, or the host ended its session. Pair again on the hub page.
+The watch party ended.
+Watch party: you're watching live with the host.
+Sound on
+Search results
+All files
+All videos
+Play song {}
+Play video {}
+Sort by
+Name
+Date added
+Size
+Length
+Type
+Now playing · {}
+Subtitles
+Resumed at {}
+Back 10 seconds (J)
+Forward 10 seconds (L)
+{} seconds
+Pause (Space)
+Play (Space)
+This browser can't play {} files. Try Chrome or Safari, or ask the host to convert it to MP4 (video) or M4A (audio).
+This browser can't play this file. Try Chrome or Safari, or ask the host to convert it to MP4 (video) or M4A (audio).
+Unmute (M)
+Mute (M)
+Volume {}%
+Speed
+Normal
+End of item
+Until {}
+Off
+Repeat
+Shuffle
+Sleep timer · {}
+15 minutes
+30 minutes
+45 minutes
+1 hour
+Keyboard shortcuts
+Repeat on
+Repeat off
+Shuffle on
+Shuffle off
+That subtitle file is too big.
+Subtitles: {}
+Track {}
+Load from this device…
+Audio
+may be silent here
+These subtitles are pictures, which a browser can't show. Qefto's app can.
+Loading subtitles…
+The host phone couldn't read these subtitles.
+The host phone couldn't prepare this audio track.
+Audio: {}
+Preparing {} audio
+Waiting for the host phone…
+On the host phone · {}%
+Kept the current audio
+Picture in picture isn't available here.
+Exit full screen (F)
+Full screen (F)
+Sleep timer off
+Stops at the end of this item
+Stops at {}
+Sleep timer ended playback.
+LIVE
+Qefto broadcast
+Speed {}×
+Browsers show a live screen only on an encrypted page. Watch it in the Qefto app, or open the hub with https:// (Hub › Browser setup on the phone shows how).
+This browser can't show a live screen. Use a recent Chrome, Edge, Firefox or Safari (16.4 or newer).
+Reconnecting…
+Too many attempts. Try again in a minute.
+Too many wrong codes. Pairing is paused for a few minutes.
+The code is incorrect or has expired.
+Enter a device name.
+Disconnect a device before pairing another.
+Session expired. Pair this device again.
+only to you
+to you and {} more	kept
+to the hub phone
+to a connected device
+to {}	kept
+to {} devices	kept
+Shared text can be up to {} thousand characters.	kept
+Choose who to send to.
+Too many posts. Wait a minute.
+That item is gone.
+Only the sender or the host phone can remove this.
+That device left the hub. Choose who to send to.
+Use the local address shown on the phone.
+Open the address shown on the phone, http://{}.	kept
+Open Qefto on its local address.
+Pair over an encrypted connection.
+Install Qefto on this phone to connect: the other phone runs Qefto, PRISM's new name, which pairs phones a safer way.
+The transfer ended.
+Open the broadcast again from the hub.
+This audio track isn't ready yet.
+Track choice isn't available.
+The host phone couldn't read the tracks of this video.
+This broadcast isn't a live screen.
+The host phone doesn't have enough free space to pass this file on: it needs {} and has {} free.	kept
+The host phone doesn't have enough free space for this file: it needs {} and has {} free.	kept
+The file's size is unknown. Choose the file again.
+The hub library is full or closed.
+File unavailable.
+This file is available to paired devices.
+Recipient disconnected.
+The transfer list is full. Restart the hub to clear it.
+Too many pending offers.
+Only the owner can forward this private file.
+This offer is unavailable.
+Recipient approval required.
+Transfer ended.
+Transfer unavailable.
+Integrity check failed. Create a new offer.
+This transfer is unavailable.
+This file isn't on the other phone any more. Ask for it again.
+Cannot prepare local sharing storage.
+Only the host phone can do this.
+The other phone's connection couldn't be verified.
+The other phone's pairing message isn't valid.
+The hub is busy pairing. Try again in a minute.
+Pairing took too long. Connect again.
+Pairing step repeated. Connect again.
+Pairing steps out of order. Connect again.
+The host no longer has access to this file. Ask them to pick it again.
+This file was moved or deleted on the host phone.
+This file is not in the broadcast.
+A broadcast can hold up to {} files.	kept
+Choose at least one video.
+Start a broadcast first.
+A live screen can't take files.
+This broadcast has ended.
+The host removed you from this broadcast.
+This broadcast is full. Try again later.
+This device isn't connected to the hub any more. Connect again to watch.
+A live screen is already in sync for everyone.
+Audio {}	kept
+Subtitles {}	kept
+Mono
+Stereo
+This video has no such audio track.
+The host phone doesn't have enough free space to prepare this audio track.
+The host phone couldn't prepare this audio track. Giving Qefto access to all files on the host phone can help.
+This video has no such subtitles.
+These subtitles are pictures, which a browser can't show. Qefto's own player can.

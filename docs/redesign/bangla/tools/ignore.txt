@@ -224,3 +224,99 @@ Compressed
 Deleting
 {} GB
 {} MB
+%.0f fps
+%.1f Mbps
+WEBVTT\n\n
+AC-3
+E-AC-3
+TrueHD
+SRT
+ASS
+SSA
+WebVTT
+Text
+PGS pictures
+DVD pictures
+DVB pictures
+ABCDEFGHJKLMNPQRSTUVWXYZ23456789
+Unsupported byte range.
+Invalid byte range.
+Byte range is outside the file.
+~QEFTO/1\n
+~PRISM/1\n
+text/html; charset=utf-8
+Invalid request.
+Cache-Control
+A fixed request length is required.
+Method unavailable.
+Use POST.
+Expected a file chunk.
+Missing byte offset.
+Action unavailable.
+text/css; charset=utf-8
+Font unavailable.
+\"{}-texture-{}\"
+Texture unavailable.
+Page unavailable.
+Asset unavailable.
+No thumbnail.
+No subtitles.
+text/vtt; charset=utf-8
+Path=/; HttpOnly; SameSite=Strict
+Path=/; Secure; HttpOnly; SameSite=Strict
+Expected JSON.
+Missing content length.
+Request is too large.
+\"theme-{}\"
+application/json; charset=utf-8
+private, max-age=3600
+text/javascript; charset=utf-8
+Cannot create transfer staging area.
+Enter a private streaming code.
+Invalid file digest.
+Offer not found.
+Offset changed. Resume from the current byte count.
+Resume the incomplete upload.
+Enter a SHA-256 digest.
+{}-{}.local
+https://{}:{}
+http://{}:{}
+Qefto:hub-name
+Qefto pake v1 confirm
+Qefto pake v1 seal
+Bad value.
+Unknown pairing step.
+The host owns this room.
+Unknown action.
+Qefto public certificate
+Qefto certificate fingerprint
+Tailscale
+ZeroTier
+WireGuard
+CN=Qefto Local Hub Root
+CN=Qefto Local Hub
+SHA256withECDSA
+Windows
+Mac
+Linux
+Not a client.
+Not a Qefto hub's certificate.
+POST
+GET
+{}/api/chunk/{}?offset={}
+{}/api/received/{}?download=1
+clip:{}
+live:{}
+out:{}:{}
+Qefto screen cast
+MissingPermission
+Bad packet
+read only
+/api/b/{}/info
+Sending 1 file to {}
+Sending 1 file to {} devices
+Sent {} of 1 file
+1 files · live
+at its end
+through its second table
+PixelCopy result {}

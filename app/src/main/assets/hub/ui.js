@@ -1,3 +1,5 @@
+import {t,num} from "./lang.js";
+
 export const by = id => document.getElementById(id);
 /**
  * Copies text. beta71 (N-161): on plain http:// browsers hide navigator.clipboard, so the older copy command is the
@@ -8,7 +10,7 @@ export async function copyText(text) {
   const area = node("textarea", text);
   area.setAttribute("readonly", ""); area.style.position = "fixed"; area.style.opacity = "0"; area.style.inset = "0";
   document.body.append(area); area.select();
-  try { if (!document.execCommand("copy")) throw Error("This browser couldn't copy. Select the text and copy it."); }
+  try { if (!document.execCommand("copy")) throw Error(t("This browser couldn't copy. Select the text and copy it.")); }
   finally { area.remove(); }
 }
 /** True on the hub's plain http:// address, unless it's a Tailscale address (100.64.0.0/10), which Tailscale encrypts. */
@@ -55,12 +57,12 @@ export function button(text, task, className = "neutral") {
   return control;
 }
 export function bytes(value) {
-  if (!Number.isFinite(value) || value < 0) return "Unknown size";
-  if (value < 1024) return value + " B";
+  if (!Number.isFinite(value) || value < 0) return t("Unknown size");
+  if (value < 1024) return num(value) + " B";
   const units = ["KiB","MiB","GiB","TiB"];
   let n = value / 1024, i = 0;
   while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
-  return n.toLocaleString(undefined, {maximumFractionDigits: n >= 10 ? 0 : 1}) + " " + units[i];
+  return num(n.toLocaleString(undefined, {maximumFractionDigits: n >= 10 ? 0 : 1})) + " " + units[i];
 }
 export function setOptions(select, choices, placeholder = "", want = select.value) {
   const signature = JSON.stringify([choices, placeholder]);
@@ -141,9 +143,9 @@ export function wireCode(input) {
 export function readCode(input) {
   const value = input.value.toUpperCase().trim();
   if (!validCode(value)) {
-    input.setCustomValidity("Enter all eight letters and numbers from the code.");
+    input.setCustomValidity(t("Enter all eight letters and numbers from the code."));
     input.reportValidity();
-    throw Error("Check the eight-character code.");
+    throw Error(t("Check the eight-character code."));
   }
   return value;
 }
@@ -153,16 +155,16 @@ const expiryTimers = new WeakMap();
  * clocks still agree on the countdown.
  */
 export function credential(target, code, hint, ttlMs) {
-  if (!validCode(code)) throw Error("The host did not return a valid code.");
+  if (!validCode(code)) throw Error(t("The host did not return a valid code."));
   target.hidden = false;
   clearInterval(expiryTimers.get(target));
   const children = [];
   if (hint) children.push(node("p", hint, "hint"));
   // One box per character: copying the code never picks up a space (owner, beta10).
-  const shown = node("span", "", "code-boxes"); shown.setAttribute("aria-label", "Code " + code.split("").join(" "));
+  const shown = node("span", "", "code-boxes"); shown.setAttribute("aria-label", t("Code {}", code.split("").join(" ")));
   for (const [i, ch] of [...code].entries()) { const box = node("span", ch, "code-box"); box.style.animationDelay = (i * 35) + "ms"; shown.append(box); }
   children.push(shown);
-  children.push(button("Copy", async () => { await copyText(code); notify("Code copied."); }));
+  children.push(button(t("Copy"), async () => { await copyText(code); notify(t("Code copied.")); }));
   if (Number.isFinite(ttlMs)) {
     const expires = Date.now() + ttlMs;
     const left = node("p", "", "hint countdown");
@@ -172,8 +174,8 @@ export function credential(target, code, hint, ttlMs) {
       if (!target.isConnected) return clearInterval(expiryTimers.get(target));
       if (seconds <= 0) {
         clearInterval(expiryTimers.get(target));
-        target.replaceChildren(node("p", "Code expired. Request a new one.", "hint"));
-      } else left.textContent = seconds < 120 ? "Expires in " + seconds + " s" : "Expires in " + Math.ceil(seconds / 60) + " min";
+        target.replaceChildren(node("p", t("Code expired. Request a new one."), "hint"));
+      } else left.textContent = seconds < 120 ? t("Expires in {} s", seconds) : t("Expires in {} min", Math.ceil(seconds / 60));
     };
     tick();
     expiryTimers.set(target, setInterval(tick, 500));
@@ -183,7 +185,7 @@ export function credential(target, code, hint, ttlMs) {
 export function showCredential(title, name, code, ttlMs) {
   by("credential-title").textContent = title;
   by("credential-name").textContent = name;
-  credential(by("credential-value"), code, "Single-use code", ttlMs);
+  credential(by("credential-value"), code, t("Single-use code"), ttlMs);
   by("credential-dialog").showModal();
 }
 export function showPlayer(title, src, isAudio) {
@@ -191,7 +193,7 @@ export function showPlayer(title, src, isAudio) {
   media.controls = true; media.playsInline = true; media.preload = "metadata";
   by("player-title").textContent = title;
   message(by("player-status"));
-  media.addEventListener("error", () => message(by("player-status"), "This browser could not play the media. Check host access and codec support.", true));
+  media.addEventListener("error", () => message(by("player-status"), t("This browser could not play the media. Check host access and codec support."), true));
   by("player-body").replaceChildren(media);
   by("player").showModal();
   media.src = src;

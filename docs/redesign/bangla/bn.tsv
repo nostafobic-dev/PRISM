@@ -2086,3 +2086,647 @@ Compressing an item into {}	১টি দিয়ে {} তৈরি হচ্�
 Compressing {} items into {}	{}টি দিয়ে {} তৈরি হচ্ছে
 Deleting an item	১টি মোছা হচ্ছে
 Deleting {} items	{}টি মোছা হচ্ছে
+
+# part 6 · Hub
+Restarting the hub on port {}	হাব আবার চালু হচ্ছে, পোর্ট {=}
+The hub will use port {}	হাব চলবে {=} পোর্টে
+Use port {} again	আবার {=} পোর্ট
+This works on the hub phone	এটি হাবের ফোনে চলে
+It's on the phone that runs the hub.	যে ফোনে হাব চলছে, সেখানে পাবেন।
+This section works while this phone's hub is running.	এই ফোনের হাব চালু থাকলে এটি কাজ করে।
+Getting this phone's address ready	এই ফোনের ঠিকানা তৈরি হচ্ছে
+Closing the hub	হাব বন্ধ হচ্ছে
+Disconnecting 1 device	১টি ডিভাইস বিচ্ছিন্ন হচ্ছে
+Disconnecting {} devices	{}টি ডিভাইস বিচ্ছিন্ন হচ্ছে
+Everyone in this hub. Send to any of them in the Share tab.	এই হাবে যারা আছেন। শেয়ার ট্যাব থেকে যে কাউকে পাঠাতে পারেন।
+Runs the hub	হাব এই ফোনেই চলছে
+Disconnect {}?	{} বিচ্ছিন্ন করবেন?
+Keep	থাকুক
+{} disconnected	{} বিচ্ছিন্ন হয়েছে
+This ends its session, transfers and streams at once. It needs a new pairing code to come back.	এর সংযোগ, ফাইল আসা-যাওয়া ও ভিডিও সঙ্গে সঙ্গে বন্ধ হবে। আবার যুক্ত হতে নতুন পেয়ারিং কোড লাগবে।
+Join Wi-Fi or turn on this phone's hotspot first, so other devices can reach it.	আগে ওয়াই-ফাইয়ে যুক্ত হোন বা এই ফোনের হটস্পট চালু করুন, তাহলে অন্য ডিভাইস একে খুঁজে পাবে।
+QR code to connect a phone to this hub	এই হাবে ফোন যুক্ত করার QR কোড
+A phone with PRISM, Qefto's old name, tried to connect. Install Qefto on that phone.	PRISM (Qefto-র পুরোনো নাম) আছে এমন একটি ফোন যুক্ত হতে চেয়েছিল। ওই ফোনে Qefto ইনস্টল করুন।
+A phone tried a code that didn't match, so this is a new one.	একটি ফোন থেকে ভুল কোড এসেছিল, তাই এটি নতুন কোড।
+{} paired	{}টি যুক্ত হয়েছে
+That QR code isn't a Qefto hub's pairing code.	এই QR কোড কোনো Qefto হাবের পেয়ারিং কোড নয়।
+{} or 192.168.1.5	{} বা 192.168.1.5
+Connecting…	যুক্ত হচ্ছে…
+this Wi-Fi	এই ওয়াই-ফাই
+On this Wi-Fi	এই ওয়াই-ফাইয়ে
+On this network	এই নেটওয়ার্কে
+Address on this Wi-Fi.	এই ওয়াই-ফাইয়ের ঠিকানা।
+Address on this network.	এই নেটওয়ার্কের ঠিকানা।
+Address on this Wi-Fi. Use it if the name doesn't open	এই ওয়াই-ফাইয়ের ঠিকানা। নামে না খুললে এটি ব্যবহার করুন
+Address on this network. Use it if the name doesn't open	এই নেটওয়ার্কের ঠিকানা। নামে না খুললে এটি ব্যবহার করুন
+On the VPN	VPN-এ
+Address on the VPN, for your devices connected to it	VPN-এর ঠিকানা, তাতে যুক্ত আপনার ডিভাইসের জন্য
+Show one link	একটি লিংক দেখান
+Show all links	সব লিংক দেখান
+Expanded	খোলা
+Collapsed	গোটানো
+QR code for {}	{}-এর QR কোড
+Copy {}	{} কপি করুন
+Scan to open	স্ক্যান করে খুলুন
+Not on Wi-Fi	ওয়াই-ফাই নেই
+If this phone's hotspot is on, the other phone can join it and connect with a pairing code.	এই ফোনের হটস্পট চালু থাকলে অন্য ফোন তাতে ঢুকে পেয়ারিং কোড দিয়ে যুক্ত হতে পারে।
+Both phones need to be on the same network.	দুটি ফোনকেই একই নেটওয়ার্কে থাকতে হবে।
+Join the same Wi-Fi as the other phone, or turn on this phone's hotspot and connect the other phone to it. Far apart? Use remote access.	অন্য ফোনের ওয়াই-ফাইয়ে যুক্ত হোন, অথবা এই ফোনের হটস্পট চালু করে অন্য ফোনটি তাতে যুক্ত করুন। দূরে আছেন? “দূরবর্তী সংযোগ” ব্যবহার করুন।
+The hub couldn't start. Try again.	হাব চালু করা গেল না। আবার চেষ্টা করুন।
+Start the hub first.	আগে হাব চালু করুন।
+Cannot prepare local sharing storage.	শেয়ারের জন্য ফোনে জায়গা তৈরি করা গেল না।
+
+# part 6 · Hub: Browser setup and the certificate
+Connect a computer or any browser on the same network.	একই নেটওয়ার্কের কম্পিউটার বা যেকোনো ব্রাউজার যুক্ত করুন।
+1 · Open the address	১ · ঠিকানাটি খুলুন
+On the other device, open one of these in a browser.	অন্য ডিভাইসের ব্রাউজারে এর যেকোনো একটি খুলুন।
+2 · Enter a pairing code	২ · পেয়ারিং কোড লিখুন
+Codes work once and last two minutes.	একটি কোড একবারই চলে, মেয়াদ দুই মিনিট।
+Encrypted in a browser	ব্রাউজারেও এনক্রিপ্ট
+Optional. Once on each device.	না করলেও চলে। প্রতি ডিভাইসে একবার।
+On: browsers that trust this phone's certificate can use https://. Others may show a warning when they try https:// first.	চালু: যেসব ব্রাউজার এই ফোনের সার্টিফিকেট বিশ্বাস করে, সেগুলোতে https:// চলবে। বাকিগুলো আগে https:// খুলতে গিয়ে সতর্কবার্তা দেখাতে পারে।
+Off: browsers always get http://, even when the address is typed without it, so there's no warning. Qefto apps always encrypt.	বন্ধ: ব্রাউজার সব সময় http:// পায়, ঠিকানায় তা না লিখলেও, তাই সতর্কবার্তা আসে না। Qefto অ্যাপ সব সময় এনক্রিপ্ট করে।
+Certificate saved. Install it as a trusted CA on the other device.	সার্টিফিকেট সেভ হয়েছে। অন্য ডিভাইসে এটি trusted CA হিসেবে ইনস্টল করুন।
+Share public certificate	পাবলিক সার্টিফিকেট শেয়ার করুন
+Save .cer	.cer সেভ করুন
+SHA-256 fingerprint: check it matches on the other device	SHA-256 ফিঙ্গারপ্রিন্ট: অন্য ডিভাইসেরটির সঙ্গে মিলিয়ে নিন
+Copy fingerprint	ফিঙ্গারপ্রিন্ট কপি করুন
+Fingerprint copied	ফিঙ্গারপ্রিন্ট কপি হয়েছে
+Steps for the other device	অন্য ডিভাইসে যা করবেন
+Then open the https:// address instead: {}.	এরপর https:// ঠিকানাটি খুলুন: {}
+Never tap through the browser warning on a network you don't trust. If the fingerprint doesn't match, don't install the file.	যে নেটওয়ার্কে ভরসা নেই, সেখানে ব্রাউজারের সতর্কবার্তা পেরিয়ে যাবেন না। ফিঙ্গারপ্রিন্ট না মিললে ফাইলটি ইনস্টল করবেন না।
+Send {} to the other phone with Share certificate, or copy it over USB.	{} ফাইলটি “শেয়ার” দিয়ে অন্য ফোনে পাঠান, অথবা USB দিয়ে কপি করুন।
+On that phone open Settings and search for “CA certificate” (usually Security › More security settings › Encryption & credentials › Install a certificate › CA certificate).	ওই ফোনে Settings খুলে “CA certificate” খুঁজুন (সাধারণত Security › More security settings › Encryption & credentials › Install a certificate › CA certificate)।
+Tap Install anyway, unlock, and pick {}. Android only allows this in Settings; no app can do it for you.	Install anyway-তে ট্যাপ করে আনলক করুন, তারপর {} নির্বাচন করুন। অ্যান্ড্রয়েড এটি শুধু Settings থেকেই করতে দেয়, কোনো অ্যাপ করে দিতে পারে না।
+Check it: Encryption & credentials › Trusted credentials › User › Qefto Local Hub Root shows the SHA-256 fingerprint. It must match the one here.	মিলিয়ে নিন: Encryption & credentials › Trusted credentials › User › Qefto Local Hub Root-এ SHA-256 ফিঙ্গারপ্রিন্ট দেখা যাবে। এখানেরটির সঙ্গে হুবহু মিলতে হবে।
+Chrome, Edge and Samsung Internet then open the hub address. Firefox also needs Settings › About Firefox (tap the logo 5 times) › Secret settings › Use third party CA certificates.	এরপর Chrome, Edge ও Samsung Internet-এ হাবের ঠিকানা খুলবে। Firefox-এ আরও লাগবে Settings › About Firefox (লোগোতে ৫ বার ট্যাপ) › Secret settings › Use third party CA certificates।
+Copy {} to the computer (Export .cer, then USB or your usual way).	{} ফাইলটি কম্পিউটারে নিন (.cer সেভ করে USB বা যেভাবে সুবিধা)।
+Check it first: in PowerShell run  certutil -hashfile {} SHA256  and compare with the fingerprint here (Windows prints it in lower case without colons).	আগে মিলিয়ে নিন: PowerShell-এ লিখুন  certutil -hashfile {} SHA256  আর এখানের ফিঙ্গারপ্রিন্টের সঙ্গে মেলান (Windows ছোট হাতের অক্ষরে, কোলন ছাড়া দেখায়)।
+Double-click the file › Install Certificate › Current User › Place all certificates in the following store › Browse › Trusted Root Certification Authorities › Next › Finish, then Yes to the warning.	ফাইলে ডাবল-ক্লিক করুন › Install Certificate › Current User › Place all certificates in the following store › Browse › Trusted Root Certification Authorities › Next › Finish, তারপর সতর্কবার্তায় Yes।
+Restart Chrome or Edge and open the hub address.	Chrome বা Edge বন্ধ করে আবার খুলুন, তারপর হাবের ঠিকানায় যান।
+Firefox: Settings › Privacy & Security › Certificates › View Certificates › Authorities › Import, and tick “Trust this CA to identify websites”.	Firefox: Settings › Privacy & Security › Certificates › View Certificates › Authorities › Import, তারপর “Trust this CA to identify websites”-এ টিক দিন।
+Copy {} to the Mac (Export .cer, then AirDrop from another Apple device, USB or your usual way).	{} ফাইলটি Mac-এ নিন (.cer সেভ করে অন্য Apple ডিভাইস থেকে AirDrop, USB বা যেভাবে সুবিধা)।
+Check it first: in Terminal run  shasum -a 256 {}  and compare with the fingerprint here.	আগে মিলিয়ে নিন: Terminal-এ লিখুন  shasum -a 256 {}  আর এখানের ফিঙ্গারপ্রিন্টের সঙ্গে মেলান।
+Double-click the file and add it to the login keychain.	ফাইলে ডাবল-ক্লিক করে login keychain-এ যোগ করুন।
+In Keychain Access open Qefto Local Hub Root › Trust › When using this certificate: Always Trust, then close the window and enter your password.	Keychain Access-এ খুলুন Qefto Local Hub Root › Trust › When using this certificate: Always Trust, তারপর জানালাটি বন্ধ করে আপনার পাসওয়ার্ড দিন।
+Safari, Chrome and Edge then open the hub address. Firefox: Settings › Privacy & Security › Certificates › View Certificates › Authorities › Import, and tick “Trust this CA to identify websites”.	এরপর Safari, Chrome ও Edge-এ হাবের ঠিকানা খুলবে। Firefox: Settings › Privacy & Security › Certificates › View Certificates › Authorities › Import, তারপর “Trust this CA to identify websites”-এ টিক দিন।
+Get {} onto the iPhone or iPad (for example AirDrop from a Mac, or open it from Files or Mail) and allow the profile download.	{} ফাইলটি iPhone বা iPad-এ নিন (যেমন Mac থেকে AirDrop, কিংবা Files বা Mail থেকে খুলে) এবং প্রোফাইল ডাউনলোডের অনুমতি দিন।
+Settings › General › VPN & Device Management › Qefto Local Hub Root. Tap More Details and compare the SHA-256 fingerprint with the one here, then go back, tap Install and enter your passcode.	Settings › General › VPN & Device Management › Qefto Local Hub Root। More Details-এ ট্যাপ করে SHA-256 ফিঙ্গারপ্রিন্ট এখানেরটির সঙ্গে মেলান, তারপর ফিরে গিয়ে Install-এ ট্যাপ করে পাসকোড দিন।
+Turn it on: Settings › General › About › Certificate Trust Settings › Qefto Local Hub Root. iOS doesn't trust an installed certificate for websites until you do this.	চালু করুন: Settings › General › About › Certificate Trust Settings › Qefto Local Hub Root। এটি না করা পর্যন্ত iOS ওয়েবসাইটের জন্য সার্টিফিকেটটি বিশ্বাস করে না।
+Safari and Chrome then open the hub address.	এরপর Safari ও Chrome-এ হাবের ঠিকানা খুলবে।
+Check it first: run  sha256sum {}  and compare with the fingerprint here.	আগে মিলিয়ে নিন: লিখুন  sha256sum {}  আর এখানের ফিঙ্গারপ্রিন্টের সঙ্গে মেলান।
+Chrome or Chromium: open chrome://certificate-manager › Local certificates › Installed by you › Trusted certificates › Import, and choose the file (older versions: Settings › Privacy and security › Security › Manage certificates › Authorities › Import, and allow it to identify websites).	Chrome বা Chromium: খুলুন chrome://certificate-manager › Local certificates › Installed by you › Trusted certificates › Import, তারপর ফাইলটি নির্বাচন করুন (পুরোনো ভার্সনে: Settings › Privacy and security › Security › Manage certificates › Authorities › Import, আর ওয়েবসাইট চেনার অনুমতি দিন)।
+Reload the hub address.	হাবের ঠিকানাটি আবার লোড করুন।
+
+# part 6 · Hub: Remote access
+{} is connected on this phone ({}). Start the hub so devices on that network can reach it.	{} এই ফোনে যুক্ত আছে ({})। হাব চালু করুন, তাহলে ওই নেটওয়ার্কের ডিভাইস এতে আসতে পারবে।
+{} is connected on this phone ({}). Start the hub so devices in your {} network can reach it.	{} এই ফোনে যুক্ত আছে ({})। হাব চালু করুন, তাহলে আপনার {} নেটওয়ার্কের ডিভাইস এতে আসতে পারবে।
+1.1.1.1 (WARP) is on. It only protects this phone's traffic on its way to the internet: your other devices can't reach this phone through it, so Remote access won't work over it. Use Tailscale, ZeroTier or your own WireGuard server.	1.1.1.1 (WARP) চালু আছে। এটি শুধু এই ফোনের ইন্টারনেটে যাওয়ার পথটুকু সুরক্ষিত রাখে। আপনার অন্য ডিভাইস এর ভেতর দিয়ে এই ফোনে আসতে পারে না, তাই দূরবর্তী সংযোগ এতে চলবে না। Tailscale, ZeroTier বা নিজের WireGuard সার্ভার ব্যবহার করুন।
+This VPN ({}) sends all of this phone's internet traffic through it, like 1.1.1.1, Proton or Nord. VPNs like those only protect your traffic on the internet: your other devices can't reach this phone through them. Use Tailscale, ZeroTier or your own WireGuard server. (If this is your own WireGuard server, devices in its network can still reach the hub.)	এই VPN ({}) ফোনের পুরো ইন্টারনেট নিজের ভেতর দিয়ে পাঠায়, যেমন 1.1.1.1, Proton বা Nord। এ ধরনের VPN শুধু ইন্টারনেটের পথ সুরক্ষিত রাখে, আপনার অন্য ডিভাইস এর ভেতর দিয়ে এই ফোনে আসতে পারে না। Tailscale, ZeroTier বা নিজের WireGuard সার্ভার ব্যবহার করুন। (এটি আপনার নিজের WireGuard সার্ভার হলে ওই নেটওয়ার্কের ডিভাইস হাবে আসতে পারবে।)
+A VPN	একটি VPN
+
+# part 6 · Hub: scanning a code
+No QR code found. Hold the phone steady with the whole code in the picture.	কোনো QR কোড পাওয়া যায়নি। ফোন স্থির রেখে পুরো কোডটি ছবিতে আনুন।
+No camera app found. Pick a screenshot of the code instead.	কোনো ক্যামেরা অ্যাপ পাওয়া যায়নি। কোডের একটি স্ক্রিনশট নির্বাচন করুন।
+No photo picker on this phone.	এই ফোনে ছবি নির্বাচনের অ্যাপ নেই।
+QR code scanner	QR কোড স্ক্যানার
+Close scanner	স্ক্যানার বন্ধ করুন
+Torch off	টর্চ বন্ধ করুন
+Torch on	টর্চ চালু করুন
+The camera isn't available right now.	ক্যামেরা এখন ব্যবহার করা যাচ্ছে না।
+Found it	পাওয়া গেছে
+Point the camera at the QR code	QR কোডের দিকে ক্যামেরা ধরুন
+Take a photo instead	ছবি তুলে নিন
+Use a screenshot	স্ক্রিনশট ব্যবহার করুন
+
+# part 6 · Broadcast
+Connect to a hub first	আগে কোনো হাবে যুক্ত হোন
+Broadcasts play on the devices connected to the hub. Join it in Hub › Connect, then come back here.	ব্রডকাস্ট চলে হাবে যুক্ত ডিভাইসে। “হাব › যুক্ত হোন” থেকে যুক্ত হয়ে আবার এখানে আসুন।
+Connect to a hub	হাবে যুক্ত হোন
+No broadcast right now	এখন কোনো ব্রডকাস্ট নেই
+When the hub's phone starts one, it appears here.	হাবের ফোনে শুরু হলেই এখানে দেখা যাবে।
+Live screen from the hub's phone	হাবের ফোনের লাইভ স্ক্রিন
+Watch party on: everyone watches together, the host picks and plays	ওয়াচ পার্টি চলছে: সবাই একসঙ্গে দেখছেন, কী চলবে হোস্ট ঠিক করেন
+1 video to watch	দেখার জন্য ১টি ভিডিও
+{} videos to watch	দেখার জন্য {}টি ভিডিও
+Watch live	লাইভ দেখুন
+Screen sharing was cancelled	স্ক্রিন শেয়ার বাতিল হয়েছে
+This phone can't share its screen.	এই ফোন স্ক্রিন শেয়ার করতে পারে না।
+Sound stays off. Qefto needs permission to capture what other apps play.	শব্দ বন্ধই থাকছে। অন্য অ্যাপের শব্দ নিতে Qefto-র অনুমতি লাগে।
+Those videos are already in the broadcast	ভিডিওগুলো আগে থেকেই ব্রডকাস্টে আছে
+Added 1 video. Viewers see it in a moment	১টি ভিডিও যোগ হয়েছে। দর্শকরা একটু পরেই দেখতে পাবেন
+Added {} videos. Viewers see them in a moment	{}টি ভিডিও যোগ হয়েছে। দর্শকরা একটু পরেই দেখতে পাবেন
+Broadcasting runs on this phone's hub.	ব্রডকাস্ট চলে এই ফোনের হাবে।
+Closing the screen share	স্ক্রিন শেয়ার বন্ধ হচ্ছে
+Getting your screen ready	আপনার স্ক্রিন তৈরি হচ্ছে
+My screen	আমার স্ক্রিন
+Up to {}	সর্বোচ্চ {} জন
+Share sound	শব্দও শেয়ার করুন
+What apps play: videos, music, games. Never your microphone.	অ্যাপে যা বাজে: ভিডিও, গান, গেম। আপনার মাইক্রোফোন কখনো নয়।
+Share my screen	আমার স্ক্রিন শেয়ার করুন
+Android asks before sharing starts and shows a sharing indicator the whole time. Notifications and passwords may be visible to viewers.	শেয়ার শুরুর আগে অ্যান্ড্রয়েড অনুমতি চায়, আর পুরো সময় একটি চিহ্ন দেখায়। নোটিফিকেশন ও পাসওয়ার্ড দর্শকরা দেখে ফেলতে পারেন।
+Reading files…	ফাইল পড়া হচ্ছে…
+Closing the broadcast	ব্রডকাস্ট বন্ধ হচ্ছে
+Disconnecting 1 viewer	১ জন দর্শক বিচ্ছিন্ন হচ্ছেন
+Disconnecting {} viewers	{} জন দর্শক বিচ্ছিন্ন হচ্ছেন
+Connect to Wi-Fi or turn on this phone's hotspot so connected devices can reach this phone.	ওয়াই-ফাইয়ে যুক্ত হোন বা এই ফোনের হটস্পট চালু করুন, তাহলে যুক্ত ডিভাইস এই ফোন খুঁজে পাবে।
+Devices connected to this hub see it in their Broadcast tab and can join from there.	এই হাবে যুক্ত ডিভাইসের ব্রডকাস্ট ট্যাবে এটি দেখা যায়, সেখান থেকেই ঢোকা যায়।
+Add videos	ভিডিও যোগ করুন
+Add folder	ফোল্ডার যোগ করুন
+Adding videos…	ভিডিও যোগ হচ্ছে…
+Viewers	দর্শক
+{} watching · up to {}	{} জন দেখছেন · সর্বোচ্চ {} জন
+Nobody has joined yet.	এখনো কেউ আসেননি।
+Watching your screen	আপনার স্ক্রিন দেখছেন
+Watching {}	{} দেখছেন
+Playing {}	{} দেখছেন
+Away	এখন নেই
+Joining	যুক্ত হচ্ছেন
+Browsing	তালিকা দেখছেন
+{} removed	{}-কে সরানো হয়েছে
+You can leave Qefto and use any app: viewers see it live until you stop sharing.	Qefto থেকে বেরিয়ে যেকোনো অ্যাপ ব্যবহার করতে পারেন। শেয়ার বন্ধ না করা পর্যন্ত দর্শকরা লাইভ দেখবেন।
+You can leave this screen or lock the phone; the broadcast keeps running until you stop it.	এই স্ক্রিন ছেড়ে যেতে বা ফোন লক করতে পারেন। আপনি বন্ধ না করা পর্যন্ত ব্রডকাস্ট চলবে।
+Stop sharing your screen?	স্ক্রিন শেয়ার বন্ধ করবেন?
+Stop broadcast?	ব্রডকাস্ট বন্ধ করবেন?
+Keep going	চলতে থাকুক
+Screen sharing stopped	স্ক্রিন শেয়ার বন্ধ হয়েছে
+Broadcast stopped	ব্রডকাস্ট বন্ধ হয়েছে
+Every viewer is disconnected at once.	সব দর্শক সঙ্গে সঙ্গে বিচ্ছিন্ন হয়ে যাবেন।
+Everyone plays the same file at the same moment. You control it from here.	সবাই একই মুহূর্তে একই ভিডিও দেখেন। নিয়ন্ত্রণ আপনার হাতে।
+Start watch party	ওয়াচ পার্টি শুরু করুন
+Party position	পার্টি কত দূর
+Switch file	অন্য ফাইল চালান
+Stopping…	বন্ধ হচ্ছে…
+Sound on	শব্দ আছে
+No sound	শব্দ নেই
+720p · smooth	৭২০p · স্মুথ
+1080p · sharp	১০৮০p · শার্প
+720p · 60 fps	৭২০p · ৬০ fps
+
+# part 6 · Broadcast: what can go wrong
+The host no longer has access to this file. Ask them to pick it again.	হোস্ট আর এই ফাইলটি পড়তে পারছেন না। তাঁকে আবার নির্বাচন করতে বলুন।
+This file was moved or deleted on the host phone.	হাবের ফোনে ফাইলটি মুভ করা বা মুছে ফেলা হয়েছে।
+This file is not in the broadcast.	ফাইলটি এই ব্রডকাস্টে নেই।
+A broadcast can hold up to {} files.	একটি ব্রডকাস্টে সর্বোচ্চ {}টি ফাইল রাখা যায়।
+Choose at least one video.	অন্তত একটি ভিডিও নির্বাচন করুন।
+Start a broadcast first.	আগে একটি ব্রডকাস্ট শুরু করুন।
+A live screen can't take files.	লাইভ স্ক্রিনে ফাইল যোগ করা যায় না।
+This broadcast has ended.	এই ব্রডকাস্ট শেষ হয়ে গেছে।
+The host removed you from this broadcast.	হোস্ট আপনাকে এই ব্রডকাস্ট থেকে সরিয়ে দিয়েছেন।
+This broadcast is full. Try again later.	এই ব্রডকাস্টে আর জায়গা নেই। পরে আবার চেষ্টা করুন।
+Open the broadcast again from the hub.	হাব থেকে ব্রডকাস্টটি আবার খুলুন।
+This device isn't connected to the hub any more. Connect again to watch.	এই ডিভাইস আর হাবে যুক্ত নেই। দেখতে আবার যুক্ত হোন।
+A live screen is already in sync for everyone.	লাইভ স্ক্রিন সবার জন্য এমনিতেই একসঙ্গে চলে।
+The host phone couldn't read the tracks of this video.	হাবের ফোন এই ভিডিওর ট্র্যাকগুলো পড়তে পারেনি।
+This video has no such audio track.	এই ভিডিওতে ওই অডিও ট্র্যাক নেই।
+The host phone doesn't have enough free space to prepare this audio track.	এই অডিও ট্র্যাক তৈরি করার মতো খালি জায়গা হাবের ফোনে নেই।
+The host phone couldn't prepare this audio track. Giving Qefto access to all files on the host phone can help.	হাবের ফোন এই অডিও ট্র্যাক তৈরি করতে পারেনি। ওই ফোনে Qefto-কে সব ফাইল দেখার অনুমতি দিলে কাজ হতে পারে।
+The host phone couldn't prepare this audio track.	হাবের ফোন এই অডিও ট্র্যাক তৈরি করতে পারেনি।
+This video has no such subtitles.	এই ভিডিওতে ওই সাবটাইটেল নেই।
+These subtitles are pictures, which a browser can't show. Qefto's own player can.	এই সাবটাইটেল আসলে ছবি, ব্রাউজার তা দেখাতে পারে না। Qefto-র নিজের প্লেয়ার পারে।
+The host phone couldn't read these subtitles.	হাবের ফোন এই সাবটাইটেল পড়তে পারেনি।
+Sound capture is unavailable on this phone.	এই ফোনে অন্য অ্যাপের শব্দ নেওয়া যায় না।
+Start the hub first, then share your screen.	আগে হাব চালু করুন, তারপর স্ক্রিন শেয়ার করুন।
+Android didn't allow screen sharing. Try again.	অ্যান্ড্রয়েড স্ক্রিন শেয়ারের অনুমতি দেয়নি। আবার চেষ্টা করুন।
+This audio track isn't ready yet.	এই অডিও ট্র্যাক এখনো তৈরি হয়নি।
+Track choice isn't available.	এখানে ট্র্যাক নির্বাচন করা যায় না।
+This broadcast isn't a live screen.	এই ব্রডকাস্ট লাইভ স্ক্রিন নয়।
+
+# part 6 · Broadcast: watching on another phone
+Not connected	যুক্ত নেই
+Connect to the hub in Hub › Connect, then open Broadcast › Watch.	“হাব › যুক্ত হোন” থেকে হাবে যুক্ত হয়ে “ব্রডকাস্ট › দেখুন” খুলুন।
+Screen sharing ended	স্ক্রিন শেয়ার শেষ হয়েছে
+Joining the broadcast…	ব্রডকাস্টে যুক্ত হচ্ছে…
+This phone isn't connected to the hub any more. Connect again in Hub › Connect.	এই ফোন আর হাবে যুক্ত নেই। “হাব › যুক্ত হোন” থেকে আবার যুক্ত হোন।
+You were removed	আপনাকে সরানো হয়েছে
+Broadcast over	ব্রডকাস্ট শেষ
+The host stopped this broadcast.	হোস্ট ব্রডকাস্টটি বন্ধ করেছেন।
+Broadcast full	ব্রডকাস্টে জায়গা নেই
+Can't reach the hub	হাব পাওয়া যাচ্ছে না
+1 file · from the hub	১টি ফাইল · হাব থেকে
+{} files · from the hub	{}টি ফাইল · হাব থেকে
+Nothing to play yet	এখনো দেখার কিছু নেই
+Files the host adds appear here.	হোস্ট ফাইল যোগ করলে এখানে দেখা যাবে।
+Stop watching	দেখা বন্ধ করুন
+Paused by the host	হোস্ট থামিয়ে রেখেছেন
+Leave the watch party	ওয়াচ পার্টি থেকে বেরিয়ে যান
+Exit full screen	ফুল স্ক্রিন থেকে বেরিয়ে যান
+The broadcast ended.	ব্রডকাস্ট শেষ হয়েছে।
+The live screen isn't available.	লাইভ স্ক্রিন পাওয়া যাচ্ছে না।
+The live screen stopped. Check the connection.	লাইভ স্ক্রিন থেমে গেছে। সংযোগ দেখে নিন।
+
+# part 6 · Share
+Those folders are empty	ফোল্ডারগুলো খালি
+Pick files to send back while you receive.	নেওয়ার ফাঁকে ফেরত পাঠানোর ফাইল নির্বাচন করুন।
+Nobody else is in the hub yet. Pair a device in the Hub tab; it shows here once it's connected.	হাবে এখনো আর কেউ নেই। হাব ট্যাব থেকে ডিভাইস যুক্ত করুন, যুক্ত হলেই এখানে দেখা যাবে।
+Tap a file to pick it. Hold a folder to send all of it.	ফাইলে ট্যাপ করে নির্বাচন করুন। পুরো ফোল্ডার পাঠাতে চেপে ধরুন।
+{} · tap to pick	{}টি · ট্যাপ করে নির্বাচন করুন
+Allow Qefto to see your files first (on the previous screen).	আগে Qefto-কে ফাইল দেখার অনুমতি দিন (আগের পাতায়)।
+To pick photos, videos, documents and folders, Android asks you to allow Qefto "All files access". Apps need nothing. Nothing leaves the phone until you send it.	ছবি, ভিডিও, ডকুমেন্ট ও ফোল্ডার নির্বাচন করতে অ্যান্ড্রয়েডে Qefto-কে “All files access” অনুমতি দিতে হয়। অ্যাপের জন্য লাগে না। আপনি না পাঠানো পর্যন্ত কিছুই ফোনের বাইরে যায় না।
+{} picked	{}টি নির্বাচিত
+nobody ticked	কাউকে টিক দেওয়া হয়নি
+to {}	যাবে {}-এ
+to {} devices	যাবে {}টি ডিভাইসে
+Hide; sending carries on in the list	আড়াল করুন, পাঠানো তালিকায় চলতে থাকবে
+Stopped	থামানো হয়েছে
+Waiting for {} devices to accept	{}টি ডিভাইসের সম্মতির অপেক্ষায়
+Waiting for {} to save it	{}-এ সেভ হওয়ার অপেক্ষায়
+Waiting for {} to save them	{}-এ সেভ হওয়ার অপেক্ষায়
+Waiting for {} devices to save it	{}টি ডিভাইসে সেভ হওয়ার অপেক্ষায়
+Waiting for {} devices to save them	{}টি ডিভাইসে সেভ হওয়ার অপেক্ষায়
+Sending a file to {} devices	১টি ফাইল পাঠানো হচ্ছে {}টি ডিভাইসে
+Sending {} files to {} devices	{}টি ফাইল পাঠানো হচ্ছে {}টি ডিভাইসে
+Sent to {}	{}-এ পাঠানো হয়েছে
+Sent to {} devices	{}টি ডিভাইসে পাঠানো হয়েছে
+Shared with everyone in the hub	হাবের সবার সঙ্গে শেয়ার করা হয়েছে
+{} declined	{} নেয়নি
+Didn't reach {}	{}-এ পৌঁছায়নি
+Sent {} of {} files	{2}টি ফাইলের মধ্যে {1}টি পাঠানো হয়েছে
+Sent to {} of {}	{2}টি ডিভাইসের মধ্যে {1}টিতে পাঠানো হয়েছে
+Partly sent	কিছু পাঠানো হয়েছে
+1 file · live	১টি ফাইল · লাইভ
+{} files · live	{}টি ফাইল · লাইভ
+Delivered to {}	{}-এ পৌঁছে গেছে
+{} · waiting	{} · অপেক্ষায়
+Sending to {} · {} of {}	{}-এ পাঠানো হচ্ছে · {3}-এর মধ্যে {2}
+{} is receiving it · {} of {}	{}-এ যাচ্ছে · {3}-এর মধ্যে {2}
+{} is saving it · {} of {}	{}-এ সেভ হচ্ছে · {3}-এর মধ্যে {2}
+{} declined it	{} নেয়নি
+{} · stopped	{} · থামানো হয়েছে
+That file was cleared. Pick it again to send it.	ফাইলটি মুছে গেছে। পাঠাতে আবার নির্বাচন করুন।
+Show {} more · 1 file below	আরও {}টি দেখান · নিচে ১টি ফাইল
+Show {} more · {} files below	আরও {}টি দেখান · নিচে {}টি ফাইল
+Clear finished	শেষ হওয়াগুলো সরান
+wants to send you this	আপনাকে এটি পাঠাতে চায়
+{} of {}	{2}-এর মধ্যে {1}
+saving…	সেভ হচ্ছে…
+saved in Received	Received ফোল্ডারে সেভ হয়েছে
+saved in Received as {}	Received ফোল্ডারে সেভ হয়েছে, নাম {}
+declined	নেওয়া হয়নি
+didn't arrive	পৌঁছায়নি
+From {}	{} থেকে
+From {} · {} · {}	{} থেকে · {} · {}
+From this phone	এই ফোন থেকে
+Texts	লেখা
+{} from your devices	আপনার ডিভাইস থেকে {}টি
+Decline	নেব না
+Accept	নিন
+Everyone · nobody here yet	সবাইকে · এখনো কেউ নেই
+Everyone · {} devices	সবাইকে · {}টি ডিভাইস
+Everyone · {}	সবাইকে · {}
+Nobody ticked	কাউকে টিক দেওয়া হয়নি
+Also devices that join later	পরে যারা যুক্ত হবে, তাদেরও
+Nobody else is in the hub now.	হাবে এখন আর কেউ নেই।
+only to you	শুধু আপনাকে
+to you and {} more	আপনাকে ও আরও {} জনকে
+to the hub phone	হাবের ফোনে
+to a connected device	যুক্ত একটি ডিভাইসে
+Hub phone	হাবের ফোন
+A connected device	যুক্ত একটি ডিভাইস
+
+# part 6 · Share: files and texts that arrive
+Receiving {}. It's saved in Received.	{} আসছে। সেভ হবে Received ফোল্ডারে।
+Receiving {} files. They're saved in Received.	{}টি ফাইল আসছে। সেভ হবে Received ফোল্ডারে।
+Declined	নেওয়া হয়নি
+Text from {}	{} থেকে লেখা এসেছে
+{} is live	{} এখন লাইভ
+{} sends a file	{} একটি ফাইল পাঠাচ্ছে
+{} sends {} files	{} {}টি ফাইল পাঠাচ্ছে
+and {} more · {} in all	আরও {}টি · সব মিলিয়ে {}
+Files sent to this phone	এই ফোনে পাঠানো ফাইল
+{} wants to send you a file	{} আপনাকে একটি ফাইল পাঠাতে চায়
+{} wants to send you {} files	{} আপনাকে {}টি ফাইল পাঠাতে চায়
+{} and others want to send you {} files	{} ও অন্যরা আপনাকে {}টি ফাইল পাঠাতে চায়
+Open Qefto to accept or decline.	নেবেন কি না, Qefto খুলে জানান।
+The hub phone	হাবের ফোন
+Live screen	লাইভ স্ক্রিন
+Watch party · everyone watches together	ওয়াচ পার্টি · সবাই একসঙ্গে দেখছেন
+Texts and broadcasts from the hub	হাবের লেখা ও ব্রডকাস্ট
+Received files	প্রাপ্ত ফাইল
+{} and more	{} ও আরও কিছু
+Saved to Received	Received ফোল্ডারে সেভ হয়েছে
+Received a file	১টি ফাইল এসেছে
+Received {} files	{}টি ফাইল এসেছে
+
+# part 6 · Share: from another app
+Nothing to send.	পাঠানোর মতো কিছু নেই।
+Send with Qefto Hub	Qefto হাব দিয়ে পাঠান
+Connect first: start this phone's hub, or join the hub on another phone, in Qefto › Hub. Then share again.	আগে যুক্ত হোন: “Qefto › হাব”-এ এই ফোনের হাব চালু করুন, কিংবা অন্য ফোনের হাবে যুক্ত হোন। তারপর আবার শেয়ার করুন।
+It goes on the hub's shared clipboard, for every connected device.	এটি হাবের ক্লিপবোর্ডে যাবে, যুক্ত সব ডিভাইস দেখতে পাবে।
+Send to devices	ডিভাইসে পাঠান
+Shared with your devices.	আপনার ডিভাইসগুলোর সঙ্গে শেয়ার করা হয়েছে।
+Nobody else is in the hub yet. Pair a device in Qefto › Hub; it shows here once it's connected.	হাবে এখনো আর কেউ নেই। “Qefto › হাব” থেকে ডিভাইস যুক্ত করুন, যুক্ত হলেই এখানে দেখা যাবে।
+Send {} files	{}টি ফাইল পাঠান
+Sending to {}. Follow it in Qefto › Share.	{}-এ পাঠানো হচ্ছে। দেখতে যান “Qefto › শেয়ার”-এ।
+Sending to {} devices. Follow it in Qefto › Share.	{}টি ডিভাইসে পাঠানো হচ্ছে। দেখতে যান “Qefto › শেয়ার”-এ।
+
+# part 6 · Share: what can go wrong
+Not accepted within 5 minutes.	৫ মিনিটের মধ্যে কেউ নেয়নি।
+The transfer ended.	ফাইল পাঠানো শেষ হয়ে গেছে।
+Stopped by {}	{} থামিয়ে দিয়েছে
+The file didn't check out. Send it again.	ফাইলটি হুবহু মেলেনি। আবার পাঠান।
+The file didn't check out.	ফাইলটি হুবহু মেলেনি।
+The file arrived incomplete.	ফাইলটি পুরোটা আসেনি।
+The file got shorter while sending.	পাঠানোর সময় ফাইলটি ছোট হয়ে গেছে।
+Can't remove this.	এটি সরানো যায় না।
+The hub isn't running.	হাব চলছে না।
+Connect to a hub first.	আগে কোনো হাবে যুক্ত হোন।
+Disconnected	সংযোগ নেই
+The hub said no ({}).	হাব রাজি হয়নি ({=})।
+The other phone said no ({}).	অন্য ফোন রাজি হয়নি ({=})।
+The phone at {} isn't the one in this QR code. Scan it again on the other phone.	{} ঠিকানার ফোনটি এই QR কোডের ফোন নয়। অন্য ফোনের কোডটি আবার স্ক্যান করুন।
+The other phone's answer isn't valid. Connect again.	অন্য ফোনের উত্তর ঠিক নয়। আবার যুক্ত হোন।
+The other phone ended this connection. Connect again with its new code.	অন্য ফোন সংযোগ শেষ করেছে। তার নতুন কোড দিয়ে আবার যুক্ত হোন।
+Couldn't reach the other phone. Check that both are on the same network and its hub is on.	অন্য ফোন পাওয়া যাচ্ছে না। দুটি একই নেটওয়ার্কে আছে কি না, আর তার হাব চালু কি না দেখুন।
+The other phone's connection couldn't be verified.	অন্য ফোনের সংযোগ যাচাই করা গেল না।
+Sending failed.	পাঠানো গেল না।
+That code didn't work. The other phone now shows a new code: type that one.	কোডটি কাজ করেনি। অন্য ফোনে এখন নতুন কোড দেখা যাচ্ছে, সেটি লিখুন।
+The other phone couldn't prove it shows this code. Check both phones are on the same network and connect again.	কোডটি অন্য ফোনেরই কি না, যাচাই করা গেল না। দুটি ফোন একই নেটওয়ার্কে আছে কি না দেখে আবার যুক্ত হোন।
+Install Qefto on the other phone. It runs PRISM, Qefto's old name, which doesn't know the safer way phones pair now.	অন্য ফোনে Qefto ইনস্টল করুন। সেখানে PRISM (Qefto-র পুরোনো নাম) চলছে, নতুন নিরাপদ পদ্ধতিতে সেটি যুক্ত হতে পারে না।
+The hub phone's Qefto is older and can only send a text to everyone. Update it, or choose Everyone.	হাবের ফোনের Qefto পুরোনো, লেখা শুধু সবাইকে পাঠাতে পারে। আপডেট করুন, অথবা “সবাইকে” নির্বাচন করুন।
+The hub phone saves its own files.	হাবের ফোন নিজের ফাইল নিজেই সেভ করে।
+
+# part 6 · what the hub answers (phones and browsers show it in their own language)
+Too many attempts. Try again in a minute.	অনেকবার চেষ্টা হয়েছে। এক মিনিট পর আবার চেষ্টা করুন।
+Too many wrong codes. Pairing is paused for a few minutes.	অনেকবার ভুল কোড দেওয়া হয়েছে। কয়েক মিনিট নতুন ডিভাইস যুক্ত করা যাবে না।
+The code is incorrect or has expired.	কোডটি ভুল, অথবা মেয়াদ শেষ।
+Enter a device name.	ডিভাইসের একটি নাম দিন।
+Disconnect a device before pairing another.	আরেকটি যুক্ত করার আগে একটি ডিভাইস বিচ্ছিন্ন করুন।
+Pair this device to continue.	চালিয়ে যেতে এই ডিভাইস যুক্ত করুন।
+Session expired. Pair this device again.	সংযোগের মেয়াদ শেষ। ডিভাইসটি আবার যুক্ত করুন।
+Session ended.	সংযোগ শেষ হয়েছে।
+Type something to share.	শেয়ার করতে কিছু লিখুন।
+Shared text can be up to {} thousand characters.	লেখা সর্বোচ্চ {} হাজার অক্ষরের হতে পারে।
+Choose who to send to.	কাকে পাঠাবেন, নির্বাচন করুন।
+Too many posts. Wait a minute.	একসঙ্গে অনেক লেখা পাঠানো হয়েছে। এক মিনিট অপেক্ষা করুন।
+That item is gone.	সেটি আর নেই।
+Only the sender or the host phone can remove this.	এটি শুধু যে পাঠিয়েছে সে, বা হাবের ফোন সরাতে পারে।
+That device left the hub. Choose who to send to.	ডিভাইসটি আর হাবে নেই। কাকে পাঠাবেন, আবার নির্বাচন করুন।
+Use the local address shown on the phone.	ফোনে দেখানো ঠিকানাটি ব্যবহার করুন।
+Open the address shown on the phone, http://{}.	ফোনে দেখানো ঠিকানাটি খুলুন: http://{}
+Open Qefto on its local address.	Qefto-র লোকাল ঠিকানা থেকে খুলুন।
+Pair over an encrypted connection.	এনক্রিপ্ট করা সংযোগ দিয়ে যুক্ত হোন।
+Install Qefto on this phone to connect: the other phone runs Qefto, PRISM's new name, which pairs phones a safer way.	যুক্ত হতে এই ফোনে Qefto ইনস্টল করুন। অন্য ফোনে Qefto চলছে (PRISM-এর নতুন নাম), যা আরও নিরাপদে ফোন যুক্ত করে।
+The host phone doesn't have enough free space to pass this file on: it needs {} and has {} free.	ফাইলটি পৌঁছে দেওয়ার মতো খালি জায়গা হাবের ফোনে নেই: লাগবে {}, আছে {}।
+The host phone doesn't have enough free space for this file: it needs {} and has {} free.	এই ফাইলের জন্য যথেষ্ট খালি জায়গা হাবের ফোনে নেই: লাগবে {}, আছে {}।
+The file's size is unknown. Choose the file again.	ফাইলের সাইজ জানা যায়নি। আবার নির্বাচন করুন।
+The hub library is full or closed.	হাবে আর জায়গা নেই, অথবা হাব বন্ধ হয়ে গেছে।
+File unavailable.	ফাইলটি পাওয়া যাচ্ছে না।
+This file is available to paired devices.	ফাইলটি শুধু যুক্ত ডিভাইসের জন্য।
+Recipient disconnected.	যাকে পাঠাচ্ছেন, সে আর যুক্ত নেই।
+The transfer list is full. Restart the hub to clear it.	তালিকা ভরে গেছে। খালি করতে হাব বন্ধ করে আবার চালু করুন।
+Too many pending offers.	অনেকগুলো ফাইল সম্মতির অপেক্ষায় আছে।
+Only the owner can forward this private file.	এই ফাইল শুধু এর মালিক অন্য কাউকে পাঠাতে পারেন।
+This offer is unavailable.	এই ফাইলটি আর পাঠানো হচ্ছে না।
+Recipient approval required.	ওপাশের সম্মতি লাগবে।
+Transfer ended.	ফাইল পাঠানো শেষ হয়ে গেছে।
+Transfer unavailable.	ফাইলটি আর পাওয়া যাচ্ছে না।
+This transfer is unavailable.	ফাইলটি আর পাওয়া যাচ্ছে না।
+Integrity check failed. Create a new offer.	ফাইলটি হুবহু মেলেনি। আবার পাঠান।
+This file isn't on the other phone any more. Ask for it again.	ফাইলটি আর অন্য ফোনে নেই। আবার পাঠাতে বলুন।
+Only the host phone can do this.	এটি শুধু হাবের ফোন থেকেই করা যায়।
+The hub is busy pairing. Try again in a minute.	হাব এখন অন্য ডিভাইস যুক্ত করছে। এক মিনিট পর আবার চেষ্টা করুন।
+Pairing took too long. Connect again.	যুক্ত হতে অনেক দেরি হয়েছে। আবার যুক্ত হোন।
+Pairing step repeated. Connect again.	যুক্ত হওয়ার একটি ধাপ দুবার এসেছে। আবার যুক্ত হোন।
+Pairing steps out of order. Connect again.	যুক্ত হওয়ার ধাপ এলোমেলো হয়ে গেছে। আবার যুক্ত হোন।
+The other phone's pairing message isn't valid.	অন্য ফোনের পেয়ারিং বার্তা ঠিক নয়।
+
+# part 6 · notifications of the hub and the broadcast
+Local Hub	লোকাল হাব
+Qefto Local Hub	Qefto লোকাল হাব
+Local sharing is on	হাব চালু আছে
+Sharing your screen · {} watching	স্ক্রিন শেয়ার হচ্ছে · {} জন দেখছেন
+Broadcasting 1 file · {} watching	১টি ফাইলের ব্রডকাস্ট চলছে · {} জন দেখছেন
+Broadcasting {} files · {} watching	{}টি ফাইলের ব্রডকাস্ট চলছে · {} জন দেখছেন
+Stop hub	হাব বন্ধ করুন
+Screen cast	স্ক্রিন শেয়ার
+Devices connected to your hub can watch	হাবে যুক্ত ডিভাইস থেকে দেখা যাবে
+Sharing your screen	আপনার স্ক্রিন শেয়ার হচ্ছে
+Stop sharing	শেয়ার বন্ধ করুন
+Couldn't find {} on this network. Some routers block names like it: type the address shown under it on the other phone.	এই নেটওয়ার্কে {} পাওয়া গেল না। কিছু রাউটার এমন নাম আটকে দেয়: অন্য ফোনে এর নিচে যে ঠিকানা দেখা যাচ্ছে, সেটি লিখুন।
+This folder is unavailable.	ফোল্ডারটি পাওয়া যাচ্ছে না।
+The host stopped sharing their screen.	হোস্ট স্ক্রিন শেয়ার বন্ধ করেছেন।
+Couldn't reach {}. Check that both phones are on the same Wi-Fi.	{} পাওয়া যাচ্ছে না। দুটি ফোন একই ওয়াই-ফাইয়ে আছে কি না দেখুন।
+Qefto broadcast	Qefto ব্রডকাস্ট
+Viewer	দর্শক
+Qefto opening animation	Qefto খোলার অ্যানিমেশন
+This address uses a secure connection.	এই ঠিকানা নিরাপদ সংযোগ ব্যবহার করে।
+Continue to {}	{}-এ যান
+On https:// addresses, browsers say “Your connection is not private” until they trust this phone. The hub's certificate comes from Qefto's own certificate authority, made on this phone, not from a public website authority. Install its public certificate once on each device you connect; it holds no private key.	https:// ঠিকানায় ব্রাউজার “Your connection is not private” দেখায়, যতক্ষণ না সে এই ফোনকে বিশ্বাস করে। হাবের সার্টিফিকেট তৈরি হয় এই ফোনেই, Qefto-র নিজের সার্টিফিকেট অথরিটি থেকে, কোনো পাবলিক ওয়েবসাইট অথরিটি থেকে নয়। যে ডিভাইস যুক্ত করবেন, তাতে একবার এর পাবলিক সার্টিফিকেট ইনস্টল করুন। এতে কোনো গোপন চাবি থাকে না।
+Qefto phones don't need this: their pairing code also proves it's this phone. A browser can't check that, so the certificate is how it knows.	Qefto আছে এমন ফোনে এটি লাগে না: পেয়ারিং কোডই প্রমাণ করে যে এটি এই ফোন। ব্রাউজার তা যাচাই করতে পারে না, তাই সার্টিফিকেট দেখে বোঝে।
+If the name doesn't open, use the address with numbers: some networks and older phones (Android 11 and earlier) can't look names up.	নামে না খুললে সংখ্যার ঠিকানাটি ব্যবহার করুন: কিছু নেটওয়ার্ক ও পুরোনো ফোন (অ্যান্ড্রয়েড ১১ বা আগের) নাম খুঁজে পায় না।
+On Wi-Fi and the hotspot, browsers connect without encryption, so there's no warning page. Others on the same network could see what you send. For private files, use the Qefto app: it always encrypts. Tailscale and other VPNs encrypt it too.	ওয়াই-ফাই ও হটস্পটে ব্রাউজার এনক্রিপশন ছাড়াই যুক্ত হয়, তাই সতর্কবার্তার পাতা আসে না। একই নেটওয়ার্কের অন্যরা আপনার পাঠানো জিনিস দেখে ফেলতে পারে। গোপন ফাইলের জন্য Qefto অ্যাপ ব্যবহার করুন, সেটি সব সময় এনক্রিপ্ট করে। Tailscale ও অন্য VPN-ও এনক্রিপ্ট করে।
+Tailscale, ZeroTier or WireGuard isn't connected on this phone. Open one and connect it.	এই ফোনে Tailscale, ZeroTier বা WireGuard যুক্ত নেই। যেকোনো একটি খুলে যুক্ত করুন।
+{} is connected on this phone. Turn this on to reach the hub over it.	{} এই ফোনে যুক্ত আছে। এর ভেতর দিয়ে হাবে আসতে এটি চালু করুন।
+{} is connected. The hub adds its address there in a moment.	{} যুক্ত আছে। একটু পরেই হাব সেখানকার ঠিকানা যোগ করবে।
+
+# part 6 · the hub's pages in a browser: words in the page
+Qefto · Local Hub	Qefto · লোকাল হাব
+Qefto · Broadcast	Qefto · ব্রডকাস্ট
+Skip to content	মূল অংশে যান
+Connecting	যুক্ত হচ্ছে
+Not encrypted.	এনক্রিপ্ট করা নয়।
+Others on this network could see what you send and share. For private files, use the Qefto app on your phone: it always encrypts.	এই নেটওয়ার্কের অন্যরা আপনার পাঠানো জিনিস দেখে ফেলতে পারে। গোপন ফাইলের জন্য ফোনের Qefto অ্যাপ ব্যবহার করুন, সেটি সব সময় এনক্রিপ্ট করে।
+Your local hub	আপনার লোকাল হাব
+Pair this browser with Qefto on your Android device to send files, share text and links, and watch broadcasts.	এই ব্রাউজারটি ফোনের Qefto-র সঙ্গে যুক্ত করুন। তারপর ফাইল পাঠান, লেখা ও লিংক শেয়ার করুন, ব্রডকাস্ট দেখুন।
+Pair this device	এই ডিভাইস যুক্ত করুন
+Device name	ডিভাইসের নাম
+Your device name	আপনার ডিভাইসের নাম
+Open Local Hub on the host phone to get a one-time code.	কোডটি পাবেন হাবের ফোনে, Qefto-র হাব ট্যাবে।
+Connect to Qefto	Qefto-তে যুক্ত হোন
+Workspace	কাজের জায়গা
+Choose who gets it; they're asked and accept it on their side.	কাকে দেবেন, নির্বাচন করুন। তার কাছে জিজ্ঞেস করা হবে, সে রাজি হলেই যাবে।
+Send a file	একটি ফাইল পাঠান
+Recipient	কাকে
+Files and texts sent to this device. Accept or decline each file, then save or play it.	এই ডিভাইসে পাঠানো ফাইল ও লেখা। প্রতিটি ফাইল নেবেন কি না ঠিক করুন, তারপর সেভ বা প্লে করুন।
+Watch the host's videos in a full player, with their audio languages and subtitles.	হোস্টের ভিডিও দেখুন পুরো প্লেয়ারে, অডিওর ভাষা ও সাবটাইটেলসহ।
+No broadcast	কোনো ব্রডকাস্ট নেই
+When the host starts a broadcast, it appears here.	হোস্ট ব্রডকাস্ট শুরু করলেই এখানে দেখা যাবে।
+Open player	প্লেয়ার খুলুন
+Send text and links to the phone and other paired devices. Cleared when the hub stops.	ফোনে ও যুক্ত অন্য ডিভাইসে লেখা ও লিংক পাঠান। হাব বন্ধ করলেই সব মুছে যায়।
+Connected devices	যুক্ত ডিভাইস
+End a session to stop its access to Qefto.	কোনো ডিভাইসকে আর ঢুকতে না দিতে তার সংযোগ শেষ করুন।
+One-time code	একবারের কোড
+Enable JavaScript in this browser to pair with your phone.	ফোনের সঙ্গে যুক্ত হতে এই ব্রাউজারে JavaScript চালু করুন।
+Keyboard shortcuts (?)	কিবোর্ড শর্টকাট (?)
+Leave the broadcast	ব্রডকাস্ট থেকে বেরিয়ে যান
+Connecting to the host…	হোস্টের সঙ্গে যুক্ত হচ্ছে…
+Broadcast ended	ব্রডকাস্ট শেষ হয়েছে
+The host stopped this broadcast or removed you.	হোস্ট ব্রডকাস্ট বন্ধ করেছেন, অথবা আপনাকে সরিয়ে দিয়েছেন।
+Open the hub page	হাবের পাতা খুলুন
+Exit	বেরিয়ে যান
+10 seconds	১০ সেকেন্ড
+Tap for sound	শব্দ শুনতে ট্যাপ করুন
+Preparing audio	অডিও তৈরি হচ্ছে
+On the host phone · 0%	হাবের ফোনে · ০%
+Seek	ভিডিওর সময়
+Player controls	প্লেয়ারের বোতাম
+Mute (M)	শব্দ বন্ধ করুন (M)
+Unmute (M)	শব্দ চালু করুন (M)
+Volume	ভলিউম
+Previous (Shift+N)	আগেরটি (Shift+N)
+Back 10 seconds (J)	১০ সেকেন্ড পেছনে (J)
+Forward 10 seconds (L)	১০ সেকেন্ড সামনে (L)
+Play (Space)	প্লে করুন (Space)
+Pause (Space)	থামান (Space)
+Next (N)	পরেরটি (N)
+Subtitles and audio (C)	সাবটাইটেল ও অডিও (C)
+Playback speed	প্লেব্যাকের গতি
+Player settings	প্লেয়ার সেটিংস
+Picture in picture (P)	পিকচার-ইন-পিকচার (P)
+Full screen (F)	ফুল স্ক্রিন (F)
+Exit full screen (F)	ফুল স্ক্রিন থেকে বেরিয়ে যান (F)
+Search files	ফাইল খুঁজুন
+Sort	সাজান
+View	দেখার ধরন
+Grid	গ্রিড
+List	তালিকা
+No files here.	এখানে কোনো ফাইল নেই।
+Keyboard shortcuts	কিবোর্ড শর্টকাট
+Play or pause	প্লে করুন বা থামান
+Back or forward 10 s	১০ সেকেন্ড পেছনে বা সামনে
+Back or forward 5 s	৫ সেকেন্ড পেছনে বা সামনে
+Next or previous	পরেরটি বা আগেরটি
+Slower or faster	ধীরে বা দ্রুত
+Mute	শব্দ বন্ধ
+Subtitles and audio	সাবটাইটেল ও অডিও
+Jump to 0–90 %	০–৯০ %-এ যান
+Turn on JavaScript to watch this broadcast.	এই ব্রডকাস্ট দেখতে JavaScript চালু করুন।
+
+# part 6 · the hub's pages in a browser: what they say as you use them
+Awaiting pairing	যুক্ত নেই
+Your session ended. Get a new pairing code from the host.	সংযোগ শেষ হয়েছে। হাবের ফোন থেকে নতুন পেয়ারিং কোড নিন।
+This page could not read the local host.	এই পাতা হাবের ফোনের উত্তর পড়তে পারেনি।
+The host could not complete the request.	হাবের ফোন কাজটি শেষ করতে পারেনি।
+The host took too long to respond. Check the local connection.	হাবের ফোন সাড়া দিতে অনেক দেরি করছে। সংযোগ দেখে নিন।
+The phone returned an invalid session.	ফোন থেকে ঠিক উত্তর আসেনি।
+Give this device a name.	এই ডিভাইসের একটি নাম দিন।
+Pairing…	যুক্ত হচ্ছে…
+Paired device	যুক্ত ডিভাইস
+Paired	যুক্ত
+End session	সংযোগ শেষ করুন
+No paired devices	কোনো ডিভাইস যুক্ত নেই
+Devices appear here after they enter a pairing code.	পেয়ারিং কোড দিলে ডিভাইস এখানে দেখা যাবে।
+Choose who gets it	কাকে দেবেন, নির্বাচন করুন
+From this device	এই ডিভাইস থেকে
+From the host phone	হাবের ফোন থেকে
+From a device	একটি ডিভাইস থেকে
+Copied.	কপি হয়েছে।
+Text sent from the phone or another device appears here.	ফোন বা অন্য ডিভাইস থেকে পাঠানো লেখা এখানে দেখা যাবে।
+Choose who gets it.	কাকে দেবেন, নির্বাচন করুন।
+Shared with everyone in the hub.	হাবের সবার সঙ্গে শেয়ার করা হয়েছে।
+Sent to {}.	{}-এ পাঠানো হয়েছে।
+Text from the host phone · open Receive to copy it.	হাবের ফোন থেকে লেখা এসেছে · কপি করতে “রিসিভ” খুলুন।
+Text from {} · open Receive to copy it.	{} থেকে লেখা এসেছে · কপি করতে “রিসিভ” খুলুন।
+Text from a device · open Receive to copy it.	একটি ডিভাইস থেকে লেখা এসেছে · কপি করতে “রিসিভ” খুলুন।
+Host phone	হাবের ফোন
+The host phone is live	হাবের ফোন এখন লাইভ
+A broadcast started	ব্রডকাস্ট শুরু হয়েছে
+1 video	১টি ভিডিও
+{} videos	{}টি ভিডিও
+Watch party on	ওয়াচ পার্টি চলছে
+For devices paired with this hub	এই হাবে যুক্ত ডিভাইসের জন্য
+Host unavailable	হাবের ফোন পাওয়া যাচ্ছে না
+Open the address shown on the host phone.	হাবের ফোনে দেখানো ঠিকানাটি খুলুন।
+Reconnecting	আবার যুক্ত হচ্ছে
+This browser couldn't copy. Select the text and copy it.	এই ব্রাউজার কপি করতে পারেনি। লেখাটি নির্বাচন করে নিজে কপি করুন।
+Unknown size	সাইজ অজানা
+Enter all eight letters and numbers from the code.	কোডের আটটি অক্ষর ও সংখ্যার সব কটি লিখুন।
+Check the eight-character code.	আট অক্ষরের কোডটি মিলিয়ে দেখুন।
+The host did not return a valid code.	হাবের ফোন থেকে ঠিক কোড আসেনি।
+Code copied.	কোড কপি হয়েছে।
+Code expired. Request a new one.	কোডের মেয়াদ শেষ। নতুন একটি নিন।
+Expires in {} s	মেয়াদ আর {} সেকেন্ড
+Expires in {} min	মেয়াদ আর {} মিনিট
+Single-use code	একবার ব্যবহারের কোড
+This browser could not play the media. Check host access and codec support.	এই ব্রাউজারে এটি চলল না। হাবের ফোন ও ফাইলের ধরন দেখে নিন।
+Could not read the selected file.	নির্বাচন করা ফাইলটি পড়া গেল না।
+Checking the file…	ফাইল মিলিয়ে দেখা হচ্ছে…
+Checking the file · {}%…	ফাইল মিলিয়ে দেখা হচ্ছে · {}%…
+Choose a connected recipient.	যুক্ত কাউকে নির্বাচন করুন।
+Choose a recipient	কাকে দেবেন, নির্বাচন করুন
+Choose a file to send.	পাঠানোর জন্য একটি ফাইল নির্বাচন করুন।
+The host could not create this offer.	হাবের ফোন এটি পাঠানোর ব্যবস্থা করতে পারেনি।
+Sent. Waiting for {} to accept.	জানানো হয়েছে। {}-এর সম্মতির অপেক্ষায়।
+Sent. Waiting for the host phone to accept.	জানানো হয়েছে। হাবের ফোনের সম্মতির অপেক্ষায়।
+Host returned an invalid resume position.	হাবের ফোন জানাতে পারেনি কোথা থেকে আবার শুরু হবে।
+The file position changed. Resume to synchronize with the host.	মাঝখানে হিসাব মেলেনি। “আবার শুরু” চাপলে ঠিক হয়ে যাবে।
+Transfer complete · {}	পৌঁছে গেছে · {}
+Transfer paused. {}	পাঠানো থেমে আছে। {}
+Choose the original file with the same size.	একই সাইজের আসল ফাইলটি নির্বাচন করুন।
+The selected file has a different SHA-256 digest.	এটি সেই ফাইল নয় (SHA-256 মেলেনি)।
+Wants to send you this	আপনাকে এটি পাঠাতে চায়
+Checked	মিলিয়ে দেখা হয়েছে
+Expired	মেয়াদ শেষ
+To the host phone	যাবে হাবের ফোনে
+To {}	যাবে {}-এ
+To a device	যাবে একটি ডিভাইসে
+Receiving {}.	{} আসছে।
+Receiving the file.	ফাইলটি আসছে।
+File transfer progress	ফাইল কত দূর গেছে
+Choose original file to resume	আবার শুরু করতে আসল ফাইলটি নির্বাচন করুন
+Select the original file to resume from the host’s saved position.	যেখানে থেমেছিল সেখান থেকে শুরু করতে আসল ফাইলটি নির্বাচন করুন।
+Resume	আবার শুরু
+Paused on this device.	এই ডিভাইসে থামিয়ে রাখা হয়েছে।
+Save file	ফাইল সেভ করুন
+Check again	আবার মিলিয়ে দেখুন
+This copy isn't the same as the original. Save it again.	এই কপি আসলটির মতো নয়। আবার সেভ করুন।
+Checked on this device. It's the same file.	এই ডিভাইসে মিলিয়ে দেখা হয়েছে। হুবহু একই ফাইল।
+Files sent to this device appear here, for you to accept or decline.	এই ডিভাইসে পাঠানো ফাইল এখানে দেখা যাবে, নেবেন কি না আপনি ঠিক করবেন।
+{} wants to send you a file · open Receive to accept it.	{} আপনাকে একটি ফাইল পাঠাতে চায় · নিতে “রিসিভ” খুলুন।
+A device wants to send you a file · open Receive to accept it.	একটি ডিভাইস আপনাকে একটি ফাইল পাঠাতে চায় · নিতে “রিসিভ” খুলুন।
+The host removed you.	হোস্ট আপনাকে সরিয়ে দিয়েছেন।
+
+# part 6 · the broadcast's page in a browser
+The host did not answer.	হাবের ফোন সাড়া দেয়নি।
+You can close this tab.	এই ট্যাবটি বন্ধ করে দিতে পারেন।
+Broadcasts play on devices paired with the hub. Open the hub page, pair with the code shown on the phone, then open Broadcast there.	ব্রডকাস্ট চলে হাবে যুক্ত ডিভাইসে। হাবের পাতা খুলে ফোনে দেখানো কোড দিয়ে যুক্ত হোন, তারপর সেখান থেকে “ব্রডকাস্ট” খুলুন।
+Pair this browser first	আগে এই ব্রাউজার যুক্ত করুন
+This isn't a Qefto broadcast page.	এটি কোনো Qefto ব্রডকাস্টের পাতা নয়।
+Not a broadcast	ব্রডকাস্ট নয়
+The host phone didn't answer. Check you're on the same Wi-Fi.	হাবের ফোন সাড়া দিচ্ছে না। একই ওয়াই-ফাইয়ে আছেন কি না দেখুন।
+Can't reach the host	হাবের ফোন পাওয়া যাচ্ছে না
+You left the broadcast.	আপনি ব্রডকাস্ট থেকে বেরিয়ে গেছেন।
+You left	বেরিয়ে গেছেন
+Join again	আবার যুক্ত হোন
+This browser isn't paired with the hub any more, or the host ended its session. Pair again on the hub page.	এই ব্রাউজার আর হাবে যুক্ত নেই, অথবা হোস্ট সংযোগ শেষ করেছেন। হাবের পাতা থেকে আবার যুক্ত হোন।
+The watch party ended.	ওয়াচ পার্টি শেষ হয়েছে।
+Watch party: you're watching live with the host.	ওয়াচ পার্টি: আপনি হোস্টের সঙ্গে লাইভ দেখছেন।
+Search results	খোঁজার ফলাফল
+Play song {}	গান প্লে করুন: {}
+Play video {}	ভিডিও প্লে করুন: {}
+Date added	যোগ করার তারিখ
+Length	দৈর্ঘ্য
+Now playing · {}	এখন চলছে · {}
+This browser can't play {} files. Try Chrome or Safari, or ask the host to convert it to MP4 (video) or M4A (audio).	এই ব্রাউজারে {} ফাইল চলে না। Chrome বা Safari-তে দেখুন, অথবা হোস্টকে MP4 (ভিডিও) বা M4A (অডিও) করে দিতে বলুন।
+This browser can't play this file. Try Chrome or Safari, or ask the host to convert it to MP4 (video) or M4A (audio).	এই ব্রাউজারে ফাইলটি চলে না। Chrome বা Safari-তে দেখুন, অথবা হোস্টকে MP4 (ভিডিও) বা M4A (অডিও) করে দিতে বলুন।
+Volume {}%	ভলিউম {}%
+Sleep timer · {}	স্লিপ টাইমার · {}
+15 minutes	১৫ মিনিট
+30 minutes	৩০ মিনিট
+45 minutes	৪৫ মিনিট
+1 hour	১ ঘণ্টা
+Repeat on	রিপিট চালু
+Shuffle on	শাফল চালু
+Shuffle off	শাফল বন্ধ
+That subtitle file is too big.	সাবটাইটেল ফাইলটি অনেক বড়।
+Subtitles: {}	সাবটাইটেল: {}
+Audio: {}	অডিও: {}
+Track {}	ট্র্যাক {}
+Load from this device…	এই ডিভাইস থেকে দিন…
+These subtitles are pictures, which a browser can't show. Qefto's app can.	এই সাবটাইটেল আসলে ছবি, ব্রাউজার তা দেখাতে পারে না। Qefto অ্যাপ পারে।
+Loading subtitles…	সাবটাইটেল আসছে…
+Preparing {} audio	{} অডিও তৈরি হচ্ছে
+Waiting for the host phone…	হাবের ফোনের অপেক্ষায়…
+On the host phone · {}%	হাবের ফোনে · {}%
+Kept the current audio	আগের অডিওই থাকল
+Picture in picture isn't available here.	এখানে পিকচার-ইন-পিকচার চলে না।
+Sleep timer off	স্লিপ টাইমার বন্ধ
+Stops at the end of this item	এটি শেষ হলে থামবে
+Stops at {}	থামবে {}-এ
+Sleep timer ended playback.	স্লিপ টাইমার থামিয়ে দিয়েছে।
+Speed {}×	গতি {}×
+Browsers show a live screen only on an encrypted page. Watch it in the Qefto app, or open the hub with https:// (Hub › Browser setup on the phone shows how).	ব্রাউজার লাইভ স্ক্রিন দেখায় শুধু এনক্রিপ্ট করা পাতায়। Qefto অ্যাপে দেখুন, অথবা https:// দিয়ে হাব খুলুন (কীভাবে, দেখুন ফোনের “হাব › ব্রাউজার সেটআপ”-এ)।
+This browser can't show a live screen. Use a recent Chrome, Edge, Firefox or Safari (16.4 or newer).	এই ব্রাউজার লাইভ স্ক্রিন দেখাতে পারে না। নতুন Chrome, Edge, Firefox বা Safari (১৬.৪ বা তার পরের) ব্যবহার করুন।
+Repeat	রিপিট
+may be silent here	এখানে শব্দ না-ও আসতে পারে

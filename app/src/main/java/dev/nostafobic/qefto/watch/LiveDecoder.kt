@@ -1,5 +1,6 @@
 package dev.nostafobic.qefto.watch
 
+import dev.nostafobic.qefto.design.msg
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -43,11 +44,11 @@ class LiveDecoder(
     }
 
     private fun run() {
-        var reason = "The broadcast ended."
+        var reason = msg("The broadcast ended.")
         try {
             val c = (URL(url).openConnection() as HttpsURLConnection).apply { connectTimeout = 8000; readTimeout = 20000 }
             connection = c
-            if (c.responseCode !in 200..299) throw WatchException(c.responseCode, "The live screen isn't available.")
+            if (c.responseCode !in 200..299) throw WatchException(c.responseCode, msg("The live screen isn't available."))
             val input = DataInputStream(c.inputStream.buffered(1 shl 16))
             while (running) {
                 val type = input.readUnsignedByte()
@@ -66,7 +67,7 @@ class LiveDecoder(
                 }
             }
         } catch (e: Exception) {
-            if (running) reason = (e as? WatchException)?.message ?: "The live screen stopped. Check the connection."
+            if (running) reason = (e as? WatchException)?.message ?: msg("The live screen stopped. Check the connection.")
         } finally {
             release()
             if (running) onEnd(reason)

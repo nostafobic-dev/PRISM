@@ -1,5 +1,7 @@
 package dev.nostafobic.qefto
 
+import dev.nostafobic.qefto.design.num
+import dev.nostafobic.qefto.design.told
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
@@ -76,6 +78,7 @@ import dev.nostafobic.qefto.design.qeftoBackdrop
 import dev.nostafobic.qefto.design.qeftoFx
 import dev.nostafobic.qefto.design.rememberGlassQuality
 import dev.nostafobic.qefto.design.rememberQeftoFx
+import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.ui.shell.LargeTitle
 import dev.nostafobic.qefto.ui.shell.PageIntro
 import dev.nostafobic.qefto.ui.shell.LocalPagePadding
@@ -166,14 +169,14 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
         if (result.resultCode == Activity.RESULT_OK && data != null) {
             ScreenCastService.start(context, result.resultCode, data, title, maxViewers.toInt(), CastQuality.of(quality), sound)
             fx.start()
-        } else toast.show("Screen sharing was cancelled")
+        } else toast.show(tr("Screen sharing was cancelled"))
     }
     fun askScreen() {
         val manager = context.getSystemService(MediaProjectionManager::class.java)
-        runCatching { consent.launch(manager.createScreenCaptureIntent()) }.onFailure { toast.show("This phone can't share its screen.", error = true) }
+        runCatching { consent.launch(manager.createScreenCaptureIntent()) }.onFailure { toast.show(tr("This phone can't share its screen."), error = true) }
     }
     val soundPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (!granted) { sound = false; toast.show("Sound stays off. Qefto needs permission to capture what other apps play.") }
+        if (!granted) { sound = false; toast.show(tr("Sound stays off. Qefto needs permission to capture what other apps play.")) }
         askScreen()
     }
     fun startCast() {
@@ -196,9 +199,9 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
             }.onSuccess { n ->
                 // N-354: the card-wide success sweep is gone (a send-like button's now); its buzz stays.
                 fx.confirm()
-                toast.show(when (n) { 0 -> "Those videos are already in the broadcast"; 1 -> "Added 1 video. Viewers see it in a moment"
-                    else -> "Added $n videos. Viewers see them in a moment" })
-            }.onFailure { toast.show(userError(it), error = true); fx.failure() }
+                toast.show(when (n) { 0 -> tr("Those videos are already in the broadcast"); 1 -> tr("Added 1 video. Viewers see it in a moment")
+                    else -> tr("Added {} videos. Viewers see them in a moment", n) })
+            }.onFailure { toast.show(told(userError(it)), error = true); fx.failure() }
             adding = false
         }
     }
@@ -215,7 +218,7 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                     }
                 }
             }.onSuccess { fx.confirm() }
-                .onFailure { toast.show(userError(it), error = true); fx.failure() }
+                .onFailure { toast.show(told(userError(it)), error = true); fx.failure() }
             preparing = false
         }
     }
@@ -234,7 +237,7 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
     }
 
     QeftoPage {
-        LargeTitle("Broadcast", onBack = onClose, intro = PageIntro("hub.broadcast", "Stream your videos or screen to the devices connected to this hub."))
+        LargeTitle(tr("Broadcast"), onBack = onClose, intro = PageIntro("hub.broadcast", tr("Stream your videos or screen to the devices connected to this hub.")))
         // beta53 (owner: the Hub felt static): the studio moves between its states (hub off, new broadcast, on air)
         // instead of swapping, and the panel that leaves keeps what it showed while it goes.
         // 373: while it starts or stops the page stays as it is, dimmed under its first line, and changes once when that's done.
@@ -262,98 +265,100 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
         val busy = line[0]
         Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.l)) {
         when {
-            shown == 0 || runtime == null -> EmptyState(R.drawable.ic_hub, "Start the hub", "Broadcasting runs on this phone's hub.") {
+            shown == 0 || runtime == null -> EmptyState(R.drawable.ic_hub, tr("Start the hub"), tr("Broadcasting runs on this phone's hub.")) {
                 StartHubButton()
             }
             broadcast == null -> GlassPanel(Modifier.qeftoFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.qefto.design.QeftoRadius.card))) {
-                TurnLine(busy, { if (busy == CastTurn.Stopping) "Closing the screen share" else "Getting your screen ready" }) { SectionTitle("New broadcast") }
+                TurnLine(busy, { if (busy == CastTurn.Stopping) tr("Closing the screen share") else tr("Getting your screen ready") }) { SectionTitle(tr("New broadcast")) }
                 Column(Modifier.resting(busy != null), verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
-                GlassSegmented(listOf(MODE_FILES to "Files", MODE_SCREEN to "Screen"), mode, { mode = it }, Modifier.fillMaxWidth())
-                GlassField(title, { title = it.take(80) }, label = "Title", placeholder = if (mode == MODE_SCREEN) "My screen" else "Movie night")
+                GlassSegmented(listOf(MODE_FILES to tr("Files"), MODE_SCREEN to tr("Screen")), mode, { mode = it }, Modifier.fillMaxWidth())
+                GlassField(title, { title = it.take(80) }, label = tr("Title"), placeholder = if (mode == MODE_SCREEN) tr("My screen") else tr("Movie night"))
                 // beta69 (owner): no links or viewer codes; only devices connected to this hub can watch.
-                Note("Only devices connected to this hub can watch: Qefto phones in Hub › Broadcast › Watch, browsers in the hub page's Broadcast tab. You see everyone and can remove them.")
-                GlassSelect("Viewers at once", maxViewers, listOf("2", "4", "8", "16", "32").map { it to "Up to $it" }, { maxViewers = it })
+                Note(tr("Only devices connected to this hub can watch: Qefto phones in Hub › Broadcast › Watch, browsers in the hub page's Broadcast tab. You see everyone and can remove them."))
+                GlassSelect(tr("Viewers at once"), maxViewers, listOf("2", "4", "8", "16", "32").map { it to tr("Up to {}", it.toInt()) }, { maxViewers = it })
                 if (mode == MODE_SCREEN) {
-                    GlassSelect("Quality", quality, CastQuality.entries.map { it.name to it.label }, { quality = it })
-                    NoteUnder(ScreenCaster.lastError.takeIf { cast == null }.orEmpty()) {
-                        ToggleRow("Share sound", "What apps play: videos, music, games. Never your microphone.", sound, { sound = it })
+                    GlassSelect(tr("Quality"), quality, CastQuality.entries.map { it.name to tr(it.label) }, { quality = it })
+                    NoteUnder(told(ScreenCaster.lastError.takeIf { cast == null }.orEmpty())) {
+                        ToggleRow(tr("Share sound"), tr("What apps play: videos, music, games. Never your microphone."), sound, { sound = it })
                     }
-                    GlassButton("Share my screen", ::startCast, icon = R.drawable.ic_cast, kind = ButtonKind.Primary,
+                    GlassButton(tr("Share my screen"), ::startCast, icon = R.drawable.ic_cast, kind = ButtonKind.Primary,
                         enabled = runtime.tls != null, modifier = Modifier.fillMaxWidth())
-                    Note("Android asks before sharing starts and shows a sharing indicator the whole time. Notifications and passwords may be visible to viewers.")
+                    Note(tr("Android asks before sharing starts and shows a sharing indicator the whole time. Notifications and passwords may be visible to viewers."))
                 } else {
                     // beta55 (owner): buttons share a row equally instead of wrapping at different widths. 373: what it's doing unfolds under them.
                     Unfold(preparing, above = {
                         ButtonRow {
-                            GlassButton("Videos", { pickFiles.launch(arrayOf("video/*")) }, Modifier.weight(1f),
+                            GlassButton(tr("Videos"), { pickFiles.launch(arrayOf("video/*")) }, Modifier.weight(1f),
                                 icon = R.drawable.ic_play, kind = ButtonKind.Primary, enabled = !preparing && runtime.tls != null)
-                            GlassButton("Folder", { pickFolder.launch(null) }, Modifier.weight(1f), icon = R.drawable.ic_folder, enabled = !preparing && runtime.tls != null)
+                            GlassButton(tr("Folder"), { pickFolder.launch(null) }, Modifier.weight(1f), icon = R.drawable.ic_folder, enabled = !preparing && runtime.tls != null)
                         }
-                    }) { GlassProgress(null); Note("Reading files…") }
-                    Note("Videos stream straight from your storage; nothing is copied. Viewers can pick the audio language and subtitles inside a video, or a matching .srt next to it in a chosen folder.")
+                    }) { GlassProgress(null); Note(tr("Reading files…")) }
+                    Note(tr("Videos stream straight from your storage; nothing is copied. Viewers can pick the audio language and subtitles inside a video, or a matching .srt next to it in a chosen folder."))
                 }
                 }
             }
             else -> {
                 GlassPanel(Modifier.qeftoFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.qefto.design.QeftoRadius.card))) {
-                    TurnLine(busy, { when (val n = air.watching()) { 0 -> if (broadcast.live) "Closing the screen share" else "Closing the broadcast"; 1 -> "Disconnecting 1 viewer"; else -> "Disconnecting $n viewers" } }) {
+                    TurnLine(busy, { when (val n = air.watching()) { 0 -> if (broadcast.live) tr("Closing the screen share") else tr("Closing the broadcast"); 1 -> tr("Disconnecting 1 viewer"); else -> tr("Disconnecting {} viewers", n) } }) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
                             if (broadcast.live) LiveBadge() else StatusDot(QeftoColors.Mint)
                             QeftoText(broadcast.title, Modifier.weight(1f), style = Qefto.type.title, maxLines = 2)
-                            if (!broadcast.live) GlassChip("${broadcast.items.size} files")
+                            if (!broadcast.live) GlassChip(if (broadcast.items.size == 1) tr("1 file") else tr("{} files", broadcast.items.size))
                         }
                     }
                     Column(Modifier.resting(busy != null), verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
                     broadcast.screen?.let { feed -> CastStats(feed, air.cast, air.tick) }
-                    NoteUnder(if (runtime.urls.isEmpty()) "Connect to Wi-Fi or turn on this phone's hotspot so connected devices can reach this phone." else "", StatusTone.Warning) {
-                        Note("Devices connected to this hub see it in their Broadcast tab and can join from there.")
+                    NoteUnder(if (runtime.urls.isEmpty()) tr("Connect to Wi-Fi or turn on this phone's hotspot so connected devices can reach this phone.") else "", StatusTone.Warning) {
+                        Note(tr("Devices connected to this hub see it in their Broadcast tab and can join from there."))
                     }
                     // beta53 (owner): more videos while it's on.
                     if (!broadcast.live) {
                         Unfold(adding, above = {
                             ButtonRow {
-                                GlassButton("Add videos", { pickFiles.launch(arrayOf("video/*")) }, Modifier.weight(1f), icon = R.drawable.ic_play, enabled = !adding)
-                                GlassButton("Add folder", { pickFolder.launch(null) }, Modifier.weight(1f), icon = R.drawable.ic_folder, enabled = !adding)
+                                GlassButton(tr("Add videos"), { pickFiles.launch(arrayOf("video/*")) }, Modifier.weight(1f), icon = R.drawable.ic_play, enabled = !adding)
+                                GlassButton(tr("Add folder"), { pickFolder.launch(null) }, Modifier.weight(1f), icon = R.drawable.ic_folder, enabled = !adding)
                             }
-                        }) { GlassProgress(null); Note("Adding videos…") }
+                        }) { GlassProgress(null); Note(tr("Adding videos…")) }
                     }
-                    GlassButton("Stop", { confirmStop = true }, Modifier.fillMaxWidth(), kind = ButtonKind.Danger, icon = R.drawable.ic_stop)
+                    GlassButton(tr("Stop"), { confirmStop = true }, Modifier.fillMaxWidth(), kind = ButtonKind.Danger, icon = R.drawable.ic_stop)
                     }
                 }
                 GlassPanel(Modifier.resting(busy != null)) {
                     val now = air.at
-                    SectionTitle("Viewers", "${air.watching()} watching · up to ${broadcast.maxViewers}")
-                    ComingRows(air.viewers, key = { it.id }, empty = { Note("Nobody has joined yet.") }) { v ->
+                    SectionTitle(tr("Viewers"), tr("{} watching · up to {}", air.watching(), broadcast.maxViewers))
+                    ComingRows(air.viewers, key = { it.id }, empty = { Note(tr("Nobody has joined yet.")) }) { v ->
                         val active = now - v.lastSeen < BroadcastHub.PRESENCE_MS
-                        val playing = if (v.watching == HubHttp.LIVE_WATCHING) "your screen" else broadcast.items.firstOrNull { it.id == v.watching }?.name
+                        val screen = v.watching == HubHttp.LIVE_WATCHING
+                        val playing = if (screen) "" else broadcast.items.firstOrNull { it.id == v.watching }?.name
                         // beta53: the dot changes colour smoothly when they come and go.
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
                             dev.nostafobic.qefto.design.StateDot(if (active) QeftoColors.Mint else QeftoColors.Faint, active)
                             Column(Modifier.weight(1f)) {
                                 QeftoText(v.name, style = Qefto.type.body)
                                 Note(when {
-                                    playing != null -> if (broadcast.live) "Watching $playing" else "Playing $playing"
-                                    !active -> "Away"
-                                    broadcast.live -> "Joining"
-                                    else -> "Browsing"
+                                    screen -> tr("Watching your screen")
+                                    playing != null -> if (broadcast.live) tr("Watching {}", playing) else tr("Playing {}", playing)
+                                    !active -> tr("Away")
+                                    broadcast.live -> tr("Joining")
+                                    else -> tr("Browsing")
                                 })
                             }
-                            GlassButton("Remove", { runtime.broadcast.remove(v.id); toast.show("${v.name} removed") }, icon = dev.nostafobic.qefto.R.drawable.ic_trash, kind = ButtonKind.Danger)
+                            GlassButton(tr("Remove"), { runtime.broadcast.remove(v.id); toast.show(tr("{} removed", v.name)) }, icon = dev.nostafobic.qefto.R.drawable.ic_trash, kind = ButtonKind.Danger)
                         }
                     }
                 }
                 if (!broadcast.live) Box(Modifier.resting(busy != null)) { PartyPanel(runtime.broadcast, broadcast, air.tick) }
-                Note(if (broadcast.live) "You can leave Qefto and use any app: viewers see it live until you stop sharing."
-                    else "You can leave this screen or lock the phone; the broadcast keeps running until you stop it.")
+                Note(if (broadcast.live) tr("You can leave Qefto and use any app: viewers see it live until you stop sharing.")
+                    else tr("You can leave this screen or lock the phone; the broadcast keeps running until you stop it."))
             }
         }
         }
         }
     }
 
-    if (confirmStop) GlassDialog(onDismiss = { confirmStop = false }, title = if (broadcast?.live == true) "Stop sharing your screen?" else "Stop broadcast?", actions = {
-        GlassButton("Keep going", { confirmStop = false }, icon = dev.nostafobic.qefto.R.drawable.ic_check, kind = ButtonKind.Quiet)
-        GlassButton("Stop", {
+    if (confirmStop) GlassDialog(onDismiss = { confirmStop = false }, title = if (broadcast?.live == true) tr("Stop sharing your screen?") else tr("Stop broadcast?"), actions = {
+        GlassButton(tr("Keep going"), { confirmStop = false }, icon = dev.nostafobic.qefto.R.drawable.ic_check, kind = ButtonKind.Quiet)
+        GlassButton(tr("Stop"), {
             val screen = broadcast?.live == true
             val running = hub?.broadcast
             confirmStop = false
@@ -363,10 +368,10 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                 // 373: said once it has stopped; until then the page says Stopping.
                 if (screen) ScreenCastService.turn.first { it == null }
                 else { withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { launch { delay(HubService.HOLD_MS) }; running?.stop() }; closing = false }
-                toast.show(if (screen) "Screen sharing stopped" else "Broadcast stopped")
+                toast.show(if (screen) tr("Screen sharing stopped") else tr("Broadcast stopped"))
             }
         }, icon = dev.nostafobic.qefto.R.drawable.ic_stop, kind = ButtonKind.Danger)
-    }) { Note("Every viewer is disconnected at once.") }
+    }) { Note(tr("Every viewer is disconnected at once.")) }
 }
 
 /**
@@ -379,10 +384,10 @@ private fun PartyPanel(hub: BroadcastHub, broadcast: Broadcast, tick: Int) {
     var choice by remember(broadcast.id) { mutableStateOf(broadcast.items.firstOrNull { !it.audio }?.id ?: broadcast.items.first().id) }
     val fx = rememberQeftoFx()
     GlassPanel(Modifier.qeftoFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.qefto.design.QeftoRadius.card))) {
-        SectionTitle("Watch party", "Everyone plays the same file at the same moment. You control it from here.")
+        SectionTitle(tr("Watch party"), tr("Everyone plays the same file at the same moment. You control it from here."))
         if (party == null) {
-            GlassSelect("File", choice, broadcast.items.take(500).map { it.id to (if (it.folder.isBlank()) it.name else "${it.folder}/${it.name}") }, { choice = it })
-            GlassButton("Start watch party", { hub.startParty(choice); fx.start() }, icon = R.drawable.ic_party, kind = ButtonKind.Primary)
+            GlassSelect(tr("File"), choice, broadcast.items.take(500).map { it.id to (if (it.folder.isBlank()) it.name else "${it.folder}/${it.name}") }, { choice = it })
+            GlassButton(tr("Start watch party"), { hub.startParty(choice); fx.start() }, icon = R.drawable.ic_party, kind = ButtonKind.Primary)
         } else {
             val item = runCatching { broadcast.item(party.itemId) }.getOrNull()
             val now = System.currentTimeMillis()
@@ -395,17 +400,17 @@ private fun PartyPanel(hub: BroadcastHub, broadcast: Broadcast, tick: Int) {
             // The thumb follows the finger; everyone jumps once, when it's let go (beta11: it used to seek on every move
             // and snap back to the old position between the hub's updates).
             var dragging by remember { mutableStateOf<Float?>(null) }
-            if (duration > 0) GlassSlider(dragging ?: (position.toFloat() / duration).coerceIn(0f, 1f), { dragging = it }, "Party position",
+            if (duration > 0) GlassSlider(dragging ?: (position.toFloat() / duration).coerceIn(0f, 1f), { dragging = it }, tr("Party position"),
                 onRelease = { dragging?.let { hub.controlParty(seekMs = (it * duration).toLong()) }; dragging = null })
-            Note(clock(position) + if (duration > 0) " / ${clock(duration)}" else "")
+            Note(num(clock(position) + if (duration > 0) " / ${clock(duration)}" else ""))
             ButtonRow {
-                GlassButton("−10", { hub.controlParty(seekMs = (position - 10_000).coerceAtLeast(0)) }, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_back10, kind = ButtonKind.Secondary)
-                GlassButton(if (party.playing) "Pause" else "Play", { hub.controlParty(playing = !party.playing) }, Modifier.weight(1.4f),
+                GlassButton(num("−10"), { hub.controlParty(seekMs = (position - 10_000).coerceAtLeast(0)) }, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_back10, kind = ButtonKind.Secondary)
+                GlassButton(if (party.playing) tr("Pause") else tr("Play"), { hub.controlParty(playing = !party.playing) }, Modifier.weight(1.4f),
                     icon = if (party.playing) null else R.drawable.ic_play, kind = ButtonKind.Primary)
-                GlassButton("+10", { hub.controlParty(seekMs = position + 10_000) }, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_fwd10, kind = ButtonKind.Secondary)
-                GlassButton("End", { hub.stopParty() }, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_stop, kind = ButtonKind.Danger)
+                GlassButton(num("+10"), { hub.controlParty(seekMs = position + 10_000) }, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_fwd10, kind = ButtonKind.Secondary)
+                GlassButton(tr("End"), { hub.stopParty() }, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_stop, kind = ButtonKind.Danger)
             }
-            GlassSelect("Switch file", party.itemId, broadcast.items.take(500).map { it.id to it.name }, { hub.startParty(it) })
+            GlassSelect(tr("Switch file"), party.itemId, broadcast.items.take(500).map { it.id to it.name }, { hub.startParty(it) })
         }
     }
 }
@@ -432,7 +437,7 @@ private fun TurnLine(turn: CastTurn?, line: () -> String, calm: @Composable () -
         else Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
             CastSign(if (now == CastTurn.Starting) HubLight.Starting else HubLight.Stopping)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
-                QeftoText(if (now == CastTurn.Starting) "Starting…" else "Stopping…", style = Qefto.type.headline)
+                QeftoText(if (now == CastTurn.Starting) tr("Starting…") else tr("Stopping…"), style = Qefto.type.headline)
                 Note(line())
             }
         }
@@ -465,10 +470,10 @@ private fun CastStats(feed: ScreenFeed, cast: ScreenCastService.Live?, tick: Int
     }
     val info = feed.videoInfo
     FlowRow(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-        GlassChip(if (info == null) "Starting…" else "${info.width}×${info.height}")
-        GlassChip("%.0f fps".format(rate.first))
-        GlassChip("%.1f Mbps".format(rate.second))
-        GlassChip(if (feed.audio) "Sound on" else "No sound")
+        GlassChip(if (info == null) tr("Starting…") else num("${info.width}×${info.height}"))
+        GlassChip(num("%.0f fps".format(rate.first)))
+        GlassChip(num("%.1f Mbps".format(rate.second)))
+        GlassChip(if (feed.audio) tr("Sound on") else tr("No sound"))
         cast?.let { GlassChip(it.quality.label) }
     }
 }

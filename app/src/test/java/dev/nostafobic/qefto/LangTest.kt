@@ -23,7 +23,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 /** A source file with its texts as they were before [tr] (2.1.1), for the tests that find a button in the code by its English words. */
-internal fun File.inEnglish(): String = readText().replace(Regex("\\b(?:tr|msg)\\((\"(?:[^\"\\\\]|\\\\.)*\")\\)"), "\$1")
+internal fun File.inEnglish(): String = readText().replace(Regex("\\b(?:tr|msg${if (extension == "js") "|t|say" else ""})\\((\"(?:[^\"\\\\]|\\\\.)*\")\\)"), "\$1")
 
 /** 2.1.1 (N-387): Qefto in Bangla: every text in the code has its line, and the words, digits and names come out right. */
 @RunWith(RobolectricTestRunner::class)
@@ -41,10 +41,24 @@ class LangTest {
             .replace("\\n", "\n").replace("\\\"", "\"").replace("\\$", "$").replace("\\\\", "\\")
     }.toList()
 
+    /** 2.1.1 part 6: the texts of the hub's pages in a browser: in the HTML (as WebWords.kt finds them) and in t("…") and say("…") of the scripts. */
+    private fun web(): Set<String> {
+        val hub = File("src/main/assets/hub")
+        val pages = listOf("index.html", "watch.html").flatMap { name ->
+            val html = File(hub, name).readText().replace(Regex("<svg.*?</svg>|<kbd>.*?</kbd>|<!--.*?-->|<script.*?</script>", RegexOption.DOT_MATCHES_ALL), "")
+            Regex("(?<=>)[^<>]*[A-Za-z][^<>]*(?=<)").findAll(html).map { it.value.trim() } +
+                Regex("\\b(?:aria-label|placeholder|title|alt)=\"([^\"]*[A-Za-z][^\"]*)\"").findAll(html).map { it.groupValues[1] }
+        }.map { it.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&") } - setOf("QEFTO", "Qefto")
+        val scripts = hub.listFiles()!!.filter { it.extension == "js" }.flatMap { f ->
+            Regex("(?<![\\w.])(?:t|say)\\(\"((?:[^\"\\\\]|\\\\.)*)\"").findAll(f.readText()).map { it.groupValues[1].replace("\\\"", "\"") }
+        }
+        return (pages + scripts).toSet()
+    }
+
     @Test fun `every text has its Bangla, with the same places, and no line is left over`() {
         val lines = QeftoLang.read(File("src/main/res/raw/lang_bn.tsv").readText())
         val used = code.walk().filter { it.extension == "kt" && it.name != "Lang.kt" }.flatMap { texts(it.readText()) }.toSet() +
-            PrivacyPolicy.summary(File("../PRIVACY.md").readText())
+            PrivacyPolicy.summary(File("../PRIVACY.md").readText()) + web()
         assertTrue("found ${used.size} texts", used.size > 300)
         assertEquals("texts without Bangla (docs/redesign/bangla/tools/lang.py)", emptyList<String>(), used.filter { it !in lines })
         assertEquals("lines nothing uses", emptyList<String>(), lines.keys.filter { it !in used })

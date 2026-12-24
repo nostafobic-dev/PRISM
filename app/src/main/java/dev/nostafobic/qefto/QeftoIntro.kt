@@ -1,5 +1,6 @@
 package dev.nostafobic.qefto
 
+import dev.nostafobic.qefto.design.tr
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -133,7 +134,7 @@ internal fun QeftoIntro(look: QeftoLook, onPrepare: () -> Unit, onFinish: () -> 
             IntroKit(style, introPalette(look), name.map { measurer.measure(it.toString(), face, softWrap = false, maxLines = 1) },
                 with(density) { style.tracking.toPx() })
         }
-        Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = opacity.value }.semantics { contentDescription = "Qefto opening animation" }) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = opacity.value }.semantics { contentDescription = tr("Qefto opening animation") }) {
             drawIntro(kit, clock.value)
         }
     }

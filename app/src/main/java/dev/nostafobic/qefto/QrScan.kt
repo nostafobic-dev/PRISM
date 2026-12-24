@@ -88,6 +88,7 @@ import dev.nostafobic.qefto.design.QeftoLooks
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.QeftoTheme
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -118,7 +119,7 @@ internal fun rememberQrScanner(onText: (String) -> Unit, onFail: (String) -> Uni
     fun read(open: suspend () -> Bitmap?, cleanup: () -> Unit = {}) = scope.launch {
         val found = withContext(Dispatchers.Default) { runCatching { open()?.let(::decodeQr) }.getOrNull() }
         cleanup()
-        if (found.isNullOrBlank()) fail("No QR code found. Hold the phone steady with the whole code in the picture.") else text(found)
+        if (found.isNullOrBlank()) fail(tr("No QR code found. Hold the phone steady with the whole code in the picture.")) else text(found)
     }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
         if (taken) read({ loadScaled { BitmapFactory.decodeFile(shot.path, it) } }, { shot.delete() }) else shot.delete()
@@ -129,9 +130,9 @@ internal fun rememberQrScanner(onText: (String) -> Unit, onFail: (String) -> Uni
     fun photo() = runCatching {
         shot.parentFile?.mkdirs(); shot.delete()
         camera.launch(GrabFiles.uriFor(context, shot))
-    }.onFailure { fail("No camera app found. Pick a screenshot of the code instead.") }
+    }.onFailure { fail(tr("No camera app found. Pick a screenshot of the code instead.")) }
     fun screenshot() = runCatching { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-        .onFailure { fail("No photo picker on this phone.") }
+        .onFailure { fail(tr("No photo picker on this phone.")) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) live = true else photo() }
     if (live) LiveQrScanner(
         onText = { live = false; text(it) },
@@ -278,7 +279,7 @@ internal fun LiveQrScreen(
         val sweep = rememberInfiniteTransition(label = "Looking")
         val line by sweep.animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "Sweep")
         val good = QeftoColors.Success
-        Box(Modifier.fillMaxSize().background(Color.Black).semantics { contentDescription = "QR code scanner" }) {
+        Box(Modifier.fillMaxSize().background(Color.Black).semantics { contentDescription = tr("QR code scanner") }) {
             if (!failed) preview(Modifier.fillMaxSize())
             Canvas(Modifier.fillMaxSize()) {
                 val side = minOf(size.width * 0.70f, size.height * 0.42f) * (1f - 0.06f * lock)
@@ -313,21 +314,21 @@ internal fun LiveQrScreen(
             }
             Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing).padding(QeftoSpace.l),
                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                GlassIconButton(R.drawable.ic_close, "Close scanner", onClose)
-                if (torchAvailable) GlassIconButton(if (torch) R.drawable.ic_flash_on else R.drawable.ic_flash_off, if (torch) "Torch off" else "Torch on", onTorch)
+                GlassIconButton(R.drawable.ic_close, tr("Close scanner"), onClose)
+                if (torchAvailable) GlassIconButton(if (torch) R.drawable.ic_flash_on else R.drawable.ic_flash_off, if (torch) tr("Torch off") else tr("Torch on"), onTorch)
             }
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing).padding(QeftoSpace.l),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
                 QeftoText(
                     when {
-                        failed -> "The camera isn't available right now."
-                        found -> "Found it"
-                        else -> "Point the camera at the QR code"
+                        failed -> tr("The camera isn't available right now.")
+                        found -> tr("Found it")
+                        else -> tr("Point the camera at the QR code")
                     },
                     style = Qefto.type.headline, color = Color.White,
                 )
-                if (failed) GlassButton("Take a photo instead", onPhoto, icon = R.drawable.ic_photo, kind = ButtonKind.Primary)
-                GlassButton("Use a screenshot", onPicture, icon = R.drawable.ic_image, kind = ButtonKind.Link)
+                if (failed) GlassButton(tr("Take a photo instead"), onPhoto, icon = R.drawable.ic_photo, kind = ButtonKind.Primary)
+                GlassButton(tr("Use a screenshot"), onPicture, icon = R.drawable.ic_image, kind = ButtonKind.Link)
             }
         }
     }

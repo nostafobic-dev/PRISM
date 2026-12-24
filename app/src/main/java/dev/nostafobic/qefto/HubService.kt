@@ -8,6 +8,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -48,8 +49,8 @@ class HubService : Service() {
             return START_NOT_STICKY
         }
         getSystemService(NotificationManager::class.java)
-            .createNotificationChannel(NotificationChannel("qefto_lan", "Local Hub", NotificationManager.IMPORTANCE_LOW))
-        if (shownText.isEmpty()) shownText = "Starting…"
+            .createNotificationChannel(NotificationChannel("qefto_lan", tr("Local Hub"), NotificationManager.IMPORTANCE_LOW))
+        if (shownText.isEmpty()) shownText = tr("Starting…")
         startForeground(773, notification(shownText))
         if (turns?.isActive != true) turns = scope.launch { run() }
         return START_NOT_STICKY
@@ -75,7 +76,7 @@ class HubService : Service() {
     /** A hub that has looked for its addresses once, so what the Hub page says about Wi-Fi is true. Null: it's stopped before that, or can't. */
     private suspend fun open(): HubRuntime? {
         if (switch.value.turn != HubTurn.Starting) return null
-        say("Starting…")
+        say(tr("Starting…"))
         val since = SystemClock.elapsedRealtime()
         closing?.let { withTimeoutOrNull(CLOSE_LIMIT_MS) { it.join() } }
         val runtime = try {
@@ -131,7 +132,7 @@ class HubService : Service() {
         val since = SystemClock.elapsedRealtime()
         looking?.cancel()
         leave(runtime)
-        say("Stopping…", stop = false)
+        say(tr("Stopping…"), stop = false)
         val shut = shut(runtime, looking)
         if (withTimeoutOrNull(CLOSE_LIMIT_MS) { shut.join() } == null) QeftoLog.w("hub", "The hub is still closing after ${CLOSE_LIMIT_MS / 1000} s")
         mine = null
@@ -171,9 +172,10 @@ class HubService : Service() {
                     .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Qefto:broadcast").apply { setReferenceCounted(false); acquire(6 * 3_600_000L) }
             } else releaseLocks()
             say(when {
-                b == null -> "Local sharing is on"
-                b.live -> "Sharing your screen · $watching watching"
-                else -> "Broadcasting ${b.items.size} ${if (b.items.size == 1) "file" else "files"} · $watching watching"
+                b == null -> tr("Local sharing is on")
+                b.live -> tr("Sharing your screen · {} watching", watching)
+                b.items.size == 1 -> tr("Broadcasting 1 file · {} watching", watching)
+                else -> tr("Broadcasting {} files · {} watching", b.items.size, watching)
             })
         }
     }
@@ -194,9 +196,9 @@ class HubService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val end = PendingIntent.getService(this, 773, Intent(this, HubService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, "qefto_lan").setSmallIcon(R.drawable.ic_hub)
-            .setContentTitle("Qefto Local Hub").setContentText(text).setContentIntent(open)
+            .setContentTitle(tr("Qefto Local Hub")).setContentText(text).setContentIntent(open)
             .setOnlyAlertOnce(true).setOngoing(true)
-            .apply { if (stop) addAction(Notification.Action.Builder(null, "Stop hub", end).build()) }.build()
+            .apply { if (stop) addAction(Notification.Action.Builder(null, tr("Stop hub"), end).build()) }.build()
     }
 
     override fun onDestroy() {

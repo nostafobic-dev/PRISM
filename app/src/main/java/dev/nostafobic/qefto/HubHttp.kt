@@ -1,5 +1,7 @@
 package dev.nostafobic.qefto
 
+import dev.nostafobic.qefto.design.tr
+import dev.nostafobic.qefto.design.msg
 import fi.iki.elonen.NanoHTTPD
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
@@ -187,8 +189,8 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
     private fun upgrade(host: String, path: String): Response {
         val target = "https://$host" + (path.takeIf { it.startsWith("/") && SAFE_PATH.matches(it) } ?: "/")
         return newFixedLengthResponse(Response.Status.TEMPORARY_REDIRECT, "text/html; charset=utf-8",
-            "<!doctype html><meta charset=utf-8><title>Qefto</title><p>This address uses a secure connection. " +
-                "<a href=\"$target\">Continue to $target</a></p>").also {
+            "<!doctype html><meta charset=utf-8><title>Qefto</title><p>" + tr("This address uses a secure connection.") +
+                " <a href=\"$target\">" + tr("Continue to {}", target) + "</a></p>").also {
             it.addHeader("Location", target); it.closeConnection(true)
         }
     }
@@ -262,19 +264,19 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         val own = "$address:$listeningPort"
         val claimed = req.headers["host"]
         val local = claimed == own || (plainHttp && claimed != null && claimed.lowercase() in localNames())
-        insist(local || (claimed != null && claimed in aliases()), 403, "Use the local address shown on the phone.")
+        insist(local || (claimed != null && claimed in aliases()), 403, msg("Use the local address shown on the phone."))
         val host = claimed!!
         val plain = plainWire.get() == true
         // beta82: with browsers' https turned off there's nothing to send them to on loopback or an alias.
         if (plain && !(plainHttp && local)) {
-            insist(browserTls(), 403, "Open the address shown on the phone, http://$own.")
+            insist(browserTls(), 403, msg("Open the address shown on the phone, http://{}.", own))
             return upgrade(host, path)
         }
         val reading = req.method == Method.GET || req.method == Method.HEAD
         if (!reading) {
             val scheme = if (plain) "http://" else "https://"
             // X-PRISM: a phone still on PRISM (2.0.1 part 6), so it reaches /api/pair and is told to install QEFTO.
-            insist((req.headers["x-qefto"] == "1" || req.headers["x-prism"] == "1") && req.headers["origin"] == scheme + host, 403, "Open Qefto on its local address.")
+            insist((req.headers["x-qefto"] == "1" || req.headers["x-prism"] == "1") && req.headers["origin"] == scheme + host, 403, msg("Open Qefto on its local address."))
             insist(req.headers["transfer-encoding"] == null, 400, "A fixed request length is required.")
         }
         if (!path.startsWith("/api/")) {
@@ -286,7 +288,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
             // 2.0.1 part 4 (N-320): a QEFTO phone pairs by proving the code ([HubPake]), only over TLS, where the chain
             // this connection served is what both sides confirm.
             insist(req.method == Method.POST, 405, "Use POST.")
-            insist(!plain, 403, "Pair over an encrypted connection.")
+            insist(!plain, 403, msg("Pair over an encrypted connection."))
             val served = (socket.get() as? javax.net.ssl.SSLSocket)?.session?.localCertificates
             val answer = routes.access.pake.step(bodyJson(req), req.remoteIpAddress, HubPake.binding(served))
             return json(200, answer.json)
@@ -298,7 +300,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
             // old phone shows this message, and the hub's pairing window says to update it.
             if (data.optBoolean("app")) {
                 routes.access.oldPhoneAt = System.currentTimeMillis()
-                throw HubError(409, "Install Qefto on this phone to connect: the other phone runs Qefto, PRISM's new name, which pairs phones a safer way.")
+                throw HubError(409, msg("Install Qefto on this phone to connect: the other phone runs Qefto, PRISM's new name, which pairs phones a safer way."))
             }
             // beta59: a QEFTO phone says so ("app"), so senders know it takes their files itself.
             val key = routes.access.pair(data.optString("name"), data.optString("code"), req.remoteIpAddress, app = false, plain = plain)
@@ -325,7 +327,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
                 val f = routes.library.received(path.substringAfterLast('/'), peer.id)
                 val wire = socket.get()
                 // 371: stopped, or the hub is closing: the connection ends, so the other side doesn't take a part for the whole.
-                val check = { if (f.status != "complete") { runCatching { wire?.close() }; throw IOException("The transfer ended.") } }
+                val check = { if (f.status != "complete") { runCatching { wire?.close() }; throw IOException(msg("The transfer ended.")) } }
                 // beta59: what the recipient has read, so the sender sees it arrive. 371: only of a download (Save file, or a
                 // QEFTO phone): playing it in the page doesn't save it.
                 val saving = req.parameters.containsKey("download")
@@ -355,7 +357,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
             val file = name.removePrefix("font/").removeSuffix(".ttf")
             val tag = "\"${routes.assetVersion}-$file\""
             if (req.headers["if-none-match"] == tag) return notModified(tag, "max-age=86400")
-            val input = WebThemes.fonts[file]?.let { routes.font(file) } ?: throw HubError(404, "Font unavailable.")
+            val input = (WebThemes.fonts[file] ?: WebWords.fonts[file])?.let { routes.font(file) } ?: throw HubError(404, "Font unavailable.")
             return newChunkedResponse(Response.Status.OK, "font/ttf", input).also {
                 it.addHeader("ETag", tag); it.addHeader("Cache-Control", "max-age=86400")
             }
@@ -371,9 +373,17 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
             }
         }
         val mime = STATIC[name] ?: throw HubError(404, "Page unavailable.")
-        val tag = "\"${routes.assetVersion}-$name\""
+        // 2.1.1 (N-393): the pages and what their scripts say, in this phone's language ([WebWords]).
+        val worded = mime.startsWith("text/html") || name == "words.js"
+        val tag = "\"${routes.assetVersion}-$name${if (worded) "-" + WebWords.tag else ""}\""
         if (req.headers["if-none-match"] == tag) return notModified(tag, "no-cache")
-        val input = routes.asset(name) ?: throw HubError(404, "Asset unavailable.")
+        val input = routes.asset(if (name == "words.js") WebWords.KEYS else name) ?: throw HubError(404, "Asset unavailable.")
+        if (worded) {
+            val text = input.use { it.readBytes().toString(Charsets.UTF_8) }
+            return newFixedLengthResponse(Response.Status.OK, mime, if (name == "words.js") WebWords.script(text) else WebWords.page(text)).also {
+                it.addHeader("ETag", tag); it.addHeader("Cache-Control", "no-cache")
+            }
+        }
         return newChunkedResponse(Response.Status.OK, mime, input).also {
             it.addHeader("ETag", tag); it.addHeader("Cache-Control", "no-cache")
         }
@@ -409,7 +419,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         val key = cookie(req, viewerCookie(plain))
         val (b, viewer) = hub.viewer(id, key)
         // A viewer cookie sent in the clear only works from the address that joined (N-161).
-        insist(!plain || viewer.client == req.remoteIpAddress, 401, "Open the broadcast again from the hub.")
+        insist(!plain || viewer.client == req.remoteIpAddress, 401, msg("Open the broadcast again from the hub."))
         socket.get()?.let { s -> hub.tie(viewer.id, s); ties.get()?.add { hub.untie(viewer.id, s) } }
         return when {
             op == "state" && req.method == Method.GET -> {
@@ -427,22 +437,22 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
                 if (audio == null) stream(req, item::open, item.size, item.name, item.mime, item.etag, cache = true)
                 else {
                     // beta53: the copy with the audio track this viewer picked, once the host phone has made it.
-                    val file = routes.tracks?.audioFile(b, item, audio) ?: throw HubError(409, "This audio track isn't ready yet.")
+                    val file = routes.tracks?.audioFile(b, item, audio) ?: throw HubError(409, msg("This audio track isn't ready yet."))
                     val mime = if (file.extension == "mp4") "video/mp4" else "video/x-matroska"
                     stream(req, { FileInputStream(file) }, file.length(), item.name, mime, "\"" + item.etag.trim('"') + "-a$audio\"", cache = true)
                 }
             }
             op == "tracks" && req.method == Method.GET -> {
                 val item = b.item(itemId)
-                val tracks = routes.tracks ?: throw HubError(404, "Track choice isn't available.")
+                val tracks = routes.tracks ?: throw HubError(404, msg("Track choice isn't available."))
                 json(200, runCatching { tracks.probe(b, item).json() }.getOrElse { e ->
                     obj("audio" to array(emptyList<Any>()), "subtitles" to array(emptyList<Any>()), "original" to -1,
-                        "error" to ((e as? HubError)?.message ?: "The host phone couldn't read the tracks of this video."))
+                        "error" to ((e as? HubError)?.message ?: msg("The host phone couldn't read the tracks of this video.")))
                 })
             }
             op == "audio" && req.method == Method.POST -> {
                 val item = b.item(itemId)
-                val tracks = routes.tracks ?: throw HubError(404, "Track choice isn't available.")
+                val tracks = routes.tracks ?: throw HubError(404, msg("Track choice isn't available."))
                 val data = bodyJson(req)
                 val n = data.optInt("track", -1)
                 if (data.optBoolean("cancel")) { tracks.cancelAudio(b, item, n); json(200, obj("state" to "cancelled")) }
@@ -450,7 +460,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
             }
             op == "live" && req.method == Method.GET -> {
                 // One long response per viewer: the screen cast's frames as they're encoded (ScreenFeed's wire format).
-                val feed = b.screen ?: throw HubError(404, "This broadcast isn't a live screen.")
+                val feed = b.screen ?: throw HubError(404, msg("This broadcast isn't a live screen."))
                 viewer.watching = LIVE_WATCHING
                 newChunkedResponse(Response.Status.OK, "application/octet-stream", feed.open()).also {
                     it.addHeader("Cache-Control", "no-store")
@@ -559,6 +569,8 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
             "watch.js" to "text/javascript; charset=utf-8",
             "live.js" to "text/javascript; charset=utf-8",
             "theme.js" to "text/javascript; charset=utf-8",
+            "lang.js" to "text/javascript; charset=utf-8",
+            "words.js" to "text/javascript; charset=utf-8",
             "host-grotesk.woff2" to "font/woff2",
             "wordmark.woff" to "font/woff",
             "brand.png" to "image/png",

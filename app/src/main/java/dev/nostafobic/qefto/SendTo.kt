@@ -23,6 +23,7 @@ import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.TickRow
 import dev.nostafobic.qefto.design.TickRowIcon
 import dev.nostafobic.qefto.design.Unfold
+import dev.nostafobic.qefto.design.tr
 
 /*
  * Hub › Share › Send and Clipboard (373): who gets it (2.1.0, 371, the owner's pick B). One line on the page says it; a tap
@@ -56,9 +57,10 @@ internal data class SendTo(val everyone: Boolean = true, val ids: Set<String> = 
     fun words(here: List<ShareDevice>): String {
         val to = devices(here)
         return when {
-            to.isEmpty() -> "Nobody ticked"
+            to.isEmpty() -> tr("Nobody ticked")
             to.size == 1 -> senderName(to.single().id, to.single().name)
-            else -> (if (everyone) "Everyone · " else "") + "${to.size} devices"
+            everyone -> tr("Everyone · {} devices", to.size)
+            else -> tr("{} devices", to.size)
         }
     }
 
@@ -72,19 +74,19 @@ internal fun List<ShareDevice>.inOrder() = sortedWith(compareBy<ShareDevice> { !
     .thenBy(String.CASE_INSENSITIVE_ORDER) { senderName(it.id, it.name) }.thenBy { it.id })
 
 /** What a device in the hub is. */
-internal fun deviceKind(device: ShareDevice) = when { device.host -> "Runs the hub"; device.app -> "Qefto phone"; else -> "Browser" }
+internal fun deviceKind(device: ShareDevice) = when { device.host -> tr("Runs the hub"); device.app -> tr("Qefto phone"); else -> tr("Browser") }
 
 /** The list behind the page's Send to line. A device that leaves the hub folds away, one that joins comes in at its place. */
 @Composable
 internal fun SendToSheet(to: SendTo, devices: List<ShareDevice>, close: () -> Unit, change: (SendTo) -> Unit) {
-    GlassDialog(onDismiss = close, title = "Send to", actions = { GlassButton("Done", close, kind = ButtonKind.Primary) }) {
+    GlassDialog(onDismiss = close, title = tr("Send to"), actions = { GlassButton(tr("Done"), close, kind = ButtonKind.Primary) }) {
         val here = devices.inOrder()
         // Everyone this list has shown, so a row is still there while it folds away.
         val seen = remember { mutableStateMapOf<String, ShareDevice>() }
         val opened = remember { here.map { it.id }.toSet() }
         LaunchedEffect(here) { here.forEach { seen[it.id] = it } }
         Column {
-            TickRow("Everyone", "Also devices that join later", to.all(here), { change(to.toggleAll()) }) { TickRowIcon(R.drawable.ic_people) }
+            TickRow(tr("Everyone"), tr("Also devices that join later"), to.all(here), { change(to.toggleAll()) }) { TickRowIcon(R.drawable.ic_people) }
             GlassDivider(Modifier.padding(vertical = QeftoSpace.xs))
             (here + seen.values.filter { old -> here.none { it.id == old.id } }).inOrder().forEach { device ->
                 key(device.id) {
@@ -97,7 +99,7 @@ internal fun SendToSheet(to: SendTo, devices: List<ShareDevice>, close: () -> Un
                     }
                 }
             }
-            Unfold(here.isEmpty(), gap = 0.dp) { Note("Nobody else is in the hub now.", modifier = Modifier.padding(QeftoSpace.m)) }
+            Unfold(here.isEmpty(), gap = 0.dp) { Note(tr("Nobody else is in the hub now."), modifier = Modifier.padding(QeftoSpace.m)) }
         }
     }
 }

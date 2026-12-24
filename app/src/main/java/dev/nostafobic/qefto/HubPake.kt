@@ -1,5 +1,6 @@
 package dev.nostafobic.qefto
 
+import dev.nostafobic.qefto.design.msg
 import org.bouncycastle.crypto.agreement.ecjpake.ECJPAKECurves
 import org.bouncycastle.crypto.agreement.ecjpake.ECJPAKEParticipant
 import org.bouncycastle.crypto.agreement.ecjpake.ECJPAKERound1Payload
@@ -85,7 +86,7 @@ internal object HubPake {
      * as served on the TLS connection (the hub reads its own side, the phone what it received).
      */
     fun binding(chain: Array<out Certificate>?): ByteArray {
-        require(chain != null && chain.size >= 2) { "The other phone's connection couldn't be verified." }
+        require(chain != null && chain.size >= 2) { msg("The other phone's connection couldn't be verified.") }
         val sha = { c: Certificate -> MessageDigest.getInstance("SHA-256").digest(c.encoded) }
         return sha(chain.first()) + sha(chain.last())
     }
@@ -152,18 +153,18 @@ internal class PakeDesk(private val access: HubAccess, private val now: () -> Lo
 
     private fun first(data: JSONObject, client: String): Answer {
         val label = data.optString("name").filter { !it.isISOControl() }.trim().take(48)
-        insist(label.isNotBlank(), 400, "Enter a device name.")
+        insist(label.isNotBlank(), 400, msg("Enter a device name."))
         val code = access.pairingSecret(client)
         val participant = HubPake.participant(HubPake.HUB, code)
         // Bouncy Castle's order: our own round 1 first, then theirs checked.
         val mine = HubPake.round1(participant.createRound1PayloadToSend())
         try { participant.validateRound1PayloadReceived(HubPake.round1(data.getJSONObject("round1"))) }
-        catch (e: Exception) { throw HubError(400, "The other phone's pairing message isn't valid.") }
+        catch (e: Exception) { throw HubError(400, msg("The other phone's pairing message isn't valid.")) }
         val run = Run(id(), client, label, code, participant, now() + HubPake.RUN_MS)
         synchronized(this) {
             val time = now()
             runs.values.removeAll { it.until <= time || it.client == client }
-            insist(runs.size < HubPake.MAX_RUNS, 429, "The hub is busy pairing. Try again in a minute.")
+            insist(runs.size < HubPake.MAX_RUNS, 429, msg("The hub is busy pairing. Try again in a minute."))
             runs[run.id] = run
         }
         return Answer(JSONObject().put("id", run.id).put("round1", mine))
@@ -171,19 +172,19 @@ internal class PakeDesk(private val access: HubAccess, private val now: () -> Lo
 
     private fun run(data: JSONObject, client: String): Run = synchronized(this) {
         val run = runs[data.optString("id")]?.takeIf { it.client == client && it.until > now() }
-        insist(run != null, 403, "Pairing took too long. Connect again.")
+        insist(run != null, 403, msg("Pairing took too long. Connect again."))
         run!!
     }
 
     private fun second(data: JSONObject, client: String, binding: ByteArray): Answer {
         val run = run(data, client)
         synchronized(run) {
-            insist(run.keying == null, 409, "Pairing step repeated. Connect again.")
+            insist(run.keying == null, 409, msg("Pairing step repeated. Connect again."))
             val mine = try {
                 // Bouncy Castle's order again: our round 2 made before theirs is checked.
                 HubPake.round2(run.participant.createRound2PayloadToSend())
                     .also { run.participant.validateRound2PayloadReceived(HubPake.round2(data.getJSONObject("round2"))) }
-            } catch (e: Exception) { fail(run); throw HubError(403, "The code is incorrect or has expired.") }
+            } catch (e: Exception) { fail(run); throw HubError(403, msg("The code is incorrect or has expired.")) }
             run.keying = run.participant.calculateKeyingMaterial()
             // No proof from the hub yet: the phone proves the code first (step 3), so a guess learns nothing until
             // it has been counted, and a wrong one ends the code (owner).
@@ -194,10 +195,10 @@ internal class PakeDesk(private val access: HubAccess, private val now: () -> Lo
     private fun third(data: JSONObject, client: String, binding: ByteArray): Answer {
         val run = run(data, client)
         synchronized(this) { runs.remove(run.id) }
-        val keying = synchronized(run) { run.keying } ?: throw HubError(409, "Pairing steps out of order. Connect again.")
+        val keying = synchronized(run) { run.keying } ?: throw HubError(409, msg("Pairing steps out of order. Connect again."))
         if (!HubPake.confirms(keying, HubPake.PHONE, binding, data.optString("confirm"))) {
             fail(run)
-            throw HubError(403, "The code is incorrect or has expired.")
+            throw HubError(403, msg("The code is incorrect or has expired."))
         }
         val key = access.pair(run.name, run.code, client, app = true)
         return Answer(JSONObject().put("ok", true).put("confirm", HubPake.confirmation(keying, HubPake.HUB, binding))

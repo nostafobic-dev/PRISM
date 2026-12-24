@@ -154,6 +154,8 @@ HubService (foreground service; 371: `switch` = Starting/Stopping from the tap, 
                                                ├─ HubBoard  clipboard
                                                └─ WebThemes the phone's themes as CSS for the web pages; rc18: their textures
                                                             (`/texture/<key>.webp` from `Textures.pageBitmap`, `HubRuntime.texture`)
+                                               └─ WebWords  2.1.1 (N-393): the pages in the phone's language: their own texts, the
+                                                            scripts' (`/words.js`), and Bangla letters for their fonts (in `/theme.css`)
 ```
 
 ### Web pages (`app/src/main/assets/hub/`)
@@ -161,6 +163,7 @@ HubService (foreground service; 371: `switch` = Starting/Stopping from the tap, 
 | File | Role |
 |---|---|
 | `index.html`, `hub.js`, `ui.js`, `hub.css` | The browser hub (pair, Send/Receive, Clipboard, broadcast banner) |
+| `lang.js`, `words.js`, `words.txt` | 2.1.1 (N-393): the pages' language: `t("… {}", part)`, `told` (what the hub answers), `num`; `words.js` here is the English stand-in, the phone sends its own (`WebWords.script`); `words.txt` lists the texts it holds (written by `docs/redesign/bangla/tools/lang.py`) |
 | `transfer.js`, `digest.js` | Browser uploads in 8 MiB pieces; SHA-256 in a worker (no WebCrypto on http://) |
 | `watch.html`, `watch.js`, `watch.css`, `live.js` | Broadcast player, watch party, live screen (WebCodecs) |
 | `themed.css`, `theme.js` | Theme rules applied with `/theme.css` variables from `WebThemes.kt` (the theme the phone shows now; N-362: the main buttons in `--primary`/`--on-primary`, the accent, since 374 at night too; `tools/hub/theme-check.mjs` checks a night set's cards solid and Pair off-white); `theme.js` (rc18: also puts in the `.qefto-texture` layer, under the glows; still since rc21) swaps the stylesheet when an `/api/` answer's `X-Qefto-Theme` tag changes (beta94) |
@@ -173,7 +176,7 @@ Check pages with `python3 -m http.server` in that folder + Playwright (Chromium 
 **Links out:** Files (Send's explorer uses `Explorer.kt` + `files/PhoneFiles.kt`), Media (`MediaEngine` FFmpeg for
 broadcast tracks; `PlayerActivity`/`PlaybackService` inside `WatchActivity`), frame (`HubIndicator`/`HubWindow` in `HubMark.kt`, its transfers on the hub mark only (`Jobs.kt` `hubJobs`, kept out of the jobs mark by `markedJobs`),
 notices on every side via `IncomingFiles`/`ShareNotices`; rc4: send/receive notifications via `TransferNotices.kt`).
-**Tests:** `LocalHubTest`, `TestHub` (helper), `PlainHttpTest`, `PrivateCodeTest`, `HubAddressTest`,
+**Tests:** `BanglaHubScreensTest` (every page in Bangla), `WebWordsTest` (the browser's pages in Bangla; writes them for `node tools/hub/bangla-check.mjs`, which looks in Chromium at three sizes for English left over and cut words), `LocalHubTest`, `TestHub` (helper), `PlainHttpTest`, `PrivateCodeTest`, `HubAddressTest`,
 `HubLifecycleTest`, `HubTrustTest`, `RemoteAccessTest`, `BroadcastTest`, `BoardPartyTest`, `ScreenFeedTest`,
 `PhoneTransferTest`, `WatchTest`, `Beta53Test`, `Beta55Test`, `Beta59Test`, `Beta60RemoteTest`, `Beta62Test`,
 `Beta68Test`, `Beta69Test`, `Beta71Test`, `Beta75Test`, `Beta81Test`, `Beta82Test`, `Beta83Test`, `Beta84Test`,
@@ -507,6 +510,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | QR scanner | `QrScan.kt` |
 | Remote access / VPN notes | `RemoteAccess.kt`, `HubTls.kt`, `HubScreen.kt` (`RemotePage`) |
 | Web page too big, too small or scrolls on a phone | rc8: the end blocks of `assets/hub/hub.css` and `watch.css` (root size from the screen; every other length in rem; upright touch screens take the phone layout) |
+| A browser page in the wrong language, or a word on it left in English | `WebWords.kt`, `HubHttp.kt` (the page's tag), `assets/hub/lang.js`, `bn.tsv` then `tools/lang.py`; `WebWordsTest`, `tools/hub/bangla-check.mjs` |
 | Web pages' colours/fonts, page not following the app's theme | `WebThemes.kt`, `HubRuntime.theme`, `HubHttp` (`X-Qefto-Theme`), `assets/hub/themed.css`, `theme.js` |
 | Telegram sign-in, flood waits, session ended | `cloud/Telegram.kt`, `cloud/Cloud.kt` (phases), `cloud/CloudAuth.kt`, `cloud/CloudAccount.kt` (`sessionEnded`), `CloudSignIn.kt` (setup steps) |
 | Passphrase, unlock, "couldn't read your key" | `cloud/CloudChannel.kt`, `cloud/CloudCrypto.kt`, `cloud/DeviceSecrets.kt`, `CloudPassphrase.kt` (`UnlockStep`) |

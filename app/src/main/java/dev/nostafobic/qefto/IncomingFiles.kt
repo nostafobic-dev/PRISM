@@ -1,5 +1,6 @@
 package dev.nostafobic.qefto
 
+import dev.nostafobic.qefto.design.num
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -31,6 +32,7 @@ import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.TopBanner
 import dev.nostafobic.qefto.design.BannerAction
+import dev.nostafobic.qefto.design.tr
 
 /*
  * beta55 (owner): files sent to this phone wait for a yes. beta59 (owner): the question comes as a small notice that
@@ -59,7 +61,7 @@ internal fun incomingRequests(incoming: List<Sharing.Incoming>): List<IncomingRe
         .map { (from, files) -> IncomingRequest(from, files.first().fromName, files) }
 
 /** A name for the sender: the hub phone is "Hub phone" (its hub calls itself "QEFTO phone"). */
-internal fun senderName(id: String, name: String) = if (id == "host") "Hub phone" else name.ifBlank { "A connected device" }
+internal fun senderName(id: String, name: String) = if (id == "host") tr("Hub phone") else name.ifBlank { tr("A connected device") }
 
 /**
  * Asks about files sent to this phone, one sender at a time, in the top notice: Accept takes them all (saved in
@@ -83,8 +85,8 @@ internal fun IncomingFiles(framed: Boolean = true) {
         val done = Sharing.answer(shown.files.map { it.id }, yes)
         if (yes && done > 0) {
             dev.nostafobic.qefto.design.QeftoHaptics.confirm(view)
-            toast.show(if (done == 1) "Receiving ${shown.files.first().name}. It's saved in Received." else "Receiving $done files. They're saved in Received.")
-        } else if (!yes) { dev.nostafobic.qefto.design.QeftoHaptics.tick(view); toast.show("Declined") }
+            toast.show(if (done == 1) tr("Receiving {}. It's saved in Received.", shown.files.first().name) else tr("Receiving {} files. They're saved in Received.", done))
+        } else if (!yes) { dev.nostafobic.qefto.design.QeftoHaptics.tick(view); toast.show(tr("Declined")) }
     }
     val count = request?.files?.size ?: 0
     // beta91 (owner): a text from another device, or a broadcast starting, comes the same way, after any files.
@@ -108,26 +110,26 @@ internal fun IncomingFiles(framed: Boolean = true) {
         key = shownKey,
         icon = when (notice) { is RoomNotices.Text -> R.drawable.ic_clipboard; is RoomNotices.Live -> R.drawable.ic_cast; null -> R.drawable.ic_download },
         title = when (notice) {
-            is RoomNotices.Text -> "Text from ${notice.fromName}"
-            is RoomNotices.Live -> "${notice.who} is live"
-            null -> if (count == 1) "$sender sends a file" else "$sender sends $count files"
+            is RoomNotices.Text -> tr("Text from {}", notice.fromName)
+            is RoomNotices.Live -> tr("{} is live", notice.who)
+            null -> if (count == 1) tr("{} sends a file", sender) else tr("{} sends {} files", sender, count)
         },
         detail = when (notice) {
             is RoomNotices.Text -> notice.text
             is RoomNotices.Live -> "${notice.title} · ${notice.detail}"
             null -> request?.let { r ->
                 listOfNotNull(
-                    r.files.take(2).joinToString(", ") { it.name } + if (count > 2) " and ${count - 2} more" else "",
+                    r.files.take(2).joinToString(", ") { it.name }.let { if (count > 2) tr("{} and {} more", it, count - 2) else it },
                     Formatter.formatShortFileSize(context, r.bytes),
-                    if (waiting > 1) "${waiting - 1} more waiting" else null,
+                    if (waiting > 1) tr("{} more waiting", waiting - 1) else null,
                 ).joinToString(" · ")
             }.orEmpty()
         },
         onLater = putOff,
         actions = when {
             request != null -> listOf(
-                BannerAction(R.drawable.ic_close, "Decline", danger = true) { answer(request, false) },
-                BannerAction(R.drawable.ic_download, "Accept", primary = true) { answer(request, true) },
+                BannerAction(R.drawable.ic_close, tr("Decline"), danger = true) { answer(request, false) },
+                BannerAction(R.drawable.ic_download, tr("Accept"), primary = true) { answer(request, true) },
             )
             notice != null -> noticeActions(notice)
             else -> emptyList()
@@ -145,20 +147,20 @@ private fun noticeActions(notice: RoomNotices.Notice): List<BannerAction> {
     return when (notice) {
         is RoomNotices.Text -> listOfNotNull(
             RoomNotices.link(notice.text)?.let { url ->
-                BannerAction(R.drawable.ic_link, "Open") {
+                BannerAction(R.drawable.ic_link, tr("Open")) {
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url)) }
                     RoomNotices.dismiss(notice.key)
                 }
             },
-            BannerAction(R.drawable.ic_copy, "Copy", primary = true) {
+            BannerAction(R.drawable.ic_copy, tr("Copy"), primary = true) {
                 context.getSystemService(android.content.ClipboardManager::class.java)
                     ?.setPrimaryClip(android.content.ClipData.newPlainText("Qefto", notice.text))
                 dev.nostafobic.qefto.design.QeftoHaptics.confirm(view)
-                toast.show("Copied")
+                toast.show(tr("Copied"))
                 RoomNotices.dismiss(notice.key)
             },
         )
-        is RoomNotices.Live -> listOf(BannerAction(R.drawable.ic_play, "Watch", primary = true) {
+        is RoomNotices.Live -> listOf(BannerAction(R.drawable.ic_play, tr("Watch"), primary = true) {
             dev.nostafobic.qefto.watch.WatchActivity.open(context, notice.broadcast)
             RoomNotices.dismiss(notice.key)
         })
@@ -178,11 +180,11 @@ internal fun IncomingRequestContent(request: IncomingRequest, accept: () -> Unit
                     QeftoText(Formatter.formatShortFileSize(context, o.size.coerceAtLeast(0)), style = Qefto.type.caption, color = QeftoColors.Muted)
                 }
             }
-            if (count > 3) Note("and ${count - 3} more · ${Formatter.formatShortFileSize(context, request.bytes)} in all")
+            if (count > 3) Note(tr("and {} more · {} in all", count - 3, num(Formatter.formatShortFileSize(context, request.bytes))))
         }
         ButtonRow {
-            GlassButton("Decline", decline, Modifier.weight(1f), kind = ButtonKind.Danger)
-            GlassButton("Accept", accept, Modifier.weight(1f), icon = R.drawable.ic_download, kind = ButtonKind.Primary)
+            GlassButton(tr("Decline"), decline, Modifier.weight(1f), kind = ButtonKind.Danger)
+            GlassButton(tr("Accept"), accept, Modifier.weight(1f), icon = R.drawable.ic_download, kind = ButtonKind.Primary)
         }
     }
 }
@@ -203,14 +205,17 @@ internal object IncomingNotice {
         announced += fresh.map { it.first }
         if (fresh.isEmpty()) return
         if (IncomingAlert.visible) { manager.cancel(ID); return }
-        manager.createNotificationChannel(NotificationChannel("qefto_incoming", "Files sent to this phone", NotificationManager.IMPORTANCE_HIGH))
-        val senders = waiting.map { it.second.ifBlank { "A connected device" } }.distinct()
-        val title = senders.first() + (if (senders.size > 1) " and others" else "") +
-            " wants to send you " + (if (waiting.size == 1) "a file" else "${waiting.size} files")
+        manager.createNotificationChannel(NotificationChannel("qefto_incoming", tr("Files sent to this phone"), NotificationManager.IMPORTANCE_HIGH))
+        val senders = waiting.map { it.second.ifBlank { tr("A connected device") } }.distinct()
+        val title = when {
+            senders.size > 1 -> tr("{} and others want to send you {} files", senders.first(), waiting.size)
+            waiting.size == 1 -> tr("{} wants to send you a file", senders.first())
+            else -> tr("{} wants to send you {} files", senders.first(), waiting.size)
+        }
         val open = PendingIntent.getActivity(context, ID, Intent(context, QeftoActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         manager.notify(ID, Notification.Builder(context, "qefto_incoming").setSmallIcon(R.drawable.ic_download)
-            .setContentTitle(title).setContentText("Open Qefto to accept or decline.").setContentIntent(open)
+            .setContentTitle(title).setContentText(tr("Open Qefto to accept or decline.")).setContentIntent(open)
             .setAutoCancel(true).setCategory(Notification.CATEGORY_MESSAGE).build())
     }
 

@@ -464,7 +464,7 @@
         <activity
             android:name=".BroadcastActivity"
             android:exported="false"
-            android:label="Broadcast"
+            android:label="@string/label_broadcast"
             android:launchMode="singleTop"
             android:theme="@style/Theme.Qefto"
             android:windowSoftInputMode="adjustResize" />
@@ -472,7 +472,7 @@
             android:name=".PlayerActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"
-            android:label="Qefto player"
+            android:label="@string/label_player"
             android:launchMode="singleTask"
             android:resizeableActivity="true"
             android:supportsPictureInPicture="true"
@@ -481,7 +481,7 @@
             android:name=".ShareActivity"
             android:exported="true"
             android:excludeFromRecents="true"
-            android:label="Qefto quick download"
+            android:label="@string/label_quick_download"
             android:taskAffinity=""
             android:theme="@style/Theme.Qefto.QuickShare">
             <intent-filter>
@@ -496,7 +496,7 @@
             android:name=".HubSendActivity"
             android:exported="true"
             android:excludeFromRecents="true"
-            android:label="Send with Qefto Hub"
+            android:label="@string/label_hub_send"
             android:taskAffinity=""
             android:theme="@style/Theme.Qefto.QuickShare">
             <intent-filter>
@@ -534,7 +534,7 @@
             android:name=".CloudShareActivity"
             android:exported="true"
             android:excludeFromRecents="true"
-            android:label="Upload to Qefto Cloud"
+            android:label="@string/label_cloud_upload"
             android:taskAffinity=""
             android:theme="@style/Theme.Qefto.QuickShare">
             <intent-filter>

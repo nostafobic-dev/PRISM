@@ -45,6 +45,7 @@ import dev.nostafobic.qefto.design.ViewSwitch
 import dev.nostafobic.qefto.design.buttonClickable
 import dev.nostafobic.qefto.design.copyText
 import dev.nostafobic.qefto.design.rememberReducedMotion
+import dev.nostafobic.qefto.design.tr
 
 /** One way to open the hub: [first] is said under it while it's the link on the page, [other] while it's in the list. */
 internal data class HubLink(val url: String, val first: String, val other: String)
@@ -55,12 +56,14 @@ internal data class HubLink(val url: String, val first: String, val other: Strin
  * show the text if qefto.local isn't available"). [wifi]: this phone is on Wi-Fi; its hotspot is a network too.
  */
 internal fun hubLinks(snapshot: HubSnapshot, wifi: Boolean): List<HubLink> {
-    val here = if (wifi) "this Wi-Fi" else "this network"
     val named = snapshot.nameUrl.isNotBlank()
+    val here = if (wifi) tr("On this Wi-Fi") else tr("On this network")
+    val address = if (wifi) { if (named) tr("Address on this Wi-Fi. Use it if the name doesn't open") else tr("Address on this Wi-Fi.") }
+        else if (named) tr("Address on this network. Use it if the name doesn't open") else tr("Address on this network.")
     val (away, near) = snapshot.urls.partition { it in snapshot.vpnUrls }
-    return listOfNotNull(snapshot.nameUrl.takeIf { named }?.let { HubLink(it, "On $here", "On $here") }) +
-        near.map { HubLink(it, "On $here", "Address on $here." + if (named) " Use it if the name doesn't open" else "") } +
-        away.map { HubLink(it, "On the VPN", "Address on the VPN, for your devices connected to it") }
+    return listOfNotNull(snapshot.nameUrl.takeIf { named }?.let { HubLink(it, here, here) }) +
+        near.map { HubLink(it, here, address) } +
+        away.map { HubLink(it, tr("On the VPN"), tr("Address on the VPN, for your devices connected to it")) }
 }
 
 /** [url] with a place to break before its port, so a narrow page wraps the port whole. */
@@ -83,23 +86,23 @@ internal fun HubLinks(links: List<HubLink>, onQr: (String) -> Unit) {
     fun copy(url: String) {
         copyText(context, url)
         // Android 13+ shows its own "Copied" notice.
-        if (android.os.Build.VERSION.SDK_INT < 33) toast.show("Copied")
+        if (android.os.Build.VERSION.SDK_INT < 33) toast.show(tr("Copied"))
     }
-    val more = when (others.size) { 0 -> ""; else -> " · ${others.size} more" }
+    val more = when (others.size) { 0 -> ""; else -> " · " + tr("{} more", others.size) }
     Column(Modifier.fillMaxWidth().background(QeftoColors.Well, RoundedCornerShape(QeftoRadius.media))) {
         Unfold(open, gap = 0.dp, above = {
             LinkRow {
-                Box(Modifier.weight(1f).buttonClickable(RoundedCornerShape(QeftoRadius.media), label = if (others.isEmpty()) "Copy" else if (open) "Show one link" else "Show all links") {
+                Box(Modifier.weight(1f).buttonClickable(RoundedCornerShape(QeftoRadius.media), label = if (others.isEmpty()) tr("Copy") else if (open) tr("Show one link") else tr("Show all links")) {
                     if (others.isEmpty()) copy(first.url) else wanted = !wanted
                 }.semantics(mergeDescendants = true) {
                     contentDescription = "${first.url}. ${first.first}$more"
-                    if (others.isNotEmpty()) stateDescription = if (open) "Expanded" else "Collapsed"
+                    if (others.isNotEmpty()) stateDescription = if (open) tr("Expanded") else tr("Collapsed")
                 }) {
                     // A name that comes or goes while the hub runs (another network) fades in its place.
                     ViewSwitch(first to more, label = "Hub link", key = { it.first.url }) { (link, count) -> LinkWords(link.url, link.first + count, main = true) }
                 }
-                PlainIconButton(R.drawable.ic_scan, "QR code for ${first.url}", { onQr(first.url) })
-                if (others.isEmpty()) PlainIconButton(R.drawable.ic_copy, "Copy ${first.url}", { copy(first.url) })
+                PlainIconButton(R.drawable.ic_scan, tr("QR code for {}", first.url), { onQr(first.url) })
+                if (others.isEmpty()) PlainIconButton(R.drawable.ic_copy, tr("Copy {}", first.url), { copy(first.url) })
                 // The words beside it say the same to TalkBack.
                 else Box(Modifier.size(48.dp).clearAndSetSemantics {}.buttonClickable(RoundedCornerShape(QeftoRadius.iconButton)) { wanted = !wanted }, contentAlignment = Alignment.Center) {
                     QeftoIcon(R.drawable.ic_chevron, null, Modifier.graphicsLayer { rotationZ = turn.value }, size = 18.dp, tint = QeftoColors.Muted)
@@ -111,8 +114,8 @@ internal fun HubLinks(links: List<HubLink>, onQr: (String) -> Unit) {
                     GlassDivider()
                     LinkRow {
                         Box(Modifier.weight(1f)) { LinkWords(link.url, link.other) }
-                        PlainIconButton(R.drawable.ic_scan, "QR code for ${link.url}", { onQr(link.url) })
-                        PlainIconButton(R.drawable.ic_copy, "Copy ${link.url}", { copy(link.url) })
+                        PlainIconButton(R.drawable.ic_scan, tr("QR code for {}", link.url), { onQr(link.url) })
+                        PlainIconButton(R.drawable.ic_copy, tr("Copy {}", link.url), { copy(link.url) })
                     }
                 }
             }

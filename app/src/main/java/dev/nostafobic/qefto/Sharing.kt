@@ -1,6 +1,7 @@
 package dev.nostafobic.qefto
 
 import android.content.Context
+import dev.nostafobic.qefto.design.msg
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -98,11 +99,11 @@ internal interface ShareRoom {
     /** The same for the devices [to] only (2.1.0, 373); an error, and nothing sent, where the hub can't keep it to them. */
     suspend fun clip(text: String, to: Collection<String>): Unit = throw IOException(OLD_CLIPBOARD)
     /** Takes a text this phone sent off the clipboard again. */
-    suspend fun unclip(id: String): Unit = throw IOException("Can't remove this.")
+    suspend fun unclip(id: String): Unit = throw IOException(msg("Can't remove this."))
 }
 
 /** 373: a hub on an older Qefto doesn't read who a text is for, and would show it to everyone. */
-internal const val OLD_CLIPBOARD = "The hub phone's Qefto is older and can only send a text to everyone. Update it, or choose Everyone."
+internal val OLD_CLIPBOARD = msg("The hub phone's Qefto is older and can only send a text to everyone. Update it, or choose Everyone.")
 
 /** This phone's own hub: offers go straight into its library, and its files are shared where they are, never copied. */
 internal class HostRoom(private val access: HubAccess, private val library: HubLibrary, private val board: HubBoard? = null) : ShareRoom {
@@ -120,16 +121,16 @@ internal class HostRoom(private val access: HubAccess, private val library: HubL
     override suspend fun upload(id: String, file: ShareFile, progress: (Long) -> Unit) = Unit
     override suspend fun answer(id: String, yes: Boolean) { if (yes) library.accept(id, me) else library.decline(id, me) }
     override suspend fun withdraw(id: String) { runCatching { library.decline(id, me) } }
-    override suspend fun fetch(id: String, into: File, progress: (Long) -> Unit) = throw IOException("The hub phone saves its own files.")
+    override suspend fun fetch(id: String, into: File, progress: (Long) -> Unit) = throw IOException(msg("The hub phone saves its own files."))
     override suspend fun collected(id: String) = Unit
     // The hub phone's files are downloaded from where they are, so a copy made for sending has to outlive that. (A joined
     // phone's have gone up to the hub by then.)
     override fun letGo(ids: Collection<String>) = library.letGo(ids)
     override suspend fun clip(text: String) {
-        (board ?: throw IOException("The hub isn't running.")).post(access.host, text)
+        (board ?: throw IOException(msg("The hub isn't running."))).post(access.host, text)
     }
     override suspend fun clip(text: String, to: Collection<String>) {
-        (board ?: throw IOException("The hub isn't running.")).post(access.host, text, HubBoard.targets(me, to, access.peers()))
+        (board ?: throw IOException(msg("The hub isn't running."))).post(access.host, text, HubBoard.targets(me, to, access.peers()))
     }
     override suspend fun unclip(id: String) { board?.remove(id, me) }
 }
@@ -184,7 +185,7 @@ internal data class JoinedRoom(val link: PhoneLink) : ShareRoom {
                 while (offset < size) {
                     ensureActive()
                     val count = PhoneSend.fill(input, buffer, minOf(buffer.size.toLong(), size - offset).toInt())
-                    if (count <= 0) throw IOException("The file got shorter while sending.")
+                    if (count <= 0) throw IOException(msg("The file got shorter while sending."))
                     hash.update(buffer, 0, count)
                     offset = PhoneSend.chunk(link, id, offset, buffer, count)
                     progress(offset)
@@ -211,7 +212,7 @@ internal data class JoinedRoom(val link: PhoneLink) : ShareRoom {
         if (have > 0) connection.setRequestProperty("Range", "bytes=$have-")
         try {
             val code = connection.responseCode
-            if (code !in 200..299) { PhoneSend.read(connection); throw IOException("The hub said no ($code).") }
+            if (code !in 200..299) { PhoneSend.read(connection); throw IOException(msg("The hub said no ({}).", code)) }
             val append = code == 206
             var total = if (append) have else 0L
             connection.inputStream.use { input ->
@@ -398,7 +399,7 @@ internal object Sharing {
         while (true) {
             val room = roomFlow.value
             val rows = outgoingFlow.value
-            if (room == null) { rows.filter { it.phase.active }.forEach { mark(it.key) { r -> r.copy(phase = Phase.Failed, message = "Disconnected") } }; tidy(); return }
+            if (room == null) { rows.filter { it.phase.active }.forEach { mark(it.key) { r -> r.copy(phase = Phase.Failed, message = msg("Disconnected")) } }; tidy(); return }
             if (rows.none { it.phase.active }) { tidy(); return }
             var worked = false
             val asking = rows.count { it.phase == Phase.Asking && it.message != READY }
@@ -447,7 +448,7 @@ internal object Sharing {
         val stopping = outgoingFlow.value.filter { it.phase.active && (batch == null || it.batch == batch) }
         stopping.forEach { row ->
             uploads[row.key]?.cancel()
-            mark(row.key) { it.copy(phase = Phase.Stopped, message = "Stopped") }
+            mark(row.key) { it.copy(phase = Phase.Stopped, message = msg("Stopped")) }
             if (row.offer.isNotEmpty() && room != null) scope.launch { room.withdraw(row.offer) }
         }
         tidy()
@@ -455,7 +456,7 @@ internal object Sharing {
 
     /** Puts [text] on the hub's shared clipboard, for every connected device (beta91) or only the ones ticked in [to] (373). */
     suspend fun postText(text: String, to: SendTo = SendTo()) = withContext(Dispatchers.IO) {
-        val room = roomFlow.value ?: throw IOException("Connect to a hub first.")
+        val room = roomFlow.value ?: throw IOException(msg("Connect to a hub first."))
         if (to.everyone) room.clip(text) else room.clip(text, to.ids)
         runCatching { poll(room) }
         Unit
@@ -463,7 +464,7 @@ internal object Sharing {
 
     /** Takes a text this phone sent off the clipboard (373). */
     suspend fun removeText(id: String) = withContext(Dispatchers.IO) {
-        val room = roomFlow.value ?: throw IOException("Connect to a hub first.")
+        val room = roomFlow.value ?: throw IOException(msg("Connect to a hub first."))
         room.unclip(id)
         runCatching { poll(room) }
         Unit
@@ -540,7 +541,7 @@ internal object Sharing {
     fun stopReceiving(id: String) {
         val room = roomFlow.value ?: return
         accepted.remove(id)
-        incomingFlow.update { all -> all.map { if (it.id == id && it.phase.active) it.copy(phase = InPhase.Declined, message = "Stopped") else it } }
+        incomingFlow.update { all -> all.map { if (it.id == id && it.phase.active) it.copy(phase = InPhase.Declined, message = msg("Stopped")) else it } }
         scope.launch { runCatching { room.answer(id, false) } }
     }
 
@@ -570,8 +571,8 @@ internal object Sharing {
             all.map { row ->
                 if (!row.phase.active || row.offer.isEmpty()) return@map row
                 val o = offers[row.offer] ?: return@map when (row.phase) {
-                    Phase.Asking -> row.copy(phase = Phase.Failed, message = "Not accepted within 5 minutes.")
-                    Phase.Ready -> row.copy(phase = Phase.Failed, message = "The transfer ended.")
+                    Phase.Asking -> row.copy(phase = Phase.Failed, message = msg("Not accepted within 5 minutes."))
+                    Phase.Ready -> row.copy(phase = Phase.Failed, message = msg("The transfer ended."))
                     // The hub forgets very old offers; a file it had whole was taken.
                     Phase.Delivering -> row.copy(phase = Phase.Done, done = row.size)
                     else -> row
@@ -623,9 +624,9 @@ internal object Sharing {
                 else -> row.copy(phase = Phase.Delivering, done = o.fetched, message = "")
             }
         }
-        "declined" -> if (row.phase == Phase.Asking) row.copy(phase = Phase.Declined, message = "") else row.copy(phase = Phase.Failed, message = "Stopped by ${row.to.name}")
-        "expired" -> row.copy(phase = Phase.Failed, message = if (row.phase == Phase.Asking) "Not accepted within 5 minutes." else "The transfer ended.")
-        "failed" -> row.copy(phase = Phase.Failed, message = "The file didn't check out. Send it again.")
+        "declined" -> if (row.phase == Phase.Asking) row.copy(phase = Phase.Declined, message = "") else row.copy(phase = Phase.Failed, message = msg("Stopped by {}", row.to.name))
+        "expired" -> row.copy(phase = Phase.Failed, message = if (row.phase == Phase.Asking) msg("Not accepted within 5 minutes.") else msg("The transfer ended."))
+        "failed" -> row.copy(phase = Phase.Failed, message = msg("The file didn't check out. Send it again."))
         else -> row
     }
 
@@ -641,8 +642,8 @@ internal object Sharing {
                 else -> base.copy(phase = InPhase.Receiving, done = 0)
             }
             "declined" -> base.copy(phase = InPhase.Declined)
-            "expired" -> base.copy(phase = InPhase.Failed, message = "The transfer ended.")
-            else -> base.copy(phase = InPhase.Failed, message = "The file didn't check out.")
+            "expired" -> base.copy(phase = InPhase.Failed, message = msg("The transfer ended."))
+            else -> base.copy(phase = InPhase.Failed, message = msg("The file didn't check out."))
         }
     }
 
@@ -658,10 +659,10 @@ internal object Sharing {
             try {
                 // 371: all here already (saving it is what failed): only the save goes again.
                 if (!target.isFile || target.length() != o.size) room.fetch(o.id, target) { at ->
-                    if (!accepted.containsKey(o.id)) throw IOException("Stopped")
+                    if (!accepted.containsKey(o.id)) throw IOException(msg("Stopped"))
                     show(base.copy(done = at))
                 }
-                if (o.size >= 0 && target.length() != o.size) throw IOException("The file arrived incomplete.")
+                if (o.size >= 0 && target.length() != o.size) throw IOException(msg("The file arrived incomplete."))
                 show(base.copy(phase = InPhase.Saving, done = o.size))
                 val name = withContext(Dispatchers.IO) { save(target, o.name) }
                 room.collected(o.id)
@@ -669,7 +670,7 @@ internal object Sharing {
                 QeftoLog.i("share", "Received a file (${o.size} bytes)")
                 break
             } catch (e: CancellationException) { throw e } catch (e: Exception) {
-                if (!accepted.containsKey(o.id)) { show(base.copy(phase = InPhase.Declined, message = "Stopped")); break }
+                if (!accepted.containsKey(o.id)) { show(base.copy(phase = InPhase.Declined, message = msg("Stopped"))); break }
                 if (++tries < 3) { delay(1_000L * tries); continue }
                 // 371: the sender's row ends too, instead of waiting for this phone to say it has it.
                 runCatching { room.answer(o.id, false) }
@@ -687,7 +688,7 @@ internal object Sharing {
         devicesFlow.value = emptyList()
         broadcastFlow.value = null
         clipsFlow.value = emptyList()
-        outgoingFlow.update { all -> all.map { if (it.phase.active) it.copy(phase = Phase.Failed, message = "Disconnected") else it } }
+        outgoingFlow.update { all -> all.map { if (it.phase.active) it.copy(phase = Phase.Failed, message = msg("Disconnected")) else it } }
         incomingFlow.update { all -> all.filter { !it.phase.active || it.phase == InPhase.Saving }.map { kept[it.id] ?: it } }
         accepted.clear()
         tidy()

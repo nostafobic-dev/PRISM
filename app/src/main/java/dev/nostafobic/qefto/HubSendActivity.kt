@@ -1,5 +1,7 @@
 package dev.nostafobic.qefto
 
+import dev.nostafobic.qefto.design.msg
+import dev.nostafobic.qefto.design.told
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -45,6 +47,7 @@ import dev.nostafobic.qefto.design.Unfold
 import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.design.qeftoFx
 import dev.nostafobic.qefto.design.rememberQeftoFx
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -73,7 +76,7 @@ class HubSendActivity : ComponentActivity() {
         val files = shared(intent)
         val text = if (files.isEmpty()) intent?.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim().orEmpty() else ""
         if (files.isEmpty() && text.isEmpty()) {
-            Toast.makeText(this, "Nothing to send.", Toast.LENGTH_SHORT).show(); finish(); return
+            Toast.makeText(this, tr("Nothing to send."), Toast.LENGTH_SHORT).show(); finish(); return
         }
         window.setLayout((resources.displayMetrics.widthPixels * .94).toInt().coerceAtMost((480 * resources.displayMetrics.density).toInt()),
             WindowManager.LayoutParams.WRAP_CONTENT)
@@ -87,7 +90,7 @@ class HubSendActivity : ComponentActivity() {
         setContent { QuickLockGate {
             val prefs by store.settings.collectAsState()
             val fx = rememberQeftoFx()
-            val sent = dev.nostafobic.qefto.design.rememberSentFx("Sent")
+            val sent = dev.nostafobic.qefto.design.rememberSentFx(tr("Sent"))
             QeftoTheme(glass = GlassStyle(prefs.glassIntensity), look = dev.nostafobic.qefto.design.rememberLook(prefs.dark, prefs.dayLook, prefs.nightLook)) {
                 Column(
                     Modifier.fillMaxWidth().glass(RoundedCornerShape(QeftoRadius.sheet), GlassStyle.Tinted).qeftoFx(fx, RoundedCornerShape(QeftoRadius.sheet)).padding(QeftoSpace.xl),
@@ -95,8 +98,8 @@ class HubSendActivity : ComponentActivity() {
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s + 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         QeftoLogo(Modifier.size(34.dp))
-                        QeftoText("Send with Qefto Hub", Modifier.weight(1f), style = Qefto.type.title)
-                        GlassIconButton(R.drawable.ic_close, "Dismiss", ::finish, tint = QeftoColors.Muted)
+                        QeftoText(tr("Send with Qefto Hub"), Modifier.weight(1f), style = Qefto.type.title)
+                        GlassIconButton(R.drawable.ic_close, tr("Dismiss"), ::finish, tint = QeftoColors.Muted)
                     }
                     // N-354: a text the hub has taken shows the sweep and "Sent" on its button, then the sheet closes
                     // (Back or a tap outside still close it at once); files only start sending, so it closes now.
@@ -128,43 +131,43 @@ class HubSendActivity : ComponentActivity() {
         QeftoText(when {
             files.isEmpty() -> text
             files.size == 1 -> files.first().name
-            else -> "${files.size} files"
+            else -> tr("{} files", files.size)
         }, style = Qefto.type.callout, color = QeftoColors.Muted, maxLines = 3)
         if (files.isNotEmpty() && total > 0) Note(Formatter.formatShortFileSize(this, total))
         if (room == null) {
-            Note("Connect first: start this phone's hub, or join the hub on another phone, in Qefto › Hub. Then share again.")
-            GlassButton("Open Qefto", openApp, Modifier.fillMaxWidth(), icon = R.drawable.ic_hub, kind = ButtonKind.Primary)
+            Note(tr("Connect first: start this phone's hub, or join the hub on another phone, in Qefto › Hub. Then share again."))
+            GlassButton(tr("Open Qefto"), openApp, Modifier.fillMaxWidth(), icon = R.drawable.ic_hub, kind = ButtonKind.Primary)
             return
         }
         if (files.isEmpty()) {
             // A text or link: on the hub's clipboard, for every device.
-            NoteUnder(error) { Note("It goes on the hub's shared clipboard, for every connected device.") }
-            GlassButton("Send to devices", {
+            NoteUnder(error) { Note(tr("It goes on the hub's shared clipboard, for every connected device.")) }
+            GlassButton(tr("Send to devices"), {
                 scope.launch {
-                    runCatching { Sharing.postText(text) }.onSuccess { sent.sent(); onDone("Shared with your devices.", true) }
-                        .onFailure { e -> error = userError(e); onFailed() }
+                    runCatching { Sharing.postText(text) }.onSuccess { sent.sent(); onDone(tr("Shared with your devices."), true) }
+                        .onFailure { e -> error = told(userError(e)); onFailed() }
                 }
             }, Modifier.fillMaxWidth(), icon = R.drawable.ic_clipboard, kind = ButtonKind.Primary, sent = sent)
             return
         }
         if (devices.isEmpty()) {
-            Note("Nobody else is in the hub yet. Pair a device in Qefto › Hub; it shows here once it's connected.")
+            Note(tr("Nobody else is in the hub yet. Pair a device in Qefto › Hub; it shows here once it's connected."))
             return
         }
         val everyone = chosen.isEmpty() || devices.size == 1
-        QeftoText("Send to", style = Qefto.type.label)
+        QeftoText(tr("Send to"), style = Qefto.type.label)
         NoteUnder(error) {
             Unfold(copying != null, above = {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-                    if (devices.size > 1) GlassChoiceChip("Everyone · ${devices.size}", everyone, { chosen = emptyList() })
+                    if (devices.size > 1) GlassChoiceChip(tr("Everyone · {}", devices.size), everyone, { chosen = emptyList() })
                     devices.forEach { device ->
                         val on = !everyone && device.id in chosen || devices.size == 1
                         GlassChoiceChip(senderName(device.id, device.name), on, { if (devices.size > 1) chosen = if (device.id in chosen) chosen - device.id else chosen + device.id })
                     }
                 }
-            }) { GlassProgress(copying ?: 1f); Note("Getting the files ready…") }
+            }) { GlassProgress(copying ?: 1f); Note(tr("Getting the files ready…")) }
         }
-        GlassButton(if (files.size == 1) "Send" else "Send ${files.size} files", {
+        GlassButton(if (files.size == 1) tr("Send") else tr("Send {} files", files.size), {
             if (copying != null) return@GlassButton
             val to = if (everyone) devices else devices.filter { it.id in chosen }
             scope.launch {
@@ -173,9 +176,9 @@ class HubSendActivity : ComponentActivity() {
                 copying = null
                 ready.onSuccess { picked ->
                     Sharing.send(picked, to)
-                    onDone(if (to.size == 1) "Sending to ${senderName(to.first().id, to.first().name)}. Follow it in Qefto › Share."
-                        else "Sending to ${to.size} devices. Follow it in Qefto › Share.", false)
-                }.onFailure { e -> error = userError(e); onFailed() }
+                    onDone(if (to.size == 1) tr("Sending to {}. Follow it in Qefto › Share.", senderName(to.first().id, to.first().name))
+                        else tr("Sending to {} devices. Follow it in Qefto › Share.", to.size), false)
+                }.onFailure { e -> error = told(userError(e)); onFailed() }
             }
         }, Modifier.fillMaxWidth(), icon = R.drawable.ic_share, kind = ButtonKind.Primary, enabled = copying == null)
     }
@@ -188,7 +191,7 @@ class HubSendActivity : ComponentActivity() {
         var shown = -1
         try { files.mapIndexed { index, f ->
             val target = File(folder, "$index-${sanitizeName(f.name)}")
-            val input = contentResolver.openInputStream(f.uri) ?: throw java.io.IOException("${f.name} can't be read.")
+            val input = contentResolver.openInputStream(f.uri) ?: throw java.io.IOException(msg("{} can't be read.", f.name))
             input.use { inp ->
                 target.outputStream().use { out ->
                     val buffer = ByteArray(256 * 1024)

@@ -1,5 +1,6 @@
 package dev.nostafobic.qefto
 
+import dev.nostafobic.qefto.design.msg
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
@@ -33,7 +34,7 @@ internal object BroadcastMedia {
 
     /** Items for every media file inside a picked folder tree, keeping sub-folder paths for the file manager. */
     fun fromTree(context: Context, tree: Uri): List<BroadcastItem> {
-        val root = DocumentFile.fromTreeUri(context, tree) ?: throw IllegalStateException("This folder is unavailable.")
+        val root = DocumentFile.fromTreeUri(context, tree) ?: throw IllegalStateException(msg("This folder is unavailable."))
         val entries = mutableListOf<Entry>()
         fun walk(folder: DocumentFile, path: String, depth: Int) {
             if (depth > MAX_DEPTH || entries.size >= BroadcastHub.MAX_ITEMS * 2) return

@@ -1,5 +1,7 @@
 package dev.nostafobic.qefto
 
+import dev.nostafobic.qefto.design.tr
+import dev.nostafobic.qefto.design.msg
 import org.json.JSONObject
 import java.io.FileInputStream
 import java.io.InputStream
@@ -39,9 +41,9 @@ internal class BroadcastItem(
     }
 
     fun open(): FileInputStream = try { opener() } catch (e: SecurityException) {
-        throw HubError(410, "The host no longer has access to this file. Ask them to pick it again.")
+        throw HubError(410, msg("The host no longer has access to this file. Ask them to pick it again."))
     } catch (e: java.io.FileNotFoundException) {
-        throw HubError(410, "This file was moved or deleted on the host phone.")
+        throw HubError(410, msg("This file was moved or deleted on the host phone."))
     }
 
     fun subtitlesVtt(): String? = subtitleOpener?.let { open ->
@@ -94,12 +96,12 @@ internal class Broadcast(
     @Volatile var items: List<BroadcastItem> = items
         private set
     @Volatile private var byId = items.associateBy { it.id }
-    fun item(itemId: String) = byId[itemId] ?: throw HubError(404, "This file is not in the broadcast.")
+    fun item(itemId: String) = byId[itemId] ?: throw HubError(404, msg("This file is not in the broadcast."))
 
     /** Adds the files not already in it; returns how many were new. */
     @Synchronized fun add(more: List<BroadcastItem>): Int {
         val fresh = more.distinctBy { it.id }.filter { it.id !in byId }
-        insist(items.size + fresh.size <= BroadcastHub.MAX_ITEMS, 400, "A broadcast can hold up to ${BroadcastHub.MAX_ITEMS} files.")
+        insist(items.size + fresh.size <= BroadcastHub.MAX_ITEMS, 400, msg("A broadcast can hold up to {} files.", BroadcastHub.MAX_ITEMS))
         if (fresh.isEmpty()) return 0
         items = items + fresh
         byId = items.associateBy { it.id }
@@ -132,17 +134,17 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
     fun scope(id: String) = "b:$id"
 
     @Synchronized fun start(title: String, items: List<BroadcastItem>, maxViewers: Int): Broadcast {
-        insist(items.isNotEmpty(), 400, "Choose at least one video.")
-        insist(items.size <= MAX_ITEMS, 400, "A broadcast can hold up to $MAX_ITEMS files.")
+        insist(items.isNotEmpty(), 400, msg("Choose at least one video."))
+        insist(items.size <= MAX_ITEMS, 400, msg("A broadcast can hold up to {} files.", MAX_ITEMS))
         stopLocked()
-        val label = title.filter { !it.isISOControl() }.trim().take(80).ifBlank { "Qefto broadcast" }
+        val label = title.filter { !it.isISOControl() }.trim().take(80).ifBlank { tr("Qefto broadcast") }
         return Broadcast(token(12), label, items, maxViewers.coerceIn(1, MAX_VIEWERS)).also { current = it }
     }
 
     /** Starts a live screen cast (N-28) for the devices connected to the hub. */
     @Synchronized fun startScreen(title: String, feed: ScreenFeed, maxViewers: Int): Broadcast {
         stopLocked()
-        val label = title.filter { !it.isISOControl() }.trim().take(80).ifBlank { "Live screen" }
+        val label = title.filter { !it.isISOControl() }.trim().take(80).ifBlank { tr("Live screen") }
         return Broadcast(token(12), label, emptyList(), maxViewers.coerceIn(1, MAX_VIEWERS), feed).also { current = it }
     }
 
@@ -150,8 +152,8 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
 
     /** beta53 (owner): adds files to the running file broadcast. Returns how many were new. */
     @Synchronized fun add(items: List<BroadcastItem>): Int {
-        val b = current ?: throw HubError(409, "Start a broadcast first.")
-        insist(!b.live, 409, "A live screen can't take files.")
+        val b = current ?: throw HubError(409, msg("Start a broadcast first."))
+        insist(!b.live, 409, msg("A live screen can't take files."))
         return b.add(items).also { if (it > 0) changed() }
     }
 
@@ -179,13 +181,13 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
      * open is cut, but not [over], the connection this came on.
      */
     @Synchronized fun join(id: String, peer: HubPeer, client: String, over: java.io.Closeable? = null): String {
-        val b = current?.takeIf { it.id == id } ?: throw HubError(404, "This broadcast has ended.")
-        insist(peer.id !in blocked, 403, "The host removed you from this broadcast.")
+        val b = current?.takeIf { it.id == id } ?: throw HubError(404, msg("This broadcast has ended."))
+        insist(peer.id !in blocked, 403, msg("The host removed you from this broadcast."))
         val time = clock()
         expire(time)
         viewers.entries.filter { it.value.peerId == peer.id }.forEach { (key, old) -> viewers.remove(key); closeWires(listOf(old.id), over) }
-        insist(viewers.size < b.maxViewers, 409, "This broadcast is full. Try again later.")
-        val label = peer.name.filter { !it.isISOControl() }.trim().take(40).ifBlank { "Viewer" }
+        insist(viewers.size < b.maxViewers, 409, msg("This broadcast is full. Try again later."))
+        val label = peer.name.filter { !it.isISOControl() }.trim().take(40).ifBlank { tr("Viewer") }
         val key = token(32)
         viewers[key] = BroadcastViewer(token(8), label, client, time, time + SESSION_MS, peer.id)
         changed()
@@ -194,13 +196,13 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
 
     /** Resolves a viewer cookie for broadcast [id]; marks the viewer as present. */
     @Synchronized fun viewer(id: String, key: String): Pair<Broadcast, BroadcastViewer> {
-        val b = current?.takeIf { it.id == id } ?: throw HubError(410, "This broadcast has ended.")
+        val b = current?.takeIf { it.id == id } ?: throw HubError(410, msg("This broadcast has ended."))
         val time = clock()
-        val v = viewers[key]?.takeIf { it.until > time } ?: throw HubError(401, "Open the broadcast again from the hub.")
+        val v = viewers[key]?.takeIf { it.until > time } ?: throw HubError(401, msg("Open the broadcast again from the hub."))
         if (v.peerId.isNotEmpty() && !access.live(v.peerId)) {
             // The host disconnected this device from the hub: it stops watching too.
             viewers.remove(key); closeWires(listOf(v.id)); changed()
-            throw HubError(401, "This device isn't connected to the hub any more. Connect again to watch.")
+            throw HubError(401, msg("This device isn't connected to the hub any more. Connect again to watch."))
         }
         v.lastSeen = time
         return b to v
@@ -217,7 +219,7 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
 
     /** Public facts shown before joining: no file list. */
     @Synchronized fun info(id: String): JSONObject {
-        val b = current?.takeIf { it.id == id } ?: throw HubError(404, "This broadcast has ended.")
+        val b = current?.takeIf { it.id == id } ?: throw HubError(404, msg("This broadcast has ended."))
         return obj("id" to b.id, "title" to b.title, "files" to b.items.size, "screen" to b.live)
     }
 
@@ -230,8 +232,8 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
 
     /** Starts a watch party on [itemId], paused at the start. */
     @Synchronized fun startParty(itemId: String) {
-        val b = current ?: throw HubError(409, "Start a broadcast first.")
-        insist(!b.live, 409, "A live screen is already in sync for everyone.")
+        val b = current ?: throw HubError(409, msg("Start a broadcast first."))
+        insist(!b.live, 409, msg("A live screen is already in sync for everyone."))
         val item = b.item(itemId)
         party = Party(item.id, false, 0, clock(), item.durationMs)
     }

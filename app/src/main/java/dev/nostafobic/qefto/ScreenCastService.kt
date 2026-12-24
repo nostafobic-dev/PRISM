@@ -1,5 +1,6 @@
 package dev.nostafobic.qefto
 
+import dev.nostafobic.qefto.design.msg
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -16,6 +17,7 @@ import android.os.IBinder
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -64,21 +66,21 @@ class ScreenCastService : Service() {
         val result = intent?.getIntExtra(EXTRA_RESULT, 0) ?: 0
         val consent = intent?.let { IntentCompat.getParcelableExtra(it, EXTRA_DATA, Intent::class.java) }
         val hub = HubService.current.value
-        if (consent == null || hub == null) { fail("Start the hub first, then share your screen."); return }
+        if (consent == null || hub == null) { fail(msg("Start the hub first, then share your screen.")); return }
 
         val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Screen cast", NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("Screen cast"), NotificationManager.IMPORTANCE_LOW))
         val wantsSound = intent.getBooleanExtra(EXTRA_SOUND, false) &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         // Android 14+: the foreground service must be running with the media-projection type before the projection exists.
         var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
         if (wantsSound) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-        try { startForeground(ID, notification("Starting…"), type) }
+        try { startForeground(ID, notification(tr("Starting…")), type) }
         catch (e: Exception) { fail(userError(e)); return }
 
         val projection = try { getSystemService(MediaProjectionManager::class.java).getMediaProjection(result, consent) }
             catch (e: Exception) { null }
-        if (projection == null) { fail("Android didn't allow screen sharing. Try again."); return }
+        if (projection == null) { fail(msg("Android didn't allow screen sharing. Try again.")); return }
 
         val quality = CastQuality.of(intent.getStringExtra(EXTRA_QUALITY))
         val cast = ScreenFeed(audio = wantsSound)
@@ -94,7 +96,7 @@ class ScreenCastService : Service() {
         // The broadcast stopping (Stop hub) ends the capture too.
         cast.onClose { ContextCompat.getMainExecutor(this).execute { if (feed === cast) end() } }
         live.value = Live(broadcast.id, quality, wantsSound, System.currentTimeMillis())
-        manager.notify(ID, notification("Devices connected to your hub can watch"))
+        manager.notify(ID, notification(tr("Devices connected to your hub can watch")))
         // On air once there's a picture to see (a phone that never sends one isn't kept waiting for it).
         scope.launch {
             withTimeoutOrNull(PICTURE_WAIT_MS) { while (cast.videoInfo == null) delay(50) }
@@ -124,7 +126,7 @@ class ScreenCastService : Service() {
         // From here on, neither the capture's end nor the broadcast's starts this again.
         released = CompletableDeferred()
         caster = null
-        if (ended != null) getSystemService(NotificationManager::class.java).notify(ID, notification("Stopping…", stop = false))
+        if (ended != null) getSystemService(NotificationManager::class.java).notify(ID, notification(tr("Stopping…"), stop = false))
         ending = scope.launch {
             withContext(Dispatchers.IO) {
                 leave(cast)
@@ -150,9 +152,9 @@ class ScreenCastService : Service() {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val end = PendingIntent.getService(this, 776, Intent(this, ScreenCastService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_cast)
-            .setContentTitle("Sharing your screen").setContentText(text).setContentIntent(open)
+            .setContentTitle(tr("Sharing your screen")).setContentText(text).setContentIntent(open)
             .setOnlyAlertOnce(true).setOngoing(true).setCategory(Notification.CATEGORY_SERVICE)
-            .apply { if (stop) addAction(Notification.Action.Builder(null, "Stop sharing", end).build()) }.build()
+            .apply { if (stop) addAction(Notification.Action.Builder(null, tr("Stop sharing"), end).build()) }.build()
     }
 
     override fun onDestroy() {

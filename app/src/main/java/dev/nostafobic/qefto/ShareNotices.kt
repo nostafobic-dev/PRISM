@@ -16,6 +16,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -93,14 +94,14 @@ internal object RoomNotices {
         // What was already on the clipboard when this phone came in isn't news.
         val texts = if (seeded) fresh else emptyList()
         seeded = true
-        val hub = state.devices.firstOrNull { it.host }?.name?.takeIf { it.isNotBlank() } ?: "The hub phone"
+        val hub = state.devices.firstOrNull { it.host }?.name?.takeIf { it.isNotBlank() } ?: tr("The hub phone")
         val b = state.broadcast
         val started = if (b != null && b.id != live) b else null
         live = b?.id
         // A broadcast that ended takes its notice with it.
         if (b == null) shownFlow.update { all -> all.filterNot { it is Live } }
         val notices = texts.map { Text("clip:${it.id}", senderName(it.from, it.fromName), it.text) } +
-            listOfNotNull(started?.let { Live("live:${it.id}", hub, it.title.ifBlank { "Broadcast" }, liveDetail(it), it.id) })
+            listOfNotNull(started?.let { Live("live:${it.id}", hub, it.title.ifBlank { tr("Broadcast") }, liveDetail(it), it.id) })
         if (notices.isEmpty()) return
         if (IncomingAlert.visible || context == null) shownFlow.update { all -> (all + notices).takeLast(MAX_SHOWN) }
         else notices.forEach { runCatching { notify(context, it) } }
@@ -111,9 +112,9 @@ internal object RoomNotices {
     fun reset() = synchronized(this) { room = null; seeded = false; known.clear(); live = null; shownFlow.value = emptyList() }
 
     fun liveDetail(b: RoomBroadcast) = when {
-        b.screen -> "Live screen"
-        b.party -> "Watch party · everyone watches together"
-        else -> "${b.files} video${if (b.files == 1) "" else "s"} to watch"
+        b.screen -> tr("Live screen")
+        b.party -> tr("Watch party · everyone watches together")
+        else -> if (b.files == 1) tr("1 video to watch") else tr("{} videos to watch", b.files)
     }
 
     private const val MAX_SHOWN = 6
@@ -126,12 +127,12 @@ internal object RoomNotices {
      */
     private fun notify(context: Context, notice: Notice) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Texts and broadcasts from the hub", NotificationManager.IMPORTANCE_HIGH))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("Texts and broadcasts from the hub"), NotificationManager.IMPORTANCE_HIGH))
         val app = PendingIntent.getActivity(context, LIVE_ID, Intent(context, QeftoActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         when (notice) {
             is Text -> {
-                val title = "Text from ${notice.fromName}"
+                val title = tr("Text from {}", notice.fromName)
                 val copy = PendingIntent.getBroadcast(context, notice.key.hashCode(), ShareActionReceiver.copy(context, notice.text, notice.key),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                 val builder = Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_clipboard)
@@ -139,11 +140,11 @@ internal object RoomNotices {
                     .setContentIntent(app).setAutoCancel(true).setCategory(Notification.CATEGORY_MESSAGE)
                     .setVisibility(Notification.VISIBILITY_PRIVATE)
                     .setPublicVersion(Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_clipboard).setContentTitle(title).build())
-                    .addAction(Notification.Action.Builder(null, "Copy", copy).build())
+                    .addAction(Notification.Action.Builder(null, tr("Copy"), copy).build())
                 link(notice.text)?.let { url ->
                     val open = PendingIntent.getActivity(context, notice.key.hashCode() + 1, Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-                    builder.addAction(Notification.Action.Builder(null, "Open", open).build())
+                    builder.addAction(Notification.Action.Builder(null, tr("Open"), open).build())
                 }
                 manager.notify(notice.key, TEXT_ID, builder.build())
             }
@@ -151,11 +152,11 @@ internal object RoomNotices {
                 val watch = PendingIntent.getActivity(context, LIVE_ID + 1, dev.nostafobic.qefto.watch.WatchActivity.intent(context, notice.broadcast),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                 manager.notify("live", LIVE_ID, Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_cast)
-                    .setContentTitle("${notice.who} is live").setContentText("${notice.title} · ${notice.detail}")
+                    .setContentTitle(tr("{} is live", notice.who)).setContentText("${notice.title} · ${notice.detail}")
                     .setContentIntent(watch).setAutoCancel(true).setCategory(Notification.CATEGORY_EVENT)
                     .setVisibility(Notification.VISIBILITY_PRIVATE)
-                    .setPublicVersion(Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_cast).setContentTitle("${notice.who} is live").build())
-                    .addAction(Notification.Action.Builder(null, "Watch", watch).build()).build())
+                    .setPublicVersion(Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_cast).setContentTitle(tr("{} is live", notice.who)).build())
+                    .addAction(Notification.Action.Builder(null, tr("Watch"), watch).build()).build())
             }
         }
     }
@@ -177,7 +178,7 @@ class ShareActionReceiver : BroadcastReceiver() {
         context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Qefto", text))
         intent.getStringExtra(EXTRA_TAG)?.let { context.getSystemService(NotificationManager::class.java)?.cancel(it, RoomNotices.TEXT_ID) }
         // Android 13 and later show their own "Copied" note.
-        if (Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(context, "Copied", android.widget.Toast.LENGTH_SHORT).show()
+        if (Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(context, tr("Copied"), android.widget.Toast.LENGTH_SHORT).show()
     }
 
     internal companion object {
@@ -216,7 +217,7 @@ internal object ReceivedNotice {
         val count = recent.size
         val file = recent.lastOrNull()?.second ?: return false
         val manager = context.getSystemService(NotificationManager::class.java) ?: return false
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Received files", NotificationManager.IMPORTANCE_DEFAULT))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("Received files"), NotificationManager.IMPORTANCE_DEFAULT))
         val open = if (count == 1) PendingIntent.getActivity(context, ID,
             Intent(Intent.ACTION_VIEW).setDataAndType(file.uri, GrabFiles.mimeType(file.name))
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -224,17 +225,17 @@ internal object ReceivedNotice {
         else PendingIntent.getActivity(context, ID, Intent(context, QeftoActivity::class.java).putExtra("share", "receive")
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val title = title(count)
-        val text = if (count == 1) file.name else recent.reversed().take(3).joinToString(", ") { it.second.name } + if (count > 3) " and more" else ""
+        val text = if (count == 1) file.name else recent.reversed().take(3).joinToString(", ") { it.second.name }.let { if (count > 3) tr("{} and more", it) else it }
         manager.notify(ID, Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_download)
-            .setContentTitle(title).setContentText(text).setSubText("Saved to Received").setContentIntent(open).setAutoCancel(true)
+            .setContentTitle(title).setContentText(text).setSubText(tr("Saved to Received")).setContentIntent(open).setAutoCancel(true)
             .setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_STATUS)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_download).setContentTitle(title).build())
-            .addAction(Notification.Action.Builder(null, "Open", open).build()).build())
+            .addAction(Notification.Action.Builder(null, tr("Open"), open).build()).build())
         return true
     }
 
-    fun title(count: Int) = if (count == 1) "Received a file" else "Received $count files"
+    fun title(count: Int) = if (count == 1) tr("Received a file") else tr("Received {} files", count)
 
     /** For tests. */
     @Synchronized internal fun reset() = recent.clear()

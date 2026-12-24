@@ -2,7 +2,7 @@
 
 The owner, 2026-12-23: *"Before fdroid fixes, I wan't to add multiple language support for qefto, starting with Bangla, and we'll add other's later on. For, 2.1.1, we'll add the EN/BN language switch option in "You" section … the github repo, app, and privacy policy. Make a demo of every page and show me, I'll decide what word to select. And use modern bangla free fonts that matches qefto's licence … humanized … Make a EN/BN translate comparison … by making an artifact … Don't try to make everything at one. I'm here to help, I'll help you decide. (I meant everything, even the images too …)"*
 
-**Parts 2 (M487), 3 (M489), 4 (M491) and 5 (M494) are in the app; part 6 is next, then one APK.** The owner chooses the words and the font on the comparison page (an artifact on claude.ai, private to them; its link is in the session's chat, not here). A Claude session reads the choices from that page's database (collections `picks`, `fixes`, `notes`), or the owner pastes "Copy my choices" into the chat.
+**Parts 2 (M487), 3 (M489), 4 (M491), 5 (M494) and 6 (M496) are in the app: all of it is in Bangla.** The owner chooses the words and the font on the comparison page (an artifact on claude.ai, private to them; its link is in the session's chat, not here). A Claude session reads the choices from that page's database (collections `picks`, `fixes`, `notes`), or the owner pastes "Copy my choices" into the chat.
 
 | File | What it is |
 |---|---|
@@ -35,8 +35,8 @@ To draw the pages again: a worktree at commit `a28d44d`, `git apply test-version
 2. **Done (M487, N-387).** **The language system and the switch** in You under Settings (English · বাংলা, the whole app at once), the font, digits, `tr` and its test, the frame (sides, tabs, top bar), You and the first start. The owner's picks are in (`choices.md`).
 3. **Done (M489, N-388).** **Media and the player**, download notifications, Media's settings.
 4. **Done (M491).** **Cloud and the Safe**, their notifications, `OpeningProgress`, the upload sheet in `OpenWith`, and what Cloud and Files share: the lists and selection (`Explorer`), `MediaGrid`, the picture viewer, the albums, the pick-apps page.
-5. **Files**: `FilesScreen.kt` (its browser, Search, Clean, Apps, settings) and `files/`.
-6. **Hub**, Share, Broadcast, Watch, and the pages a browser opens. Also the names Android shows for Qefto's own windows (`android:label` in the manifest: "Qefto quick download", "Upload to Qefto Cloud"…): `strings.xml` and `values-bn`.
+5. **Done (M494).** **Files**: `FilesScreen.kt` (its browser, Search, Clean, Apps, settings) and `files/`.
+6. **Done (M496, N-393).** **Hub**, Share, Broadcast, Watch, and the pages a browser opens. Also the names Android shows for Qefto's own windows (`android:label` in the manifest: "Qefto quick download", "Upload to Qefto Cloud"…): `strings.xml` and `values-bn`.
 7. **Documents and pictures:** `README.bn.md`, `INSTALL.bn.md`, `GUIDE.bn.md`, `PRIVACY.bn.md` (in the app too: a new `PrivacyScreen.VERSION` only if the owner agrees), `fastlane/metadata/android/bn-BD`, a Bangla edition of every picture.
 8. **2.1.1:** the full suite, one APK for the owner to read through, then the release. The F-Droid work (N-386) follows.
 
@@ -44,7 +44,7 @@ Each part: the pages in both languages on the comparison page first, then the ow
 
 **Answered (2026-12-24, `choices.md`):** every question so far. The owner has seen every page of parts 3 to 6 on the comparison page and said to finish them all before the APK, so there's no need to show each part first; tell them what's new in it afterwards.
 
-## How to do part 6 (in a new session)
+## How to add or change a text
 
 1. Read the comparison page's database for anything newer than `choices.md` (its link is in Claude Code's memory for this repo).
 2. `python3 docs/redesign/bangla/tools/tl.py list <files>` prints the part's texts without Bangla (names as in `AppChrome 'design/*'`; `count` instead of `list` for the size). Write them into `bn.tsv` in the owner's words. What isn't for people to read goes into `tools/ignore.txt`.
@@ -57,4 +57,4 @@ Each part: the pages in both languages on the comparison page first, then the ow
 
 Words too long for a narrow phone: `fitted(words, style, room)` (`design/Controls.kt`) sets them a little smaller together; two buttons side by side stand in a `ButtonRow` or a `FlowRow`. A test that looks a button up in the source by its English words reads it with `File.inEnglish()` (`LangTest.kt`).
 
-Size left at M494: about 520 texts in the app's main folder (Hub, Share and Broadcast), 30 in `watch/`, the pages a browser opens (`tools/hub_bn.json` has a first draft) and the names Android shows (`values-bn`).
+**The pages a browser opens (part 6, N-393):** texts in `index.html` and `watch.html` need only their line in `bn.tsv`; in the scripts, `t("… {}", part)` (`say` in `watch.js`), `told(…)` around what the hub answers, `num(…)` around written numbers. `lang.py` then writes `assets/hub/words.txt` too. Check with `WebWordsTest`, then `node tools/hub/bangla-check.mjs`. The names Android shows itself are in `res/values/strings.xml` and `values-bn`.

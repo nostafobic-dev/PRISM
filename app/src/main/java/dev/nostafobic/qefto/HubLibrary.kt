@@ -1,5 +1,6 @@
 package dev.nostafobic.qefto
 
+import dev.nostafobic.qefto.design.msg
 import java.io.File
 import java.io.InputStream
 import java.io.RandomAccessFile
@@ -141,8 +142,8 @@ internal fun noRoomMessage(needs: Long, free: Long, passing: Boolean): String {
             if (need != left) break
         }
     }
-    val what = if (passing) "to pass this file on" else "for this file"
-    return "The host phone doesn't have enough free space $what: it needs $need and has $left free."
+    return if (passing) msg("The host phone doesn't have enough free space to pass this file on: it needs {} and has {} free.", need, left)
+        else msg("The host phone doesn't have enough free space for this file: it needs {} and has {} free.", need, left)
 }
 
 /**
@@ -191,7 +192,7 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
      * Every transfer still going keeps what it has left to receive, and [reserve] stays free.
      */
     private fun capacity(size: Long, keeping: Boolean) {
-        insist(size >= 0, 400, "The file's size is unknown. Choose the file again.")
+        insist(size >= 0, 400, msg("The file's size is unknown. Choose the file again."))
         val reservations = offers.values.filter { !it.existing && it.status in setOf("pending","accepted","transferring") }
             .sumOf { it.size - it.offset }
         val free = (if (keeping) received?.let { runCatching { it.free() }.getOrNull() } else null) ?: spaceOf(root)
@@ -200,7 +201,7 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
     }
     fun import(name: String, mime: String, input: InputStream, size: Long?, restricted: Boolean, owner: String? = null): HubItem {
         val target = synchronized(this) {
-            insist(!closed && items.size < 100, 409, "The hub library is full or closed.")
+            insist(!closed && items.size < 100, 409, msg("The hub library is full or closed."))
             if (size != null && size >= 0) capacity(size, keeping = false)
             ownedFile(name)
         }
@@ -218,13 +219,13 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
                 }
             }
             return synchronized(this) {
-                insist(!closed && (owner == null || access.live(owner)), 410, "Session ended.")
+                insist(!closed && (owner == null || access.live(owner)), 410, msg("Session ended."))
                 HubItem(id(), target.name, mime, target, hex(hash.digest()), restricted, owner).also { items[it.id] = it }
             }
         } catch (e: Throwable) { target.parentFile?.deleteRecursively(); throw e }
     }
     @Synchronized fun get(itemId: String, who: String, requireAccess: Boolean = true): HubItem {
-        val item = items[itemId]?.takeIf { it.visible(who) } ?: throw HubError(404, "File unavailable.")
+        val item = items[itemId]?.takeIf { it.visible(who) } ?: throw HubError(404, msg("File unavailable."))
         insist(!requireAccess || item.allowed(who), 403, "Enter a private streaming code.")
         return item
     }
@@ -233,7 +234,7 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
      * code sheet never kills a code someone is typing (F-02 §2.2). [rotate] keeps the old code for a short grace.
      */
     @Synchronized fun fileCode(itemId: String, replace: Boolean = false, rotate: Boolean = false): Ticket {
-        insist(get(itemId, "host").restricted, 400, "This file is available to paired devices.")
+        insist(get(itemId, "host").restricted, 400, msg("This file is available to paired devices."))
         val scope = fileScope(itemId)
         if (!replace) access.peek(scope)?.let { return it }
         return access.issue(scope, CodeLifetime.VIEWER, if (rotate) CodeLifetime.ROTATION_GRACE else 0)
@@ -261,18 +262,18 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
     @Synchronized fun offer(sender: HubPeer, to: String, name: String, mime: String, size: Long, sha: String,
         itemId: String?, direct: HubItem? = null): FileOffer {
         expire()
-        val receiver = access.peers().firstOrNull { it.id == to && it.id != sender.id } ?: throw HubError(404, "Recipient disconnected.")
+        val receiver = access.peers().firstOrNull { it.id == to && it.id != sender.id } ?: throw HubError(404, msg("Recipient disconnected."))
         while (offers.size >= 160) {
             val old = offers.values.firstOrNull { it.status in setOf("declined","expired","failed") }
-                ?: throw HubError(409, "The transfer list is full. Restart the hub to clear it.")
+                ?: throw HubError(409, msg("The transfer list is full. Restart the hub to clear it."))
             offers.remove(old.id)
         }
-        insist(offers.values.count { it.from.id == sender.id && it.status == "pending" } < 12, 409, "Too many pending offers.")
+        insist(offers.values.count { it.from.id == sender.id && it.status == "pending" } < 12, 409, msg("Too many pending offers."))
         val selected = direct ?: itemId?.let { get(it, sender.id) }
         if (selected == null) {
             capacity(size, keeping = receiver.id == "host")
             insist(sha.isEmpty() || sha.matches(Regex("[a-fA-F0-9]{64}")), 400, "Invalid file digest.")
-        } else insist(!selected.restricted || sender.id == "host" || selected.owner == sender.id, 403, "Only the owner can forward this private file.")
+        } else insist(!selected.restricted || sender.id == "host" || selected.owner == sender.id, 403, msg("Only the owner can forward this private file."))
         val key = id()
         // The offer's own lifetime is fixed (F-02 §2.8).
         val item = FileOffer(key, selected?.name ?: sanitizeName(name), selected?.mime ?: mime, selected?.size ?: size,
@@ -289,20 +290,20 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
         val o = find(id)
         synchronized(o) {
             synchronized(this) {
-                insist(o.to.id == who && o.status == "pending", 403, "This offer is unavailable.")
+                insist(o.to.id == who && o.status == "pending", 403, msg("This offer is unavailable."))
                 if (o.existing) { o.offset = o.size; o.status = "complete"; return }
             }
             val sink = if (who == "host") received?.let { runCatching { it.open(o.name, o.mime, o.size) }.getOrNull() } else null
             synchronized(this) {
                 // Declined, stopped or expired while the file was being opened.
-                if (o.status != "pending") { sink?.let { runCatching { it.abandon() } }; throw HubError(403, "This offer is unavailable.") }
+                if (o.status != "pending") { sink?.let { runCatching { it.abandon() } }; throw HubError(403, msg("This offer is unavailable.")) }
                 o.sink = sink; o.status = "accepted"; if (who == "host") o.auto = true
             }
         }
     }
     @Synchronized fun decline(id: String, who: String) {
         val offer = find(id)
-        insist(who in listOf(offer.to.id, offer.from.id) && !over(offer, who), 403, "This offer is unavailable.")
+        insist(who in listOf(offer.to.id, offer.from.id) && !over(offer, who), 403, msg("This offer is unavailable."))
         cancel(offer, "declined")
     }
     /**
@@ -324,7 +325,7 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
     fun chunk(id: String, who: String, offset: Long, data: ByteArray): Long {
         val o = find(id)
         synchronized(o) {
-            insist(access.live(who) && o.from.id == who && o.status in setOf("accepted","transferring"), 403, "Recipient approval required.")
+            insist(access.live(who) && o.from.id == who && o.status in setOf("accepted","transferring"), 403, msg("Recipient approval required."))
             insist(o.offset == offset && data.isNotEmpty() && data.size <= MAX_CHUNK && offset + data.size <= o.size,
                 409, "Offset changed. Resume from the current byte count.")
             val sink = o.sink
@@ -338,7 +339,7 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
                 throw e
             }
             synchronized(this) {
-                insist(!closed && access.live(who) && access.live(o.to.id) && o.status in setOf("accepted","transferring"), 410, "Transfer ended.")
+                insist(!closed && access.live(who) && access.live(o.to.id) && o.status in setOf("accepted","transferring"), 410, msg("Transfer ended."))
                 o.status = "transferring"; o.offset += data.size
             }
             // Counted only once the piece is in, so a refused piece sent again isn't hashed twice.
@@ -356,7 +357,7 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
     fun finish(id: String, who: String, digest: String, streamed: String? = null) {
         val o = find(id)
         synchronized(o) {
-            insist(o.from.id == who && access.live(who) && !o.existing, 403, "Transfer unavailable.")
+            insist(o.from.id == who && access.live(who) && !o.existing, 403, msg("Transfer unavailable."))
             if (o.status == "complete" && o.digest.equals(digest, true)) return
             insist(o.status in setOf("accepted","transferring") && o.offset == o.size, 409, "Resume the incomplete upload.")
             insist(digest.matches(Regex("[A-Fa-f0-9]{64}")), 400, "Enter a SHA-256 digest.")
@@ -368,7 +369,7 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
                 o.file.inputStream().use { input ->
                     val buffer = ByteArray(128 * 1024)
                     while (true) {
-                        insist(access.live(who) && o.status in setOf("accepted","transferring"), 410, "Transfer ended.")
+                        insist(access.live(who) && o.status in setOf("accepted","transferring"), 410, msg("Transfer ended."))
                         val count = input.read(buffer); if (count < 0) break
                         hash.update(buffer, 0, count)
                     }
@@ -376,9 +377,9 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
                 hex(hash.digest())
             }
             synchronized(this) {
-                insist(o.status in setOf("accepted","transferring") && access.live(who), 410, "Transfer ended.")
+                insist(o.status in setOf("accepted","transferring") && access.live(who), 410, msg("Transfer ended."))
                 if (!actual.equals(digest, true) || (o.digest.isNotBlank() && actual != o.digest)) {
-                    cancel(o, "failed"); throw HubError(409, "Integrity check failed. Create a new offer.")
+                    cancel(o, "failed"); throw HubError(409, msg("Integrity check failed. Create a new offer."))
                 }
                 o.digest = actual; o.status = "complete"
             }
@@ -386,15 +387,15 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
     }
     /** An offer [who] sent, for resuming its upload. */
     @Synchronized fun sent(id: String, who: String): FileOffer = find(id).also {
-        insist(it.from.id == who && !it.existing, 403, "This transfer is unavailable.")
+        insist(it.from.id == who && !it.existing, 403, msg("This transfer is unavailable."))
     }
     /** An upload this phone accepted that just completed: returned once, to be saved into Received. */
     @Synchronized fun takeAutoSave(id: String): FileOffer? =
         offers[id]?.takeIf { it.auto && it.status == "complete" && !it.saving && it.saved.isEmpty() }?.also { it.saving = true }
 
     @Synchronized fun received(id: String, who: String): FileOffer = find(id).also {
-        insist(it.to.id == who && it.status == "complete" && !it.collected && !it.gone, 403, "This transfer is unavailable.")
-        insist(it.file.isFile, 410, "This file isn't on the other phone any more. Ask for it again.")
+        insist(it.to.id == who && it.status == "complete" && !it.collected && !it.gone, 403, msg("This transfer is unavailable."))
+        insist(it.file.isFile, 410, msg("This file isn't on the other phone any more. Ask for it again."))
     }
     /**
      * 371 (point 10): whether the copy that the offers [ids] send can be deleted now. False while one of them waits for a
@@ -419,7 +420,7 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
      */
     @Synchronized fun collected(id: String, who: String) {
         val o = find(id)
-        insist(o.to.id == who && o.status == "complete", 403, "This transfer is unavailable.")
+        insist(o.to.id == who && o.status == "complete", 403, msg("This transfer is unavailable."))
         o.fetchedTo(o.size); o.collected = true
         if (!o.existing) o.file.parentFile?.deleteRecursively()
     }

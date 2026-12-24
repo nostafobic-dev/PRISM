@@ -1,6 +1,7 @@
 package dev.nostafobic.qefto
 
 import android.content.Context
+import dev.nostafobic.qefto.design.msg
 import dev.nostafobic.qefto.watch.WatchLink
 import dev.nostafobic.qefto.watch.WatchTrust
 import dev.nostafobic.qefto.watch.watchName
@@ -124,14 +125,14 @@ internal object PhoneSend {
         val first = pakeStep(link, JSONObject().put("step", 1).put("name", name).put("round1", HubPake.round1(me.createRound1PayloadToSend())), first = true)
         val ca = WatchTrust.sha256(first.chain.last() as java.security.cert.X509Certificate)
         if (link.ca != null && link.ca != ca)
-            throw HttpFailure(403, "The phone at ${link.hostPort} isn't the one in this QR code. Scan it again on the other phone.")
+            throw HttpFailure(403, msg("The phone at {} isn't the one in this QR code. Scan it again on the other phone.", link.hostPort))
         val run = first.json.getString("id")
         val second = try {
             me.validateRound1PayloadReceived(HubPake.round1(first.json.getJSONObject("round1")))
             pakeStep(link, JSONObject().put("step", 2).put("id", run).put("round2", HubPake.round2(me.createRound2PayloadToSend())))
                 .also { me.validateRound2PayloadReceived(HubPake.round2(it.json.getJSONObject("round2"))) }
         } catch (e: HttpFailure) { throw e } catch (e: IOException) { throw e } catch (e: Exception) {
-            throw HttpFailure(403, "The other phone's answer isn't valid. Connect again.")
+            throw HttpFailure(403, msg("The other phone's answer isn't valid. Connect again."))
         }
         val keying = me.calculateKeyingMaterial()
         val binding = HubPake.binding(second.chain)
@@ -146,9 +147,9 @@ internal object PhoneSend {
         return Paired(ca, HubPake.open(keying, binding, third.json.getJSONObject("session")))
     }
 
-    const val WRONG_CODE = "That code didn't work. The other phone now shows a new code: type that one."
-    const val NOT_PROVED = "The other phone couldn't prove it shows this code. Check both phones are on the same network and connect again."
-    const val OLD_HUB = "Install Qefto on the other phone. It runs PRISM, Qefto's old name, which doesn't know the safer way phones pair now."
+    val WRONG_CODE = msg("That code didn't work. The other phone now shows a new code: type that one.")
+    val NOT_PROVED = msg("The other phone couldn't prove it shows this code. Check both phones are on the same network and connect again.")
+    val OLD_HUB = msg("Install Qefto on the other phone. It runs PRISM, Qefto's old name, which doesn't know the safer way phones pair now.")
 
     private class Step(val json: JSONObject, val chain: Array<out java.security.cert.Certificate>)
 
@@ -196,7 +197,7 @@ internal object PhoneSend {
 
     /** The other phone ended this phone's session (it answered 401). */
     fun ended() {
-        if (stateFlow.value is State.Connected) stateFlow.value = State.Failed("The other phone ended this connection. Connect again with its new code.")
+        if (stateFlow.value is State.Connected) stateFlow.value = State.Failed(msg("The other phone ended this connection. Connect again with its new code."))
     }
 
     internal fun count(input: InputStream): Long {
@@ -216,9 +217,9 @@ internal object PhoneSend {
     internal fun friendly(e: Throwable): String = when (e) {
         is HttpFailure -> e.message.orEmpty()
         is java.net.SocketTimeoutException, is java.net.ConnectException, is java.net.NoRouteToHostException ->
-            "Couldn't reach the other phone. Check that both are on the same network and its hub is on."
-        is javax.net.ssl.SSLException -> "The other phone's connection couldn't be verified."
-        else -> e.message?.takeIf { it.isNotBlank() } ?: "Sending failed."
+            msg("Couldn't reach the other phone. Check that both are on the same network and its hub is on.")
+        is javax.net.ssl.SSLException -> msg("The other phone's connection couldn't be verified.")
+        else -> e.message?.takeIf { it.isNotBlank() } ?: msg("Sending failed.")
     }
 
     internal suspend fun chunk(link: PhoneLink, id: String, offset: Long, data: ByteArray, count: Int): Long = withContext(Dispatchers.IO) {
@@ -259,7 +260,7 @@ internal object PhoneSend {
             val code = connection.responseCode
             val text = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
             val json = runCatching { JSONObject(text) }.getOrDefault(JSONObject())
-            if (code !in 200..299) throw HttpFailure(code, json.optString("error").ifBlank { "The other phone said no ($code)." })
+            if (code !in 200..299) throw HttpFailure(code, json.optString("error").ifBlank { msg("The other phone said no ({}).", code) })
             return json
         } catch (e: IOException) { connection.disconnect(); throw e }
     }

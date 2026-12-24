@@ -62,9 +62,11 @@ object QeftoLang {
 
     fun set(context: Context, lang: Lang) {
         if (lang == shown.lang) return
-        val file = if (lang == Lang.Bangla) context.resources.openRawResource(R.raw.lang_bn).bufferedReader().use { it.readText() } else ""
-        shown = Shown(lang, read(file), file)
+        speak(lang, if (lang == Lang.Bangla) context.resources.openRawResource(R.raw.lang_bn).bufferedReader().use { it.readText() } else "")
     }
+
+    /** [lang] with its lines from [file]. */
+    internal fun speak(lang: Lang, file: String) { shown = Shown(lang, read(file), file) }
 
     internal fun filled(own: String, english: String) = synchronized(filled) { filled[own] = english }
 

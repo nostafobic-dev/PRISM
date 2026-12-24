@@ -1,6 +1,7 @@
 package dev.nostafobic.qefto
 
 import android.content.Context
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -66,13 +67,14 @@ internal enum class NoteTone { Good, Hint, Problem }
 internal fun vpnNote(links: List<VpnLink>, listening: Boolean, hubOn: Boolean, hubHasThem: Boolean): Pair<String, NoteTone>? {
     val first = links.firstOrNull()
     val name = first?.name ?: ""
-    val where = if (name == "A VPN") "on that network" else "in your $name network"
+    val shown = if (name == "A VPN") tr("A VPN") else name
     val addresses = links.joinToString(", ") { it.address }
     return when {
-        first == null -> if (listening) "Tailscale, ZeroTier or WireGuard isn't connected on this phone. Open one and connect it." to NoteTone.Problem else null
-        !listening -> "$name is connected on this phone. Turn this on to reach the hub over it." to NoteTone.Hint
-        !hubOn -> "$name is connected on this phone ($addresses). Start the hub so devices $where can reach it." to NoteTone.Good
-        !hubHasThem -> "$name is connected. The hub adds its address there in a moment." to NoteTone.Good
+        first == null -> if (listening) tr("Tailscale, ZeroTier or WireGuard isn't connected on this phone. Open one and connect it.") to NoteTone.Problem else null
+        !listening -> tr("{} is connected on this phone. Turn this on to reach the hub over it.", shown) to NoteTone.Hint
+        !hubOn -> (if (name == "A VPN") tr("{} is connected on this phone ({}). Start the hub so devices on that network can reach it.", shown, addresses)
+            else tr("{} is connected on this phone ({}). Start the hub so devices in your {} network can reach it.", name, addresses, name)) to NoteTone.Good
+        !hubHasThem -> tr("{} is connected. The hub adds its address there in a moment.", shown) to NoteTone.Good
         else -> null
     }
 }
@@ -83,9 +85,9 @@ internal fun vpnNote(links: List<VpnLink>, listening: Boolean, hubOn: Boolean, h
  * server of your own can do that too), so its note says so.
  */
 internal fun internetVpnNote(link: VpnLink): String =
-    if (link.name == WARP_NAME) "1.1.1.1 (WARP) is on. It only protects this phone's traffic on its way to the internet: your other devices can't " +
-        "reach this phone through it, so Remote access won't work over it. Use Tailscale, ZeroTier or your own WireGuard server."
-    else "This VPN (${link.address}) sends all of this phone's internet traffic through it, like 1.1.1.1, Proton or Nord. VPNs like those only " +
-        "protect your traffic on the internet: your other devices can't reach this phone through them. Use Tailscale, ZeroTier or your own " +
-        "WireGuard server. (If this is your own WireGuard server, devices in its network can still reach the hub.)"
+    if (link.name == WARP_NAME) tr("1.1.1.1 (WARP) is on. It only protects this phone's traffic on its way to the internet: your other devices can't " +
+                "reach this phone through it, so Remote access won't work over it. Use Tailscale, ZeroTier or your own WireGuard server.")
+    else tr("This VPN ({}) sends all of this phone's internet traffic through it, like 1.1.1.1, Proton or Nord. VPNs like those only " +
+                "protect your traffic on the internet: your other devices can't reach this phone through them. Use Tailscale, ZeroTier or your own " +
+                "WireGuard server. (If this is your own WireGuard server, devices in its network can still reach the hub.)", link.address)
 

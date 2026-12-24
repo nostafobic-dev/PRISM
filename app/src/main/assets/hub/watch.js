@@ -2,6 +2,7 @@
 // watch party that plays live. Only browsers paired with the hub can watch (beta69, owner: connect first, then watch).
 import {LiveScreen, liveSupported} from "/live.js";
 import {followTheme} from "/theme.js";
+import {t as say, num, told, spoken} from "/lang.js";
 
 const by = id => document.getElementById(id);
 const id = decodeURIComponent(location.pathname.split("/")[2] || "");
@@ -27,13 +28,15 @@ async function api(path, options = {}) {
   followTheme(response);
   let data = {};
   try { data = await response.json(); } catch {}
-  if (!response.ok) { const error = Error(data.error || "The host did not answer."); error.status = response.status; throw error; }
+  if (!response.ok) { const error = Error(told(data.error) || say("The host did not answer.")); error.status = response.status; throw error; }
   return data;
 }
 
 // ---------- small helpers ----------
-const fmtSize = n => { if (!(n >= 0)) return ""; const u = ["B", "KB", "MB", "GB"]; let i = 0; while (n >= 1024 && i < 3) { n /= 1024; i++; } return (n >= 10 || i === 0 ? Math.round(n) : n.toFixed(1)) + " " + u[i]; };
-const fmtTime = s => { if (!isFinite(s) || s < 0) s = 0; s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, "0"); return h ? h + ":" + String(m).padStart(2, "0") + ":" + x : m + ":" + x; };
+const fmtSize = n => { if (!(n >= 0)) return ""; const u = ["B", "KB", "MB", "GB"]; let i = 0; while (n >= 1024 && i < 3) { n /= 1024; i++; } return num(n >= 10 || i === 0 ? Math.round(n) : n.toFixed(1)) + " " + u[i]; };
+const clock = at => num(new Date(at).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}));
+const fmtTime = s => { if (!isFinite(s) || s < 0) s = 0; s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, "0"); return num(h ? h + ":" + String(m).padStart(2, "0") + ":" + x : m + ":" + x); };
+by("time").textContent = by("duration").textContent = by("hover-time").textContent = fmtTime(0); by("speed-label").textContent = num(1) + "×";
 const ext = name => (name.split(".").pop() || "").toLowerCase();
 const icon = (name, cls = "") => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); if (cls) s.setAttribute("class", cls); const u = document.createElementNS("http://www.w3.org/2000/svg", "use"); u.setAttribute("href", "#i-" + name); s.append(u); return s; };
 const setIcon = (button, name) => button.querySelector("use")?.setAttribute("href", "#i-" + name);
@@ -58,9 +61,9 @@ function toast(text, iconName) {
  */
 function ended(text, title, retry = "") {
   stopPolling(); pause(); stopLive(); stopPrep(); show("ended");
-  by("ended-title").textContent = title || (liveMode ? "Screen sharing ended" : "Broadcast ended");
-  by("ended-text").textContent = text || "The host stopped this broadcast or removed you.";
-  by("retry").hidden = !retry; by("retry").textContent = retry || "Try again";
+  by("ended-title").textContent = title || (liveMode ? say("Screen sharing ended") : say("Broadcast ended"));
+  by("ended-text").textContent = text || say("The host stopped this broadcast or removed you.");
+  by("retry").hidden = !retry; by("retry").textContent = retry || say("Try again");
   by("exit").hidden = false; by("to-hub").hidden = true;
   by("leave").hidden = true; by("viewer").hidden = true; by("subtitle").hidden = true;
 }
@@ -70,33 +73,33 @@ function exitPage() {
   if (history.length > 1) history.back(); else window.close();
   setTimeout(() => {
     show("ended");
-    by("ended-title").textContent = "All done";
-    by("ended-text").textContent = "You can close this tab.";
+    by("ended-title").textContent = say("All done");
+    by("ended-text").textContent = say("You can close this tab.");
     by("retry").hidden = true; by("exit").hidden = true;
   }, 450);
 }
 
 /** beta69: broadcasts are for browsers paired with the hub; others are sent to pair first on the hub page. */
 function pairFirst(text) {
-  ended(text || "Broadcasts play on devices paired with the hub. Open the hub page, pair with the code shown on the phone, then open Broadcast there.",
-    "Pair this browser first");
+  ended(text || say("Broadcasts play on devices paired with the hub. Open the hub page, pair with the code shown on the phone, then open Broadcast there."),
+    say("Pair this browser first"));
   by("exit").hidden = true; by("to-hub").hidden = false;
 }
 
 const join = () => api("/join", {method: "POST", body: "{}"});
 async function boot() {
   show("loading");
-  if (!/^[A-Za-z0-9_-]{8,40}$/.test(id)) return ended("This isn't a Qefto broadcast page.", "Not a broadcast");
+  if (!/^[A-Za-z0-9_-]{8,40}$/.test(id)) return ended(say("This isn't a Qefto broadcast page."), say("Not a broadcast"));
   // Joining is the browser's pairing: no code to type. Opening the page again keeps this browser's one place.
   try { enter(await join()); } catch (e) { refused(e); }
 }
 /** Why this browser can't join; [unpaired]: what to say when it isn't paired. */
 function refused(e, unpaired) {
   if (e.status === 401) return pairFirst(unpaired);
-  if (e.status === 403) return ended(e.message, "You were removed");
-  if (e.status === 404 || e.status === 410) return ended("The host stopped this broadcast.");
-  if (e.status === 409) return ended(e.message, "Broadcast full", "Try again");
-  return ended(e.status ? e.message : "The host phone didn't answer. Check you're on the same Wi-Fi.", "Can't reach the host", "Try again");
+  if (e.status === 403) return ended(e.message, say("You were removed"));
+  if (e.status === 404 || e.status === 410) return ended(say("The host stopped this broadcast."));
+  if (e.status === 409) return ended(e.message, say("Broadcast full"), say("Try again"));
+  return ended(e.status ? e.message : say("The host phone didn't answer. Check you're on the same Wi-Fi."), say("Can't reach the host"), say("Try again"));
 }
 
 by("retry").addEventListener("click", boot);
@@ -105,7 +108,7 @@ by("leave").addEventListener("click", async () => {
   // 376: an answer still on its way found this browser gone from the broadcast and said "Pair this browser first".
   stopPolling();
   try { await api("/leave", {method: "POST", body: "{}"}); } catch {}
-  ended("You left the broadcast.", "You left", "Join again");
+  ended(say("You left the broadcast."), say("You left"), say("Join again"));
 });
 by("brand").addEventListener("click", e => { e.preventDefault(); if (!by("room").hidden && !liveMode && !party) { folder = ""; query = ""; by("search").value = ""; render(); by("library").scrollIntoView({behavior: reduced ? "auto" : "smooth"}); } });
 
@@ -117,7 +120,7 @@ function enter(data) {
   show("room");
   if (data.screen) startLive(data);
   else {
-    by("subtitle").textContent = items.length + (items.length === 1 ? " file" : " files"); by("subtitle").hidden = false;
+    by("subtitle").textContent = items.length === 1 ? say("1 file") : say("{} files", items.length); by("subtitle").hidden = false;
     render(); applyParty(data.party || null);
   }
   startPolling();
@@ -133,7 +136,7 @@ function startPolling() {
       const playing = liveMode ? "" : queue[index]?.id || "";
       const data = await api("/state" + (playing ? "?watching=" + encodeURIComponent(playing) : ""));
       if (mine !== polling) return;
-      if (liveMode && !data.screen?.live) return ended("The host stopped sharing their screen.");
+      if (liveMode && !data.screen?.live) return ended(say("The host stopped sharing their screen."));
       const changed = JSON.stringify(data.items) !== JSON.stringify(items);
       state = data; items = data.items || [];
       if (changed && !liveMode) render();
@@ -144,12 +147,12 @@ function startPolling() {
       // the host removed is told so.
       if (e.status === 401) {
         try { await join(); } catch (why) {
-          if (mine === polling) refused(why, "This browser isn't paired with the hub any more, or the host ended its session. Pair again on the hub page.");
+          if (mine === polling) refused(why, say("This browser isn't paired with the hub any more, or the host ended its session. Pair again on the hub page."));
           return;
         }
         if (mine !== polling) return;
       }
-      if (e.status === 410 || e.status === 404) return ended("The host stopped this broadcast.");
+      if (e.status === 410 || e.status === 404) return ended(say("The host stopped this broadcast."));
     }
     pollTimer = setTimeout(tick, party ? 1000 : document.hidden ? 15000 : 5000);
   };
@@ -163,7 +166,7 @@ function stopPolling() { clearTimeout(pollTimer); polling++; }
 // LIVE at the top right, the time bar shows where the party is, and only sound, full screen and leaving remain.
 function applyParty(next) {
   if (!next) {
-    if (party) { leaveParty(); toast("The watch party ended.", "party"); }
+    if (party) { leaveParty(); toast(say("The watch party ended."), "party"); }
     party = null; return;
   }
   const started = !party;
@@ -179,7 +182,7 @@ function enterParty() {
   // The lock screen and media keys can't pause or jump a party either.
   if ("mediaSession" in navigator) for (const action of ["play", "pause", "seekbackward", "seekforward", "previoustrack", "nexttrack", "seekto"])
     try { navigator.mediaSession.setActionHandler(action, null); } catch {}
-  toast("Watch party: you're watching live with the host.", "party");
+  toast(say("Watch party: you're watching live with the host."), "party");
   wake();
 }
 function leaveParty() {
@@ -205,7 +208,7 @@ function syncParty() {
   });
   if (!party.playing && !media.paused) media.pause();
 }
-by("party-sound").addEventListener("click", e => { e.stopPropagation(); muted = false; if (volume === 0) volume = .5; applyVolume(); by("party-sound").hidden = true; toast("Sound on", "volume"); });
+by("party-sound").addEventListener("click", e => { e.stopPropagation(); muted = false; if (volume === 0) volume = .5; applyVolume(); by("party-sound").hidden = true; toast(say("Sound on"), "volume"); });
 
 // ---------- library ----------
 function visible() {
@@ -239,7 +242,7 @@ function render() {
     b.addEventListener("click", () => { folder = path; query = ""; by("search").value = ""; render(); });
     crumbs.append(b);
   };
-  add(query ? "Search results" : items.some(i => i.audio) ? "All files" : "All videos", "", parts.length === 0);
+  add(query ? say("Search results") : items.some(i => i.audio) ? say("All files") : say("All videos"), "", parts.length === 0);
   if (!query) parts.forEach((p, i) => { crumbs.append(el("span", "sep", "›")); add(p, parts.slice(0, i + 1).join("/"), i === parts.length - 1); });
 
   const target = by("files"); target.className = "files " + view; target.replaceChildren();
@@ -249,7 +252,7 @@ function render() {
     const tile = el("button", "tile folder"); tile.type = "button"; tile.style.setProperty("--i", String(Math.min(n++, 24)));
     const thumb = el("div", "thumb"); const k = el("span", "kind"); k.append(icon("folder")); thumb.append(k);
     const text = el("div"); text.append(el("div", "name", name));
-    const count = countIn(path); text.append(el("div", "meta", count + (count === 1 ? " file" : " files")));
+    const count = countIn(path); text.append(el("div", "meta", count === 1 ? say("1 file") : say("{} files", count)));
     tile.append(thumb, text);
     tile.addEventListener("click", () => { folder = path; render(); });
     target.append(tile);
@@ -268,7 +271,7 @@ function resumeFraction(item) {
 
 function fileTile(item, list, n) {
   const tile = el("div", "tile"); tile.tabIndex = 0; tile.setAttribute("role", "button");
-  tile.setAttribute("aria-label", (item.audio ? "Play song " : "Play video ") + item.name);
+  tile.setAttribute("aria-label", item.audio ? say("Play song {}", item.name) : say("Play video {}", item.name));
   tile.style.setProperty("--i", String(Math.min(n, 24)));
   if (queue[index]?.id === item.id) tile.classList.add("playing");
   const thumb = el("div", "thumb");
@@ -294,8 +297,8 @@ function fileTile(item, list, n) {
 
 by("search").addEventListener("input", e => { query = e.target.value.trim().toLowerCase(); render(); });
 by("sort").addEventListener("click", e => openMenu(e.currentTarget, [
-  {title: "Sort by"},
-  ...[["name", "Name"], ["date", "Date added"], ["size", "Size"], ["length", "Length"], ["type", "Type"]].map(([k, label]) =>
+  {title: say("Sort by")},
+  ...[["name", say("Name")], ["date", say("Date added")], ["size", say("Size")], ["length", say("Length")], ["type", say("Type")]].map(([k, label]) =>
     ({label, checked: sortBy === k, action: () => { sortBy = k; render(); }})),
 ], {below: true}));
 for (const [button, mode] of [["as-grid", "grid"], ["as-list", "list"]]) by(button).addEventListener("click", () => { view = mode; local?.setItem("qefto-view", mode); render(); });
@@ -362,7 +365,7 @@ function load(i) {
   nowSub(item);
   by("poster-title").textContent = item.name;
   by("poster-sub").textContent = [item.folder, ext(item.name).toUpperCase()].filter(Boolean).join(" · ");
-  by("subtitle").textContent = "Now playing · " + item.name;
+  by("subtitle").textContent = say("Now playing · {}", item.name);
   artwork(item, audio);
   // The tracks menu is there for every video: a subtitle file can be loaded from this device even without one (beta10).
   by("captions").hidden = audio;
@@ -370,7 +373,7 @@ function load(i) {
   by("pip").hidden = audio || !(document.pictureInPictureEnabled || by("video").webkitSupportsPresentationMode?.("picture-in-picture"));
   if (item.subtitles && !audio) {
     const track = document.createElement("track");
-    track.kind = "subtitles"; track.label = "Subtitles"; track.default = true; track.src = base + "/sub/" + encodeURIComponent(item.id);
+    track.kind = "subtitles"; track.label = say("Subtitles"); track.default = true; track.src = base + "/sub/" + encodeURIComponent(item.id);
     media.append(track);
     by("captions").setAttribute("aria-pressed", "true");
   }
@@ -380,7 +383,7 @@ function load(i) {
   media.loop = loop && queue.length === 1;
   const resume = Number(store?.getItem(key(item)) || 0);
   media.addEventListener("loadedmetadata", () => {
-    if (!party && resume > 10 && resume < media.duration - 10) { media.currentTime = resume; toast("Resumed at " + fmtTime(resume), "play"); }
+    if (!party && resume > 10 && resume < media.duration - 10) { media.currentTime = resume; toast(say("Resumed at {}", fmtTime(resume)), "play"); }
   }, {once: true});
   media.play().catch(() => {});
   sessionMetadata(item);
@@ -391,7 +394,7 @@ function load(i) {
 }
 
 /** Where [item] is in what plays: "2 of 9", and its folder. */
-function nowSub(item) { by("now-sub").textContent = (index + 1) + " of " + queue.length + (item.folder ? " · " + item.folder : ""); }
+function nowSub(item) { by("now-sub").textContent = say("{} of {}", index + 1, queue.length) + (item.folder ? " · " + item.folder : ""); }
 
 /** Cover art: the poster for songs, and the page's ambient light tinted by it. */
 function artwork(item, audio) {
@@ -461,23 +464,23 @@ function skipButton(side) {
   skip(side * 10);
   const button = by(side < 0 ? "back" : "ahead"), count = button.querySelector(".skip-count");
   run(side < 0 ? "back" : "ahead", total => {
-    count.textContent = String(total || 10);
+    count.textContent = num(total || 10);
     if (!total) { button.classList.remove("turn"); return; }
     button.classList.remove("turn"); void button.offsetWidth; button.classList.add("turn");
-    button.setAttribute("aria-label", (side < 0 ? "Back " : "Forward ") + "10 seconds (" + (side < 0 ? "J" : "L") + ")");
+    button.setAttribute("aria-label", side < 0 ? say("Back 10 seconds (J)") : say("Forward 10 seconds (L)"));
   });
 }
 function ripple(side) {
   const r = by(side < 0 ? "ripple-left" : "ripple-right");
   run(side < 0 ? "ripple-left" : "ripple-right", total => {
-    if (total) r.querySelector("span").textContent = total + " seconds";
+    if (total) r.querySelector("span").textContent = say("{} seconds", total);
   });
   r.classList.remove("go"); void r.offsetWidth; r.classList.add("go");
 }
 
 for (const element of [by("video"), by("audio")]) {
-  element.addEventListener("play", () => { if (element === media) { stage.classList.remove("paused"); setIcon(by("play"), "pause"); by("play").setAttribute("aria-label", "Pause (Space)"); keepAwake(true); wake(); } });
-  element.addEventListener("pause", () => { if (element === media) { stage.classList.add("paused"); setIcon(by("play"), "play"); by("play").setAttribute("aria-label", "Play (Space)"); keepAwake(false); savePosition(); wake(); } });
+  element.addEventListener("play", () => { if (element === media) { stage.classList.remove("paused"); setIcon(by("play"), "pause"); by("play").setAttribute("aria-label", say("Pause (Space)")); keepAwake(true); wake(); } });
+  element.addEventListener("pause", () => { if (element === media) { stage.classList.add("paused"); setIcon(by("play"), "play"); by("play").setAttribute("aria-label", say("Play (Space)")); keepAwake(false); savePosition(); wake(); } });
   element.addEventListener("timeupdate", () => { if (element === media) progress(); });
   element.addEventListener("progress", () => { if (element === media) buffered(); });
   element.addEventListener("waiting", () => { if (element === media) by("spinner").hidden = false; });
@@ -494,8 +497,9 @@ for (const element of [by("video"), by("audio")]) {
     if (element !== media || !media.src) return;
     by("spinner").hidden = true;
     const item = queue[index];
-    by("media-error").textContent = "This browser can't play " + (ext(item?.name || "") || "this").toUpperCase() +
-      " files. Try Chrome or Safari, or ask the host to convert it to MP4 (video) or M4A (audio).";
+    by("media-error").textContent = ext(item?.name || "")
+      ? say("This browser can't play {} files. Try Chrome or Safari, or ask the host to convert it to MP4 (video) or M4A (audio).", ext(item.name).toUpperCase())
+      : say("This browser can't play this file. Try Chrome or Safari, or ask the host to convert it to MP4 (video) or M4A (audio).");
     by("media-error").hidden = false;
   });
 }
@@ -598,34 +602,34 @@ function applyVolume() {
   live?.setVolume(volume, muted);
   const v = by("volume"); v.value = String(volume); v.style.setProperty("--fill", (muted ? 0 : volume * 100) + "%");
   setIcon(by("mute"), muted || volume === 0 ? "mute" : volume < .5 ? "volume-low" : "volume");
-  by("mute").setAttribute("aria-label", muted ? "Unmute (M)" : "Mute (M)");
+  by("mute").setAttribute("aria-label", muted ? say("Unmute (M)") : say("Mute (M)"));
 }
 by("volume").addEventListener("input", () => { volume = Number(by("volume").value); muted = volume === 0; local?.setItem("qefto-volume", String(volume)); applyVolume(); });
 by("mute").addEventListener("click", () => { if (muted && volume === 0) volume = .5; muted = !muted; applyVolume(); });
-function nudgeVolume(d) { volume = Math.max(0, Math.min(1, Math.round((volume + d) * 20) / 20)); muted = volume === 0; local?.setItem("qefto-volume", String(volume)); applyVolume(); toast("Volume " + Math.round(volume * 100) + "%", muted ? "mute" : "volume"); }
+function nudgeVolume(d) { volume = Math.max(0, Math.min(1, Math.round((volume + d) * 20) / 20)); muted = volume === 0; local?.setItem("qefto-volume", String(volume)); applyVolume(); toast(say("Volume {}%", Math.round(volume * 100)), muted ? "mute" : "volume"); }
 
 // Speed and settings menus.
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
-function setSpeed(value) { speed = value; media.playbackRate = value; by("speed-label").textContent = value + "×"; }
-by("speed").addEventListener("click", e => openMenu(e.currentTarget, [{title: "Speed"}, ...SPEEDS.map(s => ({label: s === 1 ? "Normal" : s + "×", checked: speed === s, action: () => setSpeed(s)}))]));
+function setSpeed(value) { speed = value; media.playbackRate = value; by("speed-label").textContent = num(value) + "×"; }
+by("speed").addEventListener("click", e => openMenu(e.currentTarget, [{title: say("Speed")}, ...SPEEDS.map(s => ({label: s === 1 ? say("Normal") : num(s) + "×", checked: speed === s, action: () => setSpeed(s)}))]));
 by("settings").addEventListener("click", e => {
-  const sleepLabel = sleepAtEnd ? "End of item" : sleepUntil ? "Until " + new Date(sleepUntil).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}) : "Off";
+  const sleepLabel = sleepAtEnd ? say("End of item") : sleepUntil ? say("Until {}", clock(sleepUntil)) : say("Off");
   openMenu(e.currentTarget, [
-    {label: "Repeat", icon: "repeat", checked: loop, action: toggleLoop},
-    {label: "Shuffle", icon: "shuffle", checked: shuffle, action: toggleShuffle},
+    {label: say("Repeat"), icon: "repeat", checked: loop, action: toggleLoop},
+    {label: say("Shuffle"), icon: "shuffle", checked: shuffle, action: toggleShuffle},
     {divider: true},
-    {title: "Sleep timer · " + sleepLabel},
-    ...[["", "Off"], ["15", "15 minutes"], ["30", "30 minutes"], ["45", "45 minutes"], ["60", "1 hour"], ["end", "End of item"]].map(([v, label]) => ({
+    {title: say("Sleep timer · {}", sleepLabel)},
+    ...[["", say("Off")], ["15", say("15 minutes")], ["30", say("30 minutes")], ["45", say("45 minutes")], ["60", say("1 hour")], ["end", say("End of item")]].map(([v, label]) => ({
       label, checked: v === "" ? !sleepAtEnd && !sleepUntil : v === "end" ? sleepAtEnd : false, action: () => setSleep(v),
     })),
-    ...(touch ? [] : [{divider: true}, {label: "Keyboard shortcuts", icon: "keyboard", value: "?", action: () => by("keys").showModal()}]),
+    ...(touch ? [] : [{divider: true}, {label: say("Keyboard shortcuts"), icon: "keyboard", value: "?", action: () => by("keys").showModal()}]),
   ]);
 });
-function toggleLoop() { loop = !loop; media.loop = loop && queue.length === 1; toast(loop ? "Repeat on" : "Repeat off", "repeat"); }
+function toggleLoop() { loop = !loop; media.loop = loop && queue.length === 1; toast(loop ? say("Repeat on") : say("Repeat off"), "repeat"); }
 function toggleShuffle() {
   shuffle = !shuffle;
   if (shuffle && queue.length > 1) { const current = queue.splice(index, 1)[0]; queue.sort(() => Math.random() - .5); queue.unshift(current); index = 0; nowSub(current); }
-  toast(shuffle ? "Shuffle on" : "Shuffle off", "shuffle");
+  toast(shuffle ? say("Shuffle on") : say("Shuffle off"), "shuffle");
 }
 // Tracks (beta10): subtitles off, the phone's subtitle file, one loaded from this device (SRT or VTT), and audio
 // languages where the browser can switch them (Safari; most browsers play the default one only).
@@ -639,7 +643,7 @@ function showSubtitle(n) {
 subPicker.addEventListener("change", async () => {
   const file = subPicker.files?.[0]; subPicker.value = "";
   if (!file) return;
-  if (file.size > 4_000_000) { toast("That subtitle file is too big.", "cc"); return; }
+  if (file.size > 4_000_000) { toast(say("That subtitle file is too big."), "cc"); return; }
   const text = await file.text();
   const vtt = text.trimStart().replace(/^\uFEFF/, "").startsWith("WEBVTT") ? text : srtToVtt(text);
   for (const t of media.querySelectorAll("track[data-local]")) { URL.revokeObjectURL(t.src); t.remove(); }
@@ -649,7 +653,7 @@ subPicker.addEventListener("change", async () => {
   media.append(track);
   track.addEventListener("load", () => showSubtitle([...media.textTracks].length - 1), {once: true});
   showSubtitle(media.textTracks.length - 1);
-  toast("Subtitles: " + track.label, "cc");
+  toast(say("Subtitles: {}", track.label), "cc");
 });
 by("captions").setAttribute("aria-haspopup", "menu");
 by("captions").addEventListener("click", e => {
@@ -660,13 +664,13 @@ by("captions").addEventListener("click", e => {
   // Subtitles inside the video that aren't loaded yet; loaded ones are among the text tracks above.
   const notLoaded = inside.filter(t => !subs.some(x => x.id === "inside-" + t.n));
   openMenu(e.currentTarget, [
-    {title: "Subtitles"},
-    {label: "Off", checked: subs.every(t => t.mode !== "showing"), action: () => showSubtitle(-1)},
-    ...subs.map((t, i) => ({label: t.label || t.language || "Track " + (i + 1), checked: t.mode === "showing", action: () => showSubtitle(i)})),
+    {title: say("Subtitles")},
+    {label: say("Off"), checked: subs.every(t => t.mode !== "showing"), action: () => showSubtitle(-1)},
+    ...subs.map((t, i) => ({label: t.label || t.language || say("Track {}", i + 1), checked: t.mode === "showing", action: () => showSubtitle(i)})),
     ...notLoaded.map(t => ({label: t.label, action: () => loadInsideSubtitle(t)})),
-    {label: "Load from this device…", action: () => subPicker.click()},
-    ...(audioList.length > 1 || (audioList.length === 1 && !audioList[0].web) ? [{divider: true}, {title: "Audio"}, ...audioList.map(a => ({
-      label: a.label + (a.n === tracks.original && !a.web ? " · may be silent here" : ""), checked: a.n === current,
+    {label: say("Load from this device…"), action: () => subPicker.click()},
+    ...(audioList.length > 1 || (audioList.length === 1 && !audioList[0].web) ? [{divider: true}, {title: say("Audio")}, ...audioList.map(a => ({
+      label: a.label + (a.n === tracks.original && !a.web ? " · " + say("may be silent here") : ""), checked: a.n === current,
       action: () => pickAudio(a),
     }))] : []),
     ...(tracks?.error ? [{divider: true}, {title: tracks.error}] : []),
@@ -677,11 +681,12 @@ by("captions").addEventListener("click", e => {
 let tracks = null, audioTrack = -1, prepTimer = null, prepFor = null;
 async function readTracks(item) {
   if (item.audio) return;
-  try { const t = await api("/tracks/" + encodeURIComponent(item.id)); if (queue[index]?.id === item.id) tracks = t; } catch {}
+  try { const t = await api("/tracks/" + encodeURIComponent(item.id)); for (const one of [...(t.audio || []), ...(t.subtitles || [])]) one.label = spoken(one.label, one.language);
+    if (queue[index]?.id === item.id) tracks = t; } catch {}
 }
 /** Subtitles inside the video: the host phone turns them into WebVTT (a few seconds the first time). */
 function loadInsideSubtitle(t) {
-  if (!t.text) return toast("These subtitles are pictures, which a browser can't show. Qefto's app can.", "cc");
+  if (!t.text) return toast(say("These subtitles are pictures, which a browser can't show. Qefto's app can."), "cc");
   const item = queue[index]; if (!item) return;
   const track = document.createElement("track");
   track.kind = "subtitles"; track.label = t.label; track.id = "inside-" + t.n;
@@ -689,9 +694,9 @@ function loadInsideSubtitle(t) {
   track.src = base + "/sub/" + encodeURIComponent(item.id) + "?track=" + t.n;
   media.append(track);
   const n = media.textTracks.length - 1;
-  toast("Loading subtitles…", "cc");
-  track.addEventListener("load", () => { showSubtitle([...media.textTracks].findIndex(x => x.id === track.id)); toast("Subtitles: " + t.label, "cc"); }, {once: true});
-  track.addEventListener("error", () => { track.remove(); showSubtitle(-1); toast("The host phone couldn't read these subtitles.", "cc"); }, {once: true});
+  toast(say("Loading subtitles…"), "cc");
+  track.addEventListener("load", () => { showSubtitle([...media.textTracks].findIndex(x => x.id === track.id)); toast(say("Subtitles: {}", t.label), "cc"); }, {once: true});
+  track.addEventListener("error", () => { track.remove(); showSubtitle(-1); toast(say("The host phone couldn't read these subtitles."), "cc"); }, {once: true});
   showSubtitle(n);
 }
 /** Another audio track: the original file where it's the one it plays, else the host phone's copy with it. */
@@ -709,7 +714,7 @@ async function pickAudio(a) {
       const p = await api("/audio/" + encodeURIComponent(item.id), {method: "POST", body: JSON.stringify({track: a.n})});
       if (prepFor?.item !== item.id || prepFor?.n !== a.n) return;
       if (p.state === "ready") { hidePrep(); switchSource(a.n, a); return; }
-      if (p.state === "failed") { hidePrep(); prepFor = null; toast(p.error || "The host phone couldn't prepare this audio track.", "volume"); return; }
+      if (p.state === "failed") { hidePrep(); prepFor = null; toast(told(p.error) || say("The host phone couldn't prepare this audio track."), "volume"); return; }
       showPrep(a, p.progress || 0, p.state === "waiting");
     } catch (e) { hidePrep(); prepFor = null; toast(e.message, "volume"); return; }
     prepTimer = setTimeout(poll, 800);
@@ -728,13 +733,13 @@ function switchSource(n, a) {
     if (party) syncParty();
   }, {once: true});
   media.playbackRate = speed; applyVolume();
-  toast("Audio: " + a.label, "volume");
+  toast(say("Audio: {}", a.label), "volume");
 }
 function showPrep(a, progress, waiting = false) {
   const box = by("prep"); overlayRoot().contains(box) || stage.append(box);
   box.hidden = false; box.classList.add("in");
-  by("prep-title").textContent = "Preparing " + a.label.split(" · ")[0] + " audio";
-  by("prep-detail").textContent = waiting ? "Waiting for the host phone…" : "On the host phone · " + Math.round(progress * 100) + "%";
+  by("prep-title").textContent = say("Preparing {} audio", a.label.split(" · ")[0]);
+  by("prep-detail").textContent = waiting ? say("Waiting for the host phone…") : say("On the host phone · {}%", Math.round(progress * 100));
   by("prep-arc").style.strokeDashoffset = String(119.4 * (1 - Math.max(0.03, progress)));
   box.classList.toggle("waiting", waiting || progress <= 0);
   keepChrome(true);
@@ -750,7 +755,7 @@ by("prep-cancel").addEventListener("click", e => {
   e.stopPropagation();
   const p = stopPrep();
   if (p) api("/audio/" + encodeURIComponent(p.item), {method: "POST", body: JSON.stringify({track: p.n, cancel: true})}).catch(() => {});
-  toast("Kept the current audio", "volume");
+  toast(say("Kept the current audio"), "volume");
 });
 
 // Picture in picture: the video, or for a live screen a stream of the canvas.
@@ -765,7 +770,7 @@ by("pip").addEventListener("click", async () => {
     const video = by("video");
     if (document.pictureInPictureEnabled) await video.requestPictureInPicture();
     else if (video.webkitSetPresentationMode) video.webkitSetPresentationMode(video.webkitPresentationMode === "picture-in-picture" ? "inline" : "picture-in-picture");
-  } catch { toast("Picture in picture isn't available here."); }
+  } catch { toast(say("Picture in picture isn't available here.")); }
 });
 function toggleFullscreen() {
   const video = by("video");
@@ -777,7 +782,7 @@ function toggleFullscreen() {
 by("full").addEventListener("click", toggleFullscreen);
 for (const ev of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(ev, () => {
   const on = !!(document.fullscreenElement || document.webkitFullscreenElement);
-  setIcon(by("full"), on ? "full-exit" : "full"); by("full").setAttribute("aria-label", on ? "Exit full screen (F)" : "Full screen (F)");
+  setIcon(by("full"), on ? "full-exit" : "full"); by("full").setAttribute("aria-label", on ? say("Exit full screen (F)") : say("Full screen (F)"));
   if (on) screen.orientation?.lock?.("landscape").catch(() => {});
   closeMenu(); wake();
 });
@@ -785,10 +790,10 @@ for (const ev of ["fullscreenchange", "webkitfullscreenchange"]) document.addEve
 // Sleep timer: stop after N minutes or at the end of the item, fading out over 10 s.
 function setSleep(value) {
   clearTimeout(sleepTimer); clearInterval(fadeTimer); sleepAtEnd = false; sleepUntil = 0;
-  if (!value) return toast("Sleep timer off", "moon");
-  if (value === "end") { sleepAtEnd = true; return toast("Stops at the end of this item", "moon"); }
+  if (!value) return toast(say("Sleep timer off"), "moon");
+  if (value === "end") { sleepAtEnd = true; return toast(say("Stops at the end of this item"), "moon"); }
   sleepUntil = Date.now() + Number(value) * 60000;
-  toast("Stops at " + new Date(sleepUntil).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}), "moon");
+  toast(say("Stops at {}", clock(sleepUntil)), "moon");
   sleepTimer = setTimeout(fadeOut, Number(value) * 60000 - 10000);
 }
 function fadeOut() {
@@ -798,7 +803,7 @@ function fadeOut() {
     if (step >= 20) { clearInterval(fadeTimer); finishSleep(); media.volume = start; }
   }, 500);
 }
-function finishSleep() { pause(); sleepAtEnd = false; sleepUntil = 0; toast("Sleep timer ended playback.", "moon"); }
+function finishSleep() { pause(); sleepAtEnd = false; sleepUntil = 0; toast(say("Sleep timer ended playback."), "moon"); }
 
 // Keep the screen on while video plays; audio keeps playing in the background on its own.
 async function keepAwake(on) {
@@ -814,9 +819,9 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && (l
 // Media Session: lock screen / notification controls and background audio.
 function sessionMetadata(item) {
   if (!("mediaSession" in navigator)) return;
-  if (party) { navigator.mediaSession.metadata = new MediaMetadata({title: item.name, artist: (state?.title || "Qefto") + " · LIVE"}); return; }
+  if (party) { navigator.mediaSession.metadata = new MediaMetadata({title: item.name, artist: (state?.title || "Qefto") + " · " + say("LIVE")}); return; }
   navigator.mediaSession.metadata = new MediaMetadata({
-    title: item.name, artist: state?.title || "Qefto broadcast", album: item.folder || "Qefto",
+    title: item.name, artist: state?.title || say("Qefto broadcast"), album: item.folder || "Qefto",
     artwork: [{src: thumbUrl(item), sizes: "480x480", type: "image/jpeg"}],
   });
   const handlers = {
@@ -848,7 +853,7 @@ document.addEventListener("keydown", e => {
 function step(direction) {
   if (liveMode) return;
   const i = Math.max(0, Math.min(SPEEDS.length - 1, SPEEDS.indexOf(speed) + direction));
-  setSpeed(SPEEDS[i]); toast("Speed " + SPEEDS[i] + "×", "speed");
+  setSpeed(SPEEDS[i]); toast(say("Speed {}×", num(SPEEDS[i])), "speed");
 }
 by("keys-open").addEventListener("click", () => by("keys").showModal());
 by("keys-close").addEventListener("click", () => by("keys").close());
@@ -863,32 +868,32 @@ function startLive(data) {
   stage.classList.add("live"); stage.classList.remove("audio", "paused");
   by("video").hidden = true; by("poster").hidden = true;
   by("live").hidden = false; by("live-top").hidden = false;
-  by("now-title").textContent = data.title; by("now-sub").textContent = "Live screen";
-  by("subtitle").textContent = "Live screen"; by("subtitle").hidden = false;
+  by("now-title").textContent = data.title; by("now-sub").textContent = say("Live screen");
+  by("subtitle").textContent = say("Live screen"); by("subtitle").hidden = false;
   by("pip").hidden = !(document.pictureInPictureEnabled && by("live").captureStream);
   if (!liveSupported()) {
     // beta71 (N-161): browsers only decode a live screen on an encrypted page; on plain http:// say so and how.
     by("media-error").textContent = !window.isSecureContext
-      ? "Browsers show a live screen only on an encrypted page. Watch it in the Qefto app, or open the hub with https:// (Hub › Browser setup on the phone shows how)."
-      : "This browser can't show a live screen. Use a recent Chrome, Edge, Firefox or Safari (16.4 or newer).";
+      ? say("Browsers show a live screen only on an encrypted page. Watch it in the Qefto app, or open the hub with https:// (Hub › Browser setup on the phone shows how).")
+      : say("This browser can't show a live screen. Use a recent Chrome, Edge, Firefox or Safari (16.4 or newer).");
     by("media-error").hidden = false; return;
   }
   by("spinner").hidden = false;
   live = new LiveScreen(by("live"), {
-    onStatus: s => { by("spinner").hidden = s === "live"; if (s === "reconnecting") by("live-stats").textContent = "Reconnecting…"; },
+    onStatus: s => { by("spinner").hidden = s === "live"; if (s === "reconnecting") by("live-stats").textContent = say("Reconnecting…"); },
     onStats: s => {
       if (s.fps > 0) by("spinner").hidden = true;
-      by("live-stats").textContent = (s.width && s.height ? s.width + "×" + s.height + " · " : "") + s.fps + " fps · " + s.mbps.toFixed(1) + " Mbps";
+      by("live-stats").textContent = num((s.width && s.height ? s.width + "×" + s.height + " · " : "") + s.fps + " fps · " + s.mbps.toFixed(1) + " Mbps");
     },
     onSoundNeeded: need => { by("live-sound").hidden = !need; },
-    onEnd: reason => ended(reason, "Screen sharing ended"),
+    onEnd: reason => ended(reason, say("Screen sharing ended")),
   });
   applyVolume();
   live.start(base + "/live");
   keepAwake(true); wake();
   stage.focus({preventScroll: true});
 }
-by("live-sound").addEventListener("click", async e => { e.stopPropagation(); if (await live?.enableSound()) toast("Sound on", "volume"); });
+by("live-sound").addEventListener("click", async e => { e.stopPropagation(); if (await live?.enableSound()) toast(say("Sound on"), "volume"); });
 function stopLive() { live?.stop(); live = null; keepAwake(false); }
 
 applyVolume();

@@ -3,6 +3,7 @@ package dev.nostafobic.qefto
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import dev.nostafobic.qefto.design.msg
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -17,7 +18,7 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
     override val access = HubAccess()
     val base = File(context.cacheDir, "local-hub").apply {
         if (exists()) deleteRecursively()
-        check(mkdirs()) { "Cannot prepare local sharing storage." }
+        check(mkdirs()) { msg("Cannot prepare local sharing storage.") }
     }
     /** rc17: files this phone accepts are written straight into Received as they arrive ([HubReceived]). */
     override val library = HubLibrary(base, access, received = HubReceived(context))
@@ -129,11 +130,14 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
         val dark = prefs.dark ?: ((context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES)
         val key = if (dark) prefs.nightLook else prefs.dayLook
-        themeCache?.let { (k, css) -> if (k == key) return css }
-        return WebThemes.css(dev.nostafobic.qefto.design.QeftoLooks.of(key), themedRules).also { themeCache = key to it }
+        // 2.1.1 (N-393): and in the phone's language, with its letters.
+        val now = key + "|" + WebWords.tag
+        themeCache?.let { (k, css) -> if (k == now) return css }
+        val look = dev.nostafobic.qefto.design.QeftoLooks.of(key)
+        return (WebThemes.css(look, themedRules) + WebWords.css(look)).also { themeCache = now to it }
     }
     @Volatile private var themeCache: Pair<String, String>? = null
-    override fun font(name: String) = WebThemes.fonts[name]?.let { runCatching { context.resources.openRawResource(it) }.getOrNull() }
+    override fun font(name: String) = (WebThemes.fonts[name] ?: WebWords.fonts[name])?.let { runCatching { context.resources.openRawResource(it) }.getOrNull() }
     /** rc18: the theme's page with its texture, as the app shows it, as WebP; made once per theme (the last two kept). */
     override fun texture(key: String): ByteArray? {
         synchronized(textures) { textures[key]?.let { return it } }
@@ -183,7 +187,7 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
         val op = data.getString("op")
         val code = data.optString("code")
         // Downloads, the queue, the converter and private library files left the web hub in beta10 (N-42).
-        if (op == "revoke") insist(host, 403, "Only the host phone can do this.")
+        if (op == "revoke") insist(host, 403, msg("Only the host phone can do this."))
         when (op) {
             "offer" -> {
                 val offer = library.offer(peer, data.getString("to"), data.optString("name"), data.optString("mime"),
