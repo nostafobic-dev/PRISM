@@ -62,6 +62,7 @@ class WebWordsTest {
         // The letters: joined to each family of the page, with the weights that family has.
         val light = WebWords.css(QeftoLooks.of("light")); val cobalt = WebWords.css(QeftoLooks.of("cobalt"))
         File(out, "theme.css").writeText(light)
+        File(out, "letters-cobalt.css").writeText(cobalt)   // for tools/readme/hub-page.mjs
         assertEquals(4, Regex("@font-face").findAll(light).count())
         assertTrue(cobalt.contains("\"QEFTO Night Text\"") && cobalt.contains("\"QEFTO Night Display\""))
         Regex("/font/([a-z_0-9]+)\\.ttf").findAll(cobalt).forEach { assertTrue(it.groupValues[1], it.groupValues[1] in WebWords.fonts) }

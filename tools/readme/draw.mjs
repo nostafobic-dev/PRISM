@@ -9,12 +9,15 @@ const {chromium} = createRequire(import.meta.url)("playwright");
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const raw = path.join(root, "app/build/screenshots");
 const only = process.argv[2];
+/** 2.1.1: QEFTO_SHOTS_LANG=bn draws the Bangla edition, from the app's screens in Bangla (readme-bn-*.png), into its own folder. */
+export const BN = process.env.QEFTO_SHOTS_LANG === "bn";
+export const say = (english, bangla) => BN ? bangla : english;
 export const pic = (name) => {
-  const file = path.join(raw, `readme-${name}.png`);
+  const file = path.join(raw, `readme-${BN ? "bn-" : ""}${name}.png`);
   if (!fs.existsSync(file)) { console.error("Missing " + file + ": see the top of store.mjs and pages.mjs."); process.exit(2); }
   return pathToFileURL(file).href;
 };
-const font = (w) => pathToFileURL(path.join(root, `app/src/main/res/font/theme_host_grotesk_${w}.ttf`)).href;
+const font = (w) => pathToFileURL(path.join(root, `app/src/main/res/font/${/^\d/.test(w) ? "theme_host_grotesk_" + w : w}.ttf`)).href;
 
 export const SCREEN = [1233, 2673];           // a raw picture's size: 411 × 891 dp at 3×
 const launcher = fs.readFileSync(path.join(root, "app/src/main/res/drawable/ic_qefto_launcher.xml"), "utf8");
@@ -31,7 +34,7 @@ export function phone({screen, w, ink, scroll = 0, style = ""}) {
     <i class="key" style="top:${w * .36}px;height:${w * .2}px"></i><i class="key" style="top:${w * .64}px;height:${w * .11}px"></i>
     <div class="rim" style="border-radius:${r - edge}px;padding:${rim}px"><div class="screen" style="border-radius:${r - edge - rim}px">
       <img src="${pic(screen)}" style="margin-top:${-scroll * k}px">${scroll ? `<div class="top" style="height:${bar}px;background-image:url(${pic(screen)})"></div>` : ""}
-      <div class="bar" style="height:${bar}px;color:${ink};font-size:${bar * .4}px;padding:0 ${sw * .075}px"><b>12:30</b><span style="zoom:${bar / 88}">${icons(ink)}</span></div>
+      <div class="bar" style="height:${bar}px;color:${ink};font-size:${bar * .4}px;padding:0 ${sw * .075}px"><b>${say("12:30", "১২:৩০")}</b><span style="zoom:${bar / 88}">${icons(ink)}</span></div>
       <i class="lens" style="width:${bar * .46}px;height:${bar * .46}px;top:${bar * .27}px"></i>
     </div></div></div>`;
 }
@@ -59,9 +62,11 @@ export const wall = (w, gap) => {
 };
 
 const css = `
+@font-face{font-family:Bangla;font-weight:400;src:url(${font("anek_bangla_500")})} @font-face{font-family:Bangla;font-weight:600;src:url(${font("anek_bangla_800")})}
 @font-face{font-family:Host;font-weight:400;src:url(${font(400)})} @font-face{font-family:Host;font-weight:600;src:url(${font(600)})}
-*{box-sizing:border-box;margin:0;padding:0} body{width:100vw;height:100vh;overflow:hidden;position:relative;font-family:Host;color:var(--ink)}
+*{box-sizing:border-box;margin:0;padding:0} body{width:100vw;height:100vh;overflow:hidden;position:relative;font-family:Host,Bangla;color:var(--ink)}
 h1{position:absolute;left:84px;top:112px;font-size:98px;line-height:104px;font-weight:400;letter-spacing:-.03em;white-space:nowrap} h1 b{font-weight:600}
+${BN ? "h1,.label{letter-spacing:0!important}" : ""}
 .panel{position:absolute;overflow:hidden} .label{letter-spacing:-.015em;top:40px;font-size:36px;line-height:44px} .label span{opacity:.72;margin-right:.55em}
 .card{position:absolute;overflow:hidden;border-radius:36px;box-shadow:0 0 0 1px rgba(20,21,28,.10),0 6px 14px rgba(0,0,0,.10),0 24px 50px rgba(0,0,0,.20)} .card img{position:absolute;left:0}
 .facet{position:absolute}
@@ -80,7 +85,7 @@ h1{position:absolute;left:84px;top:112px;font-size:98px;line-height:104px;font-w
 /** Draws every scene {size, bg, ink, html, round, pad} into app/build/[folder] at twice its size. With [round], the picture
  * is a panel with round corners on nothing, [pad] (top, right, bottom, left) away from the edges. */
 export async function draw(folder, scenes) {
-  const out = path.join(root, "app/build", folder);
+  const out = path.join(root, "app/build", folder + (BN ? "-bn" : ""));
   fs.mkdirSync(out, {recursive: true});
   const browser = await chromium.launch();
   await Promise.all(Object.entries(scenes).filter(([n]) => !only || only.split(",").includes(n)).map(async ([n, s]) => {

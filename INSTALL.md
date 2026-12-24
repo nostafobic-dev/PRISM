@@ -1,5 +1,7 @@
 # Installing Qefto
 
+**English** · [বাংলা](INSTALL.bn.md)
+
 Qefto isn't on the Play Store. You install it from an APK file (Android's app file) that you download from this repository. It takes about two minutes.
 
 **You need:** an Android phone or tablet with **Android 11 or newer**. Qefto is built for Android 16, and everything works from Android 11 up.

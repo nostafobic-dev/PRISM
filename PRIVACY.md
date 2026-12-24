@@ -1,5 +1,7 @@
 # Qefto privacy policy
 
+**English** · [বাংলা](PRIVACY.bn.md)
+
 Version 2026-12-18.3 · applies to Qefto 2.1.0 and later
 
 Qefto is a free, open-source Android app by nostafobic-dev. It was called PRISM up to 2.0.0; nothing about your data changed with the name. This policy says, in plain words, what Qefto does with your data. It is not legal advice; if you publish or distribute Qefto yourself, have it reviewed for your country.

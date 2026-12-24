@@ -57,7 +57,10 @@ import dev.nostafobic.qefto.cloud.openForTest
 import dev.nostafobic.qefto.design.QeftoLooks
 import dev.nostafobic.qefto.design.QeftoTheme
 import dev.nostafobic.qefto.design.Textures
+import dev.nostafobic.qefto.design.Lang
+import dev.nostafobic.qefto.design.QeftoLang
 import dev.nostafobic.qefto.design.qeftoBackdrop
+import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.files.PhoneFiles
 import dev.nostafobic.qefto.photos.Faces
 import dev.nostafobic.qefto.photos.Kind
@@ -93,6 +96,7 @@ import dev.nostafobic.qefto.ui.shell.Destination as Page
 /**
  * The app's real screens with made-up data, for the README, the guide and the store listing. Skipped in the normal suite;
  * to draw them: QEFTO_README_SHOTS=1 ./gradlew :app:testDebugUnitTest --tests '*ReadmeShotsTest*' --rerun
+ * In Bangla: QEFTO_SHOTS_LANG=bn as well, and the names begin with readme-bn- (2.1.1).
  * Pictures: app/build/screenshots/readme-*.png. The readme-store-* ones leave room for a status bar. tools/readme/pages.mjs
  * lays them out for the documents, tools/readme/store.mjs for the store listing.
  */
@@ -110,8 +114,11 @@ class ReadmeShotsTest {
     private val store get() = GrabStore.get(compose.activity)
     private val root get() = Environment.getExternalStorageDirectory()
 
+    private val bangla = System.getenv("QEFTO_SHOTS_LANG") == "bn"
+
     @Before fun start() {
         assumeTrue(System.getenv("QEFTO_README_SHOTS") == "1")
+        speak()
         noAccounts()
         FakeMedia.rows.clear()
         Robolectric.buildContentProvider(FakeMedia::class.java).create("media")
@@ -136,7 +143,10 @@ class ReadmeShotsTest {
         PhotoAlbums.reset()
         FakeMedia.rows.clear()
         noAccounts()
+        QeftoLang.set(RuntimeEnvironment.getApplication(), Lang.English)
     }
+
+    private fun speak() { if (bangla) store.setPreferences { it.copy(language = "bn") } }
 
     private fun noAccounts() { Cloud.live().forEach { Cloud.forget(it.accountId)?.close() }; CloudAccounts.resetForTest(context) }
 
@@ -168,7 +178,7 @@ class ReadmeShotsTest {
             }
         }
         val folder = File(System.getProperty("qefto.screenshots") ?: "build/screenshots").apply { mkdirs() }
-        File(folder, "readme-$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        File(folder, "readme-${if (bangla) "bn-" else ""}$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     private fun wear(look: String) {
@@ -193,10 +203,11 @@ class ReadmeShotsTest {
     }
 
     private fun tap(what: SemanticsMatcher) { compose.onAllNodes(what and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick); settle(1_200) }
-    private fun tap(text: String) = tap(hasText(text))
+    /** [text] in English: looked for in the language the pictures are in. */
+    private fun tap(text: String) = tap(hasText(tr(text)))
     private fun until(text: String, seconds: Int = 15) {
         val end = System.currentTimeMillis() + seconds * 1_000
-        while (compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty()) {
+        while (compose.onAllNodes(hasText(tr(text))).fetchSemanticsNodes().isEmpty()) {
             check(System.currentTimeMillis() < end) { "$text never came" }
             settle(150)
         }
@@ -221,7 +232,7 @@ class ReadmeShotsTest {
 
     @Test fun downloadPageAndSidesMenu() {
         app(Page.Download, "zest", link); save("media-download")
-        compose.onNodeWithContentDescription("Qefto, Media side", substring = true).performTouchInput { down(center) }
+        compose.onNodeWithContentDescription(tr("Qefto, {} side. Hold to switch sides.", tr("Media")).split('.', '।').first(), substring = true).performTouchInput { down(center) }
         repeat(100) { compose.mainClock.advanceTimeByFrame(); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16)); Thread.sleep(5) }
         save("sides")
     }
@@ -422,10 +433,10 @@ class ReadmeShotsTest {
 
     @Test fun you() {
         signedIn("Mila"); app(Page.Download, "linen")
-        tap(SemanticsMatcher("You's button") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "App settings" })
+        tap(SemanticsMatcher("You's button") { it.config.getOrNull(SemanticsActions.OnClick)?.label == tr("App settings") })
         settle(1_200); save("you")
         fun down(to: String) { repeat(60) {
-            if (compose.onAllNodes(hasText(to)).fetchSemanticsNodes().any { n -> n.boundsInWindow.let { b -> b.height > 0 && b.top in 200f..1_100f } }) return
+            if (compose.onAllNodes(hasText(tr(to))).fetchSemanticsNodes().any { n -> n.boundsInWindow.let { b -> b.height > 0 && b.top in 200f..1_100f } }) return
             compose.onAllNodes(hasScrollAction()).onLast().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 150f) }; settle(150)
         } }
         down("Troubleshooting log"); settle(500); save("you-log")
@@ -549,9 +560,9 @@ class ReadmeShotsTest {
 
     @Test fun storeSafe() {
         signedIn("Mila"); app(Page.Cloud, "orchid"); statusBar()
-        tap(SemanticsMatcher("opens the Safe") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open the Safe" ||
-            it.config.getOrNull(SemanticsProperties.ContentDescription)?.any { d -> d.contains("Open the Safe") } == true })
-        if (compose.onAllNodes(hasText("Use PIN instead")).fetchSemanticsNodes().isNotEmpty()) tap("Use PIN instead")
+        tap(SemanticsMatcher("opens the Safe") { it.config.getOrNull(SemanticsActions.OnClick)?.label == tr("Open the Safe") ||
+            it.config.getOrNull(SemanticsProperties.ContentDescription)?.any { d -> d.contains(tr("Open the Safe")) } == true })
+        if (compose.onAllNodes(hasText(tr("Use PIN instead"))).fetchSemanticsNodes().isNotEmpty()) tap("Use PIN instead")
         for (digit in listOf("4", "0", "7", "2")) {
             compose.onAllNodes(hasText(digit)).onFirst().performTouchInput { down(center); up() }; settle(400)
         }
@@ -581,7 +592,7 @@ class ReadmeShotsTest {
         // The same code goes into the browser's page beside the phone (tools/readme/hub-page.mjs).
         @Suppress("UNCHECKED_CAST")
         val tickets = HubAccess::class.java.getDeclaredField("tickets").apply { isAccessible = true }.get(hub!!.access) as Map<String, Ticket>
-        File(System.getProperty("qefto.screenshots") ?: "build/screenshots", "readme-store-hub-code.txt").writeText(tickets.getValue("pair").code)
+        File(System.getProperty("qefto.screenshots") ?: "build/screenshots", "readme-${if (bangla) "bn-" else ""}store-hub-code.txt").writeText(tickets.getValue("pair").code)
     }
 
     private companion object {

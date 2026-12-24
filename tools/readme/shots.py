@@ -2,7 +2,8 @@
 """The README's, guide's and install page's pictures: small WebP files of what tools/readme/pages.mjs drew.
 
     python3 tools/readme/shots.py            # after pages.mjs (its top says how)
-    python3 tools/readme/shots.py --check    # only check sizes, links and alt text
+    python3 tools/readme/shots.py bn         # the same for the Bangla edition (docs/screenshots/bn)
+    python3 tools/readme/shots.py --check    # only check both editions: sizes, links and alt text
 
 The big PNGs stay in app/build/ (ignored by git). Needs Pillow: pip install pillow
 """
@@ -23,7 +24,15 @@ ALL_MAX = 400 * 1024   # nor all of them together
 NOT_HERE = {"social"}  # uploaded to GitHub by hand
 
 
-def build():
+# Each edition: where it's drawn, where its pictures go, and the documents that show them.
+EDITIONS = {
+    "en": (DRAWN, OUT, ("README.md", "INSTALL.md", "GUIDE.md")),
+    "bn": (ROOT / "app/build/pages-bn", OUT / "bn", ("README.bn.md", "INSTALL.bn.md", "GUIDE.bn.md")),
+}
+
+
+def build(language):
+    DRAWN, OUT, _ = EDITIONS[language]
     OUT.mkdir(parents=True, exist_ok=True)
     drawn = [p for p in sorted(DRAWN.glob("*.png")) if p.stem not in NOT_HERE]
     if not drawn:
@@ -42,7 +51,8 @@ def build():
         print(f"{target.name:16} {image.width}x{image.height}  {target.stat().st_size / 1024:5.1f} KB  q{quality}")
 
 
-def check():
+def check(language):
+    _, OUT, documents = EDITIONS[language]
     bad = []
     pictures = sorted(OUT.glob("*.webp"))
     for p in pictures:
@@ -52,7 +62,7 @@ def check():
     if total > ALL_MAX:
         bad.append(f"all pictures together are {total // 1024} KB (limit {ALL_MAX // 1024})")
     used = set()
-    for doc in ("README.md", "INSTALL.md", "GUIDE.md"):
+    for doc in documents:
         text = (ROOT / doc).read_text()
         for tag in re.findall(r"<img\b[^>]*>", text):
             if not re.search(r'\balt="[^"]+"', tag):
@@ -65,10 +75,14 @@ def check():
     for p in pictures:
         if str(p.relative_to(ROOT)) not in used:
             bad.append(f"{p.name} is not used in any document")
-    print(f"{len(pictures)} pictures, {total // 1024} KB")
-    if bad:
-        sys.exit("\n".join(bad))
+    print(f"{language}: {len(pictures)} pictures, {total // 1024} KB")
+    return bad
 
 
 if __name__ == "__main__":
-    check() if "--check" in sys.argv else (build(), check())
+    chosen = "bn" if "bn" in sys.argv else "en"
+    if "--check" not in sys.argv:
+        build(chosen)
+    problems = [p for language in (EDITIONS if "--check" in sys.argv else [chosen]) for p in check(language)]
+    if problems:
+        sys.exit("\n".join(problems))

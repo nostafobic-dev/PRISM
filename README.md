@@ -1,5 +1,7 @@
 <div align="center">
 
+**English** · [বাংলা](README.bn.md)
+
 <p><img src="docs/screenshots/hero.webp" width="100%" alt="Qefto. Download it. Back it up. Beam it to any screen. Beside the words, the app's downloads, cloud, hub and Safe on four phones"></p>
 
 Videos, files, an encrypted cloud and nearby sharing, in one beautiful Android app.<br>

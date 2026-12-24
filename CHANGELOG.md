@@ -2,6 +2,25 @@
 
 Newest first.
 
+## 2.1.1 · not built yet
+
+What comes after the test build below.
+
+**Part 7: the documents and pictures in Bangla**
+
+**Added**
+- **README, install guide, user guide and privacy policy in Bangla** on GitHub, each with a link to its English page. The menus are named exactly as in the app.
+- **In the app, "Read the full policy" and You › About Qefto › Privacy open the Bangla text** when Qefto is in Bangla. It's a translation of the same version, so nobody is asked to agree again; it says that the English text counts if the two ever differ.
+- **The store listing in Bangla:** descriptions, what's new, eight pictures and the banner.
+- Every picture in these pages is drawn again from the app in Bangla.
+
+**Fixed** (in English too)
+- Before the first start, on a small phone with large text: the two buttons under the privacy page stand one under the other, so "Agree and continue" isn't cut.
+
+**Test this**
+- On GitHub, open the README and tap **বাংলা** at the top: read it on your phone and a computer, tap the four tiles and the links to the guide and the policy.
+- In the app in Bangla: **প্রোফাইল → Qefto সম্পর্কে → গোপনীয়তা** is in Bangla from top to bottom; change to English and it's in English. Qefto doesn't ask you to agree again.
+
 ## 2.1.1-rc1 (377) · 2026-12-24 · test build
 
 Qefto in Bangla: the whole app, and the pages a browser opens on the hub. This build is for the player first (**Films in the player**, just below).

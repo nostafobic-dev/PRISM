@@ -41,8 +41,10 @@ import dev.nostafobic.qefto.design.softEdges
 import dev.nostafobic.qefto.design.ButtonKind
 import dev.nostafobic.qefto.design.GlassButton
 import dev.nostafobic.qefto.design.GlassDialog
+import dev.nostafobic.qefto.design.Lang
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
+import dev.nostafobic.qefto.design.QeftoLang
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoSystemBars
 import dev.nostafobic.qefto.design.QeftoText
@@ -50,13 +52,19 @@ import dev.nostafobic.qefto.design.ViewSwitch
 import dev.nostafobic.qefto.design.rememberReducedMotion
 import dev.nostafobic.qefto.design.tr
 
-/** QEFTO's privacy policy (assets/privacy.md, the same text as PRIVACY.md in the repository) and the agreement to it. */
+/**
+ * QEFTO's privacy policy (assets/privacy.md, the same text as PRIVACY.md in the repository) and the agreement to it. 2.1.1: in
+ * Bangla too (privacy.bn.md, PRIVACY.bn.md), a translation: the English text counts, and nobody is asked to agree again.
+ */
 object PrivacyPolicy {
     /** Bump with the policy's "Version" line; a new version is shown once before QEFTO continues. */
     const val VERSION = "2026-12-18.3"
 
-    fun text(context: Context): String = runCatching { context.assets.open("privacy.md").bufferedReader().use { it.readText() } }
-        .getOrDefault(tr("The privacy policy couldn't be loaded. It's in PRIVACY.md in Qefto's source code."))
+    /** The whole policy in Qefto's language, or in [lang]; in English where that can't be read. */
+    fun text(context: Context, lang: Lang = QeftoLang.current): String = listOf(if (lang == Lang.Bangla) "privacy.bn.md" else "privacy.md", "privacy.md")
+        .firstNotNullOfOrNull { file -> runCatching { context.assets.open(file).bufferedReader().use { it.readText() } }.getOrNull() }
+        // The links to the other language are for the page on GitHub.
+        ?.lineSequence()?.filterNot { LANGUAGES.matches(it) }?.joinToString("\n") ?: tr("The privacy policy couldn't be loaded. It's in PRIVACY.md in Qefto's source code.")
 
     /**
      * rc28 (security check before stable): the share sheet's QEFTO windows open nothing before the policy is agreed to
@@ -73,6 +81,8 @@ object PrivacyPolicy {
         activity.finish()
         return true
     }
+
+    private val LANGUAGES = Regex("""(\*\*English\*\*|\[English]\([^)]*\)) · .*""")
 
     fun accepted(context: Context) = context.getSharedPreferences("qefto.privacy", Context.MODE_PRIVATE).getString("accepted", null) == VERSION
     fun accept(context: Context) { context.getSharedPreferences("qefto.privacy", Context.MODE_PRIVATE).edit().putString("accepted", VERSION).apply() }
@@ -113,7 +123,7 @@ private fun Bullet(text: String) {
 @Composable
 internal fun PrivacyDialog(onClose: () -> Unit) {
     val context = LocalContext.current
-    val text = remember { PrivacyPolicy.text(context) }
+    val text = remember(QeftoLang.current) { PrivacyPolicy.text(context) }
     GlassDialog(onClose, tr("Privacy policy"), actions = { GlassButton(tr("Done"), onClose, kind = ButtonKind.Primary) }) { PolicyText(text) }
 }
 
@@ -137,7 +147,9 @@ internal fun PrivacyAgreement(
     onGone: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val text = remember { PrivacyPolicy.text(context) }
+    val text = remember(QeftoLang.current) { PrivacyPolicy.text(context) }
+    // The short version is read out of the English text; each of its lines has its Bangla like any other text.
+    val short = remember { PrivacyPolicy.summary(PrivacyPolicy.text(context, Lang.English)) }
     var full by rememberSaveable { mutableStateOf(false) }
     val reduced = rememberReducedMotion()
     val rise = remember { Animatable(if (reduced) 1f else 0f) }
@@ -178,13 +190,14 @@ internal fun PrivacyAgreement(
                     if (whole) PolicyText(text)
                     else {
                         QeftoText(tr("Qefto is free and open source. Here's what it does with your data:"), style = Qefto.type.body, color = QeftoColors.Muted)
-                        PrivacyPolicy.summary(text).forEach { Bullet(tr(it)) }
+                        short.forEach { Bullet(tr(it)) }
                         GlassButton(tr("Read the full policy"), { full = true }, icon = dev.nostafobic.qefto.R.drawable.ic_doc, kind = ButtonKind.Link)
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(QeftoSpace.l), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically) {
+            // 2.1.1: one under the other where they don't fit side by side, so no word is cut.
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(QeftoSpace.l), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(QeftoSpace.s), itemVerticalAlignment = Alignment.CenterVertically) {
                 GlassButton(tr("Close Qefto"), onDecline, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
                 GlassButton(tr("Agree and continue"), { if (!leaving) onAgree() }, kind = ButtonKind.Primary)
             }

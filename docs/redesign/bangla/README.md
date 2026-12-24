@@ -9,7 +9,7 @@ The owner, 2026-12-23: *"Before fdroid fixes, I wan't to add multiple language s
 | **`choices.md`** | **What the owner chose and rewrote (2026-12-24): all 40 choices, 51 lines, a note. Comes before every draft here** |
 | `words.js` | The 39 key words with their options; the first of each is Claude's pick |
 | `bn.tsv` | The app's text so far, in the owner's words since 2026-12-24: English, a tab, Bangla. `{n}` is a number, `{}` any part, `{=}` a part that keeps its English digits, `{2}` the second part. The app's own file, `res/raw/lang_bn.tsv`, is written from it by `tools/lang.py`: never edit that one |
-| `README.bn.md`, `PRIVACY-start.bn.md` | Drafts of the GitHub page and the beginning of the privacy policy. Links to other `.bn.md` files don't work yet |
+| `README.bn.md`, `INSTALL.bn.md`, `GUIDE.bn.md`, `PRIVACY.bn.md` | In the repository's first folder since part 7 (the drafts that were here grew into them) |
 | `test-version.patch` | The throwaway test version (never merge it): `Bn.kt` looks each text up where it's drawn, and `LangKit.kt`, `Lang*Test.kt` and `Shots*Test.kt` draw every page in either language. The pictures' words in it (`pages-bn.mjs`, `store-bn.mjs`) are the owner's since M486, for the ten pictures on the comparison page |
 | `tools/tl.py`, `tools/lang.py` | **For parts 3 to 6:** find and wrap the texts in the code, then write the app's Bangla file (below) |
 | `tools/` | `mk_tests.py` (writes the `Lang*Test.kt` classes), `hub_bn.json` (the hub's page in a browser), `cut_fonts.py` and `metrics.py` (the Bangla font, cut to Bangla letters, its lines as high as Host Grotesk's), `run.sh` (draws pages), `pics.sh` (the ten GitHub and store pictures), `missing.py` (texts in a Kotlin file that have no Bangla yet), `cut_anek.py` (the font from npm), `part2.tsv` (part 2's texts that no picture shows), `build2.py`, `template2.html`, `plan2.html` and `check.mjs` (the comparison page since part 2; `build2.py` still reads its list of pages from `build.py`) |
@@ -37,7 +37,7 @@ To draw the pages again: a worktree at commit `a28d44d`, `git apply test-version
 4. **Done (M491).** **Cloud and the Safe**, their notifications, `OpeningProgress`, the upload sheet in `OpenWith`, and what Cloud and Files share: the lists and selection (`Explorer`), `MediaGrid`, the picture viewer, the albums, the pick-apps page.
 5. **Done (M494).** **Files**: `FilesScreen.kt` (its browser, Search, Clean, Apps, settings) and `files/`.
 6. **Done (M496, N-393).** **Hub**, Share, Broadcast, Watch, and the pages a browser opens. Also the names Android shows for Qefto's own windows (`android:label` in the manifest: "Qefto quick download", "Upload to Qefto Cloud"…): `strings.xml` and `values-bn`.
-7. **Documents and pictures:** `README.bn.md`, `INSTALL.bn.md`, `GUIDE.bn.md`, `PRIVACY.bn.md` (in the app too: a new `PrivacyScreen.VERSION` only if the owner agrees), `fastlane/metadata/android/bn-BD`, a Bangla edition of every picture.
+7. **Done (N-394).** **Documents and pictures:** `README.bn.md`, `INSTALL.bn.md`, `GUIDE.bn.md`, `PRIVACY.bn.md` (in the app too; `PrivacyPolicy.VERSION` stays, the owner: "don't ask them to agree again"), `fastlane/metadata/android/bn-BD`, a Bangla edition of every picture.
 8. **2.1.1:** the full suite, one APK for the owner to read through, then the release. The F-Droid work (N-386) follows.
 
 Each part: the pages in both languages on the comparison page first, then the owner's word, then the code.

@@ -2,7 +2,8 @@
 """The store listing's pictures (fastlane/metadata/android/en-US/images), from what tools/readme/store.mjs drew.
 
     python3 tools/readme/store.py            # after store.mjs has drawn app/build/store/*.png (its top says how)
-    python3 tools/readme/store.py --check    # only check the listing: lengths, sizes, nothing missing
+    python3 tools/readme/store.py bn         # the same for the Bangla listing (bn-BD), from app/build/store-bn
+    python3 tools/readme/store.py --check    # only check both listings: lengths, sizes, nothing missing
 
 F-Droid takes PNG and JPEG only, so these aren't WebP. Commit them only when they're final: git keeps every version.
 """
@@ -13,10 +14,11 @@ from PIL import Image
 
 import shots
 
-LISTING = shots.ROOT / "fastlane/metadata/android/en-US"
+METADATA = shots.ROOT / "fastlane/metadata/android"
+LISTING = METADATA / ("bn-BD" if "bn" in sys.argv else "en-US")
 IMAGES = LISTING / "images"
 INK = "#171A1E"
-DRAWN = shots.ROOT / "app/build/store"
+DRAWN = shots.ROOT / ("app/build/store-bn" if "bn" in sys.argv else "app/build/store")
 PICTURES = 8             # Google Play takes at most eight; F-Droid any number
 SIZE = (1080, 1920)
 ALL_MAX = 3 * 1024 * 1024
@@ -53,7 +55,8 @@ def screenshots():
         drawn(n, SIZE, folder / f"{n}.jpg")
 
 
-def check():
+def check(LISTING):
+    IMAGES = LISTING / "images"
     bad = []
     for name, limit in LIMITS.items():
         length = len((LISTING / name).read_text().strip())
@@ -74,15 +77,17 @@ def check():
         bad.append(f"phoneScreenshots holds {', '.join(p.name for p in phones)}, not 1.jpg to {PICTURES}.jpg")
     bad += [f"{p.name} isn't {SIZE[0]}x{SIZE[1]}" for p in phones if Image.open(p).size != SIZE]
     pictures = [p for p in IMAGES.rglob("*") if p.is_file()]
-    print(f"{len(pictures)} listing pictures, {sum(p.stat().st_size for p in pictures) // 1024} KB")
+    print(f"{LISTING.name}: {len(pictures)} listing pictures, {sum(p.stat().st_size for p in pictures) // 1024} KB")
     if sum(p.stat().st_size for p in pictures) > ALL_MAX:
         bad.append(f"the pictures together are over {ALL_MAX // 1024} KB")
-    if bad:
-        sys.exit("\n".join(bad))
+    return [f"{LISTING.name}: {b}" for b in bad]
 
 
 if __name__ == "__main__":
-    if "--check" not in sys.argv:
+    only_check = "--check" in sys.argv
+    if not only_check:
         IMAGES.mkdir(parents=True, exist_ok=True)
         icon(), drawn("feature", (1024, 500), IMAGES / "featureGraphic.jpg"), screenshots()
-    check()
+    problems = [p for listing in (sorted(METADATA.iterdir()) if only_check else [LISTING]) for p in check(listing)]
+    if problems:
+        sys.exit("\n".join(problems))

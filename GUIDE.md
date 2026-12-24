@@ -1,5 +1,7 @@
 # Qefto user guide
 
+**English** · [বাংলা](GUIDE.bn.md)
+
 Everything Qefto can do, in plain words. New here? Install it first: **[INSTALL.md](INSTALL.md)**.
 
 - [Finding your way around](#finding-your-way-around)
