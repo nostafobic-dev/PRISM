@@ -131,7 +131,7 @@ To the three questions left open they said: *"yes, go with your suggestions for 
 
 ## Their second list (2026-12-24, in chat with "go")
 
-As they stand in `bn.tsv`, with small spelling fixes by Claude, told to the owner: প্লাম, অক্সব্লাড, চারকোল, ব্ল্যাক, ফিজ, মুখমণ্ডল, and "Qefto ক্লাউডে" without the hyphen.
+As they stand in `bn.tsv`, with small spelling fixes by Claude, approved by the owner ("go with your corrected spellings"): প্লাম, অক্সব্লাড, চারকোল, ব্ল্যাক, ফিজ, মুখমণ্ডল, and "Qefto ক্লাউডে" without the hyphen.
 
 | English | Their Bangla |
 |---|---|
