@@ -457,33 +457,22 @@ The folder you picked keeps files as they are: they won't be encrypted in {}'s c
 {} files, {}: it takes about as long as downloading and uploading them. It carries on if you leave this screen or Qefto.	{}টি ফাইল, {}: ডাউনলোড আর আপলোড মিলিয়ে যত সময় লাগে, প্রায় ততটাই লাগবে। এই পেজ বা Qefto থেকে বেরিয়ে গেলেও চলতে থাকবে।
 A file that can't go stays where it was. Folders come along with what's inside.	যে ফাইল যেতে পারবে না, সেটি আগের জায়গাতেই থাকবে। ফোল্ডারের সঙ্গে ভেতরের সবকিছুও যাবে।
 # CloudBackupPage
-Backing up	ব্যাকআপ হচ্ছে
-Transfers	ফাইল আসা-যাওয়া
-Automatic backup	স্বয়ংক্রিয় ব্যাকআপ
-{} uploaded · {} to go	{}টি আপলোড হয়েছে · বাকি {}টি
-{} of {} done	{2}টির মধ্যে {1}টি শেষ
-Folder backups report here. Set them up in You › Settings › Cloud.	ফোল্ডার ব্যাকআপের খবর এখানে পাবেন। চালু করতে যান “প্রোফাইল › সেটিংস › ক্লাউড”-এ।
-Stop all	সব থামান
-Telegram is limiting this account's upload speed. It does this to accounts without Telegram Premium once they have uploaded a lot; Premium lifts it. Qefto keeps going at the speed Telegram allows.	টেলিগ্রাম এই অ্যাকাউন্টের আপলোডের গতি কমিয়ে দিয়েছে। প্রিমিয়াম ছাড়া অ্যাকাউন্টে অনেক আপলোড হলে টেলিগ্রাম এমন করে, প্রিমিয়াম থাকলে করে না। টেলিগ্রাম যতটা দেয়, সেই গতিতেই Qefto চালিয়ে যাচ্ছে।
 Telegram asked Qefto to slow down. Uploads continue in {}, by themselves.	টেলিগ্রাম একটু ধীরে চলতে বলেছে। {} পর আপলোড নিজে থেকেই আবার চলবে।
+Telegram is limiting this account's upload speed. It does this to accounts without Telegram Premium once they have uploaded a lot; Premium lifts it. Qefto keeps going at the speed Telegram allows.	টেলিগ্রাম এই অ্যাকাউন্টের আপলোডের গতি কমিয়ে দিয়েছে। প্রিমিয়াম ছাড়া অ্যাকাউন্টে অনেক আপলোড হলে টেলিগ্রাম এমন করে, প্রিমিয়াম থাকলে করে না। টেলিগ্রাম যতটা দেয়, সেই গতিতেই Qefto চালিয়ে যাচ্ছে।
+Automatic backup	স্বয়ংক্রিয় ব্যাকআপ
+Looking for new files	নতুন ফাইল খোঁজা হচ্ছে
+Folder backups report here. Set them up in You › Settings › Cloud.	ফোল্ডার ব্যাকআপের খবর এখানে পাবেন। চালু করতে যান “প্রোফাইল › সেটিংস › ক্লাউড”-এ।
 Last check {} · {} uploaded	সর্বশেষ দেখা {} · {}টি আপলোড হয়েছে
-Waiting	অপেক্ষায়
 Stop {}	{} থামান
-Already in this folder, so it wasn't uploaded again.	এই ফোল্ডারে আগে থেকেই আছে, তাই আবার আপলোড হয়নি।
-{}%	{}%
-Skipped	বাদ গেছে
-Failed	ব্যর্থ
-{} to {}	{} থেকে {}
 Backup	ব্যাকআপ
-{} active · {} done · {} failed	{}টি চলছে · {}টি শেষ · {}টি ব্যর্থ
 What's uploading and downloading right now.	এই মুহূর্তে কী আপলোড আর ডাউনলোড হচ্ছে।
 Nothing uploading	এখন কিছু আপলোড হচ্ছে না
 Uploads and downloads show their progress here, and in a notification while Qefto is in the background.	আপলোড ও ডাউনলোডের অগ্রগতি এখানে দেখা যাবে। Qefto খোলা না থাকলে দেখা যাবে নোটিফিকেশনে।
-Now	এখনই
 No finished transfers	এখনো কিছু শেষ হয়নি
 Files that went up to your cloud or came down to this phone are listed here.	যেসব ফাইল ক্লাউডে আপলোড হয়েছে বা এই ফোনে ডাউনলোড হয়েছে, তাদের তালিকা এখানে পাবেন।
 Nothing failed	কিছুই ব্যর্থ হয়নি
 Uploads and downloads that stopped or failed show here, to retry or clear.	থেমে যাওয়া বা ব্যর্থ আপলোড ও ডাউনলোড এখানে দেখা যাবে, চাইলে আবার চেষ্টা করুন বা মুছে ফেলুন।
+Failed	ব্যর্থ
 Retry all	সব আবার চেষ্টা করুন
 Active	চলছে
 Completed	সম্পন্ন
@@ -1010,6 +999,7 @@ Download failed	ডাউনলোড ব্যর্থ হয়েছে
 {} saved · {} failed	{}টি সেভ হয়েছে · {}টি ব্যর্থ
 Open the Queue to see them.	দেখতে সারি খুলুন।
 # DownloadScheduler
+Now	এখনই
 In 1 hour	১ ঘণ্টা পর
 Tonight, 1 AM	আজ রাত ১টায়
 Tomorrow, 6 AM	আগামীকাল সকাল ৬টায়
@@ -1309,9 +1299,9 @@ The hub library is full or closed.	হাবে আর জায়গা নে
 File unavailable.	ফাইলটি পাওয়া যাচ্ছে না।
 This file is available to paired devices.	ফাইলটি শুধু যুক্ত ডিভাইসের জন্য।
 Recipient disconnected.	যাকে পাঠাচ্ছেন, সে আর যুক্ত নেই।
-The transfer list is full. Restart the hub to clear it.	তালিকা ভরে গেছে। খালি করতে হাব বন্ধ করে আবার চালু করুন।
 Too many pending offers.	অনেকগুলো ফাইল সম্মতির অপেক্ষায় আছে।
 Only the owner can forward this private file.	এই ফাইল শুধু এর মালিক অন্য কাউকে পাঠাতে পারেন।
+The transfer list is full. Restart the hub to clear it.	তালিকা ভরে গেছে। খালি করতে হাব বন্ধ করে আবার চালু করুন।
 This offer is unavailable.	এই ফাইলটি আর পাঠানো হচ্ছে না।
 Recipient approval required.	ওপাশের সম্মতি লাগবে।
 Transfer ended.	ফাইল পাঠানো শেষ হয়ে গেছে।
@@ -1319,6 +1309,7 @@ Transfer unavailable.	ফাইলটি আর পাওয়া যাচ্�
 Integrity check failed. Create a new offer.	ফাইলটি হুবহু মেলেনি। আবার পাঠান।
 This transfer is unavailable.	ফাইলটি আর পাওয়া যাচ্ছে না।
 This file isn't on the other phone any more. Ask for it again.	ফাইলটি আর অন্য ফোনে নেই। আবার পাঠাতে বলুন।
+Send up to {} files at a time.	একবারে সর্বোচ্চ {}টি ফাইল পাঠান।	kept
 # HubLinks
 On this Wi-Fi	এই ওয়াই-ফাইয়ে
 On this network	এই নেটওয়ার্কে
@@ -1340,13 +1331,16 @@ Copy {}	{} কপি করুন
 Joined	যুক্ত
 Receiving {}%	{}% রিসিভ
 Sending {}%	{}% সেন্ড
+Not all sent	সব যায়নি
 Live	লাইভ
 Hub	হাব
 The hub isn't answering	হাব সাড়া দিচ্ছে না
 {} of the files	ফাইলের {}
+Not all files were sent	সব ফাইল পাঠানো যায়নি
 Broadcasting	ব্রডকাস্ট চলছে
 The hub is on	হাব চালু আছে
 Joined a hub	একটি হাবে যুক্ত
+Open Transfers	“ফাইল আসা-যাওয়া” খুলুন
 Open the Hub tab	হাব ট্যাব খুলুন
 Show the hub's details	হাবের বিস্তারিত দেখান
 The hub	হাব
@@ -1595,7 +1589,6 @@ Downloading	ডাউনলোড হচ্ছে
 Downloading {} items	{}টি ডাউনলোড হচ্ছে
 Backing up your folders	আপনার ফোল্ডারের ব্যাকআপ হচ্ছে
 Backing up {} files	{}টি ফাইলের ব্যাকআপ হচ্ছে
-Looking for new files	নতুন ফাইল খোঁজা হচ্ছে
 Moving {} to another account	{} অন্য অ্যাকাউন্টে মুভ হচ্ছে
 Moving {} to the cloud	{} ক্লাউডে মুভ হচ্ছে
 Downloading {} from the cloud	{} ক্লাউড থেকে ডাউনলোড হচ্ছে
@@ -1603,6 +1596,7 @@ Downloading {} from the cloud	{} ক্লাউড থেকে ডাউনল
 All done	সব শেষ
 {} jobs running	{}টি কাজ চলছে
 {}, {} percent. Show what's running.	{}, {} শতাংশ। কী চলছে দেখান।
+Something didn't go. Open Transfers.	কিছু একটা হয়নি। “ফাইল আসা-যাওয়া” খুলুন।
 Show what's running	কী চলছে দেখান
 Cancel {}	{} বাতিল করুন
 Running now	এখন চলছে
@@ -1864,6 +1858,7 @@ Use a screenshot	স্ক্রিনশট ব্যবহার করুন
 # QueueScreen
 Finished	শেষ
 Queue	সারি
+{} active · {} done · {} failed	{}টি চলছে · {}টি শেষ · {}টি ব্যর্থ
 Track progress and open saved files.	ডাউনলোড কতদূর এগোল দেখুন, সেভ হওয়া ফাইল খুলুন।
 Notifications are off	নোটিফিকেশন বন্ধ আছে
 Downloads keep running. Their progress shows here instead of in the notification shade.	ডাউনলোড চলতে থাকবে। তবে অগ্রগতি নোটিফিকেশনে নয়, এখানে দেখা যাবে।
@@ -1991,6 +1986,7 @@ Send files	ফাইল সেন্ড করুন
 Pick files to send back while you receive.	নেওয়ার ফাঁকে ফেরত পাঠানোর ফাইল নির্বাচন করুন।
 Pick files, folders or apps, choose who gets them, and send.	ফাইল, ফোল্ডার বা অ্যাপ নির্বাচন করুন, কাকে দেবেন ঠিক করুন, পাঠিয়ে দিন।
 Nobody else is in the hub yet. Pair a device in the Hub tab; it shows here once it's connected.	হাবে এখনো আর কেউ নেই। হাব ট্যাব থেকে ডিভাইস যুক্ত করুন, যুক্ত হলেই এখানে দেখা যাবে।
+All transfers	সব ফাইল আসা-যাওয়া
 To pick photos, videos, documents and folders, Android asks you to allow Qefto "All files access". Apps need nothing. Nothing leaves the phone until you send it.	ছবি, ভিডিও, ডকুমেন্ট ও ফোল্ডার নির্বাচন করতে অ্যান্ড্রয়েডে Qefto-কে “All files access” অনুমতি দিতে হয়। অ্যাপের জন্য লাগে না। আপনি না পাঠানো পর্যন্ত কিছুই ফোনের বাইরে যায় না।
 Images	ছবি
 Folders	ফোল্ডার
@@ -2014,32 +2010,9 @@ Didn't reach {}	{}-এ পৌঁছায়নি
 Sent {} of {} files	{2}টি ফাইলের মধ্যে {1}টি পাঠানো হয়েছে
 Sent to {} of {}	{2}টি ডিভাইসের মধ্যে {1}টিতে পাঠানো হয়েছে
 Partly sent	কিছু পাঠানো হয়েছে
-Sending	পাঠানো হচ্ছে
-1 file · live	১টি ফাইল · লাইভ
-{} files · live	{}টি ফাইল · লাইভ
-Delivered	পৌঁছে গেছে
-That file was cleared. Pick it again to send it.	ফাইলটি মুছে গেছে। পাঠাতে আবার নির্বাচন করুন।
-{} · waiting	{} · অপেক্ষায়
-Sending to {} · {} of {}	{}-এ পাঠানো হচ্ছে · {3}-এর মধ্যে {2}
-Waiting for {} to tap Save file	অপেক্ষায়: {}-এ “ফাইল সেভ করুন” চাপতে হবে
-{} is receiving it · {} of {}	{}-এ যাচ্ছে · {3}-এর মধ্যে {2}
-{} is saving it · {} of {}	{}-এ সেভ হচ্ছে · {3}-এর মধ্যে {2}
-Delivered to {}	{}-এ পৌঁছে গেছে
-{} declined it	{} নেয়নি
-{} · stopped	{} · থামানো হয়েছে
-Show {} more · 1 file below	আরও {}টি দেখান · নিচে ১টি ফাইল
-Show {} more · {} files below	আরও {}টি দেখান · নিচে {}টি ফাইল
-Clear finished	শেষ হওয়াগুলো সরান
-Files sent to this phone. You're asked first; accepted files are saved in Received.	এই ফোনে পাঠানো ফাইল। আগে আপনার অনুমতি চাওয়া হবে, অনুমতি দিলে সেভ হবে Received ফোল্ডারে।
+You're asked before anything arrives. What you accept is saved in Received.	কিছু আসার আগে আপনাকে জিজ্ঞেস করা হবে। যা নেবেন, তা Received ফোল্ডারে সেভ হবে।
 Nothing received yet	এখনো কিছু আসেনি
 Files sent to this phone show here. Tap + to send files back.	এই ফোনে পাঠানো ফাইল এখানে দেখা যাবে। ফিরতি ফাইল পাঠাতে + ট্যাপ করুন।
-wants to send you this	আপনাকে এটি পাঠাতে চায়
-saving…	সেভ হচ্ছে…
-saved in Received as {}	Received ফোল্ডারে সেভ হয়েছে, নাম {}
-saved in Received	Received ফোল্ডারে সেভ হয়েছে
-declined	নেওয়া হয়নি
-didn't arrive	পৌঁছায়নি
-From {} · {} · {}	{} থেকে · {} · {}
 Texts	লেখা
 {} from your devices	আপনার ডিভাইস থেকে {}টি
 # Sharing
@@ -2203,6 +2176,38 @@ Tip	টিপস
 Close tip	টিপস বন্ধ করুন
 Never show	আর দেখাবেন না
 Guide	দেখিয়ে দিন
+# TransferCards
+{} of {} sent	{2}টির মধ্যে {1}টি পাঠানো হয়েছে
+{} of {} saved	{2}টির মধ্যে {1}টি সেভ হয়েছে
+{} of {} uploaded	{2}টির মধ্যে {1}টি আপলোড হয়েছে
+{} of {} done	{2}টির মধ্যে {1}টি শেষ
+Stopped, {} of {} sent	থামানো হয়েছে, {2}টির মধ্যে {1}টি গেছে
+Stopped, {} of {} saved	থামানো হয়েছে, {2}টির মধ্যে {1}টি সেভ হয়েছে
+Stopped, {} of {} uploaded	থামানো হয়েছে, {2}টির মধ্যে {1}টি আপলোড হয়েছে
+Stopped, {} of {} done	থামানো হয়েছে, {2}টির মধ্যে {1}টি হয়েছে
+{} wants to send you this, {}	{} আপনাকে এটি পাঠাতে চায়, {}
+No connection. It goes on by itself when it's back	সংযোগ নেই। ফিরে এলে নিজে থেকেই আবার চলবে
+The hub isn't answering. It goes on by itself when it's back	হাব সাড়া দিচ্ছে না। সাড়া দিলে নিজে থেকেই আবার চলবে
+You declined	আপনি নেননি
+Sent, {}	পাঠানো হয়েছে, {}
+Saved in Received, {}	Received ফোল্ডারে সেভ হয়েছে, {}
+Backed up, {}	ব্যাকআপ হয়েছে, {}
+1 file didn't go.	১টি ফাইল যায়নি।
+{} files didn't go.	{}টি ফাইল যায়নি।
+Show its files	এর ফাইলগুলো দেখান
+Stopped. What arrived is in Received	থামানো হয়েছে। যা এসে গেছে, তা Received ফোল্ডারে আছে
+Stopped. What arrived stays there	থামানো হয়েছে। যা পৌঁছে গেছে, তা সেখানেই থাকবে
+Stopped. What was done stays done	থামানো হয়েছে। যেটুকু হয়ে গেছে, তা থাকবে
+Accept {}	{}টি নিন
+{} of {} picked	{2}টির মধ্যে {1}টি নির্বাচিত
+Didn't go	যায়নি
+Not sent	পাঠানো হয়নি
+Not done	করা হয়নি
+Show	দেখান
+Show all	সব দেখান
+It didn't go	এটি যায়নি
+Leave out {}	{} বাদ দিন
+{} is left out	{} বাদ দেওয়া হয়েছে
 # TransferNotices
 {} s left	আর {} সেকেন্ড
 {} min left	আর {} মিনিট
@@ -2210,7 +2215,9 @@ Guide	দেখিয়ে দিন
 a device	একটি ডিভাইস
 Waiting for them to accept	ওপাশের সম্মতির অপেক্ষায়
 Waiting for them to tap Save file	ওপাশে “ফাইল সেভ করুন” চাপার অপেক্ষায়
+Waiting for {} to tap Save file	অপেক্ষায়: {}-এ “ফাইল সেভ করুন” চাপতে হবে
 Waiting to start	শুরুর অপেক্ষায়
+{}%	{}%
 Receiving a file from {}	১টি ফাইল আসছে {} থেকে
 Receiving {} files from {}	{}টি ফাইল আসছে {} থেকে
 {} didn't go	{}টি যায়নি
@@ -2221,6 +2228,36 @@ Sent {} files to {}	{}টি ফাইল পাঠানো হয়েছে 
 Sending and receiving files	ফাইল পাঠানো ও নেওয়া
 Receiving files	ফাইল আসছে
 Sending files	ফাইল পাঠানো হচ্ছে
+# Transfers
+{} photos	{}টি ছবি
+{} photos and videos	{}টি ছবি ও ভিডিও
+{} documents	{}টি ডকুমেন্ট
+{} songs	{}টি গান
+{} apps	{}টি অ্যাপ
+To {}	যাবে {}-এ
+To {} and {}	যাবে {} ও {}-এ
+To {} devices	যাবে {}টি ডিভাইসে
+Backup to Qefto Cloud	Qefto ক্লাউডে ব্যাকআপ
+To another account	যাবে অন্য অ্যাকাউন্টে
+To the Safe	যাবে সেফে
+To Qefto Cloud	যাবে Qefto ক্লাউডে
+From Qefto Cloud	Qefto ক্লাউড থেকে
+Copying {}	{} কপি হচ্ছে
+Copying {} items	{}টি কপি হচ্ছে
+Moving {}	{} মুভ হচ্ছে
+Moving {} items	{}টি মুভ হচ্ছে
+Compressing {}	{} দিয়ে ZIP তৈরি হচ্ছে
+Compressing {} items	{}টি দিয়ে ZIP তৈরি হচ্ছে
+Deleting {}	{} মুছে ফেলা হচ্ছে
+Deleting {} items	{}টি মোছা হচ্ছে
+Compressed into {}	{}-এ ZIP তৈরি হয়েছে
+Deleted from {}	{} থেকে মুছে ফেলা হয়েছে
+# TransfersPage
+All	সব
+Sending	পাঠানো হচ্ছে
+Receiving	আসছে
+Transfers	ফাইল আসা-যাওয়া
+What you send, receive and back up shows here	যা পাঠাবেন, নেবেন আর ব্যাকআপ করবেন, সব এখানে দেখা যাবে
 # UpNext
 Next video	পরের ভিডিও
 # VideoCards
@@ -2378,6 +2415,7 @@ Deleting the Safe	সেফ মোছা হচ্ছে
 Cloud transfers	ক্লাউডের আপলোড ও ডাউনলোড
 Uploading to Qefto Cloud	Qefto ক্লাউডে আপলোড হচ্ছে
 Downloading from Qefto Cloud	Qefto ক্লাউড থেকে ডাউনলোড হচ্ছে
+Waiting	অপেক্ষায়
 Telegram is slowing uploads	টেলিগ্রাম আপলোডের গতি কমিয়ে দিয়েছে
 # cloud/CloudTransfers
 Same file already in {} ({}), skipped	একই ফাইল আগে থেকেই আছে {}-এ ({}), তাই বাদ গেছে	kept
@@ -2464,7 +2502,6 @@ Your keyboard, {}, comes from another company. Keyboard apps can see everything 
 Use Qefto's secure keyboard	Qefto-র নিরাপদ কিবোর্ড ব্যবহার করুন
 Type {}	{} লিখুন
 {}, {} characters	{}, {}টি অক্ষর
-Show	দেখান
 # design/SecureKeys
 Shift	শিফট
 Shift on	শিফট চালু
@@ -2514,7 +2551,6 @@ Moving {} items to {}	{}টি মুভ হচ্ছে {}-এ
 Compressing an item into {}	১টি দিয়ে {} তৈরি হচ্ছে
 Compressing {} items into {}	{}টি দিয়ে {} তৈরি হচ্ছে
 Deleting an item	১টি মোছা হচ্ছে
-Deleting {} items	{}টি মোছা হচ্ছে
 Copying and moving files	ফাইল কপি ও মুভ করা
 Working on your files	আপনার ফাইল নিয়ে কাজ চলছে
 # files/PhoneFiles
@@ -2575,9 +2611,9 @@ Device name	ডিভাইসের নাম
 Open Local Hub on the host phone to get a one-time code.	কোডটি পাবেন হাবের ফোনে, Qefto-র হাব ট্যাবে।
 Connect to Qefto	Qefto-তে যুক্ত হোন
 Choose who gets it; they're asked and accept it on their side.	কাকে দেবেন, নির্বাচন করুন। তার কাছে জিজ্ঞেস করা হবে, সে রাজি হলেই যাবে।
-Send a file	একটি ফাইল পাঠান
-Recipient	কাকে
-Files and texts sent to this device. Accept or decline each file, then save or play it.	এই ডিভাইসে পাঠানো ফাইল ও লেখা। প্রতিটি ফাইল নেবেন কি না ঠিক করুন, তারপর সেভ বা প্লে করুন।
+Choose files, or drop them here	ফাইল নির্বাচন করুন, অথবা টেনে এনে এখানে ছাড়ুন
+You're asked before any file arrives.	কোনো ফাইল আসার আগে আপনাকে জিজ্ঞেস করা হবে।
+Files sent to this device show here.	এই ডিভাইসে পাঠানো ফাইল এখানে দেখা যাবে।
 Watch who's live on this hub, or go live from this browser.	এই হাবে কে লাইভ আছেন দেখুন, বা এই ব্রাউজার থেকে লাইভ করুন।
 Go live from this browser	এই ব্রাউজার থেকে লাইভ করুন
 This screen	এই স্ক্রিন
@@ -2674,6 +2710,7 @@ Sent to {}.	{}-এ পাঠানো হয়েছে।
 Text from the host phone · open Receive to copy it.	হাবের ফোন থেকে লেখা এসেছে · কপি করতে “রিসিভ” খুলুন।
 Text from {} · open Receive to copy it.	{} থেকে লেখা এসেছে · কপি করতে “রিসিভ” খুলুন।
 Text from a device · open Receive to copy it.	একটি ডিভাইস থেকে লেখা এসেছে · কপি করতে “রিসিভ” খুলুন।
+Something waits for you	আপনার জন্য কিছু অপেক্ষায় আছে
 Host phone	হাবের ফোন
 Paired	যুক্ত
 Watch party on	ওয়াচ পার্টি চলছে
@@ -2683,41 +2720,30 @@ Reconnecting	আবার যুক্ত হচ্ছে
 The host removed you.	হোস্ট আপনাকে সরিয়ে দিয়েছেন।
 This computer didn't let the browser share its screen. Check its screen recording permission, then try again.	এই কম্পিউটার ব্রাউজারকে স্ক্রিন শেয়ার করতে দেয়নি। স্ক্রিন রেকর্ডিংয়ের অনুমতি দেখে আবার চেষ্টা করুন।
 This browser couldn't go on sharing the screen. Try again.	ব্রাউজারটি স্ক্রিন শেয়ার চালিয়ে যেতে পারেনি। আবার চেষ্টা করুন।
-Could not read the selected file.	নির্বাচন করা ফাইলটি পড়া গেল না।
-Checking the file · {}%…	ফাইল মিলিয়ে দেখা হচ্ছে · {}%…
+the host phone	হাবের ফোন
+{} of {} are here. Save them on this device	{2}টির মধ্যে {1}টি এসে গেছে। এই ডিভাইসে সেভ করুন
+It's here. Save it on this device	এসে গেছে। এই ডিভাইসে সেভ করুন
+All here. Save them on this device	সব এসে গেছে। এই ডিভাইসে সেভ করুন
 Checking the file…	ফাইল মিলিয়ে দেখা হচ্ছে…
-Choose a connected recipient.	যুক্ত কাউকে নির্বাচন করুন।
-Choose a file to send.	পাঠানোর জন্য একটি ফাইল নির্বাচন করুন।
+Saved, {}	সেভ হয়েছে, {}
+Save {}	{} সেভ করুন
+This page was opened again. Choose the same files to go on.	পেজটি আবার খোলা হয়েছে। চালিয়ে যেতে একই ফাইলগুলো নির্বাচন করুন।
+Choose files	ফাইল নির্বাচন করুন
+Save all	সব সেভ করুন
+Could not read the selected file.	নির্বাচন করা ফাইলটি পড়া গেল না।
+{} files chosen, {}	{}টি ফাইল নির্বাচিত, {}
 The host could not create this offer.	হাবের ফোন এটি পাঠানোর ব্যবস্থা করতে পারেনি।
-Sent. Waiting for the host phone to accept.	জানানো হয়েছে। হাবের ফোনের সম্মতির অপেক্ষায়।
-Sent. Waiting for {} to accept.	জানানো হয়েছে। {}-এর সম্মতির অপেক্ষায়।
+{} of {} files can't go. {}	{2}টি ফাইলের মধ্যে {1}টি পাঠানো যাচ্ছে না। {3}
+Choose a connected recipient.	যুক্ত কাউকে নির্বাচন করুন।
 Host returned an invalid resume position.	হাবের ফোন জানাতে পারেনি কোথা থেকে আবার শুরু হবে।
 The file position changed. Resume to synchronize with the host.	মাঝখানে হিসাব মেলেনি। “আবার শুরু” চাপলে ঠিক হয়ে যাবে।
-Transfer complete · {}	পৌঁছে গেছে · {}
-Transfer paused. {}	পাঠানো থেমে আছে। {}
-Choose the original file with the same size.	একই সাইজের আসল ফাইলটি নির্বাচন করুন।
-The selected file has a different SHA-256 digest.	এটি সেই ফাইল নয় (SHA-256 মেলেনি)।
-Wants to send you this	আপনাকে এটি পাঠাতে চায়
-Checked	মিলিয়ে দেখা হয়েছে
-Expired	মেয়াদ শেষ
-To {}	যাবে {}-এ
-To the host phone	যাবে হাবের ফোনে
-To a device	যাবে একটি ডিভাইসে
-Receiving {}.	{} আসছে।
-Receiving the file.	ফাইলটি আসছে।
-File transfer progress	ফাইল কত দূর গেছে
-Choose original file to resume	আবার শুরু করতে আসল ফাইলটি নির্বাচন করুন
-Select the original file to resume from the host’s saved position.	যেখানে থেমেছিল সেখান থেকে শুরু করতে আসল ফাইলটি নির্বাচন করুন।
-Resume	আবার শুরু
-Paused on this device.	এই ডিভাইসে থামিয়ে রাখা হয়েছে।
-Save file	ফাইল সেভ করুন
-Check again	আবার মিলিয়ে দেখুন
-This copy isn't the same as the original. Save it again.	এই কপি আসলটির মতো নয়। আবার সেভ করুন।
-Checked on this device. It's the same file.	এই ডিভাইসে মিলিয়ে দেখা হয়েছে। হুবহু একই ফাইল।
+This file has changed or moved. Choose it again.	ফাইলটি বদলে গেছে বা সরে গেছে। আবার নির্বাচন করুন।
+Saving {} in this device's Downloads.	{} এই ডিভাইসের Downloads ফোল্ডারে সেভ হচ্ছে।
+Saving {} files in this device's Downloads.	{}টি ফাইল এই ডিভাইসের Downloads ফোল্ডারে সেভ হচ্ছে।
+Those aren't the files of this send.	এগুলো ওই ফাইলগুলো নয়।
 Choose a recipient	কাকে দেবেন, নির্বাচন করুন
-Files sent to this device appear here, for you to accept or decline.	এই ডিভাইসে পাঠানো ফাইল এখানে দেখা যাবে, নেবেন কি না আপনি ঠিক করবেন।
 {} wants to send you a file · open Receive to accept it.	{} আপনাকে একটি ফাইল পাঠাতে চায় · নিতে “রিসিভ” খুলুন।
-A device wants to send you a file · open Receive to accept it.	একটি ডিভাইস আপনাকে একটি ফাইল পাঠাতে চায় · নিতে “রিসিভ” খুলুন।
+{} wants to send you {} files · open Receive to accept them.	{} আপনাকে {}টি ফাইল পাঠাতে চায় · নিতে “রিসিভ” খুলুন।
 This browser couldn't copy. Select the text and copy it.	এই ব্রাউজার কপি করতে পারেনি। লেখাটি নির্বাচন করে নিজে কপি করুন।
 Unknown size	সাইজ অজানা
 Enter all eight letters and numbers from the code.	কোডের আটটি অক্ষর ও সংখ্যার সব কটি লিখুন।

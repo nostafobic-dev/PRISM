@@ -132,6 +132,16 @@ data class CloudTransfer(
     val backup: Boolean = false,
     /** rc34 (N-308): the account a file moves or copies to from this one; its row shows both photos. */
     val toAccount: String = "",
+    /**
+     * 2.1.1 part 3 (N-407): what was started together (one upload, one folder of a backup, one move), shown as one card;
+     * empty: a file by itself. [title]: the folder it was, when it was one.
+     */
+    val batch: String = "",
+    val title: String = "",
+    /** It goes into the Safe. */
+    val safe: Boolean = false,
+    /** When it was over (clock time); 0 while it isn't. */
+    val over: Long = 0,
 ) {
     companion object { const val TO_SAFE = "the Safe"; const val TO_CLOUD = "the cloud" }
 
@@ -165,6 +175,8 @@ class Cloud private constructor(internal val context: Context, val accountId: St
     /** Changes whenever the folder tree does. */
     val version: StateFlow<Long> = versionState.asStateFlow()
     internal val transferState = MutableStateFlow<List<CloudTransfer>>(emptyList())
+    /** N-407: downloads asked for one after another (a selection saved to the phone) are one card. */
+    internal val downloadSends = dev.nostafobic.qefto.LooseSends()
     val transfers: StateFlow<List<CloudTransfer>> = transferState.asStateFlow()
     internal val busyState = MutableStateFlow(false)
     /** A sign-in request is on its way to Telegram: the screen shows it and ignores a second tap. */
@@ -456,6 +468,12 @@ class Cloud private constructor(internal val context: Context, val accountId: St
                     if (clouds.isEmpty()) kotlinx.coroutines.flow.flowOf(emptyList())
                     else kotlinx.coroutines.flow.combine(clouds.map { cloud -> cloud.transfers.map { list -> list.map { cloud to it } } }) { lists -> lists.flatMap { it } }
                 }
+
+        /** N-407: the accounts whose transfers wait for the phone to be online again. */
+        fun offline(context: Context): kotlinx.coroutines.flow.Flow<Set<String>> = liveState.flatMapLatest { clouds ->
+            if (clouds.isEmpty()) kotlinx.coroutines.flow.flowOf(emptySet())
+            else kotlinx.coroutines.flow.combine(clouds.map { c -> c.onlineState.map { on -> c.accountId.takeIf { !on } } }) { it.filterNotNull().toSet() }
+        }
 
         /** [ownedTransfers] as they are now (a screen's first frame). */
         fun ownedTransfersNow(context: Context): List<Pair<Cloud, CloudTransfer>> {

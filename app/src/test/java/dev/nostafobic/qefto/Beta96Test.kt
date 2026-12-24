@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.qefto.cloud.ChannelMessage
 import dev.nostafobic.qefto.cloud.Cloud
@@ -154,22 +156,19 @@ class Beta96Test {
         }
         compose.setContent {
             QeftoTheme {
-                Column(Modifier.fillMaxSize().background(QeftoColors.Background).padding(QeftoSpace.l), verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-                    TransfersSummary(list)
-                    TransferGroupTitle("Now", 1)
-                    TransferCard(list[0])
-                    TransferGroupTitle("Waiting", 8)
-                    list.filter { it.state == CloudTransfer.State.Waiting }.forEach { TransferLine(it, Modifier.padding(horizontal = 8.dp)) }
-                    TransferGroupTitle("Failed", 1)
-                    TransferCard(list.first { it.state == CloudTransfer.State.Failed })
-                    TransferGroupTitle("Done", 3)
-                }
+                // 2.1.1 (N-407): one card, and a tap opens its files in groups.
+                OpenedSend(cloudCards(list.map { "1" to it.copy(batch = "b") }, emptyList(), CardTitles()).single()) {}
             }
         }
         compose.waitForIdle()
+        assertTrue("the ones that didn't go say why", compose.onAllNodesWithText("Network went away.").fetchSemanticsNodes().isNotEmpty())
         // All eight waiting files are listed (it used to stop at six transfers in all).
-        repeat(8) { assertTrue(compose.onAllNodesWithText("IMG_10$it.jpg").fetchSemanticsNodes().isNotEmpty()) }
-        assertTrue(compose.onAllNodesWithText("3 of 13 done", substring = true).fetchSemanticsNodes().isNotEmpty())
+        compose.onAllNodesWithText("Show all")[0].performClick()
+        compose.waitForIdle()
+        repeat(8) {
+            compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("IMG_10$it.jpg"))
+            assertTrue(compose.onAllNodesWithText("IMG_10$it.jpg").fetchSemanticsNodes().isNotEmpty())
+        }
         val root = context.window.decorView
         val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
         compose.runOnIdle { root.draw(android.graphics.Canvas(bitmap)) }
@@ -179,10 +178,9 @@ class Beta96Test {
 
     /** The owner (2026-12-13): the speed-limit note said Telegram slows free accounts "from time to time"; it says when and what lifts it. */
     @Test fun theSpeedLimitNoteSaysWhenTelegramSlowsUploadsAndWhatLiftsIt() {
-        val list = listOf(CloudTransfer("r", "Holiday.mkv", upload = true, done = 1_000_000_000, total = 9_400_000_000, state = CloudTransfer.State.Running))
         TelegramLimits.slowed.value = System.currentTimeMillis()
         try {
-            compose.setContent { QeftoTheme { Column(Modifier.fillMaxSize().background(QeftoColors.Background).padding(QeftoSpace.l)) { TransfersSummary(list) } } }
+            compose.setContent { QeftoTheme { Column(Modifier.fillMaxSize().background(QeftoColors.Background).padding(QeftoSpace.l)) { BackupStatus(uploading = true, going = true, dev.nostafobic.qefto.cloud.CameraBackup.Status()) } } }
             compose.waitForIdle()
             assertTrue(compose.onAllNodesWithText("once they have uploaded a lot; Premium lifts it", substring = true).fetchSemanticsNodes().isNotEmpty())
             assertTrue(compose.onAllNodesWithText("from time to time", substring = true).fetchSemanticsNodes().isEmpty())

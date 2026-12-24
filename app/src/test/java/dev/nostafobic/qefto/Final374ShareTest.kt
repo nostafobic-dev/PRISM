@@ -102,16 +102,18 @@ class Final374ShareTest {
         shoot("receive-many")
     }
 
-    @Test fun hundredsOfFilesGoOutTwentyAtFirst() {
+    /** 2.1.1 (N-407): they were rows, twenty at first; they're one card, and its page lists them. */
+    @Test fun hundredsOfFilesGoOutAsOneCard() {
         page(Destination.HubShare, "jade")
         val pixel = ShareDevice("p1", "Pixel 8", host = false, app = true)
-        flow<Sharing.Outgoing>("outgoingFlow").value = List(300) { Sharing.Outgoing(it.toLong(), it.toLong(), "IMG_$it.jpg", 2_000_000, pixel, if (it == 0) Sharing.Phase.Sending else Sharing.Phase.Waiting, done = if (it == 0) 900_000 else 0) }
+        flow<Sharing.Outgoing>("outgoingFlow").value = List(300) { Sharing.Outgoing(it.toLong(), it.toLong(), "IMG_$it.jpg", 2_000_000, pixel, if (it == 0) Sharing.Phase.Sending else Sharing.Phase.Waiting, 500_000, send = 1, at = it) }
         settle(1_500)
-        assertTrue(shows("300 files · live"))
-        assertTrue("20 rows and not 300: ${nodes("Pixel 8 · waiting").size}", nodes("Pixel 8 · waiting").size == 19)
-        assertTrue("what's going stands on top, though it's the oldest", shows("Sending to Pixel 8")); assertTrue(shows("IMG_0.jpg"))
+        assertTrue(shows("300 photos")); assertTrue(shows("To Pixel 8")); assertFalse("no row for each", shows("IMG_1.jpg"))
         shoot("send-many")
-        compose.onNode(hasText("Show 50 more", substring = true) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick); settle(800)
-        assertTrue(nodes("Pixel 8 · waiting").size == 69); assertFalse(shows("280 files below")); assertTrue(shows("230 files below"))
+        compose.onNode(hasText("300 photos") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick); settle(1_200)
+        assertTrue("what's going stands on top", shows("IMG_0.jpg")); assertTrue(shows("IMG_3.jpg")); assertFalse("three of what's next at first", shows("IMG_4.jpg"))
+        shoot("send-many-open")
+        compose.onNode(hasText("Show all") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick); settle(800)
+        assertTrue(shows("IMG_4.jpg")); assertFalse("only as many rows as fit are made", shows("IMG_200.jpg"))
     }
 }

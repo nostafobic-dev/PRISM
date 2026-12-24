@@ -3,7 +3,7 @@
    variables (WebThemes.kt). beta94: the theme the phone shows right now, whatever the browser's mode, and open pages
    swap to a new one by themselves (theme.js). Light and Dark keep the pages as they were. Same layout on both pages;
    only colours, fonts and surfaces change. */
-:root{font-family:var(--font-text),"Host Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+:root{--bad:var(--error);font-family:var(--font-text),"Host Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 html,body{background:var(--ground);color:var(--ink)}
 /* 2.1.0 part 3 (N4, N-330): titles in sentence case and the text colour in every theme, as in the app.
    2.1.0 part 2 (N2, N-326): no glows of the accent and title colours behind the page, as in the app; the page is the

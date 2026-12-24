@@ -58,7 +58,8 @@ private suspend fun Cloud.fetchNow(asked: CloudNode, space: CloudSpace): File {
     val target = File(folder, CloudEngine.sanitize(node.name))
     // rc26: opened again, it counts as new for [StorageTidy.pruneOpened] (newest kept).
     if (target.isFile && target.length() == node.size) return target.also { folder.setLastModified(System.currentTimeMillis()) }
-    val transfer = CloudTransfer(CloudOp.newId(), node.name, upload = false, total = node.size, node = transferKey(space, asked.id))
+    val transfer = CloudTransfer(CloudOp.newId(), node.name, upload = false, total = node.size, node = transferKey(space, asked.id), safe = space == CloudSpace.Safe,
+        batch = downloadSends.tag("") { one -> transferState.value.any { it.batch == one && (it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running) } }.id)
     transferState.update { it + transfer }
     CloudService.start(context)
     try {

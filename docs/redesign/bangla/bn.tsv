@@ -2822,3 +2822,82 @@ Browsers share a screen only over https. Open {} on this computer.	ব্রা�
 Browsers share a screen only over https. On the hub's phone, turn on “Let browsers use https://” in Hub › Browser setup, then open {} on this computer.	ব্রাউজার শুধু https-এ স্ক্রিন শেয়ার করে। হাবের ফোনে হাব › ব্রাউজার সেটআপ থেকে “ব্রাউজারে https:// চালু” অন করুন, তারপর এই কম্পিউটারে {} খুলুন।
 This computer didn't let the browser share its screen. Check its screen recording permission, then try again.	এই কম্পিউটার ব্রাউজারকে স্ক্রিন শেয়ার করতে দেয়নি। স্ক্রিন রেকর্ডিংয়ের অনুমতি দেখে আবার চেষ্টা করুন।
 This browser couldn't go on sharing the screen. Try again.	ব্রাউজারটি স্ক্রিন শেয়ার চালিয়ে যেতে পারেনি। আবার চেষ্টা করুন।
+Send up to {} files at a time.	একবারে সর্বোচ্চ {}টি ফাইল পাঠান।
+Not all sent	সব যায়নি
+Not all files were sent	সব ফাইল পাঠানো যায়নি
+Open Transfers	“ফাইল আসা-যাওয়া” খুলুন
+Something didn't go. Open Transfers.	কিছু একটা হয়নি। “ফাইল আসা-যাওয়া” খুলুন।
+All transfers	সব ফাইল আসা-যাওয়া
+You're asked before anything arrives. What you accept is saved in Received.	কিছু আসার আগে আপনাকে জিজ্ঞেস করা হবে। যা নেবেন, তা Received ফোল্ডারে সেভ হবে।
+{} of {} sent	{2}টির মধ্যে {1}টি পাঠানো হয়েছে
+{} of {} saved	{2}টির মধ্যে {1}টি সেভ হয়েছে
+{} of {} uploaded	{2}টির মধ্যে {1}টি আপলোড হয়েছে
+Stopped, {} of {} sent	থামানো হয়েছে, {2}টির মধ্যে {1}টি গেছে
+Stopped, {} of {} saved	থামানো হয়েছে, {2}টির মধ্যে {1}টি সেভ হয়েছে
+Stopped, {} of {} uploaded	থামানো হয়েছে, {2}টির মধ্যে {1}টি আপলোড হয়েছে
+Stopped, {} of {} done	থামানো হয়েছে, {2}টির মধ্যে {1}টি হয়েছে
+{} wants to send you this, {}	{} আপনাকে এটি পাঠাতে চায়, {}
+No connection. It goes on by itself when it's back	সংযোগ নেই। ফিরে এলে নিজে থেকেই আবার চলবে
+The hub isn't answering. It goes on by itself when it's back	হাব সাড়া দিচ্ছে না। সাড়া দিলে নিজে থেকেই আবার চলবে
+You declined	আপনি নেননি
+Sent, {}	পাঠানো হয়েছে, {}
+Saved in Received, {}	Received ফোল্ডারে সেভ হয়েছে, {}
+Backed up, {}	ব্যাকআপ হয়েছে, {}
+1 file didn't go.	১টি ফাইল যায়নি।
+{} files didn't go.	{}টি ফাইল যায়নি।
+Show its files	এর ফাইলগুলো দেখান
+Stopped. What arrived is in Received	থামানো হয়েছে। যা এসে গেছে, তা Received ফোল্ডারে আছে
+Stopped. What arrived stays there	থামানো হয়েছে। যা পৌঁছে গেছে, তা সেখানেই থাকবে
+Stopped. What was done stays done	থামানো হয়েছে। যেটুকু হয়ে গেছে, তা থাকবে
+Accept {}	{}টি নিন
+{} of {} picked	{2}টির মধ্যে {1}টি নির্বাচিত
+Didn't go	যায়নি
+Not sent	পাঠানো হয়নি
+Not done	করা হয়নি
+Show all	সব দেখান
+It didn't go	এটি যায়নি
+Leave out {}	{} বাদ দিন
+{} is left out	{} বাদ দেওয়া হয়েছে
+{} photos	{}টি ছবি
+{} photos and videos	{}টি ছবি ও ভিডিও
+{} documents	{}টি ডকুমেন্ট
+{} songs	{}টি গান
+{} apps	{}টি অ্যাপ
+To {} and {}	যাবে {} ও {}-এ
+To {} devices	যাবে {}টি ডিভাইসে
+Backup to Qefto Cloud	Qefto ক্লাউডে ব্যাকআপ
+To another account	যাবে অন্য অ্যাকাউন্টে
+To the Safe	যাবে সেফে
+To Qefto Cloud	যাবে Qefto ক্লাউডে
+From Qefto Cloud	Qefto ক্লাউড থেকে
+Copying {}	{} কপি হচ্ছে
+Copying {} items	{}টি কপি হচ্ছে
+Moving {}	{} মুভ হচ্ছে
+Moving {} items	{}টি মুভ হচ্ছে
+Compressing {}	{} দিয়ে ZIP তৈরি হচ্ছে
+Compressing {} items	{}টি দিয়ে ZIP তৈরি হচ্ছে
+Deleting {}	{} মুছে ফেলা হচ্ছে
+Compressed into {}	{}-এ ZIP তৈরি হয়েছে
+Deleted from {}	{} থেকে মুছে ফেলা হয়েছে
+Receiving	আসছে
+What you send, receive and back up shows here	যা পাঠাবেন, নেবেন আর ব্যাকআপ করবেন, সব এখানে দেখা যাবে
+Choose files, or drop them here	ফাইল নির্বাচন করুন, অথবা টেনে এনে এখানে ছাড়ুন
+You're asked before any file arrives.	কোনো ফাইল আসার আগে আপনাকে জিজ্ঞেস করা হবে।
+Files sent to this device show here.	এই ডিভাইসে পাঠানো ফাইল এখানে দেখা যাবে।
+Something waits for you	আপনার জন্য কিছু অপেক্ষায় আছে
+the host phone	হাবের ফোন
+{} of {} are here. Save them on this device	{2}টির মধ্যে {1}টি এসে গেছে। এই ডিভাইসে সেভ করুন
+It's here. Save it on this device	এসে গেছে। এই ডিভাইসে সেভ করুন
+All here. Save them on this device	সব এসে গেছে। এই ডিভাইসে সেভ করুন
+Saved, {}	সেভ হয়েছে, {}
+Save {}	{} সেভ করুন
+This page was opened again. Choose the same files to go on.	পেজটি আবার খোলা হয়েছে। চালিয়ে যেতে একই ফাইলগুলো নির্বাচন করুন।
+Choose files	ফাইল নির্বাচন করুন
+Save all	সব সেভ করুন
+{} files chosen, {}	{}টি ফাইল নির্বাচিত, {}
+{} of {} files can't go. {}	{2}টি ফাইলের মধ্যে {1}টি পাঠানো যাচ্ছে না। {3}
+This file has changed or moved. Choose it again.	ফাইলটি বদলে গেছে বা সরে গেছে। আবার নির্বাচন করুন।
+Saving {} in this device's Downloads.	{} এই ডিভাইসের Downloads ফোল্ডারে সেভ হচ্ছে।
+Saving {} files in this device's Downloads.	{}টি ফাইল এই ডিভাইসের Downloads ফোল্ডারে সেভ হচ্ছে।
+Those aren't the files of this send.	এগুলো ওই ফাইলগুলো নয়।
+{} wants to send you {} files · open Receive to accept them.	{} আপনাকে {}টি ফাইল পাঠাতে চায় · নিতে “রিসিভ” খুলুন।

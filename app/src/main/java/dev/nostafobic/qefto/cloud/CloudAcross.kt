@@ -86,8 +86,10 @@ fun Cloud.sendToAccount(ids: List<String>, to: Cloud, parent: String, copy: Bool
             .filter { !it.folder || source.index.children(it.id).isEmpty() }
             .forEach { item -> work += item to source.index.path(item.parent).map { it.name }.drop(start) }
     }
+    val batch = CloudOp.newId()
+    val title = ids.singleOrNull()?.let { source.index.get(it) }?.takeIf { it.folder }?.name.orEmpty()
     val items = work.map { (node, path) ->
-        CloudTransfer(CloudOp.newId(), node.name, upload = true, total = if (node.folder) 0 else node.size * 2, moveTo = where, toAccount = to.accountId) to (node to path)
+        CloudTransfer(CloudOp.newId(), node.name, upload = true, total = if (node.folder) 0 else node.size * 2, moveTo = where, toAccount = to.accountId, batch = batch, title = title) to (node to path)
     }
     if (items.isEmpty()) return done(0, 0)
     transferState.update { it + items.map { (t, _) -> t } }

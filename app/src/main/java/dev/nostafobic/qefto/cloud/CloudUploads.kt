@@ -35,12 +35,16 @@ internal val Cloud.tempDir get() = File(place.cache(context, "tdlib"), "document
  * Queues [uris] for upload into [parent]. With [removeOriginals], each original is deleted from the phone once
  * its upload is safely stored; [done] gets how many originals couldn't be removed.
  */
-fun Cloud.upload(uris: List<Uri>, parent: String, space: CloudSpace = CloudSpace.Cloud, removeOriginals: Boolean = false, done: (Int) -> Unit = {}) {
+fun Cloud.upload(uris: List<Uri>, parent: String, space: CloudSpace = CloudSpace.Cloud, removeOriginals: Boolean = false, done: (Int) -> Unit = {}) =
+    uploadIn(uris, parent, space, removeOriginals, CloudOp.newId(), done)
+
+/** [upload] as part of the card [batch] (a file sent again goes back to the one it was in). */
+private fun Cloud.uploadIn(uris: List<Uri>, parent: String, space: CloudSpace, removeOriginals: Boolean, batch: String, done: (Int) -> Unit) {
     val engine = engineFor(space) ?: return
-    val all = uris.map { uri -> CloudTransfer(CloudOp.newId(), name(uri), upload = true, total = size(uri) ?: -1) to uri }
+    val all = uris.map { uri -> CloudTransfer(CloudOp.newId(), name(uri), upload = true, total = size(uri) ?: -1, batch = batch, safe = space == CloudSpace.Safe) to uri }
     // A file already in this folder (same name and size) isn't uploaded twice.
     val (twice, items) = all.partition { (t, _) -> t.total > 0 && duplicate(engine, parent, t.name, t.total) }
-    transferState.update { it + twice.map { (t, _) -> t.copy(state = CloudTransfer.State.Done, done = t.total, error = SKIPPED) } + items.map { (t, _) -> t } }
+    transferState.update { it + twice.map { (t, _) -> t.copy(state = CloudTransfer.State.Done, done = t.total, error = SKIPPED).stamped() } + items.map { (t, _) -> t } }
     if (items.isEmpty()) return
     CloudService.start(context)
     transferJob(items.map { it.first.id }, space == CloudSpace.Safe) {
@@ -75,7 +79,7 @@ fun Cloud.upload(uris: List<Uri>, parent: String, space: CloudSpace = CloudSpace
                     QeftoLog.w("cloud", "Upload failed (${transfer.total} bytes): ${authError(e)}", e)
                     set(transfer.id) { it.copy(state = CloudTransfer.State.Failed, error = authError(e)) }
                     // beta96: Retry on Backup sends it again.
-                    retries[transfer.id] = { upload(listOf(uri), parent, space, removeOriginals) }
+                    retries[transfer.id] = { uploadIn(listOf(uri), parent, space, removeOriginals, batch) {} }
                 }
             }
         }
@@ -99,10 +103,10 @@ fun Cloud.uploadFiles(files: List<File>, parent: String, space: CloudSpace = Clo
 
 /** [uploadFiles] with [engine] itself (beta88: a folder going into the Safe keeps the engine it started with). */
 private fun Cloud.uploadFilesIn(engine: CloudEngine, files: List<File>, parent: String, space: CloudSpace, after: (File, Boolean) -> Unit,
-    moves: Map<String, String> = emptyMap()) {
-    val all = files.filter { it.isFile }.map { CloudTransfer(CloudOp.newId(), it.name, upload = true, total = it.length()) to it }
+    moves: Map<String, String> = emptyMap(), batch: String = CloudOp.newId(), title: String = "") {
+    val all = files.filter { it.isFile }.map { CloudTransfer(CloudOp.newId(), it.name, upload = true, total = it.length(), batch = batch, title = title, safe = space == CloudSpace.Safe) to it }
     val (twice, items) = all.partition { (t, _) -> duplicate(engine, parent, t.name, t.total) }
-    transferState.update { it + twice.map { (t, _) -> t.copy(state = CloudTransfer.State.Done, done = t.total, error = SKIPPED) } + items.map { (t, _) -> t } }
+    transferState.update { it + twice.map { (t, _) -> t.copy(state = CloudTransfer.State.Done, done = t.total, error = SKIPPED).stamped() } + items.map { (t, _) -> t } }
     twice.forEach { (_, f) -> after(f, true) }
     if (items.isEmpty()) return
     CloudService.start(context)
@@ -142,7 +146,7 @@ private fun Cloud.uploadFilesIn(engine: CloudEngine, files: List<File>, parent: 
                 QeftoLog.w("cloud", "Upload failed (${transfer.total} bytes): ${authError(result.exceptionOrNull()!!)}", result.exceptionOrNull())
                 set(transfer.id) { it.copy(state = CloudTransfer.State.Failed, error = authError(result.exceptionOrNull()!!)) }
                 // beta96: Retry on Backup sends it again.
-                retries[transfer.id] = { uploadFilesIn(engine, listOf(file), parent, space, after) }
+                retries[transfer.id] = { uploadFilesIn(engine, listOf(file), parent, space, after, batch = batch, title = title) }
             }
             after(file, result.isSuccess)
         }
@@ -169,9 +173,10 @@ suspend fun Cloud.uploadFolder(folder: File, under: List<String>, from: String =
     val encrypted = engine.encrypts(from)
     if (files.isEmpty()) { ensureFolderIn(engine, under + folder.name, encrypted, from); return 0 }
     val byFolder = files.groupBy { it.parentFile!!.relativeTo(folder).path }.toSortedMap()
+    val batch = CloudOp.newId()
     for ((inside, list) in byFolder) {
         val parent = ensureFolderIn(engine, under + folder.name + inside.split(File.separatorChar).filter { it.isNotBlank() }, encrypted, from)
-        uploadFilesIn(engine, list, parent, space, after, moves)
+        uploadFilesIn(engine, list, parent, space, after, moves, batch, folder.name)
     }
     QeftoLog.i("cloud", "Folder queued for upload (${files.size} files in ${byFolder.size} folders)")
     return files.size
@@ -221,11 +226,11 @@ private fun dropEmptied(top: File, from: File?) {
 
 /** Uploads already-built sources (folder backup: rows marked [CloudTransfer.backup]); returns how many succeeded. */
 suspend fun Cloud.uploadSources(sources: List<CloudSource>, parent: String, onEach: (CloudSource, Boolean) -> Unit = { _, _ -> },
-    stopped: (CloudSource) -> Unit = {}, elsewhere: List<Pair<Cloud, CloudIndex>> = emptyList()): Int {
+    stopped: (CloudSource) -> Unit = {}, elsewhere: List<Pair<Cloud, CloudIndex>> = emptyList(), batch: String = "", title: String = ""): Int {
     val engine = engine ?: return 0
     var ok = 0
     for (source in sources) {
-        val transfer = CloudTransfer(CloudOp.newId(), source.name, upload = true, total = source.size, backup = true)
+        val transfer = CloudTransfer(CloudOp.newId(), source.name, upload = true, total = source.size, backup = true, batch = batch, title = title)
         transferState.update { it + transfer }
         queue.withLock {
             // rc26: its own Stop in Backup came first: this file waits for the next backup pass ([stopped]).

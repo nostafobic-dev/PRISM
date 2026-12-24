@@ -28,14 +28,20 @@ import kotlin.random.Random
  * Hub routes that act like the real hub's state, offer, accept, decline, finish and collected, for phone-to-phone
  * tests. A file the host phone accepted is "saved" once it's complete, as the real hub saves it into Received.
  */
-internal fun transferRoutes(access: HubAccess, library: HubLibrary, clock: () -> Long) = object : HubRoutes {
+/** A hub's files part as it was before 2.1.1, one file at a time. */
+internal fun transferRoutes(access: HubAccess, library: HubLibrary, clock: () -> Long): HubRoutes = fileRoutes(access, library, false, clock)
+/** The same as it is now (N-407): a send's files together. */
+internal fun sendRoutes(access: HubAccess, library: HubLibrary, clock: () -> Long): HubRoutes = fileRoutes(access, library, true, clock)
+
+private fun fileRoutes(access: HubAccess, library: HubLibrary, sends: Boolean, clock: () -> Long) = object : HubRoutes {
     override val access = access
     override val library = library
     override val broadcast = BroadcastHub(access, clock)
     override fun state(peer: HubPeer) = obj("self" to peer.json(), "devices" to array(access.peers().map { it.json() }),
-        "offers" to array(library.offered(peer.id).map { it.json() }))
+        "offers" to array(library.offered(peer.id).map { it.json() })).apply { if (sends) put("sends", true) }
     override fun action(peer: HubPeer, data: JSONObject): JSONObject {
         val id = data.optString("id")
+        if (sends) return checkNotNull(library.action(peer, data) { it.saved = it.name; it.saving = false })
         when (data.getString("op")) {
             "offer" -> {
                 val offer = library.offer(peer, data.getString("to"), data.optString("name"), data.optString("mime"),

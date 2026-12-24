@@ -64,7 +64,11 @@ internal object SendCopies {
 /** One offer in the room, as the hub tells it. */
 internal data class RoomOffer(val id: String, val name: String, val mime: String, val size: Long, val from: String, val fromName: String,
     val to: String, val toName: String, val status: String, val offset: Long, val fetched: Long, val delivered: Boolean,
-    val saveError: String = "")
+    val saveError: String = "",
+    /** The send it belongs to (2.1.1 part 3, N-407); null from an older hub, which doesn't say. */
+    val send: SendTag? = null,
+    /** Who said no: "from" its sender, "to" its recipient, "out" its sender leaving it out ([FileOffer.ended]). */
+    val ended: String = "")
 
 /** A text or link on the hub's shared clipboard (beta91: announced like files, with Copy). */
 internal data class RoomClip(val id: String, val from: String, val fromName: String, val text: String,
@@ -84,13 +88,22 @@ internal data class RoomState(val me: String, val devices: List<ShareDevice>, va
 internal interface ShareRoom {
     val me: String
     suspend fun look(): RoomState
+    /** N-407: the hub takes a send's files together ([offerAll], and answers to them); an older one takes them one by one. */
+    val sends: Boolean get() = false
     /** Offers [file] to [to]; returns the offer's id. */
     suspend fun offer(to: String, file: ShareFile): String
+    /** Offers a send's [files] to [to] together, each with its place in [send]; each gets its offer's id, or why it can't go. */
+    suspend fun offerAll(to: String, files: List<Pair<Int, ShareFile>>, send: SendTag): List<Result<String>> =
+        files.map { (_, file) -> each { offer(to, file) } }
     /** Sends the bytes of an accepted offer (nothing to do on the hub phone, which shares its files where they are). */
     suspend fun upload(id: String, file: ShareFile, progress: (Long) -> Unit)
     suspend fun answer(id: String, yes: Boolean)
+    /** Answers several files of a send together. */
+    suspend fun answerAll(ids: List<String>, yes: Boolean) = ids.forEach { answer(it, yes) }
     /** Takes back an offer this phone made. */
     suspend fun withdraw(id: String)
+    /** The same for several; [out]: they're left out of a send that goes on. */
+    suspend fun withdrawAll(ids: List<String>, out: Boolean = false) = ids.forEach { withdraw(it) }
     /** Downloads an accepted file sent to this phone (a joined phone; the hub phone saves its own as they arrive). */
     suspend fun fetch(id: String, into: File, progress: (Long) -> Unit)
     suspend fun collected(id: String)
@@ -107,6 +120,12 @@ internal interface ShareRoom {
     /** Takes a text this phone sent off the clipboard again. */
     suspend fun unclip(id: String): Unit = throw IOException(msg("Can't remove this."))
 }
+
+/** N-407: how long a transfer waits for a hub that doesn't answer (the Wi-Fi went) before it gives up. */
+internal const val OUTAGE_MS = 120_000L
+
+/** [block]'s result or what went wrong; a cancellation goes on. */
+private inline fun <T> each(block: () -> T): Result<T> = try { Result.success(block()) } catch (e: CancellationException) { throw e } catch (e: Exception) { Result.failure(e) }
 
 /** 373: a hub on an older Qefto doesn't read who a text is for, and would show it to everyone. */
 internal val OLD_CLIPBOARD = msg("The hub phone's Qefto is older and can only send a text to everyone. Update it, or choose Everyone.")
@@ -129,9 +148,21 @@ internal class HostRoom(private val access: HubAccess, private val library: HubL
         val item = HubItem(id(), sanitizeName(file.name), file.mime, source, "")
         library.offer(access.host, to, item.name, file.mime, source.length(), "", null, item).id
     }
+    override val sends get() = true
+    override suspend fun offerAll(to: String, files: List<Pair<Int, ShareFile>>, send: SendTag): List<Result<String>> = withContext(Dispatchers.IO) {
+        // Each file first (an app's copy takes a moment), then all of them into the library at once.
+        val asks = files.map { (at, file) -> each {
+            val source = file.file()
+            FileAsk(sanitizeName(file.name), file.mime, source.length(), at = at, direct = HubItem(id(), sanitizeName(file.name), file.mime, source, ""))
+        } }
+        val offers = library.offerAll(access.host, to, asks.mapNotNull { it.getOrNull() },
+            send.copy(bytes = maxOf(send.bytes, asks.sumOf { it.getOrNull()?.size ?: 0 }))).iterator()
+        asks.map { ask -> if (ask.isSuccess) offers.next().map { it.id } else Result.failure(ask.exceptionOrNull()!!) }
+    }
     override suspend fun upload(id: String, file: ShareFile, progress: (Long) -> Unit) = Unit
     override suspend fun answer(id: String, yes: Boolean) { if (yes) library.accept(id, me) else library.decline(id, me) }
     override suspend fun withdraw(id: String) { runCatching { library.decline(id, me) } }
+    override suspend fun withdrawAll(ids: List<String>, out: Boolean) = ids.forEach { runCatching { library.decline(it, me, out) } }
     override suspend fun fetch(id: String, into: File, progress: (Long) -> Unit) = throw IOException(msg("The hub phone saves its own files."))
     override suspend fun collected(id: String) = Unit
     // The hub phone's files are downloaded from where they are, so a copy made for sending has to outlive that. (A joined
@@ -146,7 +177,7 @@ internal class HostRoom(private val access: HubAccess, private val library: HubL
     override suspend fun unclip(id: String) { board?.remove(id, me) }
 }
 
-internal fun FileOffer.row() = RoomOffer(id, name, mime, size, from.id, from.name, to.id, to.name, status, offset, fetched, reached, saveError)
+internal fun FileOffer.row() = RoomOffer(id, name, mime, size, from.id, from.name, to.id, to.name, status, offset, fetched, reached, saveError, send, ended)
 
 /** Another phone's hub, joined with its code (Hub › Connect): everything goes over HTTPS like a paired browser's. */
 internal data class JoinedRoom(val link: PhoneLink) : ShareRoom {
@@ -154,10 +185,13 @@ internal data class JoinedRoom(val link: PhoneLink) : ShareRoom {
         private set
     /** 373: whether the hub says that it keeps a text to the devices it's for. */
     @Volatile private var picks = false
+    @Volatile override var sends = false
+        private set
 
     override suspend fun look(): RoomState {
         val state = PhoneSend.call(link, "GET", "/api/state")
         picks = state.optBoolean("clipTo")
+        sends = state.optBoolean("sends")
         me = state.optJSONObject("self")?.optString("id").orEmpty()
         val devices = state.optJSONArray("devices")
         val offers = state.optJSONArray("offers")
@@ -167,7 +201,7 @@ internal data class JoinedRoom(val link: PhoneLink) : ShareRoom {
             (0 until (offers?.length() ?: 0)).map { offers!!.getJSONObject(it) }.map { o ->
                 RoomOffer(o.optString("id"), o.optString("name"), o.optString("mime"), o.optLong("size"), o.optString("from"), o.optString("fromName"),
                     o.optString("to"), o.optString("toName"), o.optString("status"), o.optLong("offset"), o.optLong("fetched"),
-                    o.optBoolean("delivered"), o.optString("saveError"))
+                    o.optBoolean("delivered"), o.optString("saveError"), SendTag.of(o.optJSONObject("send")), o.optString("ended"))
             },
             // An older hub only has its own phone's.
             state.optJSONArray("casts")?.let { a -> (0 until a.length()).map { RoomCast.of(a.getJSONObject(it)) } }
@@ -194,6 +228,48 @@ internal data class JoinedRoom(val link: PhoneLink) : ShareRoom {
             .put("size", size).put("mime", file.mime).put("sha256", "")).getString("id")
     }
 
+    override suspend fun offerAll(to: String, files: List<Pair<Int, ShareFile>>, send: SendTag): List<Result<String>> {
+        if (!sends) return super.offerAll(to, files, send)
+        val sizes = files.map { (_, file) -> each { file.size.takeIf { it >= 0 } ?: withContext(Dispatchers.IO) { file.file().length() } } }
+        val list = org.json.JSONArray()
+        files.zip(sizes).forEach { (one, size) -> size.getOrNull()?.let { list.put(JSONObject().put("at", one.first)
+            .put("name", sanitizeName(one.second.name)).put("size", it).put("mime", one.second.mime)) } }
+        val known = send.copy(bytes = maxOf(send.bytes, sizes.sumOf { it.getOrNull() ?: 0 }))
+        val sent = if (list.length() == 0) null else PhoneSend.call(link, "POST", "/api/action", JSONObject().put("op", "offers").put("to", to)
+            .put("send", known.json()).put("files", list), readTimeout = 60_000).getJSONArray("offers")
+        var next = 0
+        return sizes.map { size ->
+            if (size.isFailure) Result.failure(size.exceptionOrNull()!!)
+            else sent!!.getJSONObject(next++).let { o -> o.optString("id").ifEmpty { null }?.let { Result.success(it) } ?: Result.failure(IOException(o.optString("error"))) }
+        }
+    }
+
+    /**
+     * One piece of an upload. The Wi-Fi going for a while doesn't end it (N-407): with the hub out of reach it tries again
+     * until it answers, for [OUTAGE_MS] at most, and asks how much arrived, as only the answer may have been lost.
+     */
+    private suspend fun piece(id: String, offset: Long, buffer: ByteArray, count: Int): Long {
+        var tries = 0
+        while (true) {
+            val e = try { return PhoneSend.chunk(link, id, offset, buffer, count) } catch (e: PhoneSend.HttpFailure) { throw e } catch (e: IOException) { e }
+            val there = awaitHub(e).optJSONArray("offers")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optString("id") == id } }
+            val at = there?.takeIf { it.optString("status") in setOf("accepted", "transferring") }?.optLong("offset", -1) ?: throw e
+            if (at == offset + count) return at
+            if (at != offset || ++tries >= 3) throw e
+        }
+    }
+
+    /** The hub's state once it answers again after [e]; throws [e] when it doesn't for [OUTAGE_MS]. */
+    private suspend fun awaitHub(e: IOException): JSONObject {
+        val until = System.nanoTime() + OUTAGE_MS * 1_000_000
+        while (true) {
+            try { return PhoneSend.call(link, "GET", "/api/state") }
+            catch (gone: PhoneSend.HttpFailure) { throw gone }
+            catch (_: IOException) { if (System.nanoTime() > until) throw e }
+            delay(1_000)
+        }
+    }
+
     /** The bytes in 1 MiB pieces, then the hub checks them against their SHA-256. */
     override suspend fun upload(id: String, file: ShareFile, progress: (Long) -> Unit) {
         val hash = MessageDigest.getInstance("SHA-256")
@@ -208,12 +284,18 @@ internal data class JoinedRoom(val link: PhoneLink) : ShareRoom {
                     val count = PhoneSend.fill(input, buffer, minOf(buffer.size.toLong(), size - offset).toInt())
                     if (count <= 0) throw IOException(msg("The file got shorter while sending."))
                     hash.update(buffer, 0, count)
-                    offset = PhoneSend.chunk(link, id, offset, buffer, count)
+                    offset = piece(id, offset, buffer, count)
                     progress(offset)
                 }
             }
         }
-        PhoneSend.call(link, "POST", "/api/action", JSONObject().put("op", "finish").put("id", id).put("sha256", hex(hash.digest())), readTimeout = 600_000)
+        val done = JSONObject().put("op", "finish").put("id", id).put("sha256", hex(hash.digest()))
+        // Asked again after an outage: the hub answers a second one the same.
+        var tries = 0
+        while (true) {
+            try { PhoneSend.call(link, "POST", "/api/action", done, readTimeout = 600_000); return } catch (e: PhoneSend.HttpFailure) { throw e }
+            catch (e: IOException) { if (++tries >= 3) throw e; awaitHub(e) }
+        }
     }
 
     override suspend fun answer(id: String, yes: Boolean) {
@@ -222,6 +304,18 @@ internal data class JoinedRoom(val link: PhoneLink) : ShareRoom {
 
     override suspend fun withdraw(id: String) {
         runCatching { PhoneSend.call(link, "POST", "/api/action", JSONObject().put("op", "decline").put("id", id)) }
+    }
+
+    override suspend fun answerAll(ids: List<String>, yes: Boolean) {
+        if (sends && ids.size > 1) together(ids, yes) else super.answerAll(ids, yes)
+    }
+
+    override suspend fun withdrawAll(ids: List<String>, out: Boolean) {
+        if (sends) runCatching { together(ids, false, out) } else super.withdrawAll(ids, out)
+    }
+
+    private suspend fun together(ids: List<String>, yes: Boolean, out: Boolean = false) {
+        PhoneSend.call(link, "POST", "/api/action", JSONObject().put("op", if (yes) "accept" else "decline").put("ids", org.json.JSONArray(ids)).put("out", out), readTimeout = 60_000)
     }
 
     /** Downloads into [into], going on from what's already there if an earlier try broke off. */
@@ -279,7 +373,11 @@ internal object Sharing {
 
     /** One file going to one device. [done] counts bytes: uploaded while Sending, received by them while Delivering. */
     data class Outgoing(val key: Long, val batch: Long, val name: String, val size: Long, val to: ShareDevice, val phase: Phase = Phase.Waiting,
-        val done: Long = 0, val message: String = "", val offer: String = "", val uploaded: Boolean = false) {
+        val done: Long = 0, val message: String = "", val offer: String = "", val uploaded: Boolean = false,
+        /** The send it went with (N-407: one card for each) and its place in it. */
+        val send: Long = batch, val at: Int = 0,
+        /** When it was over (clock time); 0 while it isn't. */
+        val over: Long = 0) {
         val progress get() = if (size > 0) (done.toFloat() / size).coerceIn(0f, 1f) else if (phase == Phase.Done) 1f else 0f
         /**
          * How far it is in all, 0 to 1, for the hub mark, the Send bar and the notification: going up to the hub is the
@@ -303,7 +401,11 @@ internal object Sharing {
 
     /** One file sent to this phone. */
     data class Incoming(val id: String, val name: String, val mime: String, val size: Long, val fromId: String, val fromName: String,
-        val phase: InPhase, val done: Long = 0, val savedAs: String = "", val message: String = "") {
+        val phase: InPhase, val done: Long = 0, val savedAs: String = "", val message: String = "",
+        /** The send it came with (N-407); null: a file by itself. */
+        val send: SendTag? = null, val over: Long = 0) {
+        /** Its card: the sender's own name for the send, kept apart from other devices'. */
+        val card get() = "$fromId/${send?.id ?: id}"
         val progress get() = if (size > 0) (done.toFloat() / size).coerceIn(0f, 1f) else 0f
     }
 
@@ -341,6 +443,11 @@ internal object Sharing {
 
     private var next = 0L
     private val sources = ConcurrentHashMap<Long, ShareFile>()
+    /** How each send of this phone is called in the room ([SendTag]); [Outgoing.send] is its number here. */
+    private val tags = ConcurrentHashMap<Long, SendTag>()
+    /** Which send a file belongs to in the room of an older hub, which doesn't say. */
+    private val loose = LooseSends()
+    private val looseTags = ConcurrentHashMap<String, SendTag>()
     /** 371: every offer made for a batch whose file is a copy ([ShareFile.temp]): it goes once none of them needs it. */
     private val copyOffers = ConcurrentHashMap<Long, MutableSet<String>>()
     private val uploads = ConcurrentHashMap<Long, Job>()
@@ -399,15 +506,18 @@ internal object Sharing {
 
     /**
      * Sends [files] to each of [to], after anything already going. Returns the batches it made (one per file; N-356:
-     * Share › Send's bar follows them until they're delivered), none when there was nothing to send or no hub.
+     * Share › Send's bar follows them until they're delivered), none when there was nothing to send or no hub. [title]: the
+     * folder they are, for their card.
      */
-    fun send(files: List<ShareFile>, to: List<ShareDevice>): List<Long> {
+    fun send(files: List<ShareFile>, to: List<ShareDevice>, title: String = ""): List<Long> {
         if (files.isEmpty() || to.isEmpty() || roomFlow.value == null) return emptyList()
         val rows = synchronized(this) {
-            files.flatMap { file ->
+            val send = next++
+            tags[send] = SendTag(id(), files = files.size, bytes = files.sumOf { it.size.coerceAtLeast(0) }, title = title)
+            files.flatMapIndexed { at, file ->
                 val batch = next++
                 sources[batch] = file
-                to.map { device -> Outgoing(next++, batch, sanitizeName(file.name), file.size, device) }
+                to.map { device -> Outgoing(next++, batch, sanitizeName(file.name), file.size, device, send = send, at = at) }
             }
         }
         outgoingFlow.update { it + rows }
@@ -417,8 +527,44 @@ internal object Sharing {
     }
 
     /**
-     * The sending loop: up to eight offers wait for a yes at a time (the hub allows twelve per device); each accepted
-     * one is uploaded in turn. Answers and the recipients' progress come in through [poll].
+     * Offers what waits to go. N-407: a send's files to a device all at once, so it's asked about the whole send; a hub
+     * on an older Qefto gets up to eight at a time (it allows twelve for each device). True when it offered something.
+     */
+    private suspend fun offerWaiting(room: ShareRoom): Boolean {
+        val rows = outgoingFlow.value
+        val waiting = rows.filter { it.phase == Phase.Waiting && sources.containsKey(it.batch) }
+        val parts = if (!room.sends) waiting.take((8 - rows.count { it.asking }).coerceAtLeast(0)).map { listOf(it) }
+            else waiting.groupBy { it.send to it.to.id }.values.mapNotNull { part ->
+                val asked = rows.count { it.asking && it.to.id == part.first().to.id }
+                // Never half of a send: it waits until there's room for all of it.
+                part.take(HubLibrary.MOST_WAITING).takeIf { asked + it.size <= HubLibrary.MOST_WAITING }
+            }
+        for (part in parts) {
+            val first = part.first()
+            val files = part.map { it.at to (sources[it.batch] ?: return true) }
+            val offers = try {
+                if (room.sends) room.offerAll(first.to.id, files, tags[first.send] ?: SendTag(id(), files = part.size))
+                else listOf(each { room.offer(first.to.id, files.single().second) })
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { part.map { Result.failure(e) } }
+            val made = part.zip(offers).associate { (row, offer) -> row.key to offer }
+            part.zip(files).forEach { (row, file) ->
+                made.getValue(row.key).getOrNull()?.let { if (file.second.temp) copyOffers.getOrPut(row.batch) { ConcurrentHashMap.newKeySet() } += it }
+            }
+            change { row ->
+                val offer = made[row.key]
+                if (offer == null || row.phase != Phase.Waiting) row
+                else offer.fold({ row.copy(phase = Phase.Asking, offer = it) }, { row.copy(phase = Phase.Failed, message = PhoneSend.friendly(it)) })
+            }
+            // Stopped while the offers were being made: take them back.
+            val now = outgoingFlow.value.associate { it.key to it.offer }
+            made.mapNotNull { (key, offer) -> offer.getOrNull()?.takeIf { now[key] != it } }.let { if (it.isNotEmpty()) room.withdrawAll(it) }
+        }
+        return parts.isNotEmpty()
+    }
+
+    /**
+     * The sending loop: what waits is offered ([offerWaiting]) and each accepted file is uploaded in turn. Answers and the
+     * recipients' progress come in through [poll].
      */
     private suspend fun run() {
         while (true) {
@@ -426,21 +572,7 @@ internal object Sharing {
             val rows = outgoingFlow.value
             if (room == null) { rows.filter { it.phase.active }.forEach { mark(it.key) { r -> r.copy(phase = Phase.Failed, message = msg("Disconnected")) } }; tidy(); return }
             if (rows.none { it.phase.active }) { tidy(); return }
-            var worked = false
-            val asking = rows.count { it.phase == Phase.Asking && it.message != READY }
-            rows.filter { it.phase == Phase.Waiting }.take((8 - asking).coerceAtLeast(0)).forEach { row ->
-                worked = true
-                try {
-                    val source = sources[row.batch] ?: return@forEach
-                    val id = room.offer(row.to.id, source)
-                    if (source.temp) copyOffers.getOrPut(row.batch) { ConcurrentHashMap.newKeySet() } += id
-                    mark(row.key) { if (it.phase == Phase.Waiting) it.copy(phase = Phase.Asking, offer = id) else it }
-                    // Stopped while the offer was being made: take it back.
-                    if (outgoingFlow.value.firstOrNull { it.key == row.key }?.offer != id) room.withdraw(id)
-                } catch (e: CancellationException) { throw e } catch (e: Exception) {
-                    mark(row.key) { if (it.phase == Phase.Waiting) it.copy(phase = Phase.Failed, message = PhoneSend.friendly(e)) else it }
-                }
-            }
+            var worked = offerWaiting(room)
             // An accepted one: its bytes go up now (a joined phone), then wait for the recipient to take them.
             outgoingFlow.value.firstOrNull { it.phase == Phase.Asking && it.message == READY }?.let { row ->
                 worked = true
@@ -461,21 +593,32 @@ internal object Sharing {
                     }
                 }
                 uploads[row.key] = job
-                try { job.join() } catch (e: CancellationException) { job.cancel(); throw e } finally { uploads.remove(row.key) }
+                // Another send is offered at once, not after this one's last file.
+                try { while (kotlinx.coroutines.withTimeoutOrNull(400) { job.join() } == null) offerWaiting(room) }
+                catch (e: CancellationException) { job.cancel(); throw e } finally { uploads.remove(row.key) }
             }
             if (!worked) delay(400)
         }
     }
 
     /** Stops [batch] (one file, to everyone it was going to), or everything still going when null. */
-    fun stop(batch: Long? = null) {
+    fun stop(batch: Long? = null) = end({ batch == null || it.batch == batch }) { it.copy(phase = Phase.Stopped, message = msg("Stopped")) }
+
+    /** N-407: stops the send [send], to the device [to] alone when it's named. What arrived stays there. */
+    fun stopSend(send: Long, to: String? = null) = end({ it.send == send && (to == null || it.to.id == to) }) { it.copy(phase = Phase.Stopped, message = msg("Stopped")) }
+
+    /** Leaves the files [keys] (each to its device) out of their send: they come off the list. */
+    fun leaveOut(keys: Set<Long>) = end({ it.key in keys }, out = true) { null }
+
+    private fun end(which: (Outgoing) -> Boolean, out: Boolean = false, change: (Outgoing) -> Outgoing?) {
         val room = roomFlow.value
-        val stopping = outgoingFlow.value.filter { it.phase.active && (batch == null || it.batch == batch) }
-        stopping.forEach { row ->
-            uploads[row.key]?.cancel()
-            mark(row.key) { it.copy(phase = Phase.Stopped, message = msg("Stopped")) }
-            if (row.offer.isNotEmpty() && room != null) scope.launch { room.withdraw(row.offer) }
-        }
+        val stopping = outgoingFlow.value.filter { it.phase.active && which(it) }
+        if (stopping.isEmpty()) return tidy()
+        val keys = stopping.mapTo(HashSet()) { it.key }
+        stopping.forEach { uploads[it.key]?.cancel() }
+        outgoingFlow.update { all -> all.mapNotNull { if (it.key in keys && it.phase.active) change(it)?.stamped() else it } }
+        val offers = stopping.mapNotNull { it.offer.ifEmpty { null } }
+        if (offers.isNotEmpty() && room != null) scope.launch { room.withdrawAll(offers, out) }
         tidy()
     }
 
@@ -497,6 +640,13 @@ internal object Sharing {
 
     fun clearFinished() { outgoingFlow.update { all -> all.filter { it.phase.active } }; tidy() }
 
+    /** N-407: takes the sends [sends] off the list, those of them that are over. */
+    fun clearSends(sends: Set<Long>) {
+        val going = outgoingFlow.value.filter { it.phase.active }.mapTo(HashSet()) { it.send }
+        outgoingFlow.update { all -> all.filter { it.send !in sends || it.send in going } }
+        tidy()
+    }
+
     /** Whether [batch] can be sent again: it failed or was stopped, and its file is still at hand. */
     fun canRetry(rows: List<Outgoing>): Boolean =
         rows.any { it.phase in RETRY } && rows.none { it.phase.active } && sources.containsKey(rows.first().batch) && roomFlow.value != null
@@ -505,14 +655,28 @@ internal object Sharing {
      * beta91 (owner: "Retry a failed transfer"): sends [batch]'s failed or stopped rows again, from the start, to the same
      * devices (by name, if one came back with a new id). Returns false when the file is gone (it was cleared).
      */
-    fun retry(batch: Long): Boolean {
-        if (roomFlow.value == null || !sources.containsKey(batch)) return false
+    fun retry(batch: Long): Boolean = again { it.batch == batch && it.phase in RETRY }
+
+    /**
+     * N-407: sends again what didn't go of the send [send] (or was stopped), to the device [to] alone when it's named; one
+     * that said no to all of it is asked again. A file someone left out stays out.
+     */
+    fun retrySend(send: Long, to: String? = null): Boolean {
+        val refused = outgoingFlow.value.filter { it.send == send }.groupBy { it.to.id }.filterValues { files -> files.all { it.phase == Phase.Declined } }.keys
+        return again { it.send == send && (to == null || it.to.id == to) && (it.phase in RETRY || (it.phase == Phase.Declined && it.to.id in refused)) }
+    }
+
+    /** Whether [retrySend] has anything to send. */
+    fun canRetrySend(rows: List<Outgoing>) = roomFlow.value != null && rows.any { sources.containsKey(it.batch) && (it.phase in RETRY || it.phase == Phase.Declined) }
+
+    private fun again(which: (Outgoing) -> Boolean): Boolean {
+        if (roomFlow.value == null || outgoingFlow.value.none { which(it) && sources.containsKey(it.batch) }) return false
         val now = devicesFlow.value
         outgoingFlow.update { all ->
             all.map { row ->
-                if (row.batch != batch || row.phase !in RETRY) return@map row
+                if (!which(row) || !sources.containsKey(row.batch)) return@map row
                 val to = now.firstOrNull { it.id == row.to.id } ?: now.firstOrNull { it.name == row.to.name } ?: row.to
-                row.copy(phase = Phase.Waiting, done = 0, message = "", offer = "", to = to, uploaded = false)
+                row.copy(phase = Phase.Waiting, done = 0, message = "", offer = "", to = to, uploaded = false, over = 0)
             }
         }
         QeftoLog.i("share", "Sending a file again")
@@ -520,14 +684,25 @@ internal object Sharing {
         return true
     }
 
-    private fun mark(key: Long, change: (Outgoing) -> Outgoing) = outgoingFlow.update { all -> all.map { if (it.key == key) change(it) else it } }
+    /** The file of [Outgoing.batch], while it's at hand, for its picture. */
+    fun fileOf(batch: Long): ShareFile? = sources[batch]
+    /** The folder a send was, or "". */
+    fun titleOf(send: Long): String = tags[send]?.title.orEmpty()
+
+    private fun mark(key: Long, change: (Outgoing) -> Outgoing) = change { if (it.key == key) change(it) else it }
+    private fun change(one: (Outgoing) -> Outgoing) = outgoingFlow.update { all -> all.map { row -> one(row).let { if (it === row) row else it.stamped() } } }
+
+    /** With the time it was over, for its card. */
+    private fun Outgoing.stamped() = if (phase.active || over > 0) this else copy(over = System.currentTimeMillis())
 
     /**
      * Deletes temporary files (an app's APK) once nothing is sending them any more, nor can send them again, nor (371)
      * may still download them from this phone's hub ([ShareRoom.letGo]).
      */
     @Synchronized private fun tidy() {
-        val busy = outgoingFlow.value.filter { it.phase.active || it.phase in RETRY }.map { it.batch }.toSet()
+        // A refused file can be sent again too (N-407), but isn't kept as a copy for that.
+        val busy = outgoingFlow.value.filter { it.phase.active || it.phase in RETRY || (it.phase == Phase.Declined && sources[it.batch]?.temp == false) }.map { it.batch }.toSet()
+        tags.keys.retainAll(outgoingFlow.value.mapTo(HashSet()) { it.send })
         sources.entries.removeAll { (batch, file) ->
             if (batch in busy) return@removeAll false
             if (!file.temp) return@removeAll true
@@ -551,10 +726,11 @@ internal object Sharing {
         incomingFlow.update { all -> all.map { if (it.id in ids && it.phase == InPhase.Asking) it.copy(phase = if (yes) InPhase.Receiving else InPhase.Declined) else it } }
         rows.forEach { row -> if (yes) accepted[row.id] = true; done++ }
         scope.launch {
-            rows.forEach { row ->
-                try { room.answer(row.id, yes) } catch (e: CancellationException) { throw e } catch (e: Exception) {
-                    accepted.remove(row.id)
-                    incomingFlow.update { all -> all.map { if (it.id == row.id) it.copy(phase = InPhase.Failed, message = PhoneSend.friendly(e)) else it } }
+            // An older hub is answered file by file, and one that's gone there doesn't stop the others.
+            (if (room.sends) listOf(rows.map { it.id }) else rows.map { listOf(it.id) }).filter { it.isNotEmpty() }.forEach { part ->
+                try { room.answerAll(part, yes) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                    part.forEach(accepted::remove)
+                    incomingFlow.update { all -> all.map { if (it.id in part) it.copy(phase = InPhase.Failed, message = PhoneSend.friendly(e)) else it } }
                 }
             }
             runCatching { poll(room) }
@@ -562,19 +738,36 @@ internal object Sharing {
         return done
     }
 
-    /** Stops receiving a file (it's declined; the sender sees that). */
-    fun stopReceiving(id: String) {
-        val room = roomFlow.value ?: return
-        accepted.remove(id)
-        incomingFlow.update { all -> all.map { if (it.id == id && it.phase.active) it.copy(phase = InPhase.Declined, message = msg("Stopped")) else it } }
-        scope.launch { runCatching { room.answer(id, false) } }
+    /** N-407: says yes to the files [yes] of a send and no to the rest of [all]. */
+    fun answer(all: List<String>, yes: Set<String>): Int {
+        val no = all.filter { it !in yes }
+        if (no.isNotEmpty()) answer(no, false)
+        return if (yes.isEmpty()) 0 else answer(all.filter { it in yes }, true)
     }
 
-    fun clearReceived() {
-        hidden += incomingFlow.value.filter { !it.phase.active }.map { it.id }
-        kept.entries.removeAll { !it.value.phase.active }
-        incomingFlow.update { all -> all.filter { it.phase.active } }
+    /** Stops receiving a file (it's declined; the sender sees that). */
+    fun stopReceiving(id: String) = stopReceiving(listOf(id))
+
+    /** Stops receiving the files [ids]; a file being saved is here already, and stays. */
+    fun stopReceiving(ids: Collection<String>) {
+        val room = roomFlow.value ?: return
+        val going = incomingFlow.value.filter { it.id in ids && it.phase.active && it.phase != InPhase.Saving }.map { it.id }
+        if (going.isEmpty()) return
+        going.forEach(accepted::remove)
+        val stopped = going.toHashSet()
+        incomingFlow.update { all -> all.map { if (it.id in stopped && it.phase.active) it.copy(phase = InPhase.Declined, message = msg("Stopped"), over = System.currentTimeMillis()) else it } }
+        scope.launch { runCatching { room.answerAll(going, false) } }
     }
+
+    /** N-407: takes the sends [cards] off the list ([Incoming.card]), those of them that are over. */
+    fun clearReceived(cards: Set<String>) {
+        val going = incomingFlow.value.filter { it.phase.active }.mapTo(HashSet()) { it.card }
+        val gone = incomingFlow.value.filter { it.card in cards && it.card !in going }.mapTo(HashSet()) { it.id }
+        hidden += gone
+        gone.forEach(kept::remove)
+        incomingFlow.update { all -> all.filter { it.id !in gone } }
+    }
+
     /** Rows cleared from the list, so the next look doesn't bring them back. */
     private val hidden = ConcurrentHashMap.newKeySet<String>()
 
@@ -596,24 +789,22 @@ internal object Sharing {
         runCatching { RoomNotices.look(context, room, state) }
         val offers = state.offers.associateBy { it.id }
         // What this phone is sending.
-        outgoingFlow.update { all ->
-            all.map { row ->
-                if (!row.phase.active || row.offer.isEmpty()) return@map row
-                val o = offers[row.offer] ?: return@map if (row.offer !in asked) row else when (row.phase) {
-                    Phase.Asking -> row.copy(phase = Phase.Failed, message = msg("Not accepted within 5 minutes."))
-                    Phase.Ready -> row.copy(phase = Phase.Failed, message = msg("The transfer ended."))
-                    // The hub forgets very old offers; a file it had whole was taken.
-                    Phase.Delivering -> row.copy(phase = Phase.Done, done = row.size)
-                    else -> row
-                }
-                // An installed app's size is known once its copy is made.
-                outgoingStep(if (row.size < 0) row.copy(size = o.size) else row, o)
+        change { row ->
+            if (!row.phase.active || row.offer.isEmpty()) return@change row
+            val o = offers[row.offer] ?: return@change if (row.offer !in asked) row else when (row.phase) {
+                Phase.Asking -> row.copy(phase = Phase.Failed, message = msg("Not accepted within 5 minutes."))
+                Phase.Ready -> row.copy(phase = Phase.Failed, message = msg("The transfer ended."))
+                // The hub forgets very old offers; a file it had whole was taken.
+                Phase.Delivering -> row.copy(phase = Phase.Done, done = row.size)
+                else -> row
             }
+            // An installed app's size is known once its copy is made.
+            outgoingStep(if (row.size < 0) row.copy(size = o.size) else row, o)
         }
         if (sources.values.any { it.temp }) tidy()
         // What's sent to this phone.
-        val mine = state.offers.filter { it.to == state.me && it.id !in hidden }
-        val fresh = mine.map { o -> incomingRow(o, state.me == "host") }
+        val mine = state.offers.filter { it.to == state.me && it.id !in hidden && it.ended != "out" }
+        val fresh = mine.map { o -> incomingRow(if (o.send != null) o else o.copy(send = looseTag(o)), state.me == "host") }
         incomingFlow.update { previous ->
             val before = previous.associateBy { it.id }
             val now = fresh.map { row ->
@@ -628,14 +819,31 @@ internal object Sharing {
             }
             val gone = previous.filter { p -> p.id !in offers && p.id !in hidden && (kept[p.id] != null || !p.phase.active) }
                 .map { kept[it.id] ?: it }
-            gone + now
+            settled(gone + now, before)
         }
+        looseTags.keys.retainAll(incomingFlow.value.mapTo(HashSet()) { it.id })
         // A joined phone downloads what it accepted once the hub has it whole.
         if (state.me != "host" && accepted.isNotEmpty() && fetcher?.isActive != true) {
             val ready = mine.filter { accepted.containsKey(it.id) && it.status == "complete" }
             if (ready.isNotEmpty()) fetcher = scope.launch { ready.forEach { fetchOne(room, it) } }
         }
         if (state.me != "host") context?.let { c -> runCatching { IncomingNotice.update(c, mine.filter { it.status == "pending" }.map { it.id to senderName(it.from, it.fromName) }) } }
+    }
+
+    /** [rows] with the time each was over, and without a file's earlier try once it was sent again in the same send. */
+    private fun settled(rows: List<Incoming>, before: Map<String, Incoming>): List<Incoming> {
+        val again = HashMap<String, String>()
+        rows.forEach { row -> row.send?.takeIf { it.files > 0 }?.let { again["${row.card}#${it.at}"] = row.id } }
+        return rows.filter { row -> row.phase.active || row.send == null || row.send.files == 0 || again["${row.card}#${row.send.at}"] == row.id }
+            .map { row ->
+                val over = if (row.phase.active) 0L else before[row.id]?.over?.takeIf { it > 0 } ?: row.over.takeIf { it > 0 } ?: System.currentTimeMillis()
+                if (row.over == over) row else row.copy(over = over)
+            }
+    }
+
+    /** An older hub doesn't say which send a file belongs to: a sender's files that come together are one ([LooseSends]). */
+    private fun looseTag(o: RoomOffer) = looseTags.getOrPut(o.id) {
+        loose.tag(o.from) { one -> incomingFlow.value.any { it.phase.active && it.send?.id == one } }
     }
 
     private fun outgoingStep(row: Outgoing, o: RoomOffer): Outgoing = when (o.status) {
@@ -653,14 +861,14 @@ internal object Sharing {
                 else -> row.copy(phase = Phase.Delivering, done = o.fetched, message = "")
             }
         }
-        "declined" -> if (row.phase == Phase.Asking) row.copy(phase = Phase.Declined, message = "") else row.copy(phase = Phase.Failed, message = msg("Stopped by {}", row.to.name))
+        "declined" -> if (row.asking) row.copy(phase = Phase.Declined, message = "") else row.copy(phase = Phase.Failed, message = msg("Stopped by {}", row.to.name))
         "expired" -> row.copy(phase = Phase.Failed, message = if (row.phase == Phase.Asking) msg("Not accepted within 5 minutes.") else msg("The transfer ended."))
         "failed" -> row.copy(phase = Phase.Failed, message = msg("The file didn't check out. Send it again."))
         else -> row
     }
 
     internal fun incomingRow(o: RoomOffer, host: Boolean): Incoming {
-        val base = Incoming(o.id, o.name, o.mime, o.size, o.from, o.fromName, InPhase.Asking)
+        val base = Incoming(o.id, o.name, o.mime, o.size, o.from, o.fromName, InPhase.Asking, send = o.send)
         return when (o.status) {
             "pending" -> base
             "accepted", "transferring" -> base.copy(phase = InPhase.Receiving, done = o.offset)
@@ -670,7 +878,7 @@ internal object Sharing {
                 host -> base.copy(phase = InPhase.Saving, done = o.size)
                 else -> base.copy(phase = InPhase.Receiving, done = 0)
             }
-            "declined" -> base.copy(phase = InPhase.Declined)
+            "declined" -> base.copy(phase = InPhase.Declined, message = if (o.ended == "from") msg("Stopped by {}", senderName(o.from, o.fromName)) else "")
             "expired" -> base.copy(phase = InPhase.Failed, message = msg("The transfer ended."))
             else -> base.copy(phase = InPhase.Failed, message = msg("The file didn't check out."))
         }
@@ -680,10 +888,14 @@ internal object Sharing {
     private suspend fun fetchOne(room: ShareRoom, o: RoomOffer) {
         val folder = File(inbox ?: return, o.id)
         val target = File(folder, sanitizeName(o.name))
-        fun show(row: Incoming) { kept[o.id] = row; incomingFlow.update { all -> all.map { if (it.id == o.id) row else it } } }
-        val base = Incoming(o.id, o.name, o.mime, o.size, o.from, o.fromName, InPhase.Receiving)
+        fun show(now: Incoming) {
+            val row = if (now.phase.active) now else now.copy(over = System.currentTimeMillis())
+            kept[o.id] = row; incomingFlow.update { all -> all.map { if (it.id == o.id) row else it } }
+        }
+        val base = Incoming(o.id, o.name, o.mime, o.size, o.from, o.fromName, InPhase.Receiving, send = o.send ?: looseTags[o.id])
         show(base)
         var tries = 0
+        var out = 0L
         while (true) {
             try {
                 // 371: all here already (saving it is what failed): only the save goes again.
@@ -700,6 +912,11 @@ internal object Sharing {
                 break
             } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 if (!accepted.containsKey(o.id)) { show(base.copy(phase = InPhase.Declined, message = msg("Stopped"))); break }
+                // N-407: the hub out of reach (the Wi-Fi went) doesn't count as a try; it goes on where it was once it's back.
+                if (e is IOException && e !is PhoneSend.HttpFailure && target.length() != o.size && !answers(room)) {
+                    if (out == 0L) out = System.nanoTime()
+                    if (System.nanoTime() - out < OUTAGE_MS * 1_000_000) { delay(1_000); continue }
+                } else out = 0L
                 if (++tries < 3) { delay(1_000L * tries); continue }
                 // 371: the sender's row ends too, instead of waiting for this phone to say it has it.
                 runCatching { room.answer(o.id, false) }
@@ -712,13 +929,15 @@ internal object Sharing {
         withContext(Dispatchers.IO) { folder.deleteRecursively() }
     }
 
+    private suspend fun answers(room: ShareRoom) = try { room.look(); true } catch (e: CancellationException) { throw e } catch (e: Exception) { e is PhoneSend.HttpFailure }
+
     /** Left the room: what was still going can't finish. */
     private fun left() {
         devicesFlow.value = emptyList()
         castsFlow.value = emptyList()
         everyoneFlow.value = true
         clipsFlow.value = emptyList()
-        outgoingFlow.update { all -> all.map { if (it.phase.active) it.copy(phase = Phase.Failed, message = msg("Disconnected")) else it } }
+        change { if (it.phase.active) it.copy(phase = Phase.Failed, message = msg("Disconnected")) else it }
         incomingFlow.update { all -> all.filter { !it.phase.active || it.phase == InPhase.Saving }.map { kept[it.id] ?: it } }
         accepted.clear()
         tidy()
@@ -728,6 +947,7 @@ internal object Sharing {
     internal fun reset() {
         stop(); sender?.cancel(); fetcher?.cancel()
         outgoingFlow.value = emptyList(); incomingFlow.value = emptyList(); clipsFlow.value = emptyList(); kept.clear(); hidden.clear(); accepted.clear(); sources.clear(); copyOffers.clear()
+        tags.clear(); looseTags.clear()
         RoomNotices.reset()
     }
 

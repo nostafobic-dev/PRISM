@@ -76,7 +76,7 @@ internal fun CloudScreen(prefs: Preferences, tab: Destination, go: (Destination)
                 if (account != cloud.accountId) dev.nostafobic.qefto.cloud.CloudAccounts.show(context, account)
                 CloudNav.toSafe(ids); go(Destination.Cloud)
             })
-            tab == Destination.CloudBackup -> BackupPage(cloud)
+            tab == Destination.CloudBackup -> BackupPage(go)
             else -> CloudSettingsPage(cloud) { go(Destination.Cloud) }
         }
     }

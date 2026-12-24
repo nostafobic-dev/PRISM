@@ -55,7 +55,7 @@
       <nav class="rail" aria-label="Workspace">
         <span class="rail-glow" aria-hidden="true"></span>
         <button type="button" data-view="transfers" aria-current="page"><i class="nav-icon icon-send" aria-hidden="true"></i>Send</button>
-        <button type="button" data-view="receive"><i class="nav-icon icon-receive" aria-hidden="true"></i>Receive<span id="receive-badge" class="nav-badge" hidden></span></button>
+        <button type="button" data-view="receive"><i class="nav-icon icon-receive" aria-hidden="true"></i>Receive<span id="receive-badge" class="nav-badge" role="img" hidden></span></button>
         <button type="button" data-view="clipboard"><i class="nav-icon icon-list" aria-hidden="true"></i>Clipboard</button>
         <button type="button" data-view="live"><i class="nav-icon icon-live" aria-hidden="true"></i>Broadcast<span id="live-dot" class="nav-dot" hidden></span></button>
         <button type="button" data-view="devices" class="host-only" hidden><i class="nav-icon icon-devices" aria-hidden="true"></i>Devices</button>
@@ -71,19 +71,20 @@
         <section data-pane="transfers" class="pane">
           <div class="page-head"><h1 tabindex="-1">Send</h1><p>Choose who gets it; they're asked and accept it on their side.</p></div>
           <form id="offer-form" class="glass panel">
-            <h2>Send a file</h2>
-            <label for="recipient">Recipient</label><select id="recipient" required></select>
-            <div id="offer-local-row"><label for="send-file">File</label><input id="send-file" type="file" required></div>
-            <button type="submit" class="silver">Send</button>
+            <label for="recipient">Send to</label><select id="recipient" required></select>
+            <!-- 2.1.1 part 3 (N-407): several files at once; send-drop opens the browser's own picker, and files can be dropped anywhere on the form. -->
+            <input id="send-file" type="file" multiple hidden><button id="send-drop" type="button" class="drop">Choose files, or drop them here</button>
+            <button id="send-go" type="submit" class="silver" disabled>Send</button>
             <p id="offer-progress" class="form-message" role="status" hidden></p>
           </form>
-          <!-- beta53 (owner): only what this device is sending right now; received files have their own Receive page. -->
-          <div id="sending" class="rows sending"></div>
+          <!-- What this device sends, a card for each send (sends.js); received files have their own Receive page (beta53, owner). -->
+          <div id="sending" class="rows"></div>
         </section>
 
         <section data-pane="receive" class="pane" hidden>
-          <div class="page-head"><h1 tabindex="-1">Receive</h1><p>Files and texts sent to this device. Accept or decline each file, then save or play it.</p></div>
+          <div class="page-head"><h1 tabindex="-1">Receive</h1><p>You're asked before any file arrives.</p></div>
           <div id="incoming" class="rows"></div>
+          <div id="nothing-received" class="empty"><h3>Nothing received yet</h3><p>Files sent to this device show here.</p></div>
           <!-- beta91 (owner): texts from the phone and other devices come here too, counted on the tab like files. -->
           <h2 id="texts-head" class="subhead" hidden>Texts</h2>
           <div id="received-texts" class="rows"></div>

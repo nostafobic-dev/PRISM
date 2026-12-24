@@ -264,13 +264,11 @@ class Rc34Test {
             CloudTransfer("b1", "bea-file.pdf", upload = true, total = 2_000_000),
             CloudTransfer("b2", "trip.jpg", upload = true, total = 4_000_000, moveTo = "@ada", toAccount = CloudAccounts.FIRST),
         )
-        page { BackupPage(ada.first) }
+        page { BackupPage(go = {}) }
         compose.waitForIdle()
         assertTrue(shows("ada-file.mp4")); assertTrue(shows("bea-file.pdf")); assertTrue(shows("trip.jpg"))
-        // Each row says whose it is; a move between accounts names both.
-        compose.onNodeWithContentDescription("@bea to @ada").assertExists()
-        assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("@bea")).fetchSemanticsNodes().isNotEmpty())
-        assertTrue(shows("1 of 3 done") || shows("0 of 3 done"))
+        // Each card says whose it is; a move between accounts names both.
+        assertTrue(shows("To @ada · @bea")); assertTrue(shows("To Qefto Cloud · @bea")); assertTrue(shows("To Qefto Cloud · @ada"))
         save(frame(), "rc34-backup-every-account")
         compose.onNodeWithContentDescription("Stop bea-file.pdf").performClick()
         compose.waitForIdle()

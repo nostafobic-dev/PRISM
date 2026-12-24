@@ -212,6 +212,9 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
     val jobs by remember(store) { Jobs.all(context, store.downloads) }.collectAsState(emptyList())
     // 2.1.0 rc3 list, item 17: the hub's transfers are on the hub mark only (Jobs.kt markedJobs).
     val marked = remember(jobs) { markedJobs(jobs) }
+    // N-407: what didn't go keeps its mark up until Transfers was opened.
+    val missed by remember { Transfers.missed(context) }.collectAsState(Missed())
+    val onHub = HubService.current.collectAsState().value != null || PhoneSend.state.collectAsState().value is PhoneSend.State.Connected
     val jobsUi = remember { JobsUi() }
     val hubUi = remember { HubMarkUi() }
     // N-367: Settings is a page over the side's tabs: [under] is the tab it's over (lit in the bar, and where Back goes).
@@ -390,10 +393,11 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // beta59 (owner): while the hub is on (or this phone joined one), a small mark on every side.
                         // 2.0.1 part 2 (item 4): it says what the hub is doing; holding it grows it into its window (HubMark.kt).
-                        HubIndicator(hubUi, gap = QeftoSpace.s) { go(Destination.Hub) }
+                        // 2.1.1 (N-407): while files go, or some didn't, a tap opens Transfers.
+                        HubIndicator(hubUi, gap = QeftoSpace.s, missed = missed.hub, transfers = { go(side.transfers) }) { go(Destination.Hub) }
                         // beta91 (owner): files going between devices, both ways, as a ring that fills. 2.0.1 part 2 (item 3):
-                        // that ring became the mark for every job, all sides; a tap grows it into their window.
-                        JobsMark(marked, jobsUi, gap = QeftoSpace.s)
+                        // that ring became the mark for every job, all sides; a tap opens Transfers (N-407), holding it their window.
+                        JobsMark(marked, jobsUi, gap = QeftoSpace.s, missed = missed.other || (missed.hub && !onHub)) { go(side.transfers) }
                         // beta25: day, night or follow the phone, right in the top bar.
                         ThemeSwitch(prefs.theme, Modifier.padding(end = QeftoSpace.s).tipAnchor("top.theme", RoundedCornerShape(QeftoRadius.button))) { value ->
                             store.setPreferences { it.copy(theme = value) }
@@ -429,6 +433,8 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
                     }
                     Destination.MediaSettings, Destination.HubSettings, Destination.CloudSettings, Destination.FilesSettings ->
                         SettingsPage(store, prefs, section, { section = it; collapse.progress = 0f }, ::go, back = { go(under) }, requestNotifications)
+                    Destination.MediaTransfers, Destination.HubTransfers, Destination.CloudTransfers, Destination.FilesTransfers ->
+                        TransfersPage(store.downloads, ::go, back = { go(under) })
                     Destination.Hub, Destination.HubShare, Destination.HubBroadcast ->
                         HubScreen(store, prefs, current, ::go, requestNotifications)
                     Destination.Cloud, Destination.CloudSearch, Destination.CloudBackup ->

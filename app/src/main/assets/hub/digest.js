@@ -76,16 +76,7 @@ class Sha256 {
 }
 self.onmessage = async ({data}) => {
   try {
-    let stream, size = 0;
-    if (data.blob instanceof Blob) {
-      size = data.blob.size; stream = data.blob.stream();
-    } else {
-      const url = new URL(data.url, self.location.origin);
-      if (url.origin !== self.location.origin || !/^\/api\/received\/[A-Za-z0-9_-]+$/.test(url.pathname) || url.search || url.hash) throw Error("Invalid transfer.");
-      const response = await fetch(url, {credentials:"same-origin", cache:"no-store"});
-      if (!response.ok || !response.body) throw Error("The host could not read this transfer.");
-      size = Number(response.headers.get("Content-Length")) || 0; stream = response.body;
-    }
+    const size = data.blob.size, stream = data.blob.stream();
     const hash = new Sha256(), reader = stream.getReader();
     let read = 0, last = 0;
     try {

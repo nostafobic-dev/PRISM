@@ -26,9 +26,9 @@ const marks = [[4 * GiB + 7, "past-4-GiB"], [8 * GiB + 3 * 1024 * 1024 + 5, "pas
 
 const page = `<!doctype html><meta charset=utf-8><link rel=stylesheet href=/hub.css>
 <body><main style="padding:1rem;max-width:640px">
-<form id=offer-form><select id=recipient></select><input type=file id=send-file><button type=submit>Send</button></form>
-<p id=offer-progress class=form-message hidden></p><div id=sending class="rows sending"></div>
-<div id=incoming class=rows></div><span id=receive-badge hidden></span><p id=toast hidden></p></main>
+<form id=offer-form><select id=recipient></select><input type=file id=send-file multiple hidden><button id=send-drop type=button></button><button id=send-go type=submit>Send</button></form>
+<p id=offer-progress class=form-message hidden></p><div id=sending class=rows></div>
+<div id=incoming class=rows></div><div id=nothing-received></div><span id=receive-badge hidden></span><p id=toast hidden></p></main>
 <script type=module>
 import {createTransfers} from "/transfer.js";
 const marks = ${JSON.stringify(marks)};
@@ -39,11 +39,12 @@ const api = {
   view: () => "send",
   async refresh() { transfers.render(hub); },
   async action(name, data) {
-    if (name === "offer") {
-      log.offerSize = data.size;
-      hub.offers.unshift({id: "o1", name: data.name, size: data.size, from: "laptop", to: "host", toName: "QEFTO phone", status: "pending", offset: 0, sha256: ""});
+    if (name === "offers") {
+      const file = data.files[0];
+      log.offerSize = file.size;
+      hub.offers.unshift({id: "o1", send: {...data.send, at: 0}, name: file.name, size: file.size, from: "laptop", to: "host", toName: "QEFTO phone", status: "pending", offset: 0, sha256: ""});
       setTimeout(() => { hub.offers[0].status = "accepted"; transfers.render(hub); }, 200);
-      return {id: "o1"};
+      return {offers: [{id: "o1"}]};
     }
     if (name === "finish") { log.finish = data.sha256; hub.offers[0].status = "complete"; return {ok: true}; }
     return {ok: true};
@@ -63,7 +64,7 @@ const api = {
     if ([2 ** 31, 2 ** 32, 2 ** 33].some(edge => offset <= edge && edge < offset + length) || offset + length === offer.size) log.offsets.push(text);
     log.pieces++;
     offer.offset += length; offer.status = "transferring";
-    if (log.pieces % 200 === 0) log.texts.push(document.querySelector(".transfer-progress")?.textContent || "");
+    if (log.pieces % 200 === 0) log.texts.push(document.querySelector(".send-line")?.textContent || "");
     return {offset: offer.offset};
   },
 };

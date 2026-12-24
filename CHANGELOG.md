@@ -6,6 +6,41 @@ Newest first.
 
 What comes after the test build below.
 
+**The list after 2.1.1-rc1, part 3 of 3: Transfers**
+
+Not tried on a phone yet.
+
+**Added**
+- **One card for each send, not one for each file.** Its bar has a piece for each file, as wide as the file is big. One that didn't go is short and red, with the reason in words below. The same card is used in Share › Send and Receive, in Cloud › Backup and on the hub's page in a browser.
+- **A send to several devices has a bar for each of them,** so you see who has it, who is still being asked and who declined.
+- **A page for all of it: Transfers.** The mark at the top of the app opens it: what is being sent, received and backed up, downloads, and files being moved or copied, each as a card. Show all of it, or only Sending, Receiving or Backup.
+- **Tap a card for its files:** Didn't go, Now, Next and Done. There you can take a file out of a send before it goes, or send again only what didn't go.
+- **Take only some of what you're offered.** Open the card, untick what you don't want and tap Accept. The sender sees those as left out, not as failed.
+- **The mark stays while something didn't go,** with a red dot, until you've looked at Transfers.
+- **Several files at once from a browser.** Choose or drop as many as you like, folders too. They go two at a time and are one card. If the hub's phone doesn't answer for a while, the page waits and goes on by itself. If the page is opened again in the middle, choose the same files and they go on from where they were.
+- **Save all** in a browser, for a send of several files.
+
+**Changed**
+- **A tap on the mark for running jobs opens Transfers.** Its small window with Cancel for each job is now on a hold. The hub's mark opens Transfers while files are on their way or something didn't go, and the hub's page otherwise.
+- **What's finished is one line,** below what's going, with Clear for all of it.
+- **Backup** has a card for each folder. Active, Done and Failed are as they were.
+- **Pause and Check again are gone from the browser's page.** Stop and Retry do the same, and every file is still checked when it arrives.
+- **Older versions:** a phone or hub on 2.1.0 still sends and receives. Its files are put together in one card as well as Qefto can tell.
+
+**Fixed**
+- **A short gap in the Wi-Fi no longer fails a send from a phone.** It waits up to two minutes for the hub and goes on from where it was, also when the gap comes at the very end of a file.
+
+**Test this** (two phones with this build, and a computer)
+- **Send 20 or more photos and a big video** from one phone to the other: one card on both sides, with a piece for each file. Open it while it's going: Now, Next and Done should follow. Take one out under Next with **×**.
+- **Send to two devices at once.** Accept on one and decline on the other: the card should show each.
+- **Take only some:** on the receiving phone open the card, untick two and tap Accept.
+- **Something that doesn't go:** turn the receiving phone's Wi-Fi off for a few minutes in the middle, then on again. The card should say what didn't go and why, and Retry should send only that. The mark at the top should keep a red dot until you open Transfers.
+- **A short gap:** Wi-Fi off for about 20 seconds in the middle, then on: the send should go on by itself.
+- **The computer:** on the hub's page drop several files, and a folder, on the Send form. While they go, open the page again and choose the same files. Then send a few files to the computer and use **Save all**.
+- **Backup:** let a folder back up, open its card, and look at Done and Failed. Stop one file and the whole folder.
+- **Moving files:** move a few big files in Files and open Transfers from the mark; hold the mark for the small window.
+- **Look at the cards** in a light and a dark theme, in Bangla, and with your phone's larger text.
+
 **The list after 2.1.1-rc1, part 2 of 3: every phone can broadcast, and browsers too**
 
 Not tried on a phone yet.

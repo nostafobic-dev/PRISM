@@ -8,7 +8,7 @@ let current = null, sessionEpoch = 0, pendingRefresh = null, refreshAgain = fals
 // Downloads, the queue, the shared library and the converter were removed in beta10: downloading belongs in the
 // QEFTO app, and the library duplicated sending a file.
 let view = "transfers";
-const api = {request,action,state:()=>current,refresh,view:()=>view,pendingFiles:0};
+const api = {request,action,state:()=>current,refresh,view:()=>view,waiting:0,offline:false};
 // beta91 (owner): texts and a broadcast starting are announced like files. What this page has already seen: the texts
 // (those on the clipboard when it paired aren't news) and the broadcast it was told about or dismissed.
 let seenTexts = null;
@@ -85,7 +85,7 @@ function refresh() {
       const epoch = sessionEpoch, data = await request("/api/state" + (document.hidden ? "?hidden=1" : ""));
       if (epoch !== sessionEpoch) continue;
       if (!data.self?.id) throw Error(t("The phone returned an invalid session."));
-      current = {...data,devices:data.devices || [],offers:data.offers || []};
+      current = {...data,devices:data.devices || [],offers:data.offers || []}; api.offline = false;
       render(current);
     } while (refreshAgain);
   })().finally(()=>{pendingRefresh=null;});
@@ -235,8 +235,11 @@ function renderTexts(state) {
     else if (!toldTexts.has(item.id)) { toldTexts.add(item.id); notify(item.from === "host" ? t("Text from the host phone · open Receive to copy it.") : item.fromName ? t("Text from {} · open Receive to copy it.", item.fromName) : t("Text from a device · open Receive to copy it.")); }
   }
   const unseen = theirs.filter(item => !seenTexts.has(item.id));
-  const badge = by("receive-badge"), total = (api.pendingFiles || 0) + unseen.length;
-  badge.hidden = total === 0; badge.textContent = num(total);
+  // N-407: a red mark while a send asks, or is here and not saved yet; with new texts too it's their number, sends counted in.
+  const badge = by("receive-badge"), waiting = view === "receive" ? 0 : api.waiting, total = waiting + unseen.length;
+  badge.hidden = total === 0; badge.textContent = unseen.length ? num(total) : "";
+  badge.className = "nav-badge" + (waiting ? " waits" : "") + (unseen.length ? "" : " bare");
+  if (unseen.length) badge.removeAttribute("aria-label"); else badge.setAttribute("aria-label", t("Something waits for you"));
   by("texts-head").hidden = theirs.length === 0;
   rows(by("received-texts"), theirs.slice(0, 20), item => JSON.stringify([item.id, item.text, unseen.includes(item)]), item => {
     const tile = row(sender(item) + audience(item), "", "list");
@@ -333,7 +336,8 @@ async function start() {
 async function poll() {
   if (current) {
     try { await refresh(); } catch (error) {
-      if (current) sessionState(t("Reconnecting"),"offline");
+      // The cards say it too: what was going goes on by itself once the hub answers again.
+      if (current) { sessionState(t("Reconnecting"),"offline"); api.offline = true; transfers.render(current); }
     }
   }
   setTimeout(poll,document.hidden ? 5500 : 2100);

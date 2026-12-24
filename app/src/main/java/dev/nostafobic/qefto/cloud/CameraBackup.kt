@@ -94,7 +94,9 @@ object CameraBackup {
      * the pass going now that hasn't started yet ([key] as the pass knows it, [account] it goes to), listed on Backup →
      * Active under Waiting.
      */
-    data class Queued(val key: String, val name: String, val size: Long, val account: String)
+    data class Queued(val key: String, val name: String, val size: Long, val account: String,
+        /** N-407: its card, one for each folder of a pass, and the folder's name ([CloudTransfer.batch]). */
+        val batch: String = "", val title: String = "")
 
     internal val queueState = MutableStateFlow<List<Queued>>(emptyList())
     /** The pass's files still to start, in their order ([Queued]); empty between passes. */
@@ -106,9 +108,13 @@ object CameraBackup {
      * 2.1.0 (owner after rc13): a waiting file's Stop on Backup: the pass going now passes it over and carries on with
      * the next one. Like a running file's Stop, it isn't forgotten: the next check (or Back up now) tries it again.
      */
-    fun skip(key: String) {
-        skipped += key
-        queueState.update { list -> list.filterNot { it.key == key } }
+    fun skip(key: String) = skip(setOf(key))
+
+    /** Several at once: a folder's card stopped (N-407). */
+    fun skip(keys: Set<String>) {
+        if (keys.isEmpty()) return
+        skipped += keys
+        queueState.update { list -> list.filterNot { it.key in keys } }
     }
 
     /** [all] of a pass; [at] the index going now (counted over the whole pass), so the queue is what comes after it. */
@@ -467,8 +473,9 @@ object CameraBackup {
         val sizes = folderFiles.map { it.file.length() }
         val pass = PassCounter(pending.size + folderFiles.size, pending.sumOf { it.size.coerceAtLeast(0) } + sizes.sum(), progress)
         // 2.1.0 (owner after rc13): every file of the pass, listed on Backup until its turn comes.
-        val queue = PassQueue(pending.map { Queued(it.key, it.name, it.size.coerceAtLeast(0), first) } +
-            folderFiles.mapIndexed { i, f -> Queued(folderKey(f.folder, f.file), f.file.name, sizes[i], f.account) }, queueState, skipped)
+        val started = System.currentTimeMillis()
+        val queue = PassQueue(pending.map { Queued(it.key, it.name, it.size.coerceAtLeast(0), first, "backup-$started", FOLDER) } +
+            folderFiles.mapIndexed { i, f -> Queued(folderKey(f.folder, f.file), f.file.name, sizes[i], f.account, "backup-$started-${f.folder.path}", f.folder.name) }, queueState, skipped)
         queue.at(-1)
         if (pending.isEmpty() && folderFiles.isNotEmpty()) return runFolders(context, settings, folderFiles, indexes, stopped, pass, waitingNote, queue, 0)
         report(context, Status(System.currentTimeMillis(), 0, pending.size, if (pending.isEmpty()) waitingNote ?: msg("Everything is backed up.") else msg("Backing up…"), running = pending.isNotEmpty()))
@@ -487,7 +494,8 @@ object CameraBackup {
             val month = folder(engine, root, month(item.taken), settings.encrypt)
             val source = cloud.source(item.uri, item.name, item.key, item.taken)
             var stoppedOne = false
-            if (cloud.uploadSources(listOf(source), month, stopped = { stoppedOne = true }, elsewhere = others) == 1) uploaded++ else if (!stoppedOne) failed++
+            if (cloud.uploadSources(listOf(source), month, stopped = { stoppedOne = true }, elsewhere = others,
+                    batch = queue.all[i].batch, title = queue.all[i].title) == 1) uploaded++ else if (!stoppedOne) failed++
             pass.done(item.size)
             report(context, Status(System.currentTimeMillis(), uploaded, queue.left, msg("Backing up…"), running = true))
         }
@@ -554,7 +562,8 @@ object CameraBackup {
             val parents = listOf(folder.name) + (file.parentFile?.relativeTo(folder)?.invariantSeparatorsPath?.split('/').orEmpty())
             val parent = runCatching { cloud.ensureFolder(parents, settings.encrypt) }.getOrNull()
             if (parent == null) { pass.done(size); continue }
-            if (cloud.uploadSources(listOf(cloud.fileSource(file, folderKey(folder, file))), parent, elsewhere = indexes.filter { it.first !== cloud }) == 1) uploaded++
+            if (cloud.uploadSources(listOf(cloud.fileSource(file, folderKey(folder, file))), parent, elsewhere = indexes.filter { it.first !== cloud },
+                    batch = queue.all[offset + i].batch, title = queue.all[offset + i].title) == 1) uploaded++
             pass.done(size)
             report(context, Status(System.currentTimeMillis(), uploaded, queue.left, msg("Backing up folders…"), running = true))
         }

@@ -169,12 +169,13 @@ class Rc3Test {
 
     @Test fun backupHasActiveDoneAndFailedLikeTheQueue() {
         assertEquals(listOf("Active", "Done", "Failed"), BackupView.entries.map { it.label })
-        val t = dev.nostafobic.qefto.cloud.CloudTransfer("1", "a.mp4", upload = true)
-        fun of(state: dev.nostafobic.qefto.cloud.CloudTransfer.State) = BackupView.entries.filter { it.matches(t.copy(state = state)) }
-        assertEquals(listOf(BackupView.Active), of(dev.nostafobic.qefto.cloud.CloudTransfer.State.Waiting))
-        assertEquals(listOf(BackupView.Active), of(dev.nostafobic.qefto.cloud.CloudTransfer.State.Running))
-        assertEquals(listOf(BackupView.Done), of(dev.nostafobic.qefto.cloud.CloudTransfer.State.Done))
-        assertEquals(listOf(BackupView.Failed), of(dev.nostafobic.qefto.cloud.CloudTransfer.State.Failed))
+        // 2.1.1 (N-407): by card; the page's three lists are going, over with trouble, and over.
+        fun of(state: dev.nostafobic.qefto.cloud.CloudTransfer.State) =
+            cloudCards(listOf("1" to dev.nostafobic.qefto.cloud.CloudTransfer("1", "a.mp4", upload = true, state = state)), emptyList(), CardTitles()).single().let { it.active to it.trouble }
+        assertEquals(true to false, of(dev.nostafobic.qefto.cloud.CloudTransfer.State.Waiting))
+        assertEquals(true to false, of(dev.nostafobic.qefto.cloud.CloudTransfer.State.Running))
+        assertEquals(false to false, of(dev.nostafobic.qefto.cloud.CloudTransfer.State.Done))
+        assertEquals(false to true, of(dev.nostafobic.qefto.cloud.CloudTransfer.State.Failed))
         // Cloud → Upload → APKs: the owner's two sections.
         assertEquals(listOf("Not installed", "Installed"), ApkView.entries.map { it.label })
     }

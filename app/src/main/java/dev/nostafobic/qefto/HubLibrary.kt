@@ -15,24 +15,76 @@ internal data class HubItem(val id: String, val name: String, val mime: String, 
     fun json(who: String) = obj("id" to id, "name" to name, "mime" to mime, "size" to size, "sha256" to digest,
         "private" to restricted, "allowed" to allowed(who))
 }
+
+/**
+ * 2.1.1 part 3 (N-407): the send a file belongs to, so both sides show one card for it: the sender's own [id] for the
+ * send, the file's place [at] in it, how many [files] and [bytes] the whole send has (0: not told), and its [title] when
+ * it was a folder.
+ */
+internal data class SendTag(val id: String, val at: Int = 0, val files: Int = 0, val bytes: Long = 0, val title: String = "") {
+    fun json() = obj("id" to id, "at" to at, "files" to files, "bytes" to bytes, "title" to title)
+
+    companion object {
+        private val ID = Regex("[A-Za-z0-9_-]{1,64}")
+        /** The tag in [data], or null without a sound one (an older page or phone). */
+        fun of(data: JSONObject?): SendTag? = data?.optString("id")?.takeIf(ID::matches)?.let {
+            SendTag(it, data.optInt("at").coerceAtLeast(0), data.optInt("files").coerceAtLeast(0), data.optLong("bytes").coerceAtLeast(0),
+                data.optString("title").ifBlank { null }?.let(::sanitizeName).orEmpty())
+        }
+    }
+}
+
+/** One file of a send as its sender asks to offer it ([HubLibrary.offerAll]). */
+internal class FileAsk(val name: String, val mime: String, val size: Long, val sha: String = "", val at: Int = 0, val direct: HubItem? = null)
+
+/**
+ * Sends for files that came without a [SendTag] (from an older Qefto): one sender's files belong together while some are
+ * still going, and for [CLOSE_MS] after the last one came.
+ */
+internal class LooseSends(private val clock: () -> Long = System::currentTimeMillis) {
+    private class Open(val id: String) { var last = 0L; var count = 0 }
+    private val open = HashMap<String, Open>()
+
+    /** The tag for the next file on the way [way] (who sends it to whom); [going]: whether a file of that send is still going. */
+    @Synchronized fun tag(way: String, going: (String) -> Boolean): SendTag {
+        val now = clock()
+        val send = open[way]?.takeIf { now - it.last < CLOSE_MS || going(it.id) } ?: Open(id()).also { open[way] = it }
+        send.last = now
+        return SendTag(send.id, send.count++)
+    }
+
+    companion object { const val CLOSE_MS = 10_000L }
+}
+
 internal class FileOffer(val id: String, val name: String, val mime: String, val size: Long, val from: HubPeer,
     val to: HubPeer, val file: File, var digest: String, val existing: Boolean, val expires: Long,
-    private val clock: () -> Long = System::currentTimeMillis) {
+    private val clock: () -> Long = System::currentTimeMillis, val send: SendTag = SendTag(id)) {
     @Volatile var status = "pending"
+        set(value) { field = value; if (value in OVER) endedAt = clock() }
+    /** N-407: who ended it with a no: its sender ("from"), its recipient ("to"), or its sender leaving it out of the send ("out"). */
+    @Volatile var ended = ""
+    /** When it was over for both sides: declined, expired, failed, saved or taken; 0 until then. */
+    @Volatile var endedAt = 0L
+        private set
     @Volatile var offset = 0L
     /** Accepted by this phone's user (beta55: in the app's pop-up), so it's saved into Received once complete. */
     @Volatile var auto = false
     /** The name it was saved under in Received, or a reason it couldn't be. */
     @Volatile var saved = ""
+        set(value) { field = value; endedAt = clock() }
     @Volatile var saveError = ""
+        set(value) { field = value; endedAt = clock() }
     internal var saving = false
     /** beta59: how much of it the recipient has downloaded from the hub, and whether a QEFTO phone said it has it all. */
     val fetched: Long get() = downloaded.total
     private val downloaded = Covered()
+    /** Still on its way: waiting for a yes, or for its bytes. */
+    val going get() = status == "pending" || status == "accepted" || status == "transferring"
     /** When the recipient last read a piece of it; 0 before the first. */
     @Volatile var readAt = 0L
         private set
     @Volatile var collected = false
+        set(value) { field = value; endedAt = clock() }
     /** 371: the copy behind it was deleted once it had been saved ([HubLibrary.letGo]): nothing to download any more. */
     @Volatile var gone = false
     /** 371: every byte of it has gone out to the recipient. */
@@ -53,6 +105,8 @@ internal class FileOffer(val id: String, val name: String, val mime: String, val
     internal var received: String? = null
     /** rc17: where a file this phone accepted is written as it arrives (its Received folder); null while staged. */
     @Volatile internal var sink: ReceivedSink? = null
+    /** Whether that was tried: a place that can't take it piece by piece isn't asked again. */
+    internal var opened = false
     /** The recipient downloaded the bytes from [from] up to [to] (any piece, in any order). */
     fun fetched(from: Long, to: Long) { downloaded.add(from, to.coerceAtMost(size.coerceAtLeast(0))); readAt = clock() }
     fun fetchedTo(at: Long) = fetched(0, at)
@@ -60,7 +114,9 @@ internal class FileOffer(val id: String, val name: String, val mime: String, val
     fun json(now: Long = System.currentTimeMillis()) = obj("id" to id, "name" to name, "mime" to mime, "size" to size,
         "from" to from.id, "to" to to.id, "fromName" to from.name, "toName" to to.name, "status" to status,
         "offset" to offset, "sha256" to digest, "ttlMs" to (expires - now).coerceAtLeast(0),
-        "fetched" to fetched, "delivered" to reached, "saveError" to saveError, "gone" to gone)
+        "fetched" to fetched, "delivered" to reached, "saveError" to saveError, "gone" to gone, "send" to send.json(), "ended" to ended)
+
+    private companion object { val OVER = setOf("declined", "expired", "failed") }
 }
 
 /**
@@ -165,7 +221,16 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
         const val SILENT_MS = 60_000L
         /** The largest piece of an upload (beta83: 8 MiB, from 1 MiB, so a browser makes fewer round trips). */
         const val MAX_CHUNK = 8 * 1024 * 1024
+        /** The most files one device can have waiting for another's yes: a whole send (2.1.1 part 3; 12 until then). */
+        const val MOST_WAITING = 1_000
+        /** The most offers in all, and how many are kept once some are over: both sides have seen those [SEEN_MS] after. */
+        private const val MOST_OFFERS = 4_000
+        private const val KEPT_OFFERS = 300
+        private const val SEEN_MS = 15_000L
+        /** How many accepted files are opened in Received before their first piece comes; the others with theirs. */
+        private const val OPEN_AHEAD = 4
     }
+    private val loose = LooseSends(clock)
     private val items = linkedMapOf<String, HubItem>()
     private val offers = linkedMapOf<String, FileOffer>()
     private var closed = false
@@ -260,15 +325,11 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
      * nothing moves until the recipient says yes ([accept]): the app asks in a pop-up, a browser shows Accept.
      */
     @Synchronized fun offer(sender: HubPeer, to: String, name: String, mime: String, size: Long, sha: String,
-        itemId: String?, direct: HubItem? = null): FileOffer {
+        itemId: String?, direct: HubItem? = null, send: SendTag? = null): FileOffer {
         expire()
         val receiver = access.peers().firstOrNull { it.id == to && it.id != sender.id } ?: throw HubError(404, msg("Recipient disconnected."))
-        while (offers.size >= 160) {
-            val old = offers.values.firstOrNull { it.status in setOf("declined","expired","failed") }
-                ?: throw HubError(409, msg("The transfer list is full. Restart the hub to clear it."))
-            offers.remove(old.id)
-        }
-        insist(offers.values.count { it.from.id == sender.id && it.status == "pending" } < 12, 409, msg("Too many pending offers."))
+        makeRoom()
+        insist(offers.values.count { it.from.id == sender.id && it.to.id == receiver.id && it.status == "pending" } < MOST_WAITING, 409, msg("Too many pending offers."))
         val selected = direct ?: itemId?.let { get(it, sender.id) }
         if (selected == null) {
             capacity(size, keeping = receiver.id == "host")
@@ -278,9 +339,32 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
         // The offer's own lifetime is fixed (F-02 §2.8).
         val item = FileOffer(key, selected?.name ?: sanitizeName(name), selected?.mime ?: mime, selected?.size ?: size,
             sender, receiver, selected?.file ?: ownedFile(name), selected?.digest ?: sha.lowercase(), selected != null,
-            clock() + OFFER_LIFETIME, clock)
+            clock() + OFFER_LIFETIME, clock, send ?: loose.tag("${sender.id}>${receiver.id}") { one -> offers.values.any { it.send.id == one && it.going } })
         offers[key] = item
         return item
+    }
+
+    /**
+     * 2.1.1 part 3 (N-407): a send's [files] offered to [to] together, so its recipient is asked about all of it at once.
+     * Each gets its offer, or the reason it can't go (no space for it, say); the others go all the same.
+     */
+    @Synchronized fun offerAll(sender: HubPeer, to: String, files: List<FileAsk>, send: SendTag): List<Result<FileOffer>> =
+        files.map { f -> runCatching { offer(sender, to, f.name, f.mime, f.size, f.sha, null, f.direct, send.copy(at = f.at)) } }
+
+    /**
+     * Lets go of the oldest offers that are over, so a long evening of sending never fills the list. (Until 2.1.1 only the
+     * ones that didn't go went, and the 160th file sent said to restart the hub.)
+     */
+    private fun makeRoom() {
+        if (offers.size >= KEPT_OFFERS) {
+            val now = clock()
+            offers.values.filter { o -> (o.endedAt > 0 && now - o.endedAt >= SEEN_MS) || (o.status == "complete" && o.whole && now - o.readAt >= KEEP_COPY_MS) }
+                .take(offers.size - KEPT_OFFERS + 1).forEach { o ->
+                    offers.remove(o.id)
+                    if (!o.existing) o.file.parentFile?.deleteRecursively()
+                }
+        }
+        insist(offers.size < MOST_OFFERS, 409, msg("The transfer list is full. Restart the hub to clear it."))
     }
     /**
      * The recipient [who] says yes. Files this phone accepts are saved into Received: rc17, written there as they
@@ -293,7 +377,9 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
                 insist(o.to.id == who && o.status == "pending", 403, msg("This offer is unavailable."))
                 if (o.existing) { o.offset = o.size; o.status = "complete"; return }
             }
-            val sink = if (who == "host") received?.let { runCatching { it.open(o.name, o.mime, o.size) }.getOrNull() } else null
+            // 2.1.1 part 3: a yes to a whole send would open hundreds of files at once; the later ones open with their first piece.
+            val ahead = who == "host" && synchronized(this) { offers.values.count { it.sink != null && it.going } } < OPEN_AHEAD
+            val sink = if (ahead) openIn(o) else null
             synchronized(this) {
                 // Declined, stopped or expired while the file was being opened.
                 if (o.status != "pending") { sink?.let { runCatching { it.abandon() } }; throw HubError(403, msg("This offer is unavailable.")) }
@@ -301,9 +387,12 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
             }
         }
     }
-    @Synchronized fun decline(id: String, who: String) {
+    private fun openIn(o: FileOffer): ReceivedSink? { o.opened = true; return received?.let { runCatching { it.open(o.name, o.mime, o.size) }.getOrNull() } }
+    /** [out]: its sender leaves this one file out of the send, so the recipient's card goes on without it. */
+    @Synchronized fun decline(id: String, who: String, out: Boolean = false) {
         val offer = find(id)
         insist(who in listOf(offer.to.id, offer.from.id) && !over(offer, who), 403, msg("This offer is unavailable."))
+        if (offer.status != "declined") offer.ended = if (who == offer.to.id) "to" else if (out) "out" else "from"
         cancel(offer, "declined")
     }
     /**
@@ -328,6 +417,14 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
             insist(access.live(who) && o.from.id == who && o.status in setOf("accepted","transferring"), 403, msg("Recipient approval required."))
             insist(o.offset == offset && data.isNotEmpty() && data.size <= MAX_CHUNK && offset + data.size <= o.size,
                 409, "Offset changed. Resume from the current byte count.")
+            if (offset == 0L && o.auto && !o.opened) {
+                val fresh = openIn(o)
+                synchronized(this) {
+                    // Stopped while the file was being opened.
+                    if (!o.going) { fresh?.let { runCatching { it.abandon() } }; throw HubError(410, msg("Transfer ended.")) }
+                    o.sink = fresh
+                }
+            }
             val sink = o.sink
             try {
                 if (sink != null) sink.write(offset, data)
@@ -435,4 +532,49 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
         offers.values.forEach { o -> if (o.status != "complete") o.sink?.let { o.sink = null; runCatching { it.abandon() } }; o.status = "expired" }
         items.clear(); offers.clear(); root.deleteRecursively()
     }
+}
+
+/**
+ * What a paired device asks of its files: the hub's "offer", "offers", "accept", "decline", "collected" and "finish"; null
+ * for anything else. [save] gets a file that this phone accepted and has whole now.
+ */
+internal fun HubLibrary.action(peer: HubPeer, data: JSONObject, save: (FileOffer) -> Unit): JSONObject? {
+    val who = peer.id
+    val key = data.optString("id")
+    when (data.getString("op")) {
+        "offer" -> {
+            val offer = offer(peer, data.getString("to"), data.optString("name"), data.optString("mime"),
+                data.optLong("size", -1), data.optString("sha256"), data.optString("fileId").ifBlank { null }, send = SendTag.of(data.optJSONObject("send")))
+            return obj("id" to offer.id, "ttlMs" to HubLibrary.OFFER_LIFETIME, "offset" to 0)
+        }
+        // N-407: every file of a send at once; each answers with its offer's id, or why it can't go.
+        "offers" -> {
+            val files = data.getJSONArray("files")
+            insist(files.length() in 1..HubLibrary.MOST_WAITING, 400, msg("Send up to {} files at a time.", HubLibrary.MOST_WAITING))
+            val send = SendTag.of(data.optJSONObject("send")) ?: throw HubError(400, "Name the send.")
+            val sent = offerAll(peer, data.getString("to"), (0 until files.length()).map { files.getJSONObject(it) }.mapIndexed { i, f ->
+                FileAsk(f.optString("name"), f.optString("mime"), f.optLong("size", -1), f.optString("sha256"), f.optInt("at", i))
+            }, send)
+            return obj("ttlMs" to HubLibrary.OFFER_LIFETIME, "offers" to array(sent.map { one ->
+                one.fold({ obj("id" to it.id) }, { obj("error" to if (it is HubError) it.message.orEmpty() else userError(it)) }) }))
+        }
+        // beta55: the recipient's yes; no transfer code. N-407: "ids" answers a send's files together.
+        "accept" -> each(data, key) { accept(it, who) }
+        "decline" -> each(data, key) { decline(it, who, out = data.optBoolean("out")) }
+        // beta59: a QEFTO phone has the whole file it accepted.
+        "collected" -> collected(key, who)
+        "finish" -> {
+            finish(key, who, data.getString("sha256"))
+            takeAutoSave(key)?.let(save)
+        }
+        else -> return null
+    }
+    return obj("ok" to true)
+}
+
+/** Does [one] for each of [data]'s "ids", or for [key] alone; an id that can't be answered any more doesn't stop the others. */
+private fun each(data: JSONObject, key: String, one: (String) -> Unit) {
+    val ids = data.optJSONArray("ids") ?: return one(key)
+    val gone = (0 until ids.length()).mapNotNull { i -> runCatching { one(ids.optString(i)) }.exceptionOrNull() }
+    if (gone.isNotEmpty() && gone.size == ids.length()) throw gone.first()
 }

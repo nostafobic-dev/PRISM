@@ -22,7 +22,9 @@ enum class Side(val key: String, private val called: String, private val line: S
     val tabs: List<Destination> get() = Destination.entries.filter { it.side == this && it.tab }
     val home: Destination get() = tabs.first()
     /** This side's part of the one Settings page (N-367), opened over its tabs. */
-    val settings: Destination get() = Destination.entries.first { it.side == this && !it.tab }
+    val settings: Destination get() = Destination.entries.first { it.side == this && !it.tab && !it.transfers }
+    /** The one Transfers page (N-407), opened over this side's tabs from the top bar's marks. */
+    val transfers: Destination get() = Destination.entries.first { it.side == this && it.transfers }
 
     companion object {
         fun of(key: String?): Side = entries.firstOrNull { it.key == key } ?: Media
@@ -39,6 +41,8 @@ enum class Destination(val route: String, private val called: String, @param:Dra
     Queue("queue", msg("Queue"), R.drawable.ic_queue, Side.Media),
     Library("library", msg("Library"), R.drawable.ic_library, Side.Media),
     MediaSettings("media-settings", msg("Settings"), R.drawable.ic_settings, Side.Media, tab = false),
+    // 2.1.1 (N-407): everything on its way, on every side; as Settings, each side has its way in, so Back returns there.
+    MediaTransfers("media-transfers", msg("Transfers"), R.drawable.ic_swap, Side.Media, tab = false),
 
     Hub("hub", msg("Hub"), R.drawable.ic_hub, Side.Hub),
     HubShare("hub-share", msg("Share"), R.drawable.ic_share, Side.Hub),
@@ -46,18 +50,24 @@ enum class Destination(val route: String, private val called: String, @param:Dra
     HubBroadcast("hub-broadcast", msg("Broadcast"), R.drawable.ic_cast, Side.Hub),
     // beta94 (owner: the Glass tab bar squeezed five tabs; "put the clipboard tab in share tab"): Clipboard is Share's third view.
     HubSettings("hub-settings", msg("Settings"), R.drawable.ic_settings, Side.Hub, tab = false),
+    HubTransfers("hub-transfers", msg("Transfers"), R.drawable.ic_swap, Side.Hub, tab = false),
 
     // The checkup's E6: it was "Files", which is also the name of a side.
     Cloud("cloud", msg("Cloud"), R.drawable.ic_cloud, Side.Cloud),
     CloudSearch("cloud-search", msg("Search"), R.drawable.ic_search, Side.Cloud),
     CloudBackup("cloud-backup", msg("Backup"), R.drawable.ic_backup, Side.Cloud),
     CloudSettings("cloud-settings", msg("Settings"), R.drawable.ic_settings, Side.Cloud, tab = false),
+    CloudTransfers("cloud-transfers", msg("Transfers"), R.drawable.ic_swap, Side.Cloud, tab = false),
 
     Files("files", msg("Browse"), R.drawable.ic_folder, Side.Files),
     FilesSearch("files-search", msg("Search"), R.drawable.ic_search, Side.Files),
     FilesClean("files-clean", msg("Clean"), R.drawable.ic_clean, Side.Files),
     FilesApps("files-apps", msg("Apps"), R.drawable.ic_apps, Side.Files),
-    FilesSettings("files-settings", msg("Settings"), R.drawable.ic_settings, Side.Files, tab = false);
+    FilesSettings("files-settings", msg("Settings"), R.drawable.ic_settings, Side.Files, tab = false),
+    FilesTransfers("files-transfers", msg("Transfers"), R.drawable.ic_swap, Side.Files, tab = false);
+
+    /** One of the ways into the Transfers page. */
+    val transfers: Boolean get() = route.endsWith("-transfers")
 
     /** Its name in the chosen language. */
     val label: String get() = tr(called)

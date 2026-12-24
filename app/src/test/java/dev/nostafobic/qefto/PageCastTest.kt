@@ -291,7 +291,7 @@ class PageCastTest {
     @Test fun `the pages have every element their scripts ask for`() {
         // Watching any screen in a browser failed over one that was gone (up to 2.1.1-rc1).
         val folder = File("src/main/assets/hub").takeIf { it.isDirectory } ?: File("app/src/main/assets/hub")
-        for ((page, scripts) in mapOf("index.html" to listOf("hub.js", "golive.js", "transfer.js", "ui.js"), "watch.html" to listOf("watch.js"))) {
+        for ((page, scripts) in mapOf("index.html" to listOf("hub.js", "golive.js", "transfer.js", "sends.js", "ui.js"), "watch.html" to listOf("watch.js"))) {
             val there = Regex("\\bid=\"([^\"]+)\"").findAll(File(folder, page).readText()).map { it.groupValues[1] }.toSet()
             val asked = scripts.flatMap { script -> Regex("\\bby\\(\"([^\"]+)\"\\)").findAll(File(folder, script).readText()).map { it.groupValues[1] } }.toSet()
             assertTrue(asked.size > 20); assertEquals(page, emptySet<String>(), asked - there)

@@ -79,14 +79,18 @@ internal class HubMarkUi {
     var open by mutableStateOf(false)
 }
 
-/** What the hub mark says. [progress]: files going (null when none are); [live]: a broadcast is on; [silent]: the hub this phone joined doesn't answer. */
-internal data class HubActivity(val label: String, val live: Boolean, val progress: Float?, val silent: Boolean = false)
+/**
+ * What the hub mark says. [progress]: files going (null when none are); [live]: a broadcast is on; [silent]: the hub this
+ * phone joined doesn't answer; [missed]: something it sent didn't go, and nobody has looked yet (N-407).
+ */
+internal data class HubActivity(val label: String, val live: Boolean, val progress: Float?, val silent: Boolean = false, val missed: Boolean = false)
 
 /** The words and state of the mark; null when this phone runs no hub and joined none. */
-internal fun hubActivity(hosting: Boolean, joined: Boolean, live: Boolean, totals: TransferTotals?, silent: Boolean = false): HubActivity? = when {
+internal fun hubActivity(hosting: Boolean, joined: Boolean, live: Boolean, totals: TransferTotals?, silent: Boolean = false, missed: Boolean = false): HubActivity? = when {
     !hosting && !joined -> null
     silent && !hosting -> HubActivity(tr("Joined"), false, null, silent = true)
     totals != null -> HubActivity((if (totals.receiving) tr("Receiving {}%", (totals.progress * 100).toInt()) else tr("Sending {}%", (totals.progress * 100).toInt())), live, totals.progress)
+    missed -> HubActivity(tr("Not all sent"), live, null, missed = true)
     live -> HubActivity(tr("Live"), true, null)
     else -> HubActivity(if (hosting) tr("Hub") else tr("Joined"), false, null)
 }
@@ -102,7 +106,7 @@ private fun ownBroadcast(hosting: CastPlace?): String? = produceState<String?>(n
 }.value
 
 @Composable
-internal fun HubIndicator(ui: HubMarkUi, gap: Dp = 0.dp, onClick: () -> Unit) {
+internal fun HubIndicator(ui: HubMarkUi, gap: Dp = 0.dp, missed: Boolean = false, transfers: () -> Unit = {}, onClick: () -> Unit) {
     val hosting by HubService.current.collectAsState()
     val joined by PhoneSend.state.collectAsState()
     val outgoing by Sharing.outgoing.collectAsState()
@@ -111,7 +115,7 @@ internal fun HubIndicator(ui: HubMarkUi, gap: Dp = 0.dp, onClick: () -> Unit) {
     val trouble by Sharing.trouble.collectAsState()
     val ownCast = ownBroadcast(Casting.place())
     val activity = hubActivity(hosting != null, joined is PhoneSend.State.Connected, ownCast != null || (hosting == null && casts.isNotEmpty()),
-        transferTotals(outgoing, incoming), silent = trouble.isNotEmpty())
+        transferTotals(outgoing, incoming), silent = trouble.isNotEmpty(), missed = missed)
     val kept = remember { mutableStateOf(HubActivity(tr("Hub"), false, null)) }
     if (activity != null) kept.value = activity
     androidx.compose.animation.AnimatedVisibility(activity != null,
@@ -123,6 +127,7 @@ internal fun HubIndicator(ui: HubMarkUi, gap: Dp = 0.dp, onClick: () -> Unit) {
         val said = when {
             now.silent -> tr("The hub isn't answering")
             now.progress != null -> tr("{} of the files", now.label)
+            now.missed -> tr("Not all files were sent")
             now.live -> tr("Broadcasting")
             now.label == tr("Hub") -> tr("The hub is on")
             else -> tr("Joined a hub")
@@ -133,7 +138,9 @@ internal fun HubIndicator(ui: HubMarkUi, gap: Dp = 0.dp, onClick: () -> Unit) {
         val hidden by animateFloatAsState(if (ui.open) 0f else 1f, tween(140), label = "Hub mark under its window")
         Row(
             Modifier.padding(end = gap).heightIn(min = 36.dp).anchorBounds { ui.at = it }.graphicsLayer { alpha = hidden }
-                .buttonClickable(pill, label = tr("Open the Hub tab"), longLabel = tr("Show the hub's details"), onLongClick = { ui.open = true }, onClick = onClick)
+                // N-407: while files go, or some didn't, a tap shows them; otherwise the Hub tab.
+                .buttonClickable(pill, label = if (now.progress != null || now.missed) tr("Open Transfers") else tr("Open the Hub tab"), longLabel = tr("Show the hub's details"),
+                    onLongClick = { ui.open = true }, onClick = { if (now.progress != null || now.missed) transfers() else onClick() })
                 .semantics { contentDescription = said }
                 .chromeTint(pill).animateContentSize(spring(dampingRatio = 1f, stiffness = 420f))
                 .padding(horizontal = if (tight) QeftoSpace.s else QeftoSpace.m, vertical = QeftoSpace.xs),
@@ -141,7 +148,7 @@ internal fun HubIndicator(ui: HubMarkUi, gap: Dp = 0.dp, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (now.progress != null) SmallRing(now.progress, Modifier.size(12.dp))
-            else dev.nostafobic.qefto.design.StateDot(if (now.live) QeftoColors.Critical else if (now.silent) QeftoColors.Faint else QeftoColors.Mint, now.live to now.silent, Modifier.size(10.dp))
+            else dev.nostafobic.qefto.design.StateDot(if (now.live || now.missed) QeftoColors.Critical else if (now.silent) QeftoColors.Faint else QeftoColors.Mint, now.live to now.silent, Modifier.size(10.dp))
             QeftoText(if (tight && now.progress != null) dev.nostafobic.qefto.design.num("${(now.progress * 100).toInt()}%") else now.label, style = Qefto.type.label, color = QeftoColors.White, maxLines = 1)
         }
     }

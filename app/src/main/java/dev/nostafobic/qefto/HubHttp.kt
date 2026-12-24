@@ -334,7 +334,8 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
                 json(200, routes.state(peer))
             }
             path == "/api/action" && req.method == Method.POST -> {
-                val data = bodyJson(req)
+                // N-407: a paired device's list of a whole send's files ([HubLibrary.MOST_WAITING] of them).
+                val data = bodyJson(req, 512 * 1024)
                 when (data.optString("op")) {
                     // 2.1.1 (N-399): the device says it's going, so nobody waits to find out.
                     "leave" -> { routes.access.revoke(peer.id, socket.get()); json(200, obj("ok" to true)) }
@@ -568,9 +569,9 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
     private fun cookie(req: IHTTPSession, name: String) = req.headers["cookie"].orEmpty().split(';').map(String::trim)
         .firstOrNull { it.startsWith("$name=") }?.substringAfter('=').orEmpty()
 
-    private fun bodyJson(req: IHTTPSession): JSONObject {
+    private fun bodyJson(req: IHTTPSession, limit: Int = 128 * 1024): JSONObject {
         insist(req.headers["content-type"]?.substringBefore(';') == "application/json", 415, "Expected JSON.")
-        return JSONObject(body(req, 128 * 1024).toString(Charsets.UTF_8))
+        return JSONObject(body(req, limit).toString(Charsets.UTF_8))
     }
 
     private fun body(req: IHTTPSession, limit: Int): ByteArray {
@@ -649,6 +650,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
             "watch.js" to "text/javascript; charset=utf-8",
             "live.js" to "text/javascript; charset=utf-8",
             "golive.js" to "text/javascript; charset=utf-8",
+            "sends.js" to "text/javascript; charset=utf-8",
             "screen.js" to "text/javascript; charset=utf-8",
             "tick.js" to "text/javascript; charset=utf-8",
             "theme.js" to "text/javascript; charset=utf-8",

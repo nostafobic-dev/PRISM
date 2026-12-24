@@ -190,40 +190,39 @@ class Rc13ListTest {
     // ---- Cloud › Backup ----------------------------------------------------------------------------------------------
 
     private val queue = listOf(
-        CameraBackup.Queued("k1", "IMG_2041.jpg", 3_400_000, "1"),
-        CameraBackup.Queued("k2", "Trip to Sylhet.mp4", 48_000_000, "1"),
+        CameraBackup.Queued("k1", "IMG_2041.jpg", 3_400_000, "1", batch = "b", title = "Camera"),
+        CameraBackup.Queued("k2", "Trip to Sylhet.mp4", 48_000_000, "1", batch = "b", title = "Camera"),
     )
     private val list = buildList {
-        add(CloudTransfer("r", "QEFTO-2.1.0-rc12-arm64-v8a.apk", upload = true, done = 18_000_000, total = 50_000_000, state = CloudTransfer.State.Running, backup = true))
-        repeat(14) { add(CloudTransfer("d$it", "Photo $it.jpg", upload = true, done = 60_000_000, total = 60_000_000, state = CloudTransfer.State.Done)) }
+        add(CloudTransfer("r", "QEFTO-2.1.0-rc12-arm64-v8a.apk", upload = true, done = 18_000_000, total = 50_000_000, state = CloudTransfer.State.Running, backup = true, batch = "b", title = "Camera"))
+        repeat(14) { add(CloudTransfer("d$it", "Photo $it.jpg", upload = true, done = 60_000_000, total = 60_000_000, state = CloudTransfer.State.Done, backup = true, batch = "b", title = "Camera")) }
     }
-    private val running = CameraBackup.Status(System.currentTimeMillis(), uploaded = 9, waiting = 2, message = "Backing up folders…", running = true)
 
-    /** The screenshot: "Backing up" and "Transfers" were two cards, and only the file going showed, under Now. */
+    /** The screenshot: "Backing up" and "Transfers" were two cards, and only the file going showed. 2.1.1 (N-407): a card for each folder. */
     @Test fun oneBackingUpCardAndEveryWaitingFileWithItsStop() {
         val shown = mutableStateOf("light")
+        val opened = mutableStateOf(false)
+        val card = cloudCards(list.map { "1" to it }, queue, CardTitles()).single()
         compose.setContent {
             QeftoTheme(look = QeftoLooks.of(shown.value)) {
-                    Column(Modifier.fillMaxSize().background(QeftoColors.Background).padding(QeftoSpace.l), verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-                        TransfersSummary(list, running, queue)
-                        TransferGroupTitle("Now", 1)
-                        TransferCard(list[0], stop = {})
-                        TransferGroupTitle("Waiting", queue.size)
-                        queue.forEach { QueuedLine(it, Modifier.padding(horizontal = QeftoSpace.s)) }
-                    }
+                Column(Modifier.fillMaxSize().background(QeftoColors.Background).padding(if (opened.value) 0.dp else QeftoSpace.l)) {
+                    if (opened.value) OpenedSend(card) {} else SendCardView(card) {}
                 }
             }
+        }
         for (look in listOf("light", "dark")) {
-            compose.runOnUiThread { shown.value = look }
+            compose.runOnUiThread { shown.value = look; opened.value = false }
             compose.waitForIdle()
-            assertEquals("one card says it", 1, compose.onAllNodesWithText("Backing up").fetchSemanticsNodes().size)
-            assertTrue("no Transfers card beside it", compose.onAllNodesWithText("Transfers").fetchSemanticsNodes().isEmpty())
-            assertTrue(compose.onAllNodesWithText("9 uploaded · 2 to go").fetchSemanticsNodes().isNotEmpty())
-            assertEquals("one Stop all", 1, compose.onAllNodesWithText("Stop all").fetchSemanticsNodes().size)
-            queue.forEach { q -> assertEquals("${q.name} listed with its Stop", 1, compose.onAllNodesWithContentDescription("Stop ${q.name}").fetchSemanticsNodes().size) }
+            assertEquals("one card says it, by its folder", 1, compose.onAllNodesWithText("Camera").fetchSemanticsNodes().size)
+            assertTrue(compose.onAllNodesWithText("Backup to Qefto Cloud").fetchSemanticsNodes().isNotEmpty())
+            assertEquals("one Stop for all of it", 1, compose.onAllNodesWithContentDescription("Stop Camera").fetchSemanticsNodes().size)
             // 890 MB of transfers (858 MB sent) and 51.4 MB still to start: 0.94 GB, not 0.89.
             assertTrue("the bytes count the files still to start", compose.onAllNodesWithText("858 MB of 0.94 GB").fetchSemanticsNodes().isNotEmpty())
             shot("rc13list-backup-$look")
+            compose.runOnUiThread { opened.value = true }
+            compose.waitForIdle()
+            queue.forEach { q -> assertEquals("${q.name} listed with its own way out", 1, compose.onAllNodesWithContentDescription("Leave out ${q.name}").fetchSemanticsNodes().size) }
+            shot("rc13list-backup-open-$look")
         }
     }
 
@@ -233,11 +232,11 @@ class Rc13ListTest {
             compose.setContent {
                 QeftoTheme {
                     val shown by CameraBackup.queue.collectAsState()
-                    Column(Modifier.fillMaxSize().background(QeftoColors.Background)) { shown.forEach { QueuedLine(it) } }
+                    OpenedSend(cloudCards(emptyList(), shown, CardTitles()).single()) {}
                 }
             }
             compose.waitForIdle()
-            compose.onNodeWithContentDescription("Stop IMG_2041.jpg").performSemanticsAction(SemanticsActions.OnClick)
+            compose.onNodeWithContentDescription("Leave out IMG_2041.jpg").performSemanticsAction(SemanticsActions.OnClick)
             compose.waitForIdle()
             assertEquals(listOf("k2"), CameraBackup.queue.value.map { it.key })
             assertTrue(compose.onAllNodesWithText("IMG_2041.jpg").fetchSemanticsNodes().isEmpty())
@@ -255,7 +254,7 @@ class Rc13ListTest {
         compose.setContent {
             QeftoTheme {
                 Column(Modifier.fillMaxSize().background(QeftoColors.Background).padding(QeftoSpace.l)) {
-                    TransfersSummary(emptyList(), CameraBackup.Status(System.currentTimeMillis() - 60_000, uploaded = 3, waiting = 0, message = "Everything is backed up."))
+                    BackupStatus(uploading = false, going = false, CameraBackup.Status(System.currentTimeMillis() - 60_000, uploaded = 3, waiting = 0, message = "Everything is backed up."))
                 }
             }
         }
@@ -263,6 +262,6 @@ class Rc13ListTest {
         assertTrue(compose.onAllNodesWithText("Automatic backup").fetchSemanticsNodes().isNotEmpty())
         assertTrue(compose.onAllNodesWithText("Everything is backed up.").fetchSemanticsNodes().isNotEmpty())
         assertTrue(compose.onAllNodesWithText("Last check", substring = true).fetchSemanticsNodes().isNotEmpty())
-        assertTrue(compose.onAllNodesWithText("Stop all").fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithContentDescription("Stop", substring = true).fetchSemanticsNodes().isEmpty())
     }
 }

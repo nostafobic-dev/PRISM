@@ -169,7 +169,8 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
         return obj("self" to peer.json(), "devices" to array(access.here().map { it.json() }),
             "offers" to array(library.offered(who).map { it.json() }), "broadcast" to broadcastSummary(), "clips" to board.json(who),
             // 373: a joined phone asks this before it sends a text to only some; a hub without it would show it to everyone.
-            "clipTo" to true, "casts" to array(castList()),
+            // N-407: a send's files can be offered and answered together ("offers", "ids").
+            "clipTo" to true, "sends" to true, "casts" to array(castList()),
             // N-406: a page on http:// says where to share the computer's screen, or what to turn on first.
             "https" to store.settings.value.browserTls)
             // The one that broadcasts lets go of whoever this hub let go of.
@@ -202,21 +203,8 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
         val code = data.optString("code")
         // Downloads, the queue, the converter and private library files left the web hub in beta10 (N-42).
         if (op == "revoke") insist(host, 403, msg("Only the host phone can do this."))
+        library.action(peer, data) { offer -> workers.launch { autoSave(offer) } }?.let { return it }
         when (op) {
-            "offer" -> {
-                val offer = library.offer(peer, data.getString("to"), data.optString("name"), data.optString("mime"),
-                    data.optLong("size", -1), data.optString("sha256"), data.optString("fileId").ifBlank { null })
-                return obj("id" to offer.id, "ttlMs" to HubLibrary.OFFER_LIFETIME, "offset" to 0)
-            }
-            // beta55: the recipient's yes; no transfer code.
-            "accept" -> library.accept(key, who)
-            "decline" -> library.decline(key, who)
-            // beta59: a QEFTO phone has the whole file it accepted.
-            "collected" -> library.collected(key, who)
-            "finish" -> {
-                library.finish(key, who, data.getString("sha256"))
-                library.takeAutoSave(key)?.let { offer -> workers.launch { autoSave(offer) } }
-            }
             // 373: "to" names the devices it's for; without it (older pages and phones, Everyone) it's for all of them.
             "clip" -> board.post(peer, data.optString("text"), data.optJSONArray("to")?.let { ids ->
                 HubBoard.targets(who, (0 until ids.length()).map { ids.optString(it) }, access.peers()) })

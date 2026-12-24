@@ -271,7 +271,8 @@ internal suspend fun Cloud.resumeUploads() {
             if (!store.claim(entry.transfer)) continue
             val transfer = entry.transfer
             QeftoLog.i("cloud", "Carrying on a cut-off upload after ${state.sent.size} part(s)")
-            val row = CloudTransfer(transfer, source!!.name, upload = true, total = state.size, done = state.part * state.sent.size, state = CloudTransfer.State.Waiting)
+            val row = CloudTransfer(transfer, source!!.name, upload = true, total = state.size, done = state.part * state.sent.size, state = CloudTransfer.State.Waiting,
+                batch = "carried-on", safe = space == CloudSpace.Safe)
             transferState.update { list -> list.filter { it.id != transfer } + row }
             CloudService.start(context)
             transferJob(listOf(transfer), space == CloudSpace.Safe) {
@@ -370,7 +371,12 @@ fun Cloud.clearFinished() = transferState.update { list -> list.filter { it.stat
 /** rc3: Backup → Done's or Failed's Clear: only the rows of [state] go (failed ones can't be retried after). */
 fun Cloud.clearFinished(state: CloudTransfer.State) {
     if (state == CloudTransfer.State.Waiting || state == CloudTransfer.State.Running) return
-    val gone = transferState.value.filter { it.state == state }.map { it.id }.toSet()
+    clearFinished { it.state == state }
+}
+
+/** N-407: the same for the finished rows that [which] picks (a card's). */
+fun Cloud.clearFinished(which: (CloudTransfer) -> Boolean) {
+    val gone = transferState.value.filter { it.state != CloudTransfer.State.Waiting && it.state != CloudTransfer.State.Running && which(it) }.map { it.id }.toSet()
     transferState.update { list -> list.filter { it.id !in gone } }
     retries.keys.removeAll(gone)
 }
@@ -399,7 +405,10 @@ internal fun Cloud.progressOf(id: String): (Long, Long) -> Unit {
 
 private const val PROGRESS_MS = 250L
 
-internal fun Cloud.set(id: String, change: (CloudTransfer) -> CloudTransfer) = transferState.update { list -> list.map { if (it.id == id) change(it) else it } }
+internal fun Cloud.set(id: String, change: (CloudTransfer) -> CloudTransfer) = transferState.update { list -> list.map { if (it.id == id) change(it).stamped() else it } }
+
+/** With the time it was over, for its card (N-407). */
+internal fun CloudTransfer.stamped() = if (over > 0 || state == CloudTransfer.State.Waiting || state == CloudTransfer.State.Running) this else copy(over = System.currentTimeMillis())
 
 internal fun Cloud.settle() {
     if (transferState.value.none { it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running }) {

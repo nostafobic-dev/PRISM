@@ -82,7 +82,7 @@ import kotlinx.coroutines.delay
  * 2.0.1 part 2 (owner, item 3; the plan in docs/NEXT_SESSION.md › 2.0.1 plan › Part 2):
  *  - [JobsMark]: the top bar's round mark for every job you wait on (it took the hub transfer ring's place): the ring
  *    fills with all of them together, the icon says the newest, and a dot inside it says several are running.
- *  - [JobsWindow]: a tap grows the mark in place into a compact window: each job with how far it is and Cancel (what's
+ *  - [JobsWindow]: holding it (a tap until 2.1.1: that opens Transfers now, N-407) grows the mark in place into a compact window: each job with how far it is and Cancel (what's
  *    done stays done), and Cancel all. A tap on a job opens its page.
  *  - [JobPopup]: a job the user starts (not one coming in) first shows a pop-up in the middle: a circle with "3 / 12"
  *    in it, Hide (it shrinks into the mark) and Cancel. None for a job over in a moment, or whose own page is on screen.
@@ -147,18 +147,20 @@ private val JobsMarkExit: ExitTransition =
 
 /** The top bar's mark (beside the hub mark): shown while any job runs, then a moment with a tick. */
 @Composable
-internal fun JobsMark(jobs: List<WorkJob>, ui: JobsUi, gap: Dp = 0.dp) {
+internal fun JobsMark(jobs: List<WorkJob>, ui: JobsUi, gap: Dp = 0.dp, missed: Boolean = false, transfers: () -> Unit = {}) {
     var last by remember { mutableStateOf<List<WorkJob>>(emptyList()) }
     // Up from the first job until the tick's moment is over, so the mark never blinks off as the last job ends.
     var held by remember { mutableStateOf(false) }
     if (jobs.isNotEmpty()) { last = jobs; held = true }
     LaunchedEffect(jobs.isEmpty()) {
         // beta91's ring: [last] stays through the exit, so it fades and its room closes smoothly.
-        if (jobs.isEmpty() && held) { delay(JOBS_MARK_DONE_MS); held = false }
+        if (jobs.isEmpty() && held) { if (!missed) delay(JOBS_MARK_DONE_MS); held = false }
     }
     val shown = jobs.ifEmpty { last }
     val reduced = rememberReducedMotion()
-    androidx.compose.animation.AnimatedVisibility(jobs.isNotEmpty() || held,
+    // N-407: it stays while something didn't go and nobody has looked at it yet.
+    val trouble = missed && jobs.isEmpty()
+    androidx.compose.animation.AnimatedVisibility(jobs.isNotEmpty() || held || trouble,
         enter = if (reduced) EnterTransition.None else JobsMarkEnter,
         exit = if (reduced) ExitTransition.None else JobsMarkExit) {
         Box(Modifier.padding(end = gap)) {
@@ -166,7 +168,7 @@ internal fun JobsMark(jobs: List<WorkJob>, ui: JobsUi, gap: Dp = 0.dp) {
             // Item 14: the ring fills from empty as the mark comes in, then follows the jobs.
             val fill = remember { Animatable(if (reduced) target else 0f) }
             LaunchedEffect(target) { fill.animateTo(target, if (reduced) snap() else fineSpring(dampingRatio = 1f, stiffness = 120f)) }
-            val label = jobsLabel(jobs)
+            val label = if (trouble) tr("Something didn't go. Open Transfers.") else jobsLabel(jobs)
             val ring = QeftoColors.Accent
             val track = QeftoColors.Faint
             // While its window is open the mark steps back, so it reads as the window it grew into.
@@ -174,7 +176,9 @@ internal fun JobsMark(jobs: List<WorkJob>, ui: JobsUi, gap: Dp = 0.dp) {
             Box(
                 Modifier.size(36.dp).anchorBounds { ui.markAt = it }.graphicsLayer { alpha = hidden }
                     // 2.1.0 buttons (N-340): stays round (a progress ring); a press tints it, no squish.
-                    .buttonClickable(CircleShape, label = tr("Show what's running")) { if (jobs.isNotEmpty()) ui.open = true }
+                    // N-407: a tap opens Transfers; holding it grows it into its window, as the hub mark.
+                    .buttonClickable(CircleShape, label = tr("Open Transfers"), longLabel = tr("Show what's running"),
+                        onLongClick = { if (jobs.isNotEmpty()) ui.open = true }, onClick = transfers)
                     .semantics { contentDescription = label }
                     .chromeTint(CircleShape)
                     .drawBehind {
@@ -186,7 +190,8 @@ internal fun JobsMark(jobs: List<WorkJob>, ui: JobsUi, gap: Dp = 0.dp) {
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                if (jobs.isEmpty()) DrawnCheck(true, Modifier.size(14.dp), color = QeftoColors.Mint, ink = QeftoColors.Background, label = tr("Done"))
+                if (trouble) Box(Modifier.size(10.dp).background(QeftoColors.Critical, CircleShape))
+                else if (jobs.isEmpty()) DrawnCheck(true, Modifier.size(14.dp), color = QeftoColors.Mint, ink = QeftoColors.Background, label = tr("Done"))
                 else if (shown.size == 1) QeftoIcon(shown.single().kind.icon, null, size = 14.dp, tint = QeftoColors.White)
                 else {
                     // The owner: "a dot inside it when several run": under the newest one's icon.

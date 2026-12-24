@@ -19,6 +19,8 @@ function filled(line, parts) {
 export function t(text, ...parts) {
   return filled(words.lines[text] || text, parts);
 }
+/** What's over: "Done" by itself is a button's word in Bangla. */
+export const over = () => bangla ? t("Completed") : t("Done");
 const patterns = words.kept.map(text => [new RegExp("^" + text.split(/\{=?\d*\}/).map(s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("(.+?)") + "$"), text]);
 const AMOUNT = /^[0-9][0-9.,:/ ]*(?:%| ?(?:B|kB|KB|MB|GB|TB))?$/;
 /** What the hub answered, in the page's language; as it came when it isn't one of the hub's own sentences. */

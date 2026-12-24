@@ -298,7 +298,10 @@ class Beta59Test {
         compose.mainClock.autoAdvance = false
         app(Destination.HubShare)
         settle(2_000)
-        compose.onNodeWithText("Sending").assertExists()
+        // 2.1.1 (N-407): a card for each send, with its own bar for each device.
+        compose.onNodeWithText("Holiday.mp4").assertExists(); compose.onNodeWithText("Notes.pdf").assertExists()
+        compose.onNodeWithText("To ${pixel.name} and ${laptop.name}").assertExists()
+        compose.onNodeWithText("${laptop.name} declined").assertExists()
         compose.onNodeWithText("Images").assertExists()
         shoot("beta59-send")
     }
@@ -316,6 +319,7 @@ class Beta59Test {
         settle(1_500)
         compose.onNodeWithText("Receive").performClick()
         settle(1_500)
+        compose.onNodeWithText("Song.mp3").assertExists()
         // A new file while the list is open: the notice slides down over the top of the page.
         library.offer(pixel, "host", "Beach.jpg", "image/jpeg", 2_400_000, "", null)
         settle(2_500)
@@ -325,7 +329,8 @@ class Beta59Test {
         org.junit.Assert.assertTrue("Accept on the notice at the top",
             compose.onAllNodesWithContentDescription("Accept").fetchSemanticsNodes().any { it.boundsInRoot.top < 400f })
         org.junit.Assert.assertTrue("Decline on the notice", compose.onAllNodesWithContentDescription("Decline").fetchSemanticsNodes().any { it.boundsInRoot.top < 400f })
-        compose.onNodeWithText("Song.mp3").assertExists()
+        // 2.1.1 (N-407): offered by the same phone while the song still comes in, without a send's own tag: one card.
+        compose.onNodeWithText("2 files").assertExists()
         shoot("beta59-receive")
         // Put off (swiped aside, for later; rc8: the card only swipes sideways, so an upward swipe left it to its 3 s
         // timer), it leaves nothing behind: the top bar under where it was answers at once.
@@ -336,7 +341,8 @@ class Beta59Test {
         compose.onNode(androidx.compose.ui.test.hasContentDescription("Receiving", substring = true) and
             androidx.compose.ui.test.hasContentDescription("of the files", substring = true), useUnmergedTree = true).performClick()
         settle(1_000)
-        compose.onNodeWithText("Hub is running").assertExists()
+        // 2.1.1 (N-407): while files are on their way it opens Transfers.
+        org.junit.Assert.assertTrue(compose.onAllNodesWithText("Transfers").fetchSemanticsNodes().isNotEmpty()); compose.onNodeWithText("Receiving").assertExists()
     }
 
     @Test fun broadcastHasGoLiveAndWatch() {

@@ -40,10 +40,9 @@ class CheckupWebPicksTest {
 
     @Test fun theWordsArePlain() {
         assertTrue(Regex("<button type=\"submit\" class=\"silver\">Send</button>").containsMatchIn(index))
-        val transfer = File(hub, "transfer.js").inEnglish()
-        // 371: "Saved" once it's saved here and the phone's copy is gone.
-        assertTrue(transfer.contains("if (done(status)) return !mine && item.gone ? \"Saved\" : \"Checked\";"))
-        assertTrue(transfer.contains("button(\"Check again\""))
+        // 2.1.1 (N-407): what a send's card says is in sends.js.
+        val transfer = File(hub, "transfer.js").inEnglish() + File(hub, "sends.js").inEnglish()
+        for (word in listOf("Save all", "Accept", "Decline", "Retry", "Didn't go")) assertTrue(word, transfer.contains("\"$word\""))
         for (old in listOf("Create offer", "Verified by host", "Verify bytes", "SHA-256 verified")) {
             assertFalse(old, index.contains(old) || transfer.contains(old))
         }

@@ -55,7 +55,20 @@ object FileJobs {
      * [finished] of the items done (2.0.1 part 2: the pop-up's "3 / 12").
      */
     data class Running(val kind: Kind, val count: Int, val into: String, val name: String, val done: Long, val bytes: Long, val waiting: Int,
-        val finished: Int = 0)
+        val finished: Int = 0,
+        /** N-407: its card's number, and each item with its size, in the order they go. */
+        val id: Long = 0, val items: List<Item> = emptyList())
+
+    /** One file or folder of a job, with everything in it. */
+    data class Item(val name: String, val size: Long, val folder: Boolean)
+
+    /** N-407: a job that's over, as its card on Transfers: how far it had got, how it ended and when. */
+    data class Past(val job: Running, val outcome: Outcome, val at: Long)
+    private val pastState = MutableStateFlow<List<Past>>(emptyList())
+    /** The last jobs that are over, newest first; gone with the app, and by [forget]. */
+    val past: StateFlow<List<Past>> = pastState.asStateFlow()
+    fun forget(ids: Set<Long>) = pastState.update { all -> all.filterNot { it.job.id in ids } }
+    private val numbers = java.util.concurrent.atomic.AtomicLong(1)
 
     /** How a job ended: [ok] of [count] items, the archive for a ZIP, or [stopped] by Cancel. */
     data class Outcome(val kind: Kind, val count: Int, val ok: Int, val into: String, val zip: File? = null, val stopped: Boolean = false)
@@ -117,13 +130,16 @@ object FileJobs {
         synchronized(jobs) {
             val job = scope.launch(start = CoroutineStart.ATOMIC) {
                 val me = coroutineContext[Job]
+                var mine: Running? = null
                 val outcome = try {
                     queue.withLock {
-                        val bytes = PhoneFiles.sizeOf(files)
-                        state.value = Running(kind, files.size, into, files.firstOrNull()?.name.orEmpty(), 0, bytes, waiting())
+                        val items = files.map { Item(it.name, PhoneFiles.sizeOf(listOf(it)), it.isDirectory) }
+                        val started = Running(kind, files.size, into, files.firstOrNull()?.name.orEmpty(), 0, items.sumOf { it.size }, waiting(), id = numbers.getAndIncrement(), items = items)
+                        mine = started
+                        state.value = started
                         // A job over in a moment shows no notification; a longer one does, until the last one ends.
                         val notice = launch { delay(SHOW_AFTER_MS); FileJobService.start(context) }
-                        try { work { n -> state.update { it?.copy(done = it.done + n) } } } finally { notice.cancel() }
+                        try { work { n -> state.update { it?.copy(done = it.done + n) } } } finally { notice.cancel(); mine = state.value?.takeIf { it.id == started.id } ?: started }
                     }
                 } catch (e: CancellationException) {
                     Outcome(kind, files.size, 0, into, stopped = true)
@@ -134,6 +150,7 @@ object FileJobs {
                     // The next job waiting takes over the notification; after the last one it goes.
                     if (synchronized(jobs) { jobs.none { it !== me && it.isActive } }) state.value = null
                 }
+                mine?.let { job -> pastState.update { all -> (listOf(Past(job, outcome, System.currentTimeMillis())) + all).take(PAST_KEPT) } }
                 // Also after Cancel, so the screen can say it stopped.
                 withContext(NonCancellable + Dispatchers.Main) { done(outcome) }
             }
@@ -143,6 +160,8 @@ object FileJobs {
     }
 
     private fun waiting() = (synchronized(jobs) { jobs.count { it.isActive } } - 1).coerceAtLeast(0)
+
+    private const val PAST_KEPT = 20
 
     /** How long a job runs before its notification shows. */
     internal const val SHOW_AFTER_MS = 700L

@@ -1,288 +1,291 @@
-import {by,node,button,busy,notify,message,row,rows,bytes,setOptions,readCode,wireCode,credential,showPlayer,idPath} from "./ui.js";
+import {by,node,notify,message,setOptions,showPlayer,idPath,bytes} from "./ui.js";
+import {createCards,sendsOf} from "./sends.js";
 import {t} from "./lang.js";
 
 // beta83: 8 MiB pieces (from 1 MiB), so a browser makes eight times fewer round trips.
 const chunkSize = 8 * 1024 * 1024;
+/** Files going up at once, and how often one that keeps stopping without getting further is tried before it counts as failed. */
+const AT_ONCE = 2, TRIES = 6;
 /** Who this device can send to, for a select: the others in the hub, the hub's phone always. */
 export function targets(state) {
   const id = String(state.self.id), others = state.devices.filter(device => String(device.id) !== id);
   if (id !== "host" && !others.some(device => device.id === "host")) others.unshift({id:"host",name:t("Host phone")});
   return others.map(device => [String(device.id),device.name]);
 }
-const active = status => ["accepted","uploading","transferring"].includes(status);
-const done = status => ["complete","completed","ready"].includes(status);
-const waiting = status => ["pending","offered"].includes(status);
 const statusOf = item => String(item.status || "pending").toLowerCase();
+const active = item => ["accepted","uploading","transferring"].includes(statusOf(item));
+/** Not over yet: waiting for a yes, or for its bytes. */
+const OPEN = ["pending","accepted","uploading","transferring"];
 
+/** The files in what was dropped, a folder's own in the order they're in it, and the folder's name when it's one folder. */
+async function dropped(data) {
+  const entries = [...data.items || []].map(item => item.webkitGetAsEntry?.()).filter(Boolean);
+  if (!entries.some(entry => entry.isDirectory)) return {files: [...data.files], folder: ""};
+  const files = [];
+  const walk = async entry => {
+    if (entry.isFile) return void files.push(await new Promise((resolve, reject) => entry.file(resolve, reject)));
+    const reader = entry.createReader();
+    // A folder is read about a hundred at a time, until nothing more comes.
+    for (;;) {
+      const some = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+      if (!some.length) return;
+      for (const one of some) await walk(one);
+    }
+  };
+  for (const entry of entries) await walk(entry);
+  return {files, folder: entries.length === 1 ? entries[0].name : ""};
+}
+
+/**
+ * Sending from this browser and what's sent to it (2.1.1 part 3, N-407: many files at once, one card for each send; see
+ * sends.js). The files stay in the page: closing it ends what it was sending, reloading it asks for the files again.
+ */
 export function createTransfers(api) {
-  const sources = new Map(), codes = new Map(), workers = new Set(), inflight = new Map(), paused = new Map();
-  // beta83 (owner: the sender couldn't see the progress): what this page has sent of each upload, painted per piece.
-  const live = new Map();
-  // beta53 (owner): what this device is sending sits under the form; everything sent to it is on the Receive page.
-  const target = by("sending"), inbox = by("incoming");
-  const form = by("offer-form");
-  let generation = 0;
-  let observed = new Set();
-  const announced = new Set();
-  let sourceSession = "";
+  /** Every file this page can send, by its offer: {file, send, at}. A send's own (by send) serve Retry. */
+  const sources = new Map(), sends = new Map();
+  /** The uploads going on now ([AbortController]), and how much of each has gone out. */
+  const inflight = new Map(), sent = new Map();
+  /** What stopped here and why, how often each was tried and when it may be tried again. */
+  const broken = new Map(), tries = new Map();
+  /** Offers that were said yes to, files this page took or finished sending, cards cleared off the list. */
+  const accepted = new Set(), took = new Set(), finished = new Set(), hidden = new Set(), announced = new Set();
+  const workers = new Set(), idle = [];
+  const form = by("offer-form"), picker = by("send-file"), drop = by("send-drop"), go = by("send-go"), note = by("offer-progress");
+  let generation = 0, chosen = [], folder = "", painting = 0, observed = new Set();
 
-  function digest(input, progress) {
+  const page = {sent: id => sent.get(id), why: id => broken.get(id), accepted: id => accepted.has(id), took: id => took.has(id),
+    app: id => !!api.state()?.devices.find(device => String(device.id) === id)?.app, hidden, get offline() { return !!api.offline; }};
+  const actions = {stop, retry, leave, answer, save, again, draw: () => render(api.state()),
+    play: async file => showPlayer(file.name, "/api/received/" + idPath(file.id), file.mime.startsWith("audio/")),
+    clear: async cards => { for (const card of cards) hidden.add(card.id); render(api.state()); }};
+  const outbox = createCards(by("sending"), actions), inbox = createCards(by("incoming"), actions);
+
+  /** The file's SHA-256, worked out beside the page; a worker that's done takes the next file, so a hundred small ones don't start a hundred. */
+  function digest(file) {
     let stop = () => {};
     const promise = new Promise((resolve, reject) => {
-      const worker = new Worker(new URL("./digest.js", import.meta.url));
-      const job = {worker, stop: () => finish(reject, new DOMException(t("Stopped"), "AbortError"))};
+      const worker = idle.pop() || new Worker(new URL("./digest.js", import.meta.url));
+      const job = {stop: () => finish(reject, new DOMException(t("Stopped"), "AbortError"))};
       stop = job.stop;
-      function finish(callback, value) { workers.delete(job); worker.terminate(); callback(value); }
+      function finish(callback, value) {
+        if (!workers.delete(job)) return;
+        if (callback === resolve) idle.push(worker); else worker.terminate();
+        callback(value);
+      }
       workers.add(job);
-      worker.onmessage = ({data}) => {
-        if (data.error) finish(reject, Error(data.error));
-        else if (data.hash) finish(resolve, data.hash);
-        else progress?.(data.read, data.size);
-      };
+      worker.onmessage = ({data}) => { if (data.error) finish(reject, Error(data.error)); else if (data.hash) finish(resolve, data.hash); };
       worker.onerror = () => finish(reject, Error(t("Could not read the selected file.")));
-      worker.postMessage(input);
+      worker.postMessage({blob: file});
     });
     promise.stop = () => stop();
+    promise.catch(() => {});
     return promise;
   }
+  /** Whether the browser still has the file: one that was changed, moved or deleted since it was chosen can't be read. */
+  const readable = file => file.slice(0, 1).arrayBuffer().then(() => true, () => false);
 
-  /**
-   * beta83 (owner: "it first checks the integrity, and then sends … it takes twice"): the file's SHA-256 is worked out
-   * in the background from the moment it's offered, while the recipient accepts and the bytes go up; the hub hashes
-   * what arrives and compares the two at the end, so the check is as strict as before without its own wait.
-   */
-  function fingerprint(file) {
-    const source = {file, hashed: 0, id: ""};
-    source.hash = digest({blob:file}, read => { source.hashed = read; if (source.id) paint(source.id); });
-    source.hash.catch(() => {});
-    return source;
+  // ---- Choosing ----
+  function choose(files, name = "") {
+    chosen = [...files]; folder = name;
+    drop.textContent = !chosen.length ? t("Choose files, or drop them here")
+      : chosen.length === 1 ? chosen[0].name + ", " + bytes(chosen[0].size) : t("{} files chosen, {}", chosen.length, bytes(chosen.reduce((sum, file) => sum + file.size, 0)));
+    go.disabled = !chosen.length;
+    message(note);
   }
-
-  /** Forgets a file this page was sending, and stops checking it if that's still going (beta83). */
-  function drop(key) {
-    sources.get(key)?.hash?.stop?.();
-    sources.delete(key); live.delete(key);
-  }
-
-  /** Updates an upload's row in place (bar, numbers, speed), without rebuilding it. */
-  function paint(id) {
-    const tile = target.querySelector('[data-id="' + CSS.escape(id) + '"]');
-    const item = api.state()?.offers.find(offer => String(offer.id) === id);
-    if (!tile || !item) return;
-    const bar = tile.querySelector("progress"), text = tile.querySelector(".transfer-progress");
-    const now = progressOf(item);
-    if (bar) { bar.max = Math.max(1, Number(item.size)); bar.value = now.done; }
-    if (text) text.textContent = now.text;
-  }
-
-  /** How far an upload of this page's is, in bytes and words: sent, speed, time left, then the final check. */
-  function progressOf(item) {
-    const id = String(item.id), size = Number(item.size), state = live.get(id), source = sources.get(id);
-    const done = Math.max(Number(item.offset || 0), state?.sent || 0);
-    if (state?.checking) {
-      const left = source && size > 0 && source.hashed < size ? t("Checking the file · {}%…", Math.floor(100 * source.hashed / size)) : t("Checking the file…");
-      return {done: size, text: left};
-    }
-    let text = t("{} of {}", bytes(done), bytes(size));
-    if (state && state.sent > state.from) {
-      const seconds = (performance.now() - state.started) / 1000;
-      const rate = (state.sent - state.from) / Math.max(seconds, 0.25);
-      text += " · " + bytes(rate) + "/s";
-      const left = (size - done) / Math.max(rate, 1);
-      if (done < size && seconds > 1.5) text += " · " + (left < 60 ? t("{} s left", Math.max(1, Math.round(left))) : t("{} min left", Math.round(left / 60)));
-    }
-    return {done, text};
-  }
-
-
-  form.addEventListener("submit", event => {
+  drop.addEventListener("click", () => picker.click());
+  picker.addEventListener("change", () => { if (picker.files.length) choose(picker.files); picker.value = ""; });
+  for (const kind of ["dragenter","dragover"]) form.addEventListener(kind, event => {
+    if (![...event.dataTransfer?.types || []].includes("Files")) return;
+    event.preventDefault(); drop.classList.add("over");
+  });
+  form.addEventListener("dragleave", event => { if (!form.contains(event.relatedTarget)) drop.classList.remove("over"); });
+  form.addEventListener("drop", async event => {
+    drop.classList.remove("over");
+    if (![...event.dataTransfer?.types || []].includes("Files")) return;
     event.preventDefault();
-    busy(form.querySelector("button[type=submit]"), async () => {
-      const version = generation;
-      const to = by("recipient").value, state = api.state();
-      const recipient = state.devices.find(device => String(device.id) === to) || (to === "host" && {name:"", host:true});
-      if (!recipient) throw Error(t("Choose a connected recipient."));
-      // Files are sent from this device only; the shared library was removed in beta10 (it duplicated sending).
-      const file = by("send-file").files[0];
-      if (!file) throw Error(t("Choose a file to send."));
-      // beta83: offered at once; the integrity check runs beside the upload (see fingerprint).
-      const source = fingerprint(file);
-      let result;
-      try { result = await api.action("offer", {to, name:file.name, size:file.size, mime:file.type || "application/octet-stream", sha256:""}); }
-      catch (error) { source.hash.stop(); throw error; }
-      if (version !== generation) { source.hash.stop(); return; }
-      if (!result.id) { source.hash.stop(); throw Error(t("The host could not create this offer.")); }
-      const id = String(result.id);
-      source.id = id;
-      sources.set(id, source);
-      by("send-file").value = "";
-      // beta55 (owner): no transfer code; the recipient is asked and accepts.
-      message(by("offer-progress"), recipient.host || !recipient.name ? t("Sent. Waiting for the host phone to accept.") : t("Sent. Waiting for {} to accept.", recipient.name));
-      await api.refresh();
-    }, error => message(by("offer-progress"), error.message, true));
+    try { const got = await dropped(event.dataTransfer); choose(got.files, got.folder); } catch { message(note, t("Could not read the selected file."), true); }
   });
 
-  async function send(item) {
-    const id = String(item.id), source = sources.get(id);
-    if (!source || inflight.has(id)) return;
-    const abort = new AbortController();
-    inflight.set(id, abort);
+  // ---- Offering ----
+  /** Offers [files] ({file, at}) as the send [tag] to [to]; what the hub wouldn't take is said, and the rest goes. */
+  async function offer(to, tag, files) {
     const version = generation;
-    try {
-      let offset = Number(item.offset || 0);
-      if (!Number.isSafeInteger(offset) || offset < 0 || offset > source.file.size) throw Error(t("Host returned an invalid resume position."));
-      live.set(id, {sent: offset, from: offset, started: performance.now(), checking: false});
-      // The form's line said "waiting to accept"; the row under it shows the upload now.
-      message(by("offer-progress"));
-      while (offset < source.file.size) {
-        const end = Math.min(offset + chunkSize, source.file.size);
-        const result = await api.request("/api/chunk/" + idPath(id) + "?offset=" + offset, {
-          method:"PATCH", headers:{"Content-Type":"application/octet-stream"}, body:source.file.slice(offset,end), signal:abort.signal
-        });
-        if (Number(result.offset) !== end) throw Error(t("The file position changed. Resume to synchronize with the host."));
-        offset = end;
-        live.get(id).sent = end; paint(id);
-      }
-      if (abort.signal.aborted || version !== generation) return;
-      live.get(id).checking = true; paint(id);
-      const hash = await source.hash;
-      if (abort.signal.aborted || version !== generation) return;
-      await api.action("finish", {id, sha256:hash});
-      notify(t("Transfer complete · {}", item.name));
-      sources.delete(id); paused.delete(id);
-    } catch (error) {
-      if (version === generation && !abort.signal.aborted) {
-        paused.set(id, error.message);
-        notify(t("Transfer paused. {}", error.message), true);
-      }
-    } finally {
-      if (inflight.get(id) === abort) inflight.delete(id);
-      live.delete(id);
-      if (version === generation) await api.refresh().catch(() => {});
-    }
-  }
-
-  async function reattach(file, item) {
-    if (!file || file.size !== Number(item.size)) throw Error(t("Choose the original file with the same size."));
-    const id = String(item.id);
-    if (/^[a-f0-9]{64}$/i.test(String(item.sha256 || ""))) {
-      // Offered with its digest (before beta83): check it's the same file before going on.
-      const hash = await digest({blob:file});
-      if (hash !== String(item.sha256).toLowerCase()) throw Error(t("The selected file has a different SHA-256 digest."));
-      sources.set(id, {file, hash: Promise.resolve(hash), hashed: file.size, id});
-    } else {
-      // beta83: checked at the end with the rest; a different file of the same size fails there.
-      const source = fingerprint(file); source.id = id; sources.set(id, source);
-    }
-    paused.delete(id);
+    const result = await api.action("offers", {to, send: tag, files: files.map(({file, at}) => ({name: file.name, size: file.size, mime: file.type || "application/octet-stream", sha256: "", at}))});
+    if (version !== generation) return 0;
+    let why = "", missed = 0;
+    (result.offers || []).forEach((one, i) => {
+      if (one.id) sources.set(String(one.id), {file: files[i].file, at: files[i].at, send: tag.id}); else { missed++; why ||= one.error; }
+    });
+    if (missed === files.length) throw Error(why || t("The host could not create this offer."));
+    message(note, missed ? t("{} of {} files can't go. {}", missed, files.length, why || "") : "", !!missed);
     await api.refresh();
   }
-  function statusText(item, mine) {
-    const status = statusOf(item);
-    if (waiting(status)) return mine ? t("Waiting for them to accept") : t("Wants to send you this");
-    // 2.1.0 (371): saved here, and the copy the phone made for sending it is gone.
-    if (done(status)) return !mine && item.gone ? t("Saved") : t("Checked");
-    if (active(status)) return mine ? t("Sending") : t("{} of {}", bytes(Number(item.offset || 0)), bytes(Number(item.size)));
-    return ({declined:t("Declined"),expired:t("Expired"),failed:t("Failed"),cancelled:t("Cancelled"),canceled:t("Cancelled")})[status] || status;
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    if (go.dataset.working || !chosen.length) return;
+    void (async () => {
+      go.dataset.working = "1"; go.disabled = true;
+      const files = chosen.map((file, at) => ({file, at})), title = folder;
+      try {
+        const to = by("recipient").value;
+        if (!to) throw Error(t("Choose a connected recipient."));
+        const tag = {id: crypto.getRandomValues(new Uint32Array(4)).reduce((id, part) => id + part.toString(16).padStart(8, "0"), ""), files: files.length, bytes: files.reduce((sum, {file}) => sum + file.size, 0), title};
+        sends.set(tag.id, {tag, files});
+        choose([]);
+        try { await offer(to, tag, files); } catch (error) { if (![...sources.values()].some(source => source.send === tag.id)) { sends.delete(tag.id); if (!chosen.length) choose(files.map(({file}) => file), title); } throw error; }
+      } catch (error) { message(note, error.message, true); }
+      finally { delete go.dataset.working; go.disabled = !chosen.length; }
+    })();
+  });
+
+  // ---- Sending ----
+  async function upload(item) {
+    const id = String(item.id), {file} = sources.get(id), abort = new AbortController(), version = generation;
+    const ours = () => version === generation && !abort.signal.aborted;
+    inflight.set(id, abort);
+    // beta83: the file is hashed beside its upload, not before it; the hub hashes what arrives and compares at the end.
+    let hash = null;
+    try {
+      let offset = Number(item.offset || 0);
+      if (!Number.isSafeInteger(offset) || offset < 0 || offset > file.size) throw Error(t("Host returned an invalid resume position."));
+      sent.set(id, offset);
+      hash = digest(file);
+      while (offset < file.size) {
+        const end = Math.min(offset + chunkSize, file.size);
+        const result = await api.request("/api/chunk/" + idPath(id) + "?offset=" + offset, {
+          method:"PATCH", headers:{"Content-Type":"application/octet-stream"}, body:file.slice(offset,end), signal:abort.signal
+        });
+        if (Number(result.offset) !== end) throw Error(t("The file position changed. Resume to synchronize with the host."));
+        offset = end; tries.delete(id); sent.set(id, end); paint();
+      }
+      const sha256 = await hash;
+      if (!ours()) return;
+      await api.action("finish", {id, sha256});
+      finished.add(id); sources.delete(id); tries.delete(id);
+      // The hub is asked again every two seconds; until then the next file starts from what's known here.
+      const now = api.state()?.offers.find(one => String(one.id) === id);
+      if (now) { now.status = "complete"; now.offset = file.size; }
+    } catch (error) {
+      if (ours()) await trouble(id, error);
+    } finally {
+      hash?.stop();
+      if (inflight.get(id) === abort) inflight.delete(id);
+      sent.delete(id);
+      if (version === generation) render(api.state());
+    }
+  }
+  /**
+   * An upload that stopped. The hub not answering, or a file cut short on its way, is tried again from where the hub has it,
+   * by itself, as in the app; a file that can't be read, or that gets no further, didn't go.
+   */
+  async function trouble(id, error) {
+    const file = sources.get(id)?.file, count = (tries.get(id)?.count || 0) + (error instanceof TypeError ? 0 : 1), there = !!file && await readable(file);
+    if (!there || count >= TRIES) {
+      broken.set(id, there ? error.message : t("This file has changed or moved. Choose it again."));
+      await api.action("decline", {id}).catch(() => {});
+    } else tries.set(id, {count, after: performance.now() + 1500});
+    await api.refresh().catch(() => {});
+  }
+  function next(state) {
+    if (api.offline) return;
+    const id = String(state.self.id), now = performance.now();
+    // The hub lists the newest first; a send's files go in their own order.
+    for (let i = state.offers.length - 1; i >= 0 && inflight.size < AT_ONCE; i--) {
+      const item = state.offers[i], key = String(item.id);
+      if (String(item.from) === id && active(item) && sources.has(key) && !inflight.has(key) && !finished.has(key) && !broken.has(key) && !(tries.get(key)?.after > now)) void upload(item);
+    }
   }
 
-  function offerRow(item, state) {
-    const id = String(item.id), mine = String(item.from) === String(state.self.id), status = statusOf(item);
-    const party = mine ? (item.toName ? t("To {}", item.toName) : item.to === "host" ? t("To the host phone") : t("To a device"))
-      : item.fromName ? t("From {}", item.fromName) : item.from === "host" ? t("From the host phone") : t("From a device");
-    const tile = row(item.name || t("File"), [party, bytes(Number(item.size)), statusText(item, mine)].join(" · "), "send");
-    // beta55 (owner): no code to read out; the recipient simply accepts or declines.
-    if (!mine && waiting(status)) {
-      const accept = button(t("Accept"), async () => { await api.action("accept", {id}); await api.refresh(); notify(item.name ? t("Receiving {}.", item.name) : t("Receiving the file.")); }, "silver");
-      tile.controls.append(accept);
+  // ---- What the cards' buttons do ----
+  const going = card => card.files.filter(file => OPEN.includes(file.status) || file.waits || (file.state === "now" && file.status === "complete" && card.mine)).map(file => file.id);
+  function halt(ids) { for (const id of ids) { inflight.get(id)?.abort(); inflight.delete(id); sent.delete(id); tries.delete(id); } }
+  async function stop(card) {
+    const ids = going(card); halt(ids);
+    if (ids.length) await api.action("decline", {ids});
+    await api.refresh();
+  }
+  async function leave(card, file) {
+    halt([file.id]);
+    await api.action("decline", {ids: [file.id], out: true}); await api.refresh();
+  }
+  /** Yes to [ids] and no to the send's others; a no to all of it with [yes] false. */
+  async function answer(card, ids, yes) {
+    const others = card.files.filter(file => file.status === "pending" && !(yes && ids.includes(file.id))).map(file => file.id);
+    if (yes && ids.length) await api.action("accept", {ids});
+    if (others.length) await api.action("decline", {ids: others});
+    await api.refresh();
+  }
+  /** Sends again what didn't go; the files that did stay as they are. */
+  async function retry(card) {
+    const {tag, files} = sends.get(card.send), want = new Set(card.files.filter(file => file.state === "fail" || file.state === "next").map(file => file.at));
+    await offer(card.to, tag, files.filter(({at}) => want.has(at)));
+  }
+  /** Saves files with the browser's own download, one after the other (it asks once before it lets a page save several). */
+  async function save(files) {
+    for (const [i, file] of files.entries()) {
+      if (i) await new Promise(resolve => setTimeout(resolve, 350));
+      const link = node("a"); link.href = "/api/received/" + idPath(file.id) + "?download=1"; link.download = file.name;
+      document.body.append(link); link.click(); link.remove();
+      took.add(file.id);
     }
-    if (waiting(status)) {
-      tile.controls.append(button(mine ? t("Cancel") : t("Decline"), async () => {
-        await api.action("decline", {id}); await api.refresh();
-      }));
-    }
-    if (active(status)) {
-      const bar = node("progress");
-      const now = mine ? progressOf(item) : {done: Number(item.offset || 0)};
-      bar.max = Math.max(1, Number(item.size)); bar.value = now.done;
-      bar.setAttribute("aria-label", t("File transfer progress")); tile.body.insertBefore(bar, tile.controls);
-      // beta83: the sender's own numbers, updated with every piece (speed and time left), above the buttons.
-      if (mine) { const text = node("p", now.text, "transfer-progress"); text.setAttribute("aria-live", "polite"); tile.body.insertBefore(text, tile.controls); }
-      if (mine && !item.fileId && !item.sourceFileId) {
-        if (!sources.has(id)) {
-          const pick = node("input"); pick.type = "file"; pick.setAttribute("aria-label", t("Choose original file to resume"));
-          pick.addEventListener("change", () => busy(pick, () => reattach(pick.files[0], item), e => {notify(e.message,true); pick.value="";}));
-          tile.body.append(node("p",t("Select the original file to resume from the host’s saved position.")),pick);
-        } else if (paused.has(id)) {
-          tile.body.append(node("p",paused.get(id)));
-          tile.controls.append(button(t("Resume"), async () => { paused.delete(id); await api.refresh(); }));
-        } else {
-          tile.controls.append(button(t("Pause"), async () => {
-            paused.set(id,t("Paused on this device."));
-            inflight.get(id)?.abort(); render(api.state());
-          }));
-        }
+    notify(files.length === 1 ? t("Saving {} in this device's Downloads.", files[0].name) : t("Saving {} files in this device's Downloads.", files.length));
+  }
+  /** After the page was reloaded: the files of a send are matched by name and size, and go on from where the hub has them. */
+  async function again(card) {
+    const pick = node("input"); pick.type = "file"; pick.multiple = true;
+    pick.addEventListener("change", () => {
+      const free = [...pick.files];
+      let found = 0;
+      for (const one of card.files) {
+        const i = free.findIndex(file => file.name === one.name && file.size === one.size);
+        if (i < 0 || !OPEN.includes(one.status)) continue;
+        sources.set(one.id, {file: free.splice(i, 1)[0], at: one.at, send: card.send}); found++;
       }
-    }
-    if (done(status) && !mine && !item.gone) {
-      const path = "/api/received/" + idPath(id);
-      const link = node("a",t("Save file"),"neutral"); link.href = path+"?download=1"; link.download = item.name || "transfer";
-      tile.controls.append(link);
-      if (/^(video|audio)\//.test(item.mime || "")) {
-        tile.controls.append(button(t("Play"), () => showPlayer(item.name, path, item.mime.startsWith("audio/"))));
-      }
-      if (/^[a-fA-F0-9]{64}$/.test(item.sha256 || "")) {
-        tile.controls.append(button(t("Check again"), async () => {
-          const hash = await digest({url:path});
-          if (hash !== item.sha256.toLowerCase()) throw Error(t("This copy isn't the same as the original. Save it again."));
-          notify(t("Checked on this device. It's the same file."));
-        }));
-      }
-    }
-    return tile.wrap;
+      if (!found) notify(t("Those aren't the files of this send."), true);
+      render(api.state());
+    });
+    pick.click();
   }
 
+  // ---- Showing ----
+  function paint() {
+    if (!painting) painting = requestAnimationFrame(() => { painting = 0; render(api.state()); });
+  }
   function render(state) {
     if (!state?.self) return;
-    const id = String(state.self.id);
     setOptions(by("recipient"),targets(state),t("Choose a recipient"));
+    const listed = new Set();
     for (const item of state.offers) {
-      const status = statusOf(item), key = String(item.id);
-      if (!waiting(status)) codes.delete(key);
-      if (!waiting(status) && !active(status)) { inflight.get(key)?.abort(); drop(key); paused.delete(key); }
+      const id = String(item.id); listed.add(id);
+      if (active(item)) accepted.add(id);
+      else if (["declined","expired","failed"].includes(statusOf(item))) { halt([id]); sources.delete(id); }
     }
-    const available = new Set(state.offers.map(item=>String(item.id)));
-    for (const key of observed) {
-      if (!available.has(key)) { inflight.get(key)?.abort(); drop(key); paused.delete(key); codes.delete(key); }
+    // What the hub listed and doesn't any more is over; one offered a moment ago may not be on this list yet.
+    for (const id of observed) if (!listed.has(id)) { halt([id]); for (const known of [sources, broken, accepted, took, finished]) known.delete(id); }
+    observed = listed;
+    next(state);
+    const cards = sendsOf(state, page), mine = cards.filter(card => card.mine), came = cards.filter(card => !card.mine);
+    for (const card of mine) {
+      card.again = !card.active && card.files.some(file => file.state === "fail" || file.state === "next") && sends.has(card.send);
+      card.lost = card.files.some(file => OPEN.includes(file.status)) && !card.files.some(file => sources.has(file.id) || inflight.has(file.id) || finished.has(file.id));
     }
-    observed = available;
-    const signature = item => JSON.stringify([{...item, ttlMs: undefined},codes.has(String(item.id)),sources.has(String(item.id)),paused.get(String(item.id))]);
-    const mine = item => String(item.from) === id;
-    rows(target, state.offers.filter(item => mine(item) && (waiting(statusOf(item)) || active(statusOf(item)))), signature, item => offerRow(item,state), "", "");
-    const incoming = state.offers.filter(item => !mine(item));
-    rows(inbox, incoming, signature, item => offerRow(item,state),
-      t("Nothing received yet"),t("Files sent to this device appear here, for you to accept or decline."));
-    // A badge on Receive while a file waits for its code there, and a nudge when a new one arrives elsewhere.
-    const pending = incoming.filter(item => waiting(statusOf(item)));
-    // (beta55) Accept right on the row; no code.
-    // beta91: hub.js adds the texts that came in and shows the total on the tab.
-    api.pendingFiles = pending.length;
-    for (const item of pending) if (!announced.has(String(item.id))) {
-      announced.add(String(item.id));
-      if (api.view() !== "receive") notify(item.fromName ? t("{} wants to send you a file · open Receive to accept it.", item.fromName) : t("A device wants to send you a file · open Receive to accept it."));
-    }
-    for (const item of state.offers) {
-      const key = String(item.id);
-      if (inflight.size < 2 && String(item.from) === id && active(statusOf(item)) && sources.has(key) && !paused.has(key) && !inflight.has(key)) void send(item);
+    outbox.render(mine); inbox.render(came);
+    by("nothing-received").hidden = came.length > 0;
+    // Receive says when something waits there: a send that asks, or one that's here and not saved. hub.js draws it on the tab.
+    api.waiting = came.filter(card => card.asks || card.stage === "ready").length;
+    for (const card of came) if (card.asks && !announced.has(card.id)) {
+      announced.add(card.id);
+      if (api.view() !== "receive") notify(card.files.length === 1 ? t("{} wants to send you a file · open Receive to accept it.", card.name) : t("{} wants to send you {} files · open Receive to accept them.", card.name, card.files.length));
     }
   }
 
   function reset() {
-    generation++; sourceSession="";
-    for (const task of workers) task.stop();
-    for (const transfer of inflight.values()) transfer.abort();
-    inflight.clear(); sources.clear(); paused.clear(); codes.clear(); observed.clear();
-    form.reset(); target.replaceChildren(); inbox.replaceChildren(); announced.clear(); api.pendingFiles = 0; by("receive-badge").hidden = true; message(by("offer-progress"));
+    generation++;
+    for (const job of workers) job.stop();
+    halt([...inflight.keys()]);
+    for (const known of [sources, sends, sent, broken, tries, accepted, took, finished, hidden, announced]) known.clear();
+    observed = new Set(); choose([]); outbox.reset(); inbox.reset(); by("nothing-received").hidden = false; api.waiting = 0; by("receive-badge").hidden = true;
   }
+  choose([]);
   return {render,reset};
 }

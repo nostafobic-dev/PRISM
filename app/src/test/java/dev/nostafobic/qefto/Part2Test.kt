@@ -18,6 +18,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
 import androidx.test.core.app.ApplicationProvider
@@ -201,13 +202,14 @@ class Part2Test {
     @Test fun theMarkFillsWithEveryJobAndGrowsIntoItsWindow() {
         val jobs = mutableStateOf(listOf(job("files", JobKind.Copy, "Copying 12 items to Download", 3, 12, 0.3f, Destination.Files, listed = false)))
         val ui = JobsUi()
+        var pages = 0
         var opened: Destination? = null
         compose.mainClock.autoAdvance = false
         compose.setContent {
             QeftoTheme(dark = true) {
                 Box(Modifier.fillMaxSize().qeftoField()) {
                     Row(Modifier.align(Alignment.TopEnd).padding(QeftoSpace.l), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s),
-                        verticalAlignment = Alignment.CenterVertically) { JobsMark(jobs.value, ui) }
+                        verticalAlignment = Alignment.CenterVertically) { JobsMark(jobs.value, ui, transfers = { pages++ }) }
                     JobsLayer(jobs.value, ui, Destination.Download) { opened = it }
                 }
             }
@@ -220,7 +222,10 @@ class Part2Test {
         applied()
         compose.mainClock.advanceTimeBy(1_500)
         capture("p2-mark-several")
+        // 2.1.1 (N-407): a tap opens Transfers, holding it the window.
         compose.onNode(hasContentDescription("3 jobs running", substring = true)).performClick()
+        assertFalse(ui.open); assertEquals(1, pages)
+        compose.onNode(hasContentDescription("3 jobs running", substring = true)).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnLongClick)
         assertTrue(ui.open)
         compose.mainClock.advanceTimeBy(1_200)
         compose.onNodeWithText("Running now").assertExists()

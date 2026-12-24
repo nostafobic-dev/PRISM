@@ -123,7 +123,9 @@ fun Cloud.moveAcross(ids: List<String>, from: CloudSpace, to: CloudSpace, parent
             .filter { !it.folder || source.index.children(it.id).isEmpty() }
             .forEach { item -> work += item to source.index.path(item.parent).map { it.name }.drop(start) }
     }
-    val items = work.map { (node, path) -> CloudTransfer(CloudOp.newId(), node.name, upload = true, total = if (node.folder) 0 else node.size * 2, moveTo = where) to (node to path) }
+    val batch = CloudOp.newId()
+    val title = ids.singleOrNull()?.let { source.index.get(it) }?.takeIf { it.folder }?.name.orEmpty()
+    val items = work.map { (node, path) -> CloudTransfer(CloudOp.newId(), node.name, upload = true, total = if (node.folder) 0 else node.size * 2, moveTo = where, batch = batch, title = title) to (node to path) }
     if (items.isEmpty()) return done(0, 0)
     transferState.update { it + items.map { (t, _) -> t } }
     CloudService.start(context)
