@@ -6,6 +6,7 @@ The owner, 2026-12-23: *"Before fdroid fixes, I wan't to add multiple language s
 
 | File | What it is |
 |---|---|
+| **`choices.md`** | **What the owner chose and rewrote (2026-12-24): all 40 choices, 51 lines, a note. Comes before every draft here** |
 | `words.js` | The 39 key words with their options; the first of each is Claude's pick |
 | `bn.tsv` | The first draft of the app's text: English, a tab, Bangla. `{n}` is a number, `{}` any part, `{=}` a part that keeps its English digits, `{2}` the second part |
 | `README.bn.md`, `PRIVACY-start.bn.md` | Drafts of the GitHub page and the beginning of the privacy policy. Links to other `.bn.md` files don't work yet |
@@ -30,7 +31,7 @@ To draw the pages again: a worktree at commit `a28d44d`, `git apply test-version
 ## Parts (one per new session; one APK at the end, versionCode 377 or later)
 
 1. **This one:** the test version, words, fonts, the first drafts, the comparison page.
-2. **The language system and the switch** in You under Settings (English · বাংলা, the whole app at once), the font, digits, `tr` and its test, the frame (sides, tabs, top bar), You and the first start. Needs the owner's picks first.
+2. **The language system and the switch** in You under Settings (English · বাংলা, the whole app at once), the font, digits, `tr` and its test, the frame (sides, tabs, top bar), You and the first start. The owner's picks are in (`choices.md`).
 3. **Media and the player**, download notifications.
 4. **Cloud and the Safe**, their notifications.
 5. **Files**, albums, Clean, Apps.
@@ -40,4 +41,4 @@ To draw the pages again: a worktree at commit `a28d44d`, `git apply test-version
 
 Each part: the pages in both languages on the comparison page first, then the owner's word, then the code.
 
-**Questions for the owner:** the word choices, the font, Bangla or English digits, how "Qefto" is written in a Bangla sentence, and whether the privacy policy says that the English text counts if the two differ (a privacy and legal matter, so theirs to decide).
+**Answered (2026-12-24, `choices.md`):** the words, the font (Anek Bangla), Bangla digits with Bangla units (৩.২ জিবি), "Qefto" in English letters. **Still open:** whether the privacy policy says that the English text counts if the two differ (a privacy and legal matter, so theirs to decide), and the small points at the end of `choices.md`.
