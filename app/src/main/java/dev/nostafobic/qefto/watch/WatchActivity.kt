@@ -23,7 +23,6 @@ import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import dev.nostafobic.qefto.PhoneSend
 import dev.nostafobic.qefto.PlayerLink
-import dev.nostafobic.qefto.design.ComingRows
 import dev.nostafobic.qefto.design.ViewSwitch
 import dev.nostafobic.qefto.design.softEdges
 import dev.nostafobic.qefto.design.MediaProgress
@@ -34,6 +33,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
+import android.text.format.Formatter
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.WindowManager
@@ -42,7 +42,15 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,7 +64,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -71,16 +78,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.nostafobic.qefto.GrabStore
 import dev.nostafobic.qefto.PlayerActivity
 import dev.nostafobic.qefto.R
+import dev.nostafobic.qefto.VideoTile
+import dev.nostafobic.qefto.mediaClock
 import dev.nostafobic.qefto.design.ButtonKind
 import dev.nostafobic.qefto.design.EmptyState
 import dev.nostafobic.qefto.design.GlassButton
@@ -90,13 +98,10 @@ import dev.nostafobic.qefto.design.GlassProgress
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoIcon
-import dev.nostafobic.qefto.design.QeftoRadius
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoSystemBars
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.QeftoTheme
-import dev.nostafobic.qefto.design.glass
-import dev.nostafobic.qefto.design.qeftoClickable
 import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
@@ -202,11 +207,11 @@ class WatchActivity : ComponentActivity() {
             // 376: joining gives way to the files, and they to how it ended, under the page's own title.
             else -> Page(onClose = { finish() }) { ViewSwitch(shown, label = "Broadcast", key = { it::class }) { shown ->
                 when (shown) {
-                    Step.Joining -> GlassPanel { QeftoText(tr("Joining the broadcast…"), style = Qefto.type.headline); GlassProgress(null) }
-                    is Step.Ended -> EmptyState(R.drawable.ic_cast, shown.title, shown.message) {
+                    Step.Joining -> Scrolling { GlassPanel { QeftoText(tr("Joining the broadcast…"), style = Qefto.type.headline); GlassProgress(null) } }
+                    is Step.Ended -> Scrolling { EmptyState(R.drawable.ic_cast, shown.title, shown.message) {
                         if (shown.retry) GlassButton(tr("Try again"), { attempt++ }, kind = ButtonKind.Primary)
                         else GlassButton(tr("Close"), { finish() }, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
-                    }
+                    } }
                     is Step.Watching -> Files(shown)
                 }
             } }
@@ -221,18 +226,23 @@ class WatchActivity : ComponentActivity() {
         else -> Step.Ended(tr("Can't reach the hub"), told(PhoneSend.friendly(e)), retry = true)
     }
 
+    /** The page's title stays; what's under it scrolls on its own, as the files are a grid that draws only what's on show. */
     @Composable
     private fun Page(onClose: () -> Unit, content: @Composable () -> Unit) {
-        // 2.1.0 part 4 (item 4): soft edges under the status bar and above the navigation bar.
-        val scroll = rememberScrollState()
-        Column(Modifier.fillMaxSize().background(QeftoColors.Background).statusBarsPadding().navigationBarsPadding()
-            .softEdges(scroll).verticalScroll(scroll).padding(QeftoSpace.l), verticalArrangement = Arrangement.spacedBy(QeftoSpace.l)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
+        Column(Modifier.fillMaxSize().background(QeftoColors.Background).statusBarsPadding()) {
+            Row(Modifier.padding(start = QeftoSpace.l, end = QeftoSpace.l, top = QeftoSpace.l), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
                 GlassIconButton(R.drawable.ic_close, tr("Close"), onClose)
                 QeftoText(tr("Broadcast"), style = Qefto.type.title)
             }
-            content()
+            Box(Modifier.weight(1f)) { content() }
         }
+    }
+
+    @Composable
+    private fun Scrolling(content: @Composable () -> Unit) {
+        // 2.1.0 part 4 (item 4): soft edges under the title and above the navigation bar.
+        val scroll = rememberScrollState()
+        Column(Modifier.fillMaxSize().softEdges(scroll).verticalScroll(scroll).navigationBarsPadding().padding(QeftoSpace.l)) { content() }
     }
 
     /** The broadcast's files; tapping one plays it, and the rest, in QEFTO's player. */
@@ -240,45 +250,10 @@ class WatchActivity : ComponentActivity() {
     private fun Files(step: Step.Watching) {
         val context = LocalContext.current
         val items = remember(step.state) { step.state.optJSONArray("items")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty() }
-        Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.l)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    QeftoText(step.state.optString("title").ifBlank { tr("Broadcast") }, style = Qefto.type.largeTitle)
-                    Note(if (items.size == 1) tr("1 file · from the hub") else tr("{} files · from the hub", items.size))
-                }
-            }
-            // 376: a file the host adds unfolds in its place.
-            ComingRows(items.withIndex().toList(), key = { it.value.optString("id").ifBlank { it.index } }, gap = QeftoSpace.l, divided = false,
-                empty = { EmptyState(R.drawable.ic_play, tr("Nothing to play yet"), tr("Files the host adds appear here.")) }) { (i, item) ->
-                ItemRow(step.client, item) {
-                    PlayerActivity.open(context, items.map { Uri.parse(step.client.file(it.optString("id"))) }, items.map { it.optString("name") }, i,
-                        subtitles = items.map { if (it.optBoolean("subtitles")) step.client.sub(it.optString("id")) else "" })
-                }
-            }
-        }
-    }
-
-    @Composable
-    private fun ItemRow(client: WatchClient, item: JSONObject, play: () -> Unit) {
-        val shape = RoundedCornerShape(QeftoRadius.tile)
-        val id = item.optString("id")
-        val thumb by produceState<Bitmap?>(null, id) { value = loadThumb(client.thumb(id)) }
-        val audio = item.optBoolean("audio") || item.optString("mime").startsWith("audio/")
-        Row(Modifier.fillMaxWidth().qeftoClickable(label = tr("Play {}", item.optString("name")), shape = shape, onClick = play)
-            .glass(shape, Qefto.glass).padding(QeftoSpace.s),
-            horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(width = 84.dp, height = 56.dp).clip(RoundedCornerShape(14.dp)).background(QeftoColors.Well), contentAlignment = Alignment.Center) {
-                val image = thumb
-                if (image != null) Image(remember(image) { image.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                else QeftoIcon(if (audio) R.drawable.ic_music else R.drawable.ic_video, null, size = 22.dp, tint = QeftoColors.Silver)
-            }
-            Column(Modifier.weight(1f)) {
-                QeftoText(item.optString("name"), style = Qefto.type.headline, maxLines = 2)
-                val ms = item.optLong("durationMs")
-                Note(listOfNotNull(item.optString("folder").takeIf { it.isNotBlank() }, if (ms > 0) num("%d:%02d".format(ms / 60000, ms / 1000 % 60)) else null,
-                    if (item.optBoolean("subtitles")) tr("Subtitles") else null).joinToString(" · ").ifBlank { if (audio) tr("Audio") else tr("Video") })
-            }
-            QeftoIcon(R.drawable.ic_play, null, size = 20.dp, tint = QeftoColors.White)
+        WatchFiles(step.state.optString("title"), items, thumb = { loadThumb(step.client.thumb(it)) }) { i ->
+            PlayerActivity.open(context, items.map { Uri.parse(step.client.file(it.optString("id"))) }, items.map { it.optString("name") }, i,
+                subtitles = items.map { if (it.optBoolean("subtitles")) step.client.sub(it.optString("id")) else "" },
+                wide = items[i].let { if (it.has("wide") && !it.isNull("wide")) it.optBoolean("wide") else null })
         }
     }
 
@@ -453,4 +428,39 @@ internal fun PartyChrome(
             MediaProgress(position, duration, Modifier.semantics { contentDescription = tr("{} of {}", clock(position()), clock(duration())) })
         }
     }
+}
+
+/** What a broadcast has to play: [items] as the hub tells them, their pictures from [thumb]; [play] opens one, by its place. */
+@Composable
+internal fun WatchFiles(title: String, items: List<JSONObject>, thumb: suspend (String) -> Bitmap?, play: (Int) -> Unit) {
+    val state = rememberLazyGridState()
+    LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize().softEdges(state), state,
+        contentPadding = PaddingValues(start = QeftoSpace.l, end = QeftoSpace.l, top = QeftoSpace.l,
+            bottom = QeftoSpace.l + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+        horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
+        item(key = "title", span = { GridItemSpan(maxLineSpan) }) {
+            Column {
+                QeftoText(title.ifBlank { tr("Broadcast") }, style = Qefto.type.largeTitle)
+                Note(if (items.size == 1) tr("1 file · from the hub") else tr("{} files · from the hub", items.size))
+            }
+        }
+        if (items.isEmpty()) item(key = "none", span = { GridItemSpan(maxLineSpan) }) {
+            EmptyState(R.drawable.ic_play, tr("Nothing to play yet"), tr("Files the host adds appear here."))
+        }
+        // One the host adds or takes out: the others move up or make room.
+        itemsIndexed(items, key = { i, item -> item.optString("id").ifBlank { "$i" } }) { i, item -> FileCard(item, Modifier.animateItem(), thumb) { play(i) } }
+    }
+}
+
+@Composable
+private fun FileCard(item: JSONObject, modifier: Modifier, load: suspend (String) -> Bitmap?, play: () -> Unit) {
+    val id = item.optString("id")
+    val thumb by produceState<ImageBitmap?>(null, id) { value = load(id)?.asImageBitmap() }
+    val audio = item.optBoolean("audio") || item.optString("mime").startsWith("audio/")
+    val ms = item.optLong("durationMs")
+    VideoTile(item.optString("name").let { it.substringBeforeLast('.').ifBlank { it } },
+        listOfNotNull(item.optString("folder").takeIf { it.isNotBlank() }, item.optLong("size").takeIf { it > 0 }?.let { num(Formatter.formatShortFileSize(LocalContext.current, it)) },
+            if (item.optBoolean("subtitles")) tr("Subtitles") else null)
+            .joinToString(" · ").ifBlank { if (audio) tr("Audio") else tr("Video") },
+        thumb, modifier, corner = if (ms > 0) mediaClock(ms) else null, icon = if (audio) R.drawable.ic_music else R.drawable.ic_video, onClick = play, onHold = null)
 }

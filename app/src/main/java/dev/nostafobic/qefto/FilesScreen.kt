@@ -1582,5 +1582,5 @@ private fun FilesSettingsPage(store: GrabStore, prefs: Preferences, granted: Boo
 }
 
 /** beta50: a phone video as a Library item, so its card shares the Library's thumbnails, details and their caches. */
-private fun PhoneFile.asLibraryItem() =
+internal fun PhoneFile.asLibraryItem() =
     LibraryItem(android.net.Uri.fromFile(file), name, mime.takeIf { it.startsWith("video/") } ?: "video/*", size, modified, "")

@@ -385,8 +385,8 @@ internal val SORTS get() = listOf("name" to tr("Name A–Z"), "-name" to tr("Nam
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun SortBar(sort: FileSort, onSort: (FileSort) -> Unit, selecting: Boolean, onSelecting: (Boolean) -> Unit, newFolder: (() -> Unit)?,
-    tools: List<ExplorerTool> = emptyList()) {
+internal fun SortBar(sort: FileSort, onSort: (FileSort) -> Unit, selecting: Boolean, onSelecting: ((Boolean) -> Unit)?, newFolder: (() -> Unit)?,
+    tools: List<ExplorerTool> = emptyList(), sorts: List<Pair<String, String>> = SORTS) {
     var choosing by rememberSaveable { mutableStateOf(false) }
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(QeftoSpace.s),
         itemVerticalAlignment = Alignment.CenterVertically) {
@@ -394,14 +394,15 @@ internal fun SortBar(sort: FileSort, onSort: (FileSort) -> Unit, selecting: Bool
             val name = when (sort.by) { "date" -> tr("Date"); "size" -> tr("Size"); "type" -> tr("Type"); else -> tr("Name") }
             GlassChoiceChip("$name ${if (sort.descending) "↓" else "↑"}", false, { choosing = true },
                 Modifier.semantics { contentDescription = tr("Sorted by {}, {}. Change", trAs(sort.by, name), SORTS.firstOrNull { it.first == sort.key }?.second ?: name) })
-            GlassChoiceChip(if (selecting) tr("Done") else tr("Select"), selecting, { onSelecting(!selecting) })
+            // Null where a tap always picks (Hub › Share › Send).
+            if (onSelecting != null) GlassChoiceChip(if (selecting) tr("Done") else tr("Select"), selecting, { onSelecting(!selecting) })
         }
         if (newFolder != null || tools.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs), verticalAlignment = Alignment.CenterVertically) {
             tools.forEach { GlassIconButton(it.icon, it.label, it.onClick, tint = QeftoColors.Muted) }
             if (newFolder != null) GlassIconButton(R.drawable.ic_folder_add, tr("New folder"), newFolder, tint = QeftoColors.Muted)
         }
     }
-    if (choosing) dev.nostafobic.qefto.design.ChoiceSheet(tr("Sort by"), sort.key, SORTS, { choosing = false }) { onSort(FileSort.of(it)) }
+    if (choosing) dev.nostafobic.qefto.design.ChoiceSheet(tr("Sort by"), sort.key, sorts, { choosing = false }) { onSort(FileSort.of(it)) }
 }
 
 

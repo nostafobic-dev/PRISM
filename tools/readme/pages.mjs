@@ -58,7 +58,7 @@ const scenes = {
   cloud: row(MINT, "#0B3B30", facet("cloud", "#7FC98E", {left: 120, top: -1000}), [["cloud-connect", 0, say("1 Connect Telegram", "১ টেলিগ্রাম যুক্ত করুন")], ["store-cloud-jade", 100, say("2 See your files", "২ ফাইল দেখুন")], ["cloud-backup", 962, say("3 Turn on backup", "৩ ব্যাকআপ চালু করুন")]]),
   files: row(BLUE, "#FFFFFF", facet("files", "#3A5AFF", {left: 60, top: -800}), [["files-browse", 0, say("Browse by kind", "ধরন অনুযায়ী ফাইল")], ["store-albums", 100, say("Sorted into albums", "অ্যালবামে সাজানো")], ["files-freeup", 0, say("Free up space", "জায়গা খালি করুন")]]),
   hub: row(PINK, "#14151C", facet("hub", "#F79DB4", {left: -400, top: -900}), [["hub-running", 0, say("1 Start the hub", "১ হাব চালু করুন")], ["hub-page", 190, say("2 Type the code", "২ কোডটি লিখুন")], ["hub-share", 0, say("3 Share", "৩ শেয়ার করুন")]]),
-  private: row(LIME, "#2D1238", facet("cloud", "#A2C46D", {left: 120, top: -1000}), [["store-safe", 496, say("The Safe", "সেফ")], ["app-lock", 560, say("App lock", "অ্যাপ লক")], ["privacy", 0, say("Privacy page", "গোপনীয়তার পাতা")]]),
+  private: row(LIME, "#2D1238", facet("cloud", "#A2C46D", {left: 120, top: -1000}), [["store-safe", 496, say("The Safe", "সেফ")], ["app-lock", 560, say("App lock", "অ্যাপ লক")], ["privacy", 0, say("Privacy page", "গোপনীয়তার পেজ")]]),
   help: row(CREAM, "#222222", "", [["you", 0, say("Everything in You", "প্রোফাইলেই সব")], ["tips-walk", 0, say("Tips", "টিপস")], ["you-log", 1290, say("Troubleshooting log", "সমস্যার লগ")]]),
   install: row(INK, "#FFFFFF", "", [["tour-1", 740], ["tour-2", 740], ["tour-3", 740]], 470),
 

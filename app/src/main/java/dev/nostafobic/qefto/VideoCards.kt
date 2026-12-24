@@ -81,7 +81,7 @@ internal fun <T> LazyListScope.videoRows(items: List<T>, key: (T) -> String, car
 @Composable
 internal fun VideoTile(title: String, note: String, thumb: ImageBitmap?, modifier: Modifier, resolution: String? = null, corner: String? = null,
     number: Int = 0, stacked: Boolean = false, selected: Boolean? = null, label: String = tr("Play {}", title), longLabel: String = tr("Share"),
-    watched: Float = 0f, backedUp: Boolean = false, onClick: () -> Unit, onHold: (() -> Unit)?) {
+    watched: Float = 0f, backedUp: Boolean = false, icon: Int = R.drawable.ic_video, onClick: () -> Unit, onHold: (() -> Unit)?) {
     val shape = RoundedCornerShape(QeftoRadius.media)
     // N-350: a picked card still sits smaller, easing there on the buttons' curve instead of bouncing.
     val pick by animateFloatAsState(if (selected == true) 1f else 0f,
@@ -103,7 +103,7 @@ internal fun VideoTile(title: String, note: String, thumb: ImageBitmap?, modifie
                     else Modifier.qeftoClickable(label = label, shape = shape, onClick = onClick))
                 .then(if (selected != null) Modifier.semantics { stateDescription = if (selected) tr("Selected") else tr("Not selected") } else Modifier)
                 .glass(shape, GlassStyle.Tinted), contentAlignment = Alignment.Center) {
-                QeftoIcon(R.drawable.ic_video, null, tint = QeftoColors.Muted)
+                QeftoIcon(icon, null, tint = QeftoColors.Muted)
                 thumb?.let { dev.nostafobic.qefto.design.FadeInImage(it, Modifier.fillMaxSize()) }
                 // beta89 (owner chose "Continue watching"): how far you got, along the picture's bottom edge.
                 if (watched > 0.005f) {

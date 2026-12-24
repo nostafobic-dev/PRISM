@@ -256,7 +256,18 @@ private fun HubGate(title: String, notifications: () -> Unit, back: (() -> Unit)
 // Home (beta59, owner): the hub's state and connecting are one panel; the devices and remote access are here too.
 // ---------------------------------------------------------------------------------------------
 
-private enum class HubStatus { Off, Starting, Running, Stopping, Attention, Joined }
+/** " · not answering, last here 5 minutes ago" for a device that stopped answering; nothing while it's here. */
+@Composable
+private fun awayWords(peer: HubPeer): String {
+    val now by androidx.compose.runtime.produceState(System.currentTimeMillis(), peer.away) { while (!peer.here) { value = System.currentTimeMillis(); kotlinx.coroutines.delay(10_000) } }
+    return when {
+        peer.here -> ""
+        now - peer.away < 60_000 -> " · " + tr("not answering")
+        else -> " · " + tr("not answering, last here {}", dev.nostafobic.qefto.design.agoText(peer.away, now))
+    }
+}
+
+private enum class HubStatus { Off, Starting, Running, Stopping, Attention, Joined, Silent }
 
 @Composable
 private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notifications: () -> Unit) {
@@ -264,6 +275,7 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
     val toast = LocalToast.current
     val joinState by PhoneSend.state.collectAsStateWithLifecycle()
     val devices by Sharing.devices.collectAsStateWithLifecycle()
+    val trouble by Sharing.trouble.collectAsStateWithLifecycle()
     val link = (joinState as? PhoneSend.State.Connected)?.link
     var qr by remember { mutableStateOf("") }
     var pairing by remember { mutableStateOf(false) }
@@ -278,7 +290,7 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
     if (snapshot.running) kept[0] = snapshot
     val page = kept[0]
     val status = when {
-        link != null -> HubStatus.Joined
+        link != null -> if (trouble.isEmpty()) HubStatus.Joined else HubStatus.Silent
         snapshot.turn == HubTurn.Stopping -> HubStatus.Stopping
         snapshot.turn == HubTurn.Starting -> HubStatus.Starting
         !snapshot.running -> HubStatus.Off
@@ -302,12 +314,13 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
             // beta53: the words roll over when the state changes, and the buttons trade places. 371: the hub's sign lights up beside them.
             val line = when (status) {
                 HubStatus.Joined -> "${link?.hostPort.orEmpty()} · " + when (devices.size) { 0 -> tr("nobody else yet"); 1 -> tr("1 device"); else -> tr("{} devices", devices.size) }
+                HubStatus.Silent -> "${link?.hostPort.orEmpty()} · " + tr("it comes back here by itself when it answers")
                 HubStatus.Off -> told(snapshot.error).ifBlank { tr("Start it here, or join the hub on another phone below.") }
                 HubStatus.Starting -> tr("Getting this phone's address ready")
                 HubStatus.Stopping -> when (page.peers.size) { 0 -> tr("Closing the hub"); 1 -> tr("Disconnecting 1 device"); else -> tr("Disconnecting {} devices", page.peers.size) }
                 HubStatus.Attention -> told(snapshot.error)
                 HubStatus.Running -> if (snapshot.urls.isEmpty()) tr("Join Wi-Fi or turn on this phone's hotspot to get a local address.")
-                    else when (snapshot.peers.size) { 0 -> tr("No devices yet"); 1 -> tr("1 device connected"); else -> tr("{} devices connected", snapshot.peers.size) }
+                    else when (snapshot.peers.count { it.here }) { 0 -> if (snapshot.peers.isEmpty()) tr("No devices yet") else tr("No devices connected now"); 1 -> tr("1 device connected"); else -> tr("{} devices connected", snapshot.peers.count { it.here }) }
             }
             Unfold(running && snapshot.urls.isNotEmpty(), above = {
             // 2.1.1: on a narrow phone the button stands under the words.
@@ -318,7 +331,7 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
                     HubStatus.Starting -> HubLight.Starting
                     HubStatus.Stopping -> HubLight.Stopping
                     HubStatus.Running, HubStatus.Joined -> HubLight.On
-                    HubStatus.Attention -> HubLight.Problem
+                    HubStatus.Attention, HubStatus.Silent -> HubLight.Problem
                 })
                 AnimatedContent(status to line, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, contentKey = { it.first }, transitionSpec = {
                     (slideInVertically(spring(dampingRatio = 1f, stiffness = 420f)) { it / 3 } + fadeIn(tween(200, delayMillis = 40))) togetherWith
@@ -332,6 +345,7 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
                             HubStatus.Starting -> tr("Starting…")
                             HubStatus.Stopping -> tr("Stopping…")
                             HubStatus.Joined -> tr("Connected to a hub")
+                            HubStatus.Silent -> tr("The hub isn't answering")
                         }, style = Qefto.type.headline)
                         Note(words)
                     }
@@ -389,10 +403,11 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
                     Note(tr("Nobody yet. Tap Pairing code and scan it on the other phone, or type it in a browser."))
                 }) { peer ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
-                        dev.nostafobic.qefto.design.StateDot(QeftoColors.Mint, true)
+                        // 2.1.1 (N-399): green only while it answers.
+                        dev.nostafobic.qefto.design.StateDot(if (peer.here) QeftoColors.Mint else QeftoColors.Faint, peer.here)
                         Column(Modifier.weight(1f)) {
                             QeftoText(peer.name, style = Qefto.type.headline)
-                            Note(if (peer.app) tr("Qefto phone") else tr("Browser"))
+                            Note((if (peer.app) tr("Qefto phone") else tr("Browser")) + awayWords(peer))
                         }
                         GlassButton(tr("End"), { ending = peer }, icon = dev.nostafobic.qefto.R.drawable.ic_stop, kind = ButtonKind.Danger)
                     }
@@ -403,7 +418,7 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
         val others = rememberLast(devices.takeIf { link != null }).orEmpty()
         Unfold(link != null, gap = QeftoSpace.l) { GlassPanel {
             SectionTitle(tr("Devices"), tr("Everyone in this hub. Send to any of them in the Share tab."))
-            ComingRows(others, key = { it.id }, empty = { Note(tr("Looking…")) }) { device ->
+            ComingRows(others, key = { it.id }, empty = { Note(if (status == HubStatus.Silent) tr("The hub isn't answering") else tr("Looking…")) }) { device ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
                     dev.nostafobic.qefto.design.StateDot(QeftoColors.Mint, true)
                     Column(Modifier.weight(1f)) {
@@ -555,7 +570,7 @@ private fun JoinForm(onReady: (Boolean) -> Unit) {
 }
 
 /** What Broadcast › Watch has to show. */
-private enum class WatchStage { NoHub, Host, Quiet, Live }
+private enum class WatchStage { NoHub, Host, Silent, Quiet, Live }
 
 /** N-367: how stiff the join form's opening is: the spring the hub's own card opens on, about a third of a second. */
 private const val FORM_STIFFNESS = 380f
@@ -570,11 +585,12 @@ private fun WatchPage(go: (Destination) -> Unit) {
     val context = LocalContext.current
     val room by Sharing.room.collectAsStateWithLifecycle()
     val live by Sharing.broadcast.collectAsStateWithLifecycle()
+    val trouble by Sharing.trouble.collectAsStateWithLifecycle()
     QeftoPage {
         LargeTitle(tr("Broadcast"), intro = PageIntro("hub.watch", tr("Watch the hub's videos or live screen, here in Qefto.")))
         val last = rememberLast(live)
         // 376: a broadcast that starts or ends while this page is open takes the other's place.
-        ViewSwitch(when { room == null -> WatchStage.NoHub; room is HostRoom -> WatchStage.Host; live == null -> WatchStage.Quiet; else -> WatchStage.Live }, label = "Watch") { stage ->
+        ViewSwitch(when { room == null -> WatchStage.NoHub; room is HostRoom -> WatchStage.Host; trouble.isNotEmpty() -> WatchStage.Silent; live == null -> WatchStage.Quiet; else -> WatchStage.Live }, label = "Watch") { stage ->
         val shown = last
         when {
             stage == WatchStage.NoHub -> EmptyState(R.drawable.ic_hub, tr("Connect to a hub first"),
@@ -583,6 +599,8 @@ private fun WatchPage(go: (Destination) -> Unit) {
             }
             stage == WatchStage.Host -> EmptyState(R.drawable.ic_cast, tr("This phone is the hub"),
                 tr("The devices connected to it watch what you broadcast. Start one in Go live."))
+            stage == WatchStage.Silent -> EmptyState(R.drawable.ic_hub, tr("The hub isn't answering"),
+                tr("Its phone may be off, asleep or on another network. What it broadcasts comes back here by itself."))
             stage == WatchStage.Quiet || shown == null -> EmptyState(R.drawable.ic_cast, tr("No broadcast right now"), tr("When the hub's phone starts one, it appears here."))
             else -> GlassPanel {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {

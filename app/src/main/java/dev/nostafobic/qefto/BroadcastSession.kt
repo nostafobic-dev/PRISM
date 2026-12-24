@@ -29,6 +29,8 @@ internal class BroadcastItem(
     val path: String? = null,
 ) {
     @Volatile var durationMs: Long = durationMs
+    /** 2.1.1 (N-395): a wide video, once measured, so a viewer's player opens sideways at once. */
+    @Volatile var wide: Boolean? = null
     @Volatile private var thumbnail: ByteArray? = null
     @Volatile private var thumbnailTried = false
 
@@ -60,7 +62,7 @@ internal class BroadcastItem(
 
     fun json() = obj(
         "id" to id, "name" to name, "mime" to mime, "size" to size, "folder" to folder, "modified" to modified,
-        "durationMs" to durationMs, "audio" to audio, "subtitles" to hasSubtitles,
+        "durationMs" to durationMs, "audio" to audio, "subtitles" to hasSubtitles, "wide" to wide,
     )
 }
 
@@ -96,6 +98,7 @@ internal class Broadcast(
     @Volatile var items: List<BroadcastItem> = items
         private set
     @Volatile private var byId = items.associateBy { it.id }
+    fun has(itemId: String) = itemId in byId
     fun item(itemId: String) = byId[itemId] ?: throw HubError(404, msg("This file is not in the broadcast."))
 
     /** Adds the files not already in it; returns how many were new. */
@@ -106,6 +109,14 @@ internal class Broadcast(
         items = items + fresh
         byId = items.associateBy { it.id }
         return fresh.size
+    }
+
+    /** 2.1.1 (N-400): takes one file out; false when it isn't there any more. */
+    @Synchronized fun remove(itemId: String): Boolean {
+        if (itemId !in byId) return false
+        items = items.filter { it.id != itemId }
+        byId = items.associateBy { it.id }
+        return true
     }
 }
 
@@ -130,6 +141,8 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
     @Volatile var changed: () -> Unit = {}
     /** beta53: called with a broadcast's id when it ends, so work prepared for it (audio tracks, subtitles) goes too. */
     @Volatile var ended: (String) -> Unit = {}
+    /** 2.1.1: called with a broadcast's id and a file's when that file is taken out of it. */
+    @Volatile var taken: (String, String) -> Unit = { _, _ -> }
 
     fun scope(id: String) = "b:$id"
 
@@ -155,6 +168,22 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
         val b = current ?: throw HubError(409, msg("Start a broadcast first."))
         insist(!b.live, 409, msg("A live screen can't take files."))
         return b.add(items).also { if (it > 0) changed() }
+    }
+
+    /**
+     * 2.1.1 (owner: "there's no option to stop broadcasting selected video files", N-400): takes [itemId] out of the
+     * running broadcast. Who's playing it gets no more of it and is told so, a watch party on it ends, and the rest goes on.
+     * Returns whether the broadcast is still on: with its last file gone there's nothing left to watch, so it stops.
+     */
+    @Synchronized fun take(itemId: String): Boolean {
+        val b = current ?: return false
+        if (!b.remove(itemId)) return true
+        if (b.items.isEmpty()) { stopLocked(); return false }
+        if (party?.itemId == itemId) party = null
+        viewers.values.forEach { if (it.watching == itemId) it.watching = "" }
+        runCatching { taken(b.id, itemId) }
+        changed()
+        return true
     }
 
     private fun stopLocked() {
@@ -195,7 +224,7 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
     }
 
     /** Resolves a viewer cookie for broadcast [id]; marks the viewer as present. */
-    @Synchronized fun viewer(id: String, key: String): Pair<Broadcast, BroadcastViewer> {
+    @Synchronized fun viewer(id: String, key: String, hidden: Boolean = false): Pair<Broadcast, BroadcastViewer> {
         val b = current?.takeIf { it.id == id } ?: throw HubError(410, msg("This broadcast has ended."))
         val time = clock()
         val v = viewers[key]?.takeIf { it.until > time } ?: throw HubError(401, msg("Open the broadcast again from the hub."))
@@ -205,6 +234,8 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
             throw HubError(401, msg("This device isn't connected to the hub any more. Connect again to watch."))
         }
         v.lastSeen = time
+        // Watching is being here, also when the hub's own page is closed.
+        if (v.peerId.isNotEmpty()) access.saw(v.peerId, hidden)
         return b to v
     }
 

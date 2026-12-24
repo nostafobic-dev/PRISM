@@ -266,6 +266,15 @@ internal class BroadcastTracks(private val context: Context) {
         thread(isDaemon = true, name = "broadcast-tracks-clean") { File(root, id).deleteRecursively() }
     }
 
+    /** 2.1.1: file [itemId] was taken out of broadcast [id]: the same for what was prepared for it. */
+    fun forget(id: String, itemId: String) {
+        jobs.values.filter { it.key.startsWith("$id/$itemId/") }.forEach { job ->
+            job.cancelled = true; job.process?.destroy(); jobs.remove(job.key, job); job.file?.delete()
+        }
+        probes.remove("$id/$itemId"); subtitles.remove("$id/$itemId")
+        File(File(root, id), "$itemId-subs").deleteRecursively()
+    }
+
     /** The hub stopped: no more work, and the worker thread ends. */
     fun close() {
         jobs.values.forEach { job -> job.cancelled = true; job.process?.destroy() }

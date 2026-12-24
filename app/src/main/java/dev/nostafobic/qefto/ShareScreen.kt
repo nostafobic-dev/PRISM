@@ -72,7 +72,6 @@ import dev.nostafobic.qefto.design.GlassProgress
 import dev.nostafobic.qefto.design.LocalToast
 import dev.nostafobic.qefto.design.Note
 import dev.nostafobic.qefto.design.NoteUnder
-import dev.nostafobic.qefto.design.WarningNote
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoSpace
@@ -84,8 +83,6 @@ import dev.nostafobic.qefto.design.rememberLast
 import dev.nostafobic.qefto.files.AppBackup
 import dev.nostafobic.qefto.files.Category
 import dev.nostafobic.qefto.files.FileSort
-import dev.nostafobic.qefto.files.InstalledApp
-import dev.nostafobic.qefto.files.PhoneFile
 import dev.nostafobic.qefto.files.PhoneFiles
 import dev.nostafobic.qefto.ui.shell.Destination
 import dev.nostafobic.qefto.ui.shell.LargeTitle
@@ -155,19 +152,12 @@ private fun ConnectFirst(go: (Destination) -> Unit) {
 // Send
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** Something picked in the explorer: a file or folder, or an installed app. */
-private sealed interface Pick {
-    val key: String
-    data class OnPhone(val file: PhoneFile) : Pick { override val key get() = "f:" + file.path }
-    data class App(val app: InstalledApp) : Pick { override val key get() = "a:" + app.pkg }
-}
-
 /** Where the explorer is: its kinds ("home"), a kind ("cat:Images", "apps") or a folder ("dir:/storage/…"). */
-private const val HOME = "home"
-private const val APPS = "apps"
+internal const val SEND_HOME = "home"
+internal const val SEND_APPS = "apps"
 
 private fun placeTitle(place: String) = when {
-    place == APPS -> tr("Installed apps")
+    place == SEND_APPS -> tr("Installed apps")
     place == "cat:Apks" -> tr("APK files")
     place.startsWith("cat:") -> tr(Category.valueOf(place.removePrefix("cat:")).label)
     place.startsWith("dir:") -> File(place.removePrefix("dir:")).let { if (it.path == PhoneFiles.root.path) tr("Phone storage") else it.name }
@@ -175,14 +165,14 @@ private fun placeTitle(place: String) = when {
 }
 
 private fun parentPlace(place: String): String {
-    if (!place.startsWith("dir:")) return HOME
+    if (!place.startsWith("dir:")) return SEND_HOME
     val folder = File(place.removePrefix("dir:"))
-    return if (folder.path == PhoneFiles.root.path) HOME else "dir:" + (folder.parentFile?.path ?: return HOME)
+    return if (folder.path == PhoneFiles.root.path) SEND_HOME else "dir:" + (folder.parentFile?.path ?: return SEND_HOME)
 }
 
 /** How deep a place is (the kinds 0, a kind or the phone's storage 1, each folder below one more): sets the slide's side. */
 private fun placeDepth(place: String): Int = when {
-    place == HOME -> 0
+    place == SEND_HOME -> 0
     place.startsWith("dir:") -> 1 + place.removePrefix("dir:").removePrefix(PhoneFiles.root.path).count { it == '/' }
     else -> 1
 }
@@ -203,11 +193,13 @@ private fun SendPage(onBack: (() -> Unit)?) {
     var to by rememberSaveable(stateSaver = SendTo.Saver) { mutableStateOf(SendTo()) }
     var choosing by remember { mutableStateOf(false) }
     val targets = to.devices(devices)
-    var place by rememberSaveable { mutableStateOf(HOME) }
+    var place by rememberSaveable { mutableStateOf(SEND_HOME) }
     val picks = remember { mutableStateMapOf<String, Pick>() }
+    // 2.1.1 (N-398): the order each kind of file, the folders and the apps are in, while Send is open.
+    val sorts = remember { mutableStateMapOf<String, String>() }
     var granted by remember { mutableStateOf(PhoneFiles.granted) }
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { granted = PhoneFiles.granted; onPauseOrDispose { } }
-    BackHandler(place != HOME) { place = parentPlace(place) }
+    BackHandler(place != SEND_HOME) { place = parentPlace(place) }
     // N-356 (the owner: "Keep Share's Send bar until delivered"): the batches the last Send made, and whether the bar
     // still follows them. × hides it ([following] false) and keeps [sent], so the bar slides out as it was.
     var sent by rememberSaveable { mutableStateOf<List<Long>?>(null) }
@@ -256,24 +248,14 @@ private fun SendPage(onBack: (() -> Unit)?) {
     dev.nostafobic.qefto.design.PageSwitch(place, label = "Send place", pinHeader = true,
         forward = { from, to -> placeDepth(to) >= placeDepth(from) }) { shown ->
         val still = dev.nostafobic.qefto.design.LocalHeaderPin.current
-        val files by produceState<List<PhoneFile>?>(null, shown, granted) {
-            value = null
-            value = when {
-                shown == HOME || shown == APPS -> emptyList()
-                !granted -> emptyList()
-                shown.startsWith("dir:") -> PhoneFiles.list(File(shown.removePrefix("dir:")), false, FileSort())
-                else -> PhoneFiles.category(context, Category.valueOf(shown.removePrefix("cat:")), FileSort("date", true), false)
-            }
-        }
-        val apps by produceState<List<InstalledApp>?>(null, shown == APPS) { if (shown == APPS) value = AppBackup.apps(context, false) }
         CompositionLocalProvider(dev.nostafobic.qefto.design.LocalHeaderPin provides outer) {
-            QeftoLazyPage {
-                item(key = "title") {
+            val top: List<Pair<String, @Composable () -> Unit>> = listOf(
+                "title" to {
                     LargeTitle(if (onBack != null) tr("Send files") else tr("Share"), onBack = onBack,
                         intro = if (onBack != null) PageIntro("share.sendBack", tr("Pick files to send back while you receive."))
                         else PageIntro("share.send", tr("Pick files, folders or apps, choose who gets them, and send.")))
-                }
-                item(key = "to") {
+                },
+                "to" to {
                     // 373: what's being sent unfolds above the files and folds away again, as it last was.
                     val shownSends = rememberLast(outgoing.takeIf { it.isNotEmpty() }).orEmpty()
                     Column(Modifier.onGloballyPositioned { still?.header = it }) {
@@ -288,40 +270,14 @@ private fun SendPage(onBack: (() -> Unit)?) {
                             }
                         }) { SendingPanel(shownSends) }
                     }
-                }
-                item(key = "where") {
-                    if (shown == HOME) PickerHome(granted, open = { place = it })
-                    else Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
-                            GlassIconButton(R.drawable.ic_chevron_back, tr("Back"), { place = parentPlace(shown) })
-                            Column(Modifier.weight(1f)) {
-                                QeftoText(placeTitle(shown), style = Qefto.type.title)
-                                val count = if (shown == APPS) apps?.size else files?.size
-                                Note(when {
-                                    count == null -> tr("Loading…")
-                                    shown.startsWith("dir:") -> tr("Tap a file to pick it. Hold a folder to send all of it.")
-                                    else -> tr("{} · tap to pick", count)
-                                })
-                            }
-                        }
-                        if (shown != APPS && !granted) WarningNote(tr("Allow Qefto to see your files first (on the previous screen)."))
-                    }
-                }
-                // 374: rows stand in while the list is read, as in Files (it was a bar across the top that came and went, moving the rest).
-                if (shown != HOME && (if (shown == APPS) apps == null else files == null)) cardSkeleton(8)
-                else if (shown == APPS) cardItems(apps.orEmpty(), key = { "a:" + it.pkg }) { app ->
-                    val pick = Pick.App(app)
-                    ExplorerRow(app.label, listOf(app.version.takeIf { it.isNotBlank() }?.let { "v$it" }, num(Formatter.formatShortFileSize(context, app.size)),
-                        if (app.split) tr("in parts") else null).filterNotNull().joinToString(" · "), R.drawable.ic_apps, folder = false, selecting = true,
-                        selected = pick.key in picks, onClick = { toggle(pick) }, thumbKey = app.pkg, thumb = { AppBackup.icon(context, app) })
-                }
-                else if (shown != HOME) cardItems(files.orEmpty(), key = { "f:" + it.path }) { file ->
-                    val pick = Pick.OnPhone(file)
-                    FileRow(file, starred = false, selecting = true, selected = pick.key in picks,
-                        onClick = { if (file.folder) place = "dir:" + file.path else toggle(pick) }, backedUp = false,
-                        onLongClick = if (file.folder) ({ toggle(pick) }) else null)
-                }
+                },
+            )
+            if (shown == SEND_HOME) QeftoLazyPage {
+                top.forEach { (key, part) -> item(key = key) { part() } }
+                item(key = "where") { PickerHome(granted, open = { place = it }) }
             }
+            else SendPlace(shown, placeTitle(shown), granted, sorts[sortOwner(shown)]?.let(FileSort::of) ?: startSort(shown), { sorts[sortOwner(shown)] = it.key },
+                picks, picked = { sent = null; following = false }, toggle = ::toggle, open = { place = it }, back = { place = parentPlace(shown) }, top = top)
         }
     }
     if (choosing) SendToSheet(to, devices, close = { choosing = false }) { to = it }
@@ -346,12 +302,12 @@ private fun PickerHome(granted: Boolean, open: (String) -> Unit) {
             Triple("cat:Images", tr("Images"), R.drawable.ic_image),
             Triple("cat:Videos", tr("Videos"), R.drawable.ic_video),
             Triple("cat:Documents", tr("Documents"), R.drawable.ic_doc),
-            Triple(APPS, tr("Installed apps"), R.drawable.ic_apps),
+            Triple(SEND_APPS, tr("Installed apps"), R.drawable.ic_apps),
             Triple("cat:Apks", tr("APK files"), R.drawable.ic_archive),
             Triple("dir:" + PhoneFiles.root.path, tr("Folders"), R.drawable.ic_folder),
         )
         KindGrid(kinds.map { (key, title, icon) ->
-            KindItem(title, when (key) { APPS -> tr("On this phone"); "cat:Apks" -> tr("Not installed"); else -> if (key.startsWith("dir:")) tr("Phone storage") else tr("Newest first") },
+            KindItem(title, when (key) { SEND_APPS -> tr("On this phone"); "cat:Apks" -> tr("Not installed"); else -> if (key.startsWith("dir:")) tr("Phone storage") else tr("Newest first") },
                 icon) { open(key) }
         })
     }

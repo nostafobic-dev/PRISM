@@ -33,7 +33,9 @@ internal object PlaybackMemory {
     data class Entry(val name: String, val position: Long, val duration: Long, val at: Long, val video: Boolean,
         val uri: String = "", val speed: Float? = null, val audio: String? = null,
         /** rc31: the subtitle picked for this file ([PlayerSubtitles.encode]). */
-        val subtitle: String? = null) {
+        val subtitle: String? = null,
+        /** 2.1.1 (N-395): whether it's a wide video, so the player opens sideways at once ([VideoShape]). */
+        val wide: Boolean? = null) {
         /** Watched to the end, or close to it (the last 5 %, at least 30 s: credits). */
         val finished get() = duration > 0 && position >= duration - maxOf(30_000L, duration / 20)
         /** How far, 0 to 1, for the thin bar on a thumbnail. */
@@ -77,7 +79,8 @@ internal object PlaybackMemory {
             json.keys().forEach { k ->
                 val o = json.getJSONObject(k)
                 map[k] = Entry(o.optString("name", k), o.optLong("p"), o.optLong("d"), o.optLong("t"), o.optBoolean("v"), o.optString("u"),
-                    o.optDouble("s", Double.NaN).takeIf { !it.isNaN() }?.toFloat(), o.optString("a").ifBlank { null }, o.optString("c").ifBlank { null })
+                    o.optDouble("s", Double.NaN).takeIf { !it.isNaN() }?.toFloat(), o.optString("a").ifBlank { null }, o.optString("c").ifBlank { null },
+                    if (o.has("w")) o.optBoolean("w") else null)
             }
         }
         entries = map
@@ -91,7 +94,7 @@ internal object PlaybackMemory {
         val json = JSONObject()
         map.forEach { (k, e) ->
             json.put(k, JSONObject().put("name", e.name).put("p", e.position).put("d", e.duration).put("t", e.at).put("v", e.video).put("u", e.uri)
-                .apply { e.speed?.let { put("s", it.toDouble()) }; e.audio?.let { put("a", it) }; e.subtitle?.let { put("c", it) } })
+                .apply { e.speed?.let { put("s", it.toDouble()) }; e.audio?.let { put("a", it) }; e.subtitle?.let { put("c", it) }; e.wide?.let { put("w", it) } })
         }
         prefs(context).edit().putString("entries", json.toString()).apply()
         versionState.value++
@@ -118,13 +121,13 @@ internal object PlaybackMemory {
     }
 
     /** Where [key] is now (saved every few seconds while it plays, and when it stops or moves on). */
-    fun savePosition(context: Context, key: String, name: String, uri: String, position: Long, duration: Long, video: Boolean) {
+    fun savePosition(context: Context, key: String, name: String, uri: String, position: Long, duration: Long, video: Boolean, wide: Boolean? = null) {
         if (duration <= 0 || !eligible(video, duration)) return
         update(context, key) { old ->
             // Under 10 s in, and never resumed before: nothing to remember yet.
             if (old == null && position < MIN_POSITION) null
             else (old ?: Entry(name, 0, duration, 0, video)).copy(name = name, position = position, duration = duration,
-                at = System.currentTimeMillis(), video = video, uri = uri)
+                at = System.currentTimeMillis(), video = video, uri = uri, wide = wide ?: old?.wide)
         }
     }
 
@@ -205,7 +208,10 @@ internal object PlaybackMemory {
             val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: return
             // N-390: a swipe makes many small jumps; only where it ends is worth keeping.
             if (player.playbackState == Player.STATE_IDLE || player.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_SCRUBBING) return
-            savePosition(context, k, name, uri, player.currentPosition.coerceAtLeast(0), duration, video())
+            // The size is this file's only once it plays (a player handed a new file keeps the last one's until then).
+            val size = player.videoSize.takeIf { player.isPlaying }
+            savePosition(context, k, name, uri, player.currentPosition.coerceAtLeast(0), duration, video(),
+                size?.let { VideoShape.wide((it.width * it.pixelWidthHeightRatio).toInt(), it.height) })
         }
 
         private fun begin(item: MediaItem?) {

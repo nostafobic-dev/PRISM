@@ -24,7 +24,7 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
     override val library = HubLibrary(base, access, received = HubReceived(context))
     override val broadcast = BroadcastHub(access)
     /** beta53: audio tracks and subtitles prepared for broadcast viewers; dropped when a broadcast ends. */
-    override val tracks = BroadcastTracks(context).also { t -> broadcast.ended = { id -> t.forget(id) } }
+    override val tracks = BroadcastTracks(context).also { t -> broadcast.ended = { id -> t.forget(id) }; broadcast.taken = { id, item -> t.forget(id, item) } }
     val board = HubBoard()
     override val assetVersion = BuildConfig.VERSION_CODE.toString() + "-" + BuildConfig.VERSION_NAME
     private val store = GrabStore.get(context)
@@ -156,7 +156,7 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
     override fun state(peer: HubPeer): JSONObject {
         val who = peer.id
         // stable prep: only what the pages and QEFTO phones read (the old jobs, files, presets and notices are gone).
-        return obj("self" to peer.json(), "devices" to array(access.peers().map { it.json() }),
+        return obj("self" to peer.json(), "devices" to array(access.here().map { it.json() }),
             "offers" to array(library.offered(who).map { it.json() }), "broadcast" to broadcastSummary(), "clips" to board.json(who),
             // 373: a joined phone asks this before it sends a text to only some; a hub without it would show it to everyone.
             "clipTo" to true)

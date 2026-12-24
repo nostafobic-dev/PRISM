@@ -104,8 +104,11 @@ internal fun Cloud.source(uri: Uri, name: String = name(uri), sourceId: String? 
 private fun Cloud.dimensions(uri: Uri, mime: String): Triple<Int, Int, Long> = runCatching {
     if (mime.startsWith("video/")) MediaMetadataRetriever().use { r ->
         r.setDataSource(context, uri)
-        Triple(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0,
-            r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0,
+        val w = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+        val h = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+        // 2.1.1 (N-395): as it's watched; a camera writes a video filmed upright sideways, with a note to turn it.
+        val turned = (r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0) % 180 != 0
+        Triple(if (turned) h else w, if (turned) w else h,
             r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L)
     } else {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }

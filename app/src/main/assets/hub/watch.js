@@ -120,7 +120,7 @@ function enter(data) {
   show("room");
   if (data.screen) startLive(data);
   else {
-    by("subtitle").textContent = items.length === 1 ? say("1 file") : say("{} files", items.length); by("subtitle").hidden = false;
+    by("subtitle").textContent = countFiles(); by("subtitle").hidden = false;
     render(); applyParty(data.party || null);
   }
   startPolling();
@@ -128,18 +128,20 @@ function enter(data) {
 
 /** Which run of polling is on: an answer to one that has stopped is dropped, and doesn't set it going again (376). */
 let polling = 0;
+/** Asks the hub now instead of at the next turn; done once its answer is in. */
+let askNow = () => Promise.resolve();
 function startPolling() {
   stopPolling();
   const mine = polling;
   const tick = async () => {
     try {
       const playing = liveMode ? "" : queue[index]?.id || "";
-      const data = await api("/state" + (playing ? "?watching=" + encodeURIComponent(playing) : ""));
+      const data = await api("/state?" + new URLSearchParams({...(playing && {watching: playing}), ...(document.hidden && {hidden: "1"})}));
       if (mine !== polling) return;
       if (liveMode && !data.screen?.live) return ended(say("The host stopped sharing their screen."));
       const changed = JSON.stringify(data.items) !== JSON.stringify(items);
       state = data; items = data.items || [];
-      if (changed && !liveMode) render();
+      if (changed && !liveMode) { dropGone(); render(); }
       if (!liveMode) applyParty(data.party || null);
     } catch (e) {
       if (mine !== polling) return;
@@ -156,9 +158,23 @@ function startPolling() {
     }
     pollTimer = setTimeout(tick, party ? 1000 : document.hidden ? 15000 : 5000);
   };
+  askNow = () => { clearTimeout(pollTimer); return mine === polling ? tick() : Promise.resolve(); };
   pollTimer = setTimeout(tick, party ? 1000 : 5000);
 }
 function stopPolling() { clearTimeout(pollTimer); polling++; }
+/** 2.1.1 (N-400): the host took files out. They leave what plays next; the one that was playing closes, and says why. */
+function dropGone() {
+  const here = new Set(items.map(i => i.id)), playing = queue[index];
+  queue = queue.filter(i => here.has(i.id));
+  if (!playing) { by("subtitle").textContent = countFiles(); return; }
+  if (here.has(playing.id)) { index = queue.findIndex(i => i.id === playing.id); if (!party) nowSub(playing); return; }
+  stopPrep(); media.pause(); media.removeAttribute("src"); media.load();
+  queue = []; index = -1;
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  by("theater").hidden = true; by("media-error").hidden = true; by("subtitle").textContent = countFiles();
+  toast(say("The host took {} out of the broadcast.", playing.name), playing.audio ? "music" : "film");
+}
+function countFiles() { return items.length === 1 ? say("1 file") : say("{} files", items.length); }
 
 // ---------- watch party: plays live, as the host plays it ----------
 // beta69 (owner): "remove every control from the watch party player as it's playing live, just a live logo at the top
@@ -497,11 +513,15 @@ for (const element of [by("video"), by("audio")]) {
     if (element !== media || !media.src) return;
     by("spinner").hidden = true;
     const item = queue[index];
-    by("media-error").textContent = ext(item?.name || "")
-      ? say("This browser can't play {} files. Try Chrome or Safari, or ask the host to convert it to MP4 (video) or M4A (audio).", ext(item.name).toUpperCase())
-      : say("This browser can't play this file. Try Chrome or Safari, or ask the host to convert it to MP4 (video) or M4A (audio).");
-    by("media-error").hidden = false;
+    // A file the host has just taken out breaks off too: the hub is asked first, so it isn't blamed on the browser.
+    askNow().then(() => { if (element === media && item && queue[index] === item) cannotPlay(item); });
   });
+}
+function cannotPlay(item) {
+  by("media-error").textContent = ext(item?.name || "")
+    ? say("This browser can't play {} files. Try Chrome or Safari, or ask the host to convert it to MP4 (video) or M4A (audio).", ext(item.name).toUpperCase())
+    : say("This browser can't play this file. Try Chrome or Safari, or ask the host to convert it to MP4 (video) or M4A (audio).");
+  by("media-error").hidden = false;
 }
 
 let lastSave = 0, dragging = false;
@@ -814,7 +834,11 @@ async function keepAwake(on) {
     } else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
   } catch {}
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden && (liveMode || !media.paused)) keepAwake(true); });
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && (liveMode || !media.paused)) keepAwake(true);
+  // The hub hears of both turns at once: a hidden tab asks less often (2.1.1, N-399).
+  if (state) askNow();
+});
 
 // Media Session: lock screen / notification controls and background audio.
 function sessionMetadata(item) {
@@ -858,7 +882,11 @@ function step(direction) {
 by("keys-open").addEventListener("click", () => by("keys").showModal());
 by("keys-close").addEventListener("click", () => by("keys").close());
 by("keys").addEventListener("click", e => { if (e.target === by("keys")) by("keys").close(); });
-window.addEventListener("pagehide", savePosition);
+window.addEventListener("pagehide", () => {
+  savePosition();
+  // Closing the page says so at once (2.1.1, N-399), as the hub's page does.
+  if (state) fetch("/api/action", {method: "POST", keepalive: true, credentials: "same-origin", headers: {"Content-Type": "application/json", "X-QEFTO": "1"}, body: '{"op":"closing"}'}).catch(() => {});
+});
 
 // ---------- live screen (N-28) ----------
 function startLive(data) {

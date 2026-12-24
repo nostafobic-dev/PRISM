@@ -17,6 +17,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -185,6 +189,24 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
         else askScreen()
     }
 
+    // 2.1.1 (N-400, owner: "I need to restart the whole broadcast just to remove a video file"): one file goes, the rest stay on.
+    fun take(item: BroadcastItem) {
+        val runtime = hub ?: return
+        val last = runtime.broadcast.current?.items?.size == 1
+        if (last) { confirmStop = true; return }
+        val watching = viewers.count { it.watching == item.id }
+        val party = runtime.broadcast.party?.itemId == item.id
+        scope.launch {
+            withContext(Dispatchers.IO) { runtime.broadcast.take(item.id) }
+            toast.show(when {
+                party -> tr("Removed from the broadcast. The watch party on it ended")
+                watching == 1 -> tr("Removed from the broadcast. It stopped for 1 viewer")
+                watching > 1 -> tr("Removed from the broadcast. It stopped for {} viewers", watching)
+                else -> tr("Removed from the broadcast")
+            })
+        }
+    }
+
     // beta53 (owner): files can be added while the broadcast is on.
     var adding by remember { mutableStateOf(false) }
     fun add(build: () -> List<BroadcastItem>) {
@@ -323,6 +345,7 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                     GlassButton(tr("Stop"), { confirmStop = true }, Modifier.fillMaxWidth(), kind = ButtonKind.Danger, icon = R.drawable.ic_stop)
                     }
                 }
+                if (!broadcast.live) Box(Modifier.resting(busy != null)) { OnAirFiles(broadcast, air.viewers, air.tick, ::take) }
                 GlassPanel(Modifier.resting(busy != null)) {
                     val now = air.at
                     SectionTitle(tr("Viewers"), tr("{} watching · up to {}", air.watching(), broadcast.maxViewers))
@@ -373,6 +396,40 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
         }, icon = dev.nostafobic.qefto.R.drawable.ic_stop, kind = ButtonKind.Danger)
     }) { Note(tr("Every viewer is disconnected at once.")) }
 }
+
+/** The files that are on, each with who's playing it and Remove (2.1.1, N-400). Six show; the rest unfold. */
+@Composable
+private fun OnAirFiles(broadcast: Broadcast, viewers: List<BroadcastViewer>, tick: Int, take: (BroadcastItem) -> Unit) {
+    val context = LocalContext.current
+    var all by rememberSaveable(broadcast.id) { mutableStateOf(false) }
+    val items = remember(tick, broadcast) { broadcast.items }
+    GlassPanel {
+        SectionTitle(tr("On now"), tr("Remove one and the others keep playing."))
+        ComingRows(if (all) items else items.take(FILES_SHOWN), key = { it.id }, empty = {}) { item ->
+            val watching = viewers.count { it.watching == item.id }
+            val thumb by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, item.id) {
+                value = withContext(Dispatchers.IO) { runCatching { item.thumbnail()?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }.getOrNull() }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
+                Box(Modifier.size(64.dp, 36.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(QeftoColors.Well), contentAlignment = Alignment.Center) {
+                    dev.nostafobic.qefto.design.QeftoIcon(if (item.audio) R.drawable.ic_music else R.drawable.ic_video, null, size = 16.dp, tint = QeftoColors.Muted)
+                    thumb?.let { dev.nostafobic.qefto.design.FadeInImage(it, Modifier.fillMaxSize()) }
+                }
+                Column(Modifier.weight(1f)) {
+                    QeftoText(item.name.substringBeforeLast('.').ifBlank { item.name }, style = Qefto.type.body, maxLines = 1)
+                    Note(listOfNotNull(if (item.durationMs > 0) mediaClock(item.durationMs) else null, dev.nostafobic.qefto.design.num(android.text.format.Formatter.formatShortFileSize(context, item.size)),
+                        when (watching) { 0 -> null; 1 -> tr("1 watching"); else -> tr("{} watching", watching) }).joinToString(" · "))
+                }
+                dev.nostafobic.qefto.design.GlassIconButton(R.drawable.ic_trash, tr("Remove {}", item.name), { take(item) })
+            }
+        }
+        Unfold(items.size > FILES_SHOWN, gap = 0.dp) {
+            GlassButton(if (all) tr("Show fewer") else tr("Show all {}", items.size), { all = !all }, Modifier.fillMaxWidth(), kind = ButtonKind.Quiet)
+        }
+    }
+}
+
+private const val FILES_SHOWN = 6
 
 /**
  * Watch party: this phone is the remote. Every viewer's player follows the chosen item, play/pause

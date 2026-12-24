@@ -88,7 +88,7 @@ internal class HubViewModel(app: Application, private val saved: SavedStateHandl
             urls = hub.urls,
             nameUrl = hub.nameUrl.orEmpty(),
             vpnUrls = hub.vpnUrls,
-            peers = hub.access.peers().filter { it.id != "host" },
+            peers = hub.access.peers().filter { it.id != "host" }.sortedBy { !it.here },
             files = hub.library.list("host").filter { it.owner == null },
             offers = hub.library.offered("host").map {
                 OfferRow(it.id, it.name, it.size, it.from.id, it.from.name, it.to.name, it.status, it.offset, it.saved, it.saveError, it.auto)

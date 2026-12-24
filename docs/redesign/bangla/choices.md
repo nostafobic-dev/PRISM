@@ -166,3 +166,4 @@ As they stand in `bn.tsv`, with small spelling fixes by Claude, approved by the 
 - "এরপর নতুন ছবি নিজে থেকেই উঠে যাবে।→আপলোড হবে।" (`README.bn.md`; say আপলোড হওয়া for going up to the cloud everywhere).
 - Two marked photos: each side's name beside the outer edge of its piece, along it; the tour's language choice beside the logo in the upper left, "Don't make the tab so big, make it minimal and compact".
 - "There're part 3-6, so, let's finish them too and then only build the apk." They also asked for "a short release note" with that APK.
+- After 2.1.1-rc1 (2026-12-24), "Fix these everywhere(replace with)": **পাতা → পেজ**, **বোতাম → বাটন** (with their endings: পেজে, পেজের, পেজটিতে; বাটনে, বাটনের, বাটনগুলো). Changed in every text, document and picture; use these two from now on.

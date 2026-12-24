@@ -218,7 +218,7 @@ Hotspot	হটস্পট
 Remote	দূরবর্তী
 # hub settings
 How the hub listens and shares.	হাব কীভাবে চলবে আর কীভাবে শেয়ার করবে।
-Hub page	হাবের পাতা
+Hub page	হাবের পেজ
 Browsers	ব্রাউজার
 Port	পোর্ট
 Browsers open http://this-phone:{}	ব্রাউজারে খুলবে http://this-phone:{=}
@@ -448,7 +448,7 @@ Stream your videos or screen to the devices connected to this hub.	এই হা
 New broadcast	নতুন ব্রডকাস্ট
 Title	শিরোনাম
 Movie night	সিনেমার রাত
-Only devices connected to this hub can watch: Qefto phones in Hub › Broadcast › Watch, browsers in the hub page's Broadcast tab. You see everyone and can remove them.	শুধু এই হাবে যুক্ত ডিভাইসই দেখতে পাবে। Qefto ফোনে: হাব › ব্রডকাস্ট › দেখুন। ব্রাউজারে: হাবের পাতার ব্রডকাস্ট ট্যাব। কে কে দেখছে তা আপনি দেখবেন, চাইলে সরিয়েও দিতে পারবেন।
+Only devices connected to this hub can watch: Qefto phones in Hub › Broadcast › Watch, browsers in the hub page's Broadcast tab. You see everyone and can remove them.	শুধু এই হাবে যুক্ত ডিভাইসই দেখতে পাবে। Qefto ফোনে: হাব › ব্রডকাস্ট › দেখুন। ব্রাউজারে: হাবের পেজের ব্রডকাস্ট ট্যাব। কে কে দেখছে তা আপনি দেখবেন, চাইলে সরিয়েও দিতে পারবেন।
 Viewers at once	একসঙ্গে কতজন
 Up to {n}	সর্বোচ্চ {} জন
 Folder	ফোল্ডার
@@ -585,7 +585,7 @@ Privacy policy	গোপনীয়তা নীতি
 Short version	সংক্ষেপে
 Open Qefto and agree to its privacy policy first.	আগে Qefto খুলে গোপনীয়তা নীতিতে সম্মতি দিন।
 The privacy policy couldn't be loaded. It's in PRIVACY.md in Qefto's source code.	গোপনীয়তা নীতি খোলা গেল না। Qefto-র সোর্স কোডের PRIVACY.md ফাইলে এটি পাবেন।
-{}, page {n} of {n}	{1}, {3}টির মধ্যে {2} নম্বর পাতা
+{}, page {n} of {n}	{1}, {3}টির মধ্যে {2} নম্বর পেজ
 # part 2 · the frame
 Qefto, {} side. Hold to switch sides.	Qefto, {} দিক। অন্য দিকে যেতে চেপে ধরুন।
 All sides	সব দিক
@@ -829,8 +829,8 @@ Your way	আপনার মতো করে
 You › Style changes how Qefto moves and its tab bar.	Qefto-র অ্যানিমেশন আর ট্যাব বার বদলাতে যান “প্রোফাইল › স্টাইল”-এ।
 Qefto's motion and tab bar can both change in You › Style.	Qefto-র অ্যানিমেশন আর ট্যাব বার দুটোই “প্রোফাইল › স্টাইল” থেকে বদলানো যায়।
 Fresh look	নতুন করে দেখুন
-Pull down on a Cloud page to refresh it.	ক্লাউডের পাতা নিচে টানলে সেটি রিফ্রেশ হয়।
-Cloud pages refresh when you pull them down.	নিচে টানলেই ক্লাউডের পাতা রিফ্রেশ হয়।
+Pull down on a Cloud page to refresh it.	ক্লাউডের পেজ নিচে টানলে সেটি রিফ্রেশ হয়।
+Cloud pages refresh when you pull them down.	নিচে টানলেই ক্লাউডের পেজ রিফ্রেশ হয়।
 Ready to play	চালানোর জন্য তৈরি
 Media › Library has every video and song Qefto downloaded.	Qefto-তে ডাউনলোড করা সব ভিডিও আর গান আছে “মিডিয়া › লাইব্রেরি”-তে।
 Your downloads wait in Media › Library.	আপনার ডাউনলোডগুলো পাবেন “মিডিয়া › লাইব্রেরি”-তে।
@@ -934,7 +934,7 @@ Move to the other account	অন্য অ্যাকাউন্টে মু�
 The files go to the account you pick, encrypted with its key.	যে অ্যাকাউন্ট নির্বাচন করবেন, ফাইল সেটির চাবিতে এনক্রিপ্ট হয়ে সেখানেই যাবে।
 {} isn't open	{} খোলা নেই
 Opening {}…	{} খুলছে…
-{}'s cloud needs you first (its passphrase, or signing in). Put it on screen with the account chip, open its cloud, then try again.	{}-এর ক্লাউড আগে আপনাকেই খুলতে হবে (পাসফ্রেজ দিয়ে, বা সাইন ইন করে)। অ্যাকাউন্টের বোতাম থেকে সেটি স্ক্রিনে আনুন, ক্লাউড খুলুন, তারপর আবার চেষ্টা করুন।
+{}'s cloud needs you first (its passphrase, or signing in). Put it on screen with the account chip, open its cloud, then try again.	{}-এর ক্লাউড আগে আপনাকেই খুলতে হবে (পাসফ্রেজ দিয়ে, বা সাইন ইন করে)। অ্যাকাউন্টের বাটন থেকে সেটি স্ক্রিনে আনুন, ক্লাউড খুলুন, তারপর আবার চেষ্টা করুন।
 {}'s cloud wakes up to take the files.	ফাইল নেওয়ার জন্য {}-এর ক্লাউড চালু হচ্ছে।
 Copy {} to {}?	{} কি {}-এ কপি করবেন?
 Move {} to {}?	{} কি {}-এ মুভ করবেন?
@@ -1381,7 +1381,7 @@ Keep the old channel in Telegram	পুরোনো চ্যানেল টে
 It's renamed "Qefto Cloud (old)" and Qefto stops opening it. Files from normal folders can still be saved from it in Telegram.	এর নাম হবে “Qefto Cloud (old)”, Qefto আর এটি খুলবে না। সাধারণ ফোল্ডারের ফাইল টেলিগ্রাম থেকে তখনও সেভ করা যাবে।
 Off: the Qefto Cloud channel and everything in it is deleted from your Telegram.	বন্ধ: Qefto Cloud চ্যানেল আর ভেতরের সবকিছু আপনার টেলিগ্রাম থেকে মুছে যাবে।
 Type DELETE to confirm	নিশ্চিত করতে DELETE লিখুন
-Open the cloud's unlock page first.	আগে ক্লাউড খোলার পাতায় যান।
+Open the cloud's unlock page first.	আগে ক্লাউড খোলার পেজে যান।
 Putting the old cloud aside	পুরোনো ক্লাউড সরিয়ে রাখা হচ্ছে
 Deleting the old cloud	পুরোনো ক্লাউড মোছা হচ্ছে
 Damaged record.	তথ্যটি নষ্ট হয়ে গেছে।
@@ -1413,7 +1413,7 @@ Safe settings	সেফ-এর সেটিংস
 Upload here	এখানে আপলোড করুন
 Star removed	স্টার সরানো হয়েছে
 Star	স্টার দিন
-Starred: it's on the Cloud's home	স্টার দেওয়া হয়েছে: ক্লাউডের প্রথম পাতায় পাবেন
+Starred: it's on the Cloud's home	স্টার দেওয়া হয়েছে: ক্লাউডের প্রথম পেজে পাবেন
 Nothing here yet	এখানে এখনো কিছু নেই
 Photos and videos sorted into this album appear here. To add one, hold it in another album, then More → Move to album.	এই অ্যালবামে সাজানো ছবি ও ভিডিও এখানে দেখা যাবে। নিজে যোগ করতে অন্য অ্যালবামে ছবি চেপে ধরুন, তারপর “আরও → অ্যালবামে মুভ করুন”।
 Nothing here	এখানে কিছু নেই
@@ -1422,9 +1422,9 @@ Files here are uploaded as they are, not encrypted.	এখানকার ফা
 Files of this kind appear here once they're in your cloud.	এ ধরনের ফাইল ক্লাউডে এলেই এখানে দেখা যাবে।
 This folder has no files.	এই ফোল্ডারে কোনো ফাইল নেই।
 The Safe is empty	সেফ খালি
-Tap the upload button above to move private files in.	ব্যক্তিগত ফাইল এখানে আনতে ওপরের আপলোড বোতামে ট্যাপ করুন।
+Tap the upload button above to move private files in.	ব্যক্তিগত ফাইল এখানে আনতে ওপরের আপলোড বাটনে ট্যাপ করুন।
 Your cloud is empty	আপনার ক্লাউড খালি
-Tap the upload button above to add files, or make a folder.	ফাইল যোগ করতে ওপরের আপলোড বোতামে ট্যাপ করুন, বা একটি ফোল্ডার তৈরি করুন।
+Tap the upload button above to add files, or make a folder.	ফাইল যোগ করতে ওপরের আপলোড বাটনে ট্যাপ করুন, বা একটি ফোল্ডার তৈরি করুন।
 It's on this phone	এটি এই ফোনেই আছে
 Download this file?	ফাইলটি ডাউনলোড করবেন?
 No app here opens {}.	এই ফোনের কোনো অ্যাপে {} খোলে না।
@@ -1488,7 +1488,7 @@ Set up the Safe first; then pick where they go.	আগে সেফ সেট �
 Unlock the Safe; then pick where they go.	সেফ খুলুন, তারপর কোথায় রাখবেন নির্বাচন করুন।
 Remove star	স্টার সরান
 Stars removed	স্টার সরানো হয়েছে
-Starred: on the Cloud's home	স্টার দেওয়া হয়েছে: ক্লাউডের প্রথম পাতায় পাবেন
+Starred: on the Cloud's home	স্টার দেওয়া হয়েছে: ক্লাউডের প্রথম পেজে পাবেন
 Invert selection	নির্বাচন উল্টে দিন
 Moved to {}	মুভ হয়েছে: {}
 Already there	আগে থেকেই সেখানে আছে
@@ -1611,8 +1611,8 @@ Moved {}. {} couldn't move and stayed where they were; Backup says why.	{}টি
 Telegram can't change how a file is locked where it is. So Qefto downloads each file to this phone, uploads it again encrypted with the Safe's key, and only then deletes it from your cloud.	টেলিগ্রামে রাখা ফাইলের তালা সেখানেই বদলানো যায় না। তাই Qefto প্রতিটি ফাইল এই ফোনে ডাউনলোড করে, সেফ-এর চাবিতে এনক্রিপ্ট করে আবার আপলোড করে, তারপরই ক্লাউড থেকে মোছে।
 Qefto downloads each file from the Safe to this phone, uploads it again into your cloud, and only then deletes it from the Safe.	Qefto প্রতিটি ফাইল সেফ থেকে এই ফোনে ডাউনলোড করে, আবার ক্লাউডে আপলোড করে, তারপরই সেফ থেকে মোছে।
 The folder you picked keeps files as they are: they won't be encrypted in your cloud.	আপনার নির্বাচিত ফোল্ডারে ফাইল যেমন আছে তেমনই থাকে: ক্লাউডে সেগুলো এনক্রিপ্ট হবে না।
-1 file, {}: it takes about as long as downloading and uploading it. It carries on if you leave this screen or Qefto.	১টি ফাইল, {}: ডাউনলোড আর আপলোড মিলিয়ে যত সময় লাগে, প্রায় ততটাই লাগবে। এই পাতা বা Qefto থেকে বেরিয়ে গেলেও চলতে থাকবে।
-{} files, {}: it takes about as long as downloading and uploading them. It carries on if you leave this screen or Qefto.	{}টি ফাইল, {}: ডাউনলোড আর আপলোড মিলিয়ে যত সময় লাগে, প্রায় ততটাই লাগবে। এই পাতা বা Qefto থেকে বেরিয়ে গেলেও চলতে থাকবে।
+1 file, {}: it takes about as long as downloading and uploading it. It carries on if you leave this screen or Qefto.	১টি ফাইল, {}: ডাউনলোড আর আপলোড মিলিয়ে যত সময় লাগে, প্রায় ততটাই লাগবে। এই পেজ বা Qefto থেকে বেরিয়ে গেলেও চলতে থাকবে।
+{} files, {}: it takes about as long as downloading and uploading them. It carries on if you leave this screen or Qefto.	{}টি ফাইল, {}: ডাউনলোড আর আপলোড মিলিয়ে যত সময় লাগে, প্রায় ততটাই লাগবে। এই পেজ বা Qefto থেকে বেরিয়ে গেলেও চলতে থাকবে।
 A file that can't move stays where it was. Folders come along with what's inside.	যে ফাইল মুভ হতে পারবে না, সেটি আগের জায়গাতেই থাকবে। ফোল্ডার যাবে ভেতরের সবকিছুসহ।
 New 6-digit PIN	নতুন ৬ সংখ্যার পিন
 The Safe now opens with the new password	সেফ এখন থেকে নতুন পাসওয়ার্ডে খুলবে
@@ -1854,7 +1854,7 @@ Open recent apps, press and hold Qefto's card and lock it, if your phone offers 
 Turn on Autostart	“Autostart” চালু করুন
 Find Qefto in the list and turn it on, so it can start again and keep the cloud connected.	তালিকায় Qefto খুঁজে চালু করে দিন। তাহলে এটি আবার চালু হয়ে ক্লাউড যুক্ত রাখতে পারবে।
 Battery saver: No restrictions	ব্যাটারি সেভার: “No restrictions”
-On Qefto's battery page, choose No restrictions.	Qefto-র ব্যাটারি পাতায় “No restrictions” নির্বাচন করুন।
+On Qefto's battery page, choose No restrictions.	Qefto-র ব্যাটারি পেজে “No restrictions” নির্বাচন করুন।
 Allow auto launch	“Auto launch” চালু করুন
 Turn Qefto on in the list of apps allowed to start on their own.	যেসব অ্যাপ নিজে থেকে চালু হতে পারে, সেই তালিকায় Qefto চালু করে দিন।
 Battery: allow background activity	ব্যাটারি: ব্যাকগ্রাউন্ডে চলার অনুমতি
@@ -1964,7 +1964,7 @@ from {}	আসে {} থেকে
 Names, which albums show, and your own. The Files and Cloud sides share them.	নাম, কোন অ্যালবাম দেখাবে, আর আপনার নিজের অ্যালবাম। ফাইল ও ক্লাউড দুই জায়গাতেই এগুলো এক।
 New album	নতুন অ্যালবাম
 Sort again	আবার সাজান
-Hidden albums keep their photos. To put a photo in another album, hold it in an album, then More → Move to album. Your own albums can also fill themselves from folders (the folder button). Sort again sorts every photo afresh; photos you moved stay where you put them.	লুকানো অ্যালবামের ছবি থেকেই যায়। ছবি অন্য অ্যালবামে নিতে সেটি চেপে ধরুন, তারপর “আরও → অ্যালবামে মুভ করুন”। আপনার নিজের অ্যালবামে ফোল্ডার থেকেও ছবি আসতে পারে (ফোল্ডার বোতাম)। “আবার সাজান” সব ছবি নতুন করে সাজায়, আপনি যেগুলো মুভ করেছেন সেগুলো সেখানেই থাকে।
+Hidden albums keep their photos. To put a photo in another album, hold it in an album, then More → Move to album. Your own albums can also fill themselves from folders (the folder button). Sort again sorts every photo afresh; photos you moved stay where you put them.	লুকানো অ্যালবামের ছবি থেকেই যায়। ছবি অন্য অ্যালবামে নিতে সেটি চেপে ধরুন, তারপর “আরও → অ্যালবামে মুভ করুন”। আপনার নিজের অ্যালবামে ফোল্ডার থেকেও ছবি আসতে পারে (ফোল্ডার বাটন)। “আবার সাজান” সব ছবি নতুন করে সাজায়, আপনি যেগুলো মুভ করেছেন সেগুলো সেখানেই থাকে।
 Rename album	অ্যালবামের নাম বদলান
 Remove {}?	{} সরাবেন?
 Its photos stay on the phone and in the cloud, back in the albums they were sorted into.	এর ছবি ফোনে আর ক্লাউডে থেকে যাবে, আগে যে অ্যালবামে সাজানো হয়েছিল সেখানে ফিরে যাবে।
@@ -2318,7 +2318,7 @@ Pick files to send back while you receive.	নেওয়ার ফাঁকে
 Nobody else is in the hub yet. Pair a device in the Hub tab; it shows here once it's connected.	হাবে এখনো আর কেউ নেই। হাব ট্যাব থেকে ডিভাইস যুক্ত করুন, যুক্ত হলেই এখানে দেখা যাবে।
 Tap a file to pick it. Hold a folder to send all of it.	ফাইলে ট্যাপ করে নির্বাচন করুন। পুরো ফোল্ডার পাঠাতে চেপে ধরুন।
 {} · tap to pick	{}টি · ট্যাপ করে নির্বাচন করুন
-Allow Qefto to see your files first (on the previous screen).	আগে Qefto-কে ফাইল দেখার অনুমতি দিন (আগের পাতায়)।
+Allow Qefto to see your files first (on the previous screen).	আগে Qefto-কে ফাইল দেখার অনুমতি দিন (আগের পেজে)।
 To pick photos, videos, documents and folders, Android asks you to allow Qefto "All files access". Apps need nothing. Nothing leaves the phone until you send it.	ছবি, ভিডিও, ডকুমেন্ট ও ফোল্ডার নির্বাচন করতে অ্যান্ড্রয়েডে Qefto-কে “All files access” অনুমতি দিতে হয়। অ্যাপের জন্য লাগে না। আপনি না পাঠানো পর্যন্ত কিছুই ফোনের বাইরে যায় না।
 {} picked	{}টি নির্বাচিত
 nobody ticked	কাউকে টিক দেওয়া হয়নি
@@ -2511,7 +2511,7 @@ Continue to {}	{}-এ যান
 On https:// addresses, browsers say “Your connection is not private” until they trust this phone. The hub's certificate comes from Qefto's own certificate authority, made on this phone, not from a public website authority. Install its public certificate once on each device you connect; it holds no private key.	https:// ঠিকানায় ব্রাউজার “Your connection is not private” দেখায়, যতক্ষণ না সে এই ফোনকে বিশ্বাস করে। হাবের সার্টিফিকেট তৈরি হয় এই ফোনেই, Qefto-র নিজের সার্টিফিকেট অথরিটি থেকে, কোনো পাবলিক ওয়েবসাইট অথরিটি থেকে নয়। যে ডিভাইস যুক্ত করবেন, তাতে একবার এর পাবলিক সার্টিফিকেট ইনস্টল করুন। এতে কোনো গোপন চাবি থাকে না।
 Qefto phones don't need this: their pairing code also proves it's this phone. A browser can't check that, so the certificate is how it knows.	Qefto আছে এমন ফোনে এটি লাগে না: পেয়ারিং কোডই প্রমাণ করে যে এটি এই ফোন। ব্রাউজার তা যাচাই করতে পারে না, তাই সার্টিফিকেট দেখে বোঝে।
 If the name doesn't open, use the address with numbers: some networks and older phones (Android 11 and earlier) can't look names up.	নামে না খুললে সংখ্যার ঠিকানাটি ব্যবহার করুন: কিছু নেটওয়ার্ক ও পুরোনো ফোন (অ্যান্ড্রয়েড ১১ বা আগের) নাম খুঁজে পায় না।
-On Wi-Fi and the hotspot, browsers connect without encryption, so there's no warning page. Others on the same network could see what you send. For private files, use the Qefto app: it always encrypts. Tailscale and other VPNs encrypt it too.	ওয়াই-ফাই ও হটস্পটে ব্রাউজার এনক্রিপশন ছাড়াই যুক্ত হয়, তাই সতর্কবার্তার পাতা আসে না। একই নেটওয়ার্কের অন্যরা আপনার পাঠানো জিনিস দেখে ফেলতে পারে। গোপন ফাইলের জন্য Qefto অ্যাপ ব্যবহার করুন, সেটি সব সময় এনক্রিপ্ট করে। Tailscale ও অন্য VPN-ও এনক্রিপ্ট করে।
+On Wi-Fi and the hotspot, browsers connect without encryption, so there's no warning page. Others on the same network could see what you send. For private files, use the Qefto app: it always encrypts. Tailscale and other VPNs encrypt it too.	ওয়াই-ফাই ও হটস্পটে ব্রাউজার এনক্রিপশন ছাড়াই যুক্ত হয়, তাই সতর্কবার্তার পেজ আসে না। একই নেটওয়ার্কের অন্যরা আপনার পাঠানো জিনিস দেখে ফেলতে পারে। গোপন ফাইলের জন্য Qefto অ্যাপ ব্যবহার করুন, সেটি সব সময় এনক্রিপ্ট করে। Tailscale ও অন্য VPN-ও এনক্রিপ্ট করে।
 Tailscale, ZeroTier or WireGuard isn't connected on this phone. Open one and connect it.	এই ফোনে Tailscale, ZeroTier বা WireGuard যুক্ত নেই। যেকোনো একটি খুলে যুক্ত করুন।
 {} is connected on this phone. Turn this on to reach the hub over it.	{} এই ফোনে যুক্ত আছে। এর ভেতর দিয়ে হাবে আসতে এটি চালু করুন।
 {} is connected. The hub adds its address there in a moment.	{} যুক্ত আছে। একটু পরেই হাব সেখানকার ঠিকানা যোগ করবে।
@@ -2549,14 +2549,14 @@ Leave the broadcast	ব্রডকাস্ট থেকে বেরিয়�
 Connecting to the host…	হোস্টের সঙ্গে যুক্ত হচ্ছে…
 Broadcast ended	ব্রডকাস্ট শেষ হয়েছে
 The host stopped this broadcast or removed you.	হোস্ট ব্রডকাস্ট বন্ধ করেছেন, অথবা আপনাকে সরিয়ে দিয়েছেন।
-Open the hub page	হাবের পাতা খুলুন
+Open the hub page	হাবের পেজ খুলুন
 Exit	বেরিয়ে যান
 10 seconds	১০ সেকেন্ড
 Tap for sound	শব্দ শুনতে ট্যাপ করুন
 Preparing audio	অডিও তৈরি হচ্ছে
 On the host phone · 0%	হাবের ফোনে · ০%
 Seek	ভিডিওর সময়
-Player controls	প্লেয়ারের বোতাম
+Player controls	প্লেয়ারের বাটন
 Mute (M)	শব্দ বন্ধ করুন (M)
 Unmute (M)	শব্দ চালু করুন (M)
 Volume	ভলিউম
@@ -2592,7 +2592,7 @@ Turn on JavaScript to watch this broadcast.	এই ব্রডকাস্ট �
 # part 6 · the hub's pages in a browser: what they say as you use them
 Awaiting pairing	যুক্ত নেই
 Your session ended. Get a new pairing code from the host.	সংযোগ শেষ হয়েছে। হাবের ফোন থেকে নতুন পেয়ারিং কোড নিন।
-This page could not read the local host.	এই পাতা হাবের ফোনের উত্তর পড়তে পারেনি।
+This page could not read the local host.	এই পেজ হাবের ফোনের উত্তর পড়তে পারেনি।
 The host could not complete the request.	হাবের ফোন কাজটি শেষ করতে পারেনি।
 The host took too long to respond. Check the local connection.	হাবের ফোন সাড়া দিতে অনেক দেরি করছে। সংযোগ দেখে নিন।
 The phone returned an invalid session.	ফোন থেকে ঠিক উত্তর আসেনি।
@@ -2676,16 +2676,16 @@ The host removed you.	হোস্ট আপনাকে সরিয়ে দ�
 # part 6 · the broadcast's page in a browser
 The host did not answer.	হাবের ফোন সাড়া দেয়নি।
 You can close this tab.	এই ট্যাবটি বন্ধ করে দিতে পারেন।
-Broadcasts play on devices paired with the hub. Open the hub page, pair with the code shown on the phone, then open Broadcast there.	ব্রডকাস্ট চলে হাবে যুক্ত ডিভাইসে। হাবের পাতা খুলে ফোনে দেখানো কোড দিয়ে যুক্ত হোন, তারপর সেখান থেকে “ব্রডকাস্ট” খুলুন।
+Broadcasts play on devices paired with the hub. Open the hub page, pair with the code shown on the phone, then open Broadcast there.	ব্রডকাস্ট চলে হাবে যুক্ত ডিভাইসে। হাবের পেজ খুলে ফোনে দেখানো কোড দিয়ে যুক্ত হোন, তারপর সেখান থেকে “ব্রডকাস্ট” খুলুন।
 Pair this browser first	আগে এই ব্রাউজার যুক্ত করুন
-This isn't a Qefto broadcast page.	এটি কোনো Qefto ব্রডকাস্টের পাতা নয়।
+This isn't a Qefto broadcast page.	এটি কোনো Qefto ব্রডকাস্টের পেজ নয়।
 Not a broadcast	ব্রডকাস্ট নয়
 The host phone didn't answer. Check you're on the same Wi-Fi.	হাবের ফোন সাড়া দিচ্ছে না। একই ওয়াই-ফাইয়ে আছেন কি না দেখুন।
 Can't reach the host	হাবের ফোন পাওয়া যাচ্ছে না
 You left the broadcast.	আপনি ব্রডকাস্ট থেকে বেরিয়ে গেছেন।
 You left	বেরিয়ে গেছেন
 Join again	আবার যুক্ত হোন
-This browser isn't paired with the hub any more, or the host ended its session. Pair again on the hub page.	এই ব্রাউজার আর হাবে যুক্ত নেই, অথবা হোস্ট সংযোগ শেষ করেছেন। হাবের পাতা থেকে আবার যুক্ত হোন।
+This browser isn't paired with the hub any more, or the host ended its session. Pair again on the hub page.	এই ব্রাউজার আর হাবে যুক্ত নেই, অথবা হোস্ট সংযোগ শেষ করেছেন। হাবের পেজ থেকে আবার যুক্ত হোন।
 The watch party ended.	ওয়াচ পার্টি শেষ হয়েছে।
 Watch party: you're watching live with the host.	ওয়াচ পার্টি: আপনি হোস্টের সঙ্গে লাইভ দেখছেন।
 Search results	খোঁজার ফলাফল
@@ -2722,7 +2722,28 @@ Stops at the end of this item	এটি শেষ হলে থামবে
 Stops at {}	থামবে {}-এ
 Sleep timer ended playback.	স্লিপ টাইমার থামিয়ে দিয়েছে।
 Speed {}×	গতি {}×
-Browsers show a live screen only on an encrypted page. Watch it in the Qefto app, or open the hub with https:// (Hub › Browser setup on the phone shows how).	ব্রাউজার লাইভ স্ক্রিন দেখায় শুধু এনক্রিপ্ট করা পাতায়। Qefto অ্যাপে দেখুন, অথবা https:// দিয়ে হাব খুলুন (কীভাবে, দেখুন ফোনের “হাব › ব্রাউজার সেটআপ”-এ)।
+Browsers show a live screen only on an encrypted page. Watch it in the Qefto app, or open the hub with https:// (Hub › Browser setup on the phone shows how).	ব্রাউজার লাইভ স্ক্রিন দেখায় শুধু এনক্রিপ্ট করা পেজে। Qefto অ্যাপে দেখুন, অথবা https:// দিয়ে হাব খুলুন (কীভাবে, দেখুন ফোনের “হাব › ব্রাউজার সেটআপ”-এ)।
 This browser can't show a live screen. Use a recent Chrome, Edge, Firefox or Safari (16.4 or newer).	এই ব্রাউজার লাইভ স্ক্রিন দেখাতে পারে না। নতুন Chrome, Edge, Firefox বা Safari (১৬.৪ বা তার পরের) ব্যবহার করুন।
 Repeat	রিপিট
 may be silent here	এখানে শব্দ না-ও আসতে পারে
+# 2.1.1, the owner's list after rc1, part 1 (Claude's wording, not read by the owner yet)
+Removed from the broadcast. The watch party on it ended	ব্রডকাস্ট থেকে সরানো হয়েছে। এটির ওয়াচ পার্টিও শেষ
+Removed from the broadcast. It stopped for 1 viewer	ব্রডকাস্ট থেকে সরানো হয়েছে। ১ জনের দেখা বন্ধ হয়েছে
+Removed from the broadcast. It stopped for {} viewers	ব্রডকাস্ট থেকে সরানো হয়েছে। {} জনের দেখা বন্ধ হয়েছে
+Removed from the broadcast	ব্রডকাস্ট থেকে সরানো হয়েছে
+On now	এখন চলছে
+Remove one and the others keep playing.	একটি সরালেও বাকিগুলো চলতে থাকবে।
+1 watching	১ জন দেখছেন
+{} watching	{} জন দেখছেন
+Nothing here is called anything like "{}".	এখানে “{}” নামের কাছাকাছি কিছু নেই।
+Close search	খোঁজা বন্ধ করুন
+The hub isn't answering	হাব সাড়া দিচ্ছে না
+It comes back here by itself when it answers.	সাড়া দিলে নিজে থেকেই আবার যুক্ত হবে।
+it comes back here by itself when it answers	সাড়া দিলে নিজে থেকেই আবার যুক্ত হবে
+No devices connected now	এখন কোনো ডিভাইস যুক্ত নেই
+not answering	সাড়া দিচ্ছে না
+not answering, last here {}	সাড়া দিচ্ছে না, শেষবার ছিল {}
+Its phone may be off, asleep or on another network. What it broadcasts comes back here by itself.	হাবের ফোনটি হয়তো বন্ধ, স্লিপে বা অন্য নেটওয়ার্কে আছে। আবার সাড়া দিলে ব্রডকাস্ট নিজে থেকেই এখানে দেখা যাবে।
+The host took this file out of the broadcast, or stopped the broadcast.	হোস্ট এই ফাইলটি ব্রডকাস্ট থেকে সরিয়েছেন, অথবা ব্রডকাস্ট বন্ধ করেছেন।
+Couldn't reach the hub. Check your connection; it tries again when you press play.	হাব পাওয়া যাচ্ছে না। সংযোগ দেখে নিন; প্লে চাপলে আবার চেষ্টা হবে।
+The host took {} out of the broadcast.	হোস্ট ব্রডকাস্ট থেকে {} সরিয়ে দিয়েছেন।

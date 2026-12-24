@@ -70,7 +70,9 @@ import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoHaptics
 import dev.nostafobic.qefto.design.QeftoIcon
+import dev.nostafobic.qefto.design.LanguageSweep
 import dev.nostafobic.qefto.design.QeftoLang
+import dev.nostafobic.qefto.design.languageSweep
 import dev.nostafobic.qefto.design.QeftoMark
 import dev.nostafobic.qefto.design.QeftoRadius
 import dev.nostafobic.qefto.design.QeftoSpace
@@ -117,7 +119,7 @@ internal fun WelcomeTour(done: () -> Unit) {
     BackHandler { if (pager.currentPage > 0) scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } else done() }
     QeftoSystemBars()
     // It takes every touch, with no click of its own: that made the whole tour one button to TalkBack (after 373).
-    Box(Modifier.fillMaxSize().background(QeftoColors.Background).pointerInput(Unit) {}) {
+    Box(Modifier.fillMaxSize().languageSweep().background(QeftoColors.Background).pointerInput(Unit) {}) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = QeftoSpace.l, vertical = QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
                 QeftoLogo(Modifier.size(30.dp))
@@ -172,12 +174,26 @@ internal fun WelcomeTour(done: () -> Unit) {
     }
 }
 
+/** Picks a language for the whole app: it changes along [LanguageSweep]'s line, or at once with Android's animations off. */
+@Composable
+internal fun rememberLanguagePick(): (Lang) -> Unit {
+    val store = GrabStore.get(LocalContext.current)
+    val scope = rememberCoroutineScope()
+    val reduced = rememberReducedMotion()
+    return { lang ->
+        fun change() = store.setPreferences { it.copy(language = lang.tag) }
+        if (lang == QeftoLang.current) Unit
+        else if (reduced) change()
+        else scope.launch { LanguageSweep.run(::change) }
+    }
+}
+
 /** English or Bangla, right away: a small pill of two (EN · বাং), 28 dp high to the eye and 48 to the finger. */
 @Composable
 private fun TourLanguage(modifier: Modifier = Modifier) {
-    val context = LocalContext.current
     val view = LocalView.current
     val well = QeftoColors.Well
+    val pick = rememberLanguagePick()
     Row(modifier.height(48.dp).selectableGroup().drawBehind {
         val high = TOUR_LANGUAGE_HEIGHT.toPx()
         drawRoundRect(well, topLeft = Offset(0f, (size.height - high) / 2f), size = Size(size.width, high), cornerRadius = CornerRadius(high / 2f))
@@ -189,7 +205,7 @@ private fun TourLanguage(modifier: Modifier = Modifier) {
             Box(Modifier.fillMaxHeight().widthIn(min = 38.dp)
                 .buttonFeedback(rememberButtonPress(press), RoundedCornerShape(QeftoRadius.button), QeftoColors.White, touch = false)
                 .selectable(on, interactionSource = press, indication = null, role = Role.RadioButton) {
-                    if (!on) { QeftoHaptics.select(view); GrabStore.get(context).setPreferences { it.copy(language = lang.tag) } }
+                    if (!on) { QeftoHaptics.select(view); pick(lang) }
                 }
                 .semantics { contentDescription = lang.own }
                 .drawBehind {

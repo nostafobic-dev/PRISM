@@ -186,6 +186,19 @@ fun Modifier.softEdges(state: androidx.compose.foundation.ScrollState, reach: Dp
 fun Modifier.softEdges(state: androidx.compose.foundation.lazy.LazyListState, reach: Dp = SOFT_EDGE): Modifier =
     softEdges({ state.hiddenAbove() }, { state.hiddenBelow() }, reach)
 
+/** Part 4: soft top and bottom edges for a lazy grid scrolled by [state] (2.1.1). */
+fun Modifier.softEdges(state: androidx.compose.foundation.lazy.grid.LazyGridState, reach: Dp = SOFT_EDGE): Modifier = softEdges(
+    { if (state.firstVisibleItemIndex > 0) Float.MAX_VALUE else state.firstVisibleItemScrollOffset.toFloat() },
+    {
+        val info = state.layoutInfo
+        val last = info.visibleItemsInfo.lastOrNull()
+        when {
+            last == null -> 0f
+            last.index < info.totalItemsCount - 1 -> Float.MAX_VALUE
+            else -> (last.offset.y + last.size.height - info.viewportEndOffset).toFloat().coerceAtLeast(0f)
+        }
+    }, reach)
+
 /** How much of a lazy list lies above its box, in px (more than any edge needs once its first item is gone). */
 internal fun androidx.compose.foundation.lazy.LazyListState.hiddenAbove(): Float {
     val info = layoutInfo

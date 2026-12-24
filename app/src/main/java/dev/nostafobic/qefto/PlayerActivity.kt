@@ -46,6 +46,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -87,6 +88,10 @@ class PlayerActivity : ComponentActivity() {
     private var leaving = false
     /** The item whose own shape (wide or upright) the screen was last turned to. */
     private var fitted: String? = null
+    /** 2.1.1 (N-395): the shape the first video was opened in, known before it was read ([VideoShape]), until it's read. */
+    private var openedWide: Boolean? = null
+    /** The screen is on its way to its side for a wide video: black until it's there, never the page upright first. */
+    private var turning by mutableStateOf(false)
     /** beta46: the rotate lock (kept between videos): no switching between upright and full screen by itself. */
     private val playerPrefs by lazy { getSharedPreferences("qefto.player", MODE_PRIVATE) }
     private var rotationLocked = false
@@ -130,6 +135,14 @@ class PlayerActivity : ComponentActivity() {
             alwaysAudio = playerPrefs.getBoolean(ALWAYS_AUDIO, false))
         // Locked: the player opens the way the phone is now and stays so (only its sides still turn in full screen).
         if (rotationLocked) lockOrientation(resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
+        // N-395: a video whose shape is known opens in it, before anything shows.
+        else if (savedInstanceState == null && intent.hasExtra(WIDE) && !view.alwaysAudio) {
+            val wide = intent.getBooleanExtra(WIDE, false)
+            val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            openedWide = wide
+            if (wide != landscape) lockOrientation(wide)
+            turning = wide && !landscape
+        }
         val uris = IntentCompat.getParcelableArrayListExtra(intent, "uris", Uri::class.java).orEmpty()
         val names = intent.getStringArrayListExtra("names").orEmpty()
         val subtitles = intent.getStringArrayListExtra("subtitles").orEmpty()
@@ -167,15 +180,17 @@ class PlayerActivity : ComponentActivity() {
             val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
             val fullscreen = landscape && view.video
             LaunchedEffect(fullscreen) { immersive(fullscreen) }
+            // A screen that can't turn (split screen, a tablet that ignores it) shows the page as it is after a moment.
+            LaunchedEffect(landscape) { if (!landscape) kotlinx.coroutines.delay(TURN_MS); turning = false }
             LaunchedEffect(view.queue.getOrNull(view.index)?.uri, view.index, view.video || view.asAudio) { if (view.video || view.asAudio) loadWhere() }
             LaunchedEffect(view.queue.getOrNull(view.index)?.uri, view.video) { loadArt() }
             // The player follows the app's theme; the video itself and the controls over it stay dark.
             QeftoTheme(glass = GlassStyle(prefs.glassIntensity, rememberGlassQuality(prefs.liveBlur)), look = dev.nostafobic.qefto.design.rememberLook(prefs.dark, prefs.dayLook, prefs.nightLook)) {
                 // 2.1.0 (N-352): a video's screen is black, so its bars' marks are light; a song's follow the theme.
-                if (!pip) { if (view.video) VideoSystemBars() else dev.nostafobic.qefto.design.QeftoSystemBars() }
+                if (!pip) { if (view.video || turning) VideoSystemBars() else dev.nostafobic.qefto.design.QeftoSystemBars() }
                 val c = controller
                 when {
-                    c == null -> Box(Modifier.fillMaxSize().background(Color.Black))
+                    c == null || turning && !landscape -> Box(Modifier.fillMaxSize().background(Color.Black))
                     // beta39: the full player's picture wins over the mini player's while this screen is started (PiP too).
                     pip -> VideoSurface(c, Modifier.fillMaxSize().background(Color.Black), FULL, androidx.lifecycle.Lifecycle.State.STARTED)
                     // 2.1.0 (N-352/N-353): a SurfaceView again, as in 2.0.0. The rc3 list's TextureView (N-335) was there
@@ -231,8 +246,14 @@ class PlayerActivity : ComponentActivity() {
             repeat = p.repeatMode, shuffle = p.shuffleModeEnabled, speed = p.playbackParameters.speed,
             error = p.playerError?.let { e ->
                 // beta32: a song (beta33: or video) from the cloud that can't be fetched says so, not "damaged".
-                if (dev.nostafobic.qefto.cloud.CloudStreams.isCloud(p.currentMediaItem?.localConfiguration?.uri ?: p.currentMediaItem?.mediaId?.let(Uri::parse)) &&
-                    e.errorCode in 2000..2999) tr("Couldn't reach your cloud. Check your connection; it tries again when you press play.")
+                val from = p.currentMediaItem?.localConfiguration?.uri ?: p.currentMediaItem?.mediaId?.let(Uri::parse)
+                val unread = e.errorCode in 2000..2999
+                if (unread && dev.nostafobic.qefto.cloud.CloudStreams.isCloud(from)) tr("Couldn't reach your cloud. Check your connection; it tries again when you press play.")
+                // 2.1.1 (N-400): nor does one from a broadcast, which the host can take out while it plays.
+                else if (unread && from?.path?.startsWith("/api/b/") == true) when (e.errorCode) {
+                    PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> tr("The host took this file out of the broadcast, or stopped the broadcast.")
+                    else -> tr("Couldn't reach the hub. Check your connection; it tries again when you press play.")
+                }
                 else tr("This file can't be played here. It may be damaged or use an unsupported codec.")
             }.orEmpty(),
             audioTracks = if (resting) view.audioTracks else sounds, textTracks = if (resting) view.textTracks else tracks(p, C.TRACK_TYPE_TEXT),
@@ -247,9 +268,10 @@ class PlayerActivity : ComponentActivity() {
             fitted = id
             // beta46: not with the rotate lock on; the player keeps the mode it's in.
             if (PlayerRotation.fitsVideo(rotationLocked)) {
-                if (aspect > PlayerRotation.WIDE) lockOrientation(true)
-                else if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) lockOrientation(false)
+                PlayerRotation.turn(aspect > PlayerRotation.WIDE, openedWide, resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
+                    ?.let(::lockOrientation)
             }
+            openedWide = null
         }
         // beta32: a cloud song's cover comes from the song itself, once the player has read its tags.
         if (events != null && events.contains(Player.EVENT_MEDIA_METADATA_CHANGED) && dev.nostafobic.qefto.cloud.CloudStreams.isCloud(view.queue.getOrNull(view.index)?.uri))
@@ -753,14 +775,18 @@ class PlayerActivity : ComponentActivity() {
 
     companion object {
         /** Plays [uris] in QEFTO's player, starting at [start]. */
-        /** [subtitles]: for each item, a WebVTT link to show with it or "" (a friend's broadcast, N-44). */
-        fun open(context: Context, uris: List<Uri>, names: List<String>, start: Int = 0, secure: Boolean = false, subtitles: List<String> = emptyList()) {
+        /** [subtitles]: for each item, a WebVTT link to show with it or "" (a friend's broadcast, N-44). [wide]: the first
+         *  one's shape, where the caller knows it; otherwise [VideoShape] looks. */
+        fun open(context: Context, uris: List<Uri>, names: List<String>, start: Int = 0, secure: Boolean = false, subtitles: List<String> = emptyList(),
+            wide: Boolean? = null) {
+            val shape = wide ?: uris.getOrNull(start)?.let { VideoShape.of(context, it, names.getOrNull(start).orEmpty(), secure) }
             val intent = Intent(context, PlayerActivity::class.java)
                 .putParcelableArrayListExtra("uris", ArrayList(uris))
                 .putStringArrayListExtra("names", ArrayList(names))
                 .putStringArrayListExtra("subtitles", ArrayList(subtitles))
                 .putExtra("start", start)
                 .putExtra("secure", secure)
+                .apply { if (shape != null) putExtra(WIDE, shape) }
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             // beta97: another app's files (Open with QEFTO) are lent to the player too, which only happens through the
             // intent's own Uris, not its extras.
@@ -776,6 +802,10 @@ class PlayerActivity : ComponentActivity() {
             context.startActivity(Intent(context, PlayerActivity::class.java), rise(context))
         }
 
+        /** Whether the video it opens with is wide; left out when that isn't known (N-395). */
+        internal const val WIDE = "wide"
+        /** How long the page waits for the screen to turn. */
+        private const val TURN_MS = 700L
         private const val PIP_ACTION = "dev.nostafobic.qefto.PIP"
         private const val PIP_WHAT = "what"
         internal const val PIP_PREVIOUS = 1
@@ -895,6 +925,16 @@ internal object PlayerRotation {
     const val WIDE = 1.05f
     /** Whether a newly read video turns the screen to its own shape (wide: full screen). */
     fun fitsVideo(rotationLocked: Boolean) = !rotationLocked
+    /**
+     * N-395: what a video that has just been read does to the screen: true turns it sideways, false upright, null leaves
+     * it. [opened]: the shape the player was opened in, for the first video; the turn it asked for may still be under way.
+     */
+    fun turn(wide: Boolean, opened: Boolean?, landscape: Boolean): Boolean? = when {
+        wide == opened -> null
+        wide -> true
+        landscape || opened == true -> false
+        else -> null
+    }
     /** Whether turning the phone may switch between upright and full screen. */
     fun followsPhone(rotationLocked: Boolean) = !rotationLocked
 }

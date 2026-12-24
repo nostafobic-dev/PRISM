@@ -35,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import dev.nostafobic.qefto.design.Lang
 import dev.nostafobic.qefto.design.QeftoLang
+import dev.nostafobic.qefto.design.languageSweep
 import dev.nostafobic.qefto.design.num
 import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.flow.first
@@ -361,7 +362,7 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
         Box(Modifier.fillMaxSize().watchTouches(fly)) {
             // rc11: the app blurs behind the sides menu (SidesMenu.kt).
             // 2.1.0 (371): while a tip is on it, or about to be, nothing on the page answers (TipStage.kt).
-            Box(Modifier.fillMaxSize().heldFor(tips).sidesFrame(sides, Qefto.glass.quality == dev.nostafobic.qefto.design.GlassQuality.Backdrop).themeGrowFrame(themeGrow)) {
+            Box(Modifier.fillMaxSize().heldFor(tips).sidesFrame(sides, Qefto.glass.quality == dev.nostafobic.qefto.design.GlassQuality.Backdrop).themeGrowFrame(themeGrow).languageSweep()) {
             QeftoScaffold(
                 side = side,
                 selected = page,
@@ -763,10 +764,10 @@ internal fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfil
     var guide by remember { mutableStateOf(false) }
     var about by remember { mutableStateOf(false) }
     val scroll = androidx.compose.foundation.rememberScrollState()
-    // 2.1.0 part 3 (N5, N-330): one filled button on screen: the account card's own (Connect Telegram, Log in again,
-    // Reconnect) when it shows one, otherwise Done.
+    // 2.1.1 (N-397, the owner: "The done button … doesn't follow the theme colour"): Done is always in the theme's colour. It
+    // went grey while the account card had a filled button of its own (N-330), which read as a button that forgot its theme.
     GlassDialog(dismiss, tr("You"), actions = {
-        GlassButton(tr("Done"), dismiss, kind = if (accountAsks(profile, problem, side)) ButtonKind.Secondary else ButtonKind.Primary)
+        GlassButton(tr("Done"), dismiss, kind = ButtonKind.Primary)
     }, sectioned = true, scroll = scroll) {
         YouCards(store, prefs, profile, problem, side, cloudSettings, connect, showTour, { privacy = true }, background = { guide = true }, showAbout = { about = true }, settings = settings)
     }
@@ -784,8 +785,7 @@ internal fun YouCards(store: GrabStore, prefs: Preferences, profile: CloudProfil
     SectionCard(tr("Settings"), detail = tr("For Media, Hub, Cloud and Files"), icon = R.drawable.ic_settings, onClick = settings)
     // 2.1.1 (N-387, the owner: "the EN/BN language switch option in You").
     SectionCard(tr("Language"), detail = tr("For the whole app, right away."), icon = R.drawable.ic_language) {
-        dev.nostafobic.qefto.design.GlassSegmented(Lang.entries.map { it to it.own }, QeftoLang.current,
-            { lang -> store.setPreferences { it.copy(language = lang.tag) } }, Modifier.fillMaxWidth())
+        dev.nostafobic.qefto.design.GlassSegmented(Lang.entries.map { it to it.own }, QeftoLang.current, rememberLanguagePick(), Modifier.fillMaxWidth())
     }
     // beta65 (owner): the theme presets.
     SectionCard(tr("Themes"), detail = tr("One for the day, one for the night."), icon = R.drawable.ic_palette) { ThemeGallery(store, prefs) }
@@ -846,10 +846,6 @@ internal fun YouCards(store: GrabStore, prefs: Preferences, profile: CloudProfil
  * beside it), and the whole top row is the link to the settings (on every side since
  * N-367: the Cloud side has no Settings tab any more), with its chevron, instead of a caption that looks like a link.
  */
-/** Whether You's account card shows a filled button: Reconnect, Connect Telegram or Log in again. */
-private fun accountAsks(profile: CloudProfile?, problem: CloudProblem?, side: Side): Boolean =
-    (profile != null && problem?.reconnectable() == true) || (side != Side.Cloud && (profile == null || problem == CloudProblem.SignedOut))
-
 @Composable
 private fun AccountCard(profile: CloudProfile?, problem: CloudProblem?, side: Side, cloudSettings: () -> Unit, connect: () -> Unit, background: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current

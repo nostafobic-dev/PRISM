@@ -21,7 +21,10 @@ internal fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".for
  * [plain]: a browser that paired over plain HTTP (beta71, N-161), whose session works only from [address].
  */
 internal data class HubPeer(val id: String, val name: String, val until: Long, val app: Boolean = false,
-    val address: String = "", val plain: Boolean = false) {
+    val address: String = "", val plain: Boolean = false,
+    /** 2.1.1 (N-399): when it last answered, once it has stopped answering; 0 while it's here. */
+    val away: Long = 0) {
+    val here get() = away == 0L
     fun json() = obj("id" to id, "name" to name, "host" to (id == "host"), "app" to (app || id == "host"))
 }
 /** A one-time code. [ttlMs] is relative so browsers never depend on the host's clock (F-02 §2.9). */
@@ -59,6 +62,8 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
     private val everyone = ArrayDeque<Long>()
     private val sessions = mutableMapOf<String, HubPeer>()
     private val wires = mutableMapOf<String, MutableSet<Closeable>>()
+    /** When each device last asked the hub for something, and until when it counts as here ([saw]). */
+    private val seen = mutableMapOf<String, Pair<Long, Long>>()
     val host = HubPeer("host", "Qefto phone", Long.MAX_VALUE)
     var removed: (String) -> Unit = {}
     /** 2.0.1 part 4: phones pair by EC J-PAKE ([HubPake]); the runs in progress. */
@@ -176,7 +181,7 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
         insist(label.isNotBlank(), 400, msg("Enter a device name."))
         insist(peers().size <= 32, 409, msg("Disconnect a device before pairing another."))
         consume("pair", code, address)
-        return token().also { sessions[it] = HubPeer(id(), label, now() + 4 * 3_600_000L, app, address, plain) }
+        return token().also { key -> sessions[key] = HubPeer(id(), label, now() + 4 * 3_600_000L, app, address, plain).also { saw(it.id) } }
     }
 
     /**
@@ -188,10 +193,29 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
         val peer = sessions[key] ?: throw HubError(401, msg("Pair this device to continue."))
         insist(peer.until > now(), 401, msg("Session expired. Pair this device again."))
         insist(peer.plain == plain && (!plain || peer.address == address), 401, msg("Pair this device to continue."))
+        saw(peer.id)
         return peer
     }
+
+    /**
+     * Device [peerId] just asked for something. 2.1.1 (owner: "it doesn't check if a device got disconnected; once
+     * connected, shows live forever", N-399): phones and open pages ask every second or two, so one that's quiet for
+     * [HERE_MS] is gone: closed, off the Wi-Fi or asleep. A page in a hidden tab ([hidden]) may ask only once a minute.
+     */
+    @Synchronized fun saw(peerId: String, hidden: Boolean = false) {
+        if (peerId != "host") now().let { seen[peerId] = it to it + if (hidden) HIDDEN_MS else HERE_MS }
+    }
+    /** Its page is closing: it's away at once, and back with its next question (a reload). */
+    @Synchronized fun closing(peerId: String) { seen[peerId]?.let { seen[peerId] = it.first to now() } }
+    private fun HubPeer.present(): HubPeer {
+        val (last, until) = seen[id] ?: return this
+        return if (id == "host" || until > now()) this else copy(away = last)
+    }
     @Synchronized fun live(peerId: String) = peerId == "host" || sessions.values.any { it.id == peerId && it.until > now() }
-    @Synchronized fun peers() = (listOf(host) + sessions.values.filter { it.id != "host" && it.until > now() })
+    /** Every device with a session, here or away. */
+    @Synchronized fun peers() = (listOf(host) + sessions.values.filter { it.id != "host" && it.until > now() }.map { it.present() })
+    /** The devices that answer now: the ones to send to, and to count. */
+    fun here() = peers().filter { it.here }
     @Synchronized fun tie(peerId: String, connection: Closeable) {
         insist(live(peerId), 401, msg("Session ended."))
         wires.getOrPut(peerId) { mutableSetOf() }.add(connection)
@@ -201,18 +225,26 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
         val expired = synchronized(this) { sessions.values.filter { it.until <= now() }.map { it.id } }
         expired.forEach(::revoke)
     }
-    fun revoke(peerId: String) {
+    /** Ends [peerId]'s session and cuts what it has open, but not [over]: the connection it said goodbye on, kept for the answer. */
+    fun revoke(peerId: String, over: Closeable? = null) {
         if (peerId == "host") return
         val connections = synchronized(this) {
             sessions.entries.removeAll { it.value.id == peerId }
+            seen.remove(peerId)
             wires.remove(peerId)?.toList().orEmpty()
         }
-        connections.forEach { runCatching { it.close() } }
+        connections.forEach { if (it !== over) runCatching { it.close() } }
         removed(peerId)
     }
     @Synchronized fun close() {
-        sessions.clear(); tickets.clear(); graced.clear(); ended.clear(); failures.clear(); attempts.clear(); everyone.clear(); pake.clear()
+        sessions.clear(); seen.clear(); tickets.clear(); graced.clear(); ended.clear(); failures.clear(); attempts.clear(); everyone.clear(); pake.clear()
         wires.values.flatten().forEach { runCatching { it.close() } }; wires.clear()
+    }
+
+    companion object {
+        const val HERE_MS = 12_000L
+        /** Browsers let a hidden tab ask only once a minute. */
+        const val HIDDEN_MS = 75_000L
     }
 }
 

@@ -174,7 +174,7 @@ class BanglaHubScreensTest : BanglaPages() {
     }
 
     private companion object {
-        val GIVEN = arrayOf("Tablet", "Laptop", "Pixel 8", "Rahim", "Movie night", "holiday.mp4", "notes (2).pdf", "notes.pdf", "http://", "https://", "this-phone", "qefto.local", "Tailscale", "ZeroTier", "WireGuard", "VPN",
+        val GIVEN = arrayOf("Tablet", "Laptop", "Pixel 8", "Rahim", "Movie night", "holiday.mp4", "holiday", "notes (2).pdf", "notes.pdf", "http://", "https://", "this-phone", "qefto.local", "Tailscale", "ZeroTier", "WireGuard", "VPN",
             "Received", "APK", "SHA-256", "Windows", "Mac", "Linux", "Android", "iPhone", "CA certificate", "trusted CA", ".cer", "QR", "All files access", "Settings", "Security", "USB", "PRISM", ".srt", "DCIM", "fps")
     }
 }

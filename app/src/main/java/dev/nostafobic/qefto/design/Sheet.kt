@@ -339,6 +339,8 @@ private fun SheetWindow(onDismiss: () -> Unit, title: String?, modifier: Modifie
                             androidx.compose.ui.geometry.CornerRadius(w / 2))
                     } else Modifier)
                     .semantics { if (pane != null) paneTitle = pane }
+                    // 2.1.1 (N-396): You's words change along the line; its card stays.
+                    .languageSweep()
                     // 2.1.0 (371; the owner's Playback): in a side panel the cards start past the handle (it touched them).
                     .padding(start = if (sectioned) (if (side) SHEET_HANDLE_ROOM else SHEET_SECTIONED_SIDE) else QeftoSpace.xl, end = if (sectioned) SHEET_SECTIONED_SIDE else QeftoSpace.xl,
                         bottom = QeftoSpace.l),

@@ -6,6 +6,33 @@ Newest first.
 
 What comes after the test build below.
 
+**The list after 2.1.1-rc1, part 1 of 3: the fixes**
+
+Parts 2 (every device can broadcast, with an optional password) and 3 (a new look for the sending, receiving and backup lists) follow. Not tried on a phone yet.
+
+**Added**
+- **Search and sorting in Share › Send**, in every place: by name, date or size, up or down. Each place keeps its own order.
+- **Take one file out of a broadcast.** The Broadcast page has a new list, On now, with a button beside each file: that one stops for whoever watches it, the others keep playing. Before, the whole broadcast had to be started again. The last file asks whether to stop the broadcast.
+- **The language changes along a soft line** that runs down the screen in half a second, the new words above it, on the page and on the pop-up over it. With Android's animations off it changes at once.
+
+**Changed**
+- **Images and videos in Share › Send are grids**, as in Files: photos by day with the day's own tick, videos as cards with their length.
+- **The files of a broadcast are a grid of pictures** in the app's Watch page, with length and size.
+
+**Fixed**
+- **A device that has gone no longer shows as connected.** After 12 seconds without a sign of life its dot turns grey with "not answering, last here …", and it no longer counts as connected; when it comes back it's green again without pairing. A browser page that is closed, and a phone that taps Disconnect, go at once. The other way round too: when the hub's phone goes away, the phones that joined it say "The hub isn't answering" instead of showing its broadcast as live.
+- **A wide video opens sideways from the start.** The player used to open upright and turn after the first picture. Qefto now reads the shape before the player opens, or remembers it from the last time.
+- **Done in You is in the theme's colour again.**
+- **In Bangla:** পেজ and বাটন instead of পাতা and বোতাম, everywhere.
+
+**Test this**
+- **Share › Send:** open Images, then Videos; sort by size, then by name; search for a file, tick two in different places and send them.
+- **Devices:** connect a phone and a computer to the hub. Close the browser page: it should go grey within a moment. Turn the phone's Wi-Fi off: grey within about 15 seconds; turn it on again: green, without pairing.
+- **The hub's phone goes away:** with a phone joined, stop the hub or turn off its Wi-Fi. The joined phone should say that the hub isn't answering, and find it again by itself.
+- **Broadcast three videos,** watch one on another phone and one in a browser, then take out the one the phone plays. The phone should say that the host took it out; the browser should keep playing.
+- **Player:** open wide and upright videos from Files, the Cloud, Continue watching and a broadcast, with the phone held upright. Each should open in its own shape. The very first time with a broadcast file, Qefto may still have to turn.
+- **You:** change the language there and back. Look at Done in a few themes.
+
 **Part 7: the documents and pictures in Bangla**
 
 **Added**

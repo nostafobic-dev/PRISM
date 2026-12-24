@@ -78,7 +78,7 @@ function refresh() {
   pendingRefresh = (async () => {
     do {
       refreshAgain = false;
-      const epoch = sessionEpoch, data = await request("/api/state");
+      const epoch = sessionEpoch, data = await request("/api/state" + (document.hidden ? "?hidden=1" : ""));
       if (epoch !== sessionEpoch) continue;
       if (!data.self?.id) throw Error(t("The phone returned an invalid session."));
       current = {...data,devices:data.devices || [],offers:data.offers || []};
@@ -291,5 +291,10 @@ async function poll() {
   }
   setTimeout(poll,document.hidden ? 5500 : 2100);
 }
-document.addEventListener("visibilitychange",()=>{if (!document.hidden && current) refresh().catch(()=>{});});
+// Asked at both turns: a hidden tab asks less often, and says so, or the hub would take it for gone (2.1.1, N-399).
+document.addEventListener("visibilitychange",()=>{if (current) refresh().catch(()=>{});});
+// Closing the page says so at once; a page that's only reloading is back with its next question.
+addEventListener("pagehide",()=>{
+  if (current) fetch("/api/action",{method:"POST",keepalive:true,credentials:"same-origin",headers:{"Content-Type":"application/json","X-QEFTO":"1"},body:'{"op":"closing"}'}).catch(()=>{});
+});
 await start(); void poll();

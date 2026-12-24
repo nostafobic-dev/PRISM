@@ -192,8 +192,15 @@ internal object PhoneSend {
         } finally { connection.disconnect() }
     }
 
-    /** Forgets the other phone. Its session ends on its own after four hours, or when it disconnects this phone. */
-    fun disconnect() { stateFlow.value = State.Idle }
+    /**
+     * Forgets the other phone, and tells it (2.1.1, N-399: it showed this phone as connected for the rest of its four
+     * hours). One that can't be told sees this phone stop answering.
+     */
+    fun disconnect() {
+        val link = (stateFlow.value as? State.Connected)?.link
+        stateFlow.value = State.Idle
+        if (link != null) scope.launch { runCatching { call(link, "POST", "/api/action", JSONObject().put("op", "leave"), readTimeout = 5_000) } }
+    }
 
     /** The other phone ended this phone's session (it answered 401). */
     fun ended() {

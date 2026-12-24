@@ -79,12 +79,13 @@ internal class HubMarkUi {
     var open by mutableStateOf(false)
 }
 
-/** What the hub mark says. [progress]: files going (null when none are); [live]: a broadcast is on. */
-internal data class HubActivity(val label: String, val live: Boolean, val progress: Float?)
+/** What the hub mark says. [progress]: files going (null when none are); [live]: a broadcast is on; [silent]: the hub this phone joined doesn't answer. */
+internal data class HubActivity(val label: String, val live: Boolean, val progress: Float?, val silent: Boolean = false)
 
 /** The words and state of the mark; null when this phone runs no hub and joined none. */
-internal fun hubActivity(hosting: Boolean, joined: Boolean, live: Boolean, totals: TransferTotals?): HubActivity? = when {
+internal fun hubActivity(hosting: Boolean, joined: Boolean, live: Boolean, totals: TransferTotals?, silent: Boolean = false): HubActivity? = when {
     !hosting && !joined -> null
+    silent && !hosting -> HubActivity(tr("Joined"), false, null, silent = true)
     totals != null -> HubActivity((if (totals.receiving) tr("Receiving {}%", (totals.progress * 100).toInt()) else tr("Sending {}%", (totals.progress * 100).toInt())), live, totals.progress)
     live -> HubActivity(tr("Live"), true, null)
     else -> HubActivity(if (hosting) tr("Hub") else tr("Joined"), false, null)
@@ -107,9 +108,10 @@ internal fun HubIndicator(ui: HubMarkUi, gap: Dp = 0.dp, onClick: () -> Unit) {
     val outgoing by Sharing.outgoing.collectAsState()
     val incoming by Sharing.incoming.collectAsState()
     val joinedCast by Sharing.broadcast.collectAsState()
+    val trouble by Sharing.trouble.collectAsState()
     val hostCast = hostBroadcast(hosting)
     val activity = hubActivity(hosting != null, joined is PhoneSend.State.Connected, (if (hosting != null) hostCast else joinedCast?.title) != null,
-        transferTotals(outgoing, incoming))
+        transferTotals(outgoing, incoming), silent = trouble.isNotEmpty())
     val kept = remember { mutableStateOf(HubActivity(tr("Hub"), false, null)) }
     if (activity != null) kept.value = activity
     androidx.compose.animation.AnimatedVisibility(activity != null,
@@ -119,6 +121,7 @@ internal fun HubIndicator(ui: HubMarkUi, gap: Dp = 0.dp, onClick: () -> Unit) {
         val now = kept.value
         val pill = RoundedCornerShape(QeftoRadius.buttonCompact)
         val said = when {
+            now.silent -> tr("The hub isn't answering")
             now.progress != null -> tr("{} of the files", now.label)
             now.live -> tr("Broadcasting")
             now.label == tr("Hub") -> tr("The hub is on")
@@ -138,7 +141,7 @@ internal fun HubIndicator(ui: HubMarkUi, gap: Dp = 0.dp, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (now.progress != null) SmallRing(now.progress, Modifier.size(12.dp))
-            else dev.nostafobic.qefto.design.StateDot(if (now.live) QeftoColors.Critical else QeftoColors.Mint, now.live, Modifier.size(10.dp))
+            else dev.nostafobic.qefto.design.StateDot(if (now.live) QeftoColors.Critical else if (now.silent) QeftoColors.Faint else QeftoColors.Mint, now.live to now.silent, Modifier.size(10.dp))
             QeftoText(if (tight && now.progress != null) dev.nostafobic.qefto.design.num("${(now.progress * 100).toInt()}%") else now.label, style = Qefto.type.label, color = QeftoColors.White, maxLines = 1)
         }
     }
@@ -176,6 +179,7 @@ internal fun HubWindow(ui: HubMarkUi, jobs: List<WorkJob>, go: (Destination) -> 
     val devices by Sharing.devices.collectAsState()
     val joinedCast by Sharing.broadcast.collectAsState()
     val link = (joined as? PhoneSend.State.Connected)?.link
+    val silent = Sharing.trouble.collectAsState().value.isNotEmpty() && link != null
     // The hub stopped or this phone left while it was open.
     androidx.compose.runtime.LaunchedEffect(hosting, link) { if (hosting == null && link == null) ui.open = false }
     // Read while the window is open: the hub's addresses and its broadcast's viewers.
@@ -190,10 +194,10 @@ internal fun HubWindow(ui: HubMarkUi, jobs: List<WorkJob>, go: (Destination) -> 
     GrowWindow(ui.open, ui.at, { ui.open = false }, tr("The hub"), width = 360.dp) {
         val hostName = devices.firstOrNull { it.host }?.name?.ifBlank { null }
         Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(10.dp).background(QeftoColors.Mint, CircleShape))
+            Box(Modifier.size(10.dp).background(if (silent) QeftoColors.Faint else QeftoColors.Mint, CircleShape))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
-                QeftoText(if (link != null) if (hostName != null) tr("Connected to {}", hostName) else tr("Connected to a hub") else tr("Hub is running"), style = Qefto.type.headline, color = QeftoColors.White, maxLines = 1)
-                QeftoText(if (link != null) tr("This phone joined another phone's hub.") else tr("Nearby phones and browsers can connect to this phone."),
+                QeftoText(if (silent) tr("The hub isn't answering") else if (link != null) if (hostName != null) tr("Connected to {}", hostName) else tr("Connected to a hub") else tr("Hub is running"), style = Qefto.type.headline, color = QeftoColors.White, maxLines = 1)
+                QeftoText(if (silent) tr("It comes back here by itself when it answers.") else if (link != null) tr("This phone joined another phone's hub.") else tr("Nearby phones and browsers can connect to this phone."),
                     style = Qefto.type.caption, color = QeftoColors.Muted, maxLines = 2)
             }
         }
@@ -202,6 +206,7 @@ internal fun HubWindow(ui: HubMarkUi, jobs: List<WorkJob>, go: (Destination) -> 
         Fact(tr("Address"), address.ifBlank { if (hosting != null) tr("Join Wi-Fi or turn on the hotspot") else "…" })
         val others = devices.filterNot { it.host && link != null }
         Fact(tr("Devices"), when {
+            silent -> "…"
             others.isEmpty() -> tr("Nobody else yet")
             others.size <= 3 -> others.joinToString(", ") { it.name.ifBlank { tr("A device") } }
             else -> tr("{} and {} more", others.take(2).joinToString(", ") { it.name.ifBlank { tr("A device") } }, others.size - 2)

@@ -140,6 +140,7 @@ internal object BroadcastMedia {
                 MediaMetadataRetriever().use { r ->
                     r.setDataSource(context, uri)
                     item.durationMs = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0
+                    item.wide = VideoShape.of(r)
                 }
             }
         }

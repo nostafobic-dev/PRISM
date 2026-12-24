@@ -109,7 +109,7 @@ internal val OLD_CLIPBOARD = msg("The hub phone's Qefto is older and can only se
 internal class HostRoom(private val access: HubAccess, private val library: HubLibrary, private val board: HubBoard? = null) : ShareRoom {
     override val me = "host"
     override suspend fun look() = RoomState(me,
-        access.peers().filter { it.id != me }.map { ShareDevice(it.id, it.name, false, it.app) },
+        access.here().filter { it.id != me }.map { ShareDevice(it.id, it.name, false, it.app) },
         library.offered(me).map { it.row() },
         clips = board?.list(me).orEmpty().map { RoomClip(it.id, it.fromId, it.fromName, it.text, it.audience(me)) })
     override suspend fun offer(to: String, file: ShareFile): String = withContext(Dispatchers.IO) {
@@ -340,7 +340,8 @@ internal object Sharing {
                             poll(room); misses = 0; troubleFlow.value = ""
                         } catch (e: CancellationException) { throw e } catch (e: Exception) {
                             if (e is PhoneSend.HttpFailure && e.status == 401) { PhoneSend.ended(); return@collectLatest }
-                            if (++misses >= 3) troubleFlow.value = PhoneSend.friendly(e)
+                            // 2.1.1 (N-399): a hub that doesn't answer has nobody in it and nothing on, as far as this phone can tell.
+                            if (++misses >= 3) { troubleFlow.value = PhoneSend.friendly(e); devicesFlow.value = emptyList(); broadcastFlow.value = null }
                         }
                         val busy = outgoingFlow.value.any { it.phase.active && it.phase != Phase.Ready } || incomingFlow.value.any { it.phase == InPhase.Receiving }
                         delay(if (busy) 800 else 1_600)
