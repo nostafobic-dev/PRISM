@@ -121,6 +121,8 @@ To the three questions left open they said: *"yes, go with your suggestions for 
 3. **The privacy policy says the English text counts** if the two differ.
 4. **Units stay in English letters (KB, MB, GB, MB/s), digits in Bangla:** ৪২টি ফাইল · ৩.২ GB. This replaces the জিবি in the table above.
 
-**All of it is in the drafts now:** `bn.tsv`, `README.bn.md`, `PRIVACY-start.bn.md`, `tools/hub_bn.json`. The tables above stay as they wrote them.
+5. **First language:** *"yes, open in Bangla if the phone is in Bangla"*, otherwise English; the choice is on the first page of the welcome tour too, and people who update keep English until they switch.
+
+**The words are in the drafts now:** `bn.tsv`, `README.bn.md`, `PRIVACY-start.bn.md`, `tools/hub_bn.json`. The tables above stay as they wrote them.
 
 **Carried further by Claude, from what they changed elsewhere; show them these in part 2:** tap is ট্যাপ করুন (they wrote it once); locked is লক, not তালা; star is স্টার; "Play" is প্লে করুন and "Download, queue and play" is ডাউনলোড, সারি ও প্লে (their README line says প্লে); "Send files" is ফাইল সেন্ড করুন, while sentences keep পাঠান as theirs do; "Remote" is দূরবর্তী; "Cleaning" is ক্লিন. A plain key (not the recovery key) stays চাবি, as in their line.

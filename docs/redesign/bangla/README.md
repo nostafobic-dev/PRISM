@@ -46,7 +46,7 @@ Each part: the pages in both languages on the comparison page first, then the ow
 ## Part 2, step by step
 
 1. **Show first, build after.** Draw the pages again with today's `bn.tsv` and update the comparison page (its link is in Claude Code's memory for this repo, not here). The owner's choices are kept under each English text, so keep the page's database and the texts' keys. Point out the words Claude carried further (end of `choices.md`), the switch in You, and the first start.
-2. **Ask the owner one thing:** which language Qefto starts in after a fresh install. Suggested: Bangla if the phone is in Bangla, otherwise English, with the choice on the first page of the welcome tour too. People who update keep English until they switch.
+2. **The first language (the owner, 2026-12-24: "yes, open in Bangla if the phone is in Bangla"):** a fresh install opens in Bangla if the phone is in Bangla, otherwise in English, with the choice on the first page of the welcome tour too. People who update keep English until they switch.
 3. **The language system:** `tr`, one file per language, a context for words like "Done", whole sentences with places for numbers, Bangla digits, and the test that finds a missing or unused line. File, folder and people's names never go through it.
 4. **The font:** Anek Bangla at 400, 500, 600 and 800 (`tools/cut_fonts.py`, then `metrics.py`; about 160 KB each), as the fallback behind every theme's own face, with no letter spacing for Bangla. Its copyright line goes into `licenses/ThemeFonts-OFL.txt` and the README's credits.
 5. **The switch** in You under Settings (English · বাংলা), then the texts of the frame, You, the welcome tour and the first privacy page.
