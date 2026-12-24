@@ -18,6 +18,7 @@ Broadcasting from a browser is still to come. Not tried on a phone yet.
 
 **Changed**
 - **You're told when anyone on the hub goes live,** not only the hub's phone.
+- **The privacy policy** says what a broadcast on a hub you joined tells the hub's phone, and how the password is checked (You → About Qefto → Privacy). It isn't shown again.
 
 **Test this** (two phones with this build, better three, and a computer)
 - **Phone A** runs the hub, **phone B** joins it. On B: Broadcast → Go live → Videos. On A: Broadcast → Watch shows B's broadcast within a moment; open it and play a video. B's page should show A as a viewer.
