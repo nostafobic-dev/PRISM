@@ -65,7 +65,7 @@
         <div id="live-banner" class="glass live-banner" role="status" hidden>
           <span class="broadcast-glyph on" aria-hidden="true"><i></i></span>
           <div class="live-banner-text"><strong id="live-banner-title"></strong><span id="live-banner-detail"></span></div>
-          <a id="live-banner-watch" class="button silver" href="/">Watch</a>
+          <button type="button" id="live-banner-watch" class="silver">Watch</button>
           <button type="button" id="live-banner-close" class="icon-button" aria-label="Dismiss">×</button>
         </div>
         <section data-pane="transfers" class="pane">
@@ -89,12 +89,10 @@
           <div id="received-texts" class="rows"></div>
         </section>
 
+        <!-- 2.1.1 (N-404): every device on the hub can broadcast; this lists who does. -->
         <section data-pane="live" class="pane" hidden>
-          <div class="page-head"><h1 tabindex="-1">Broadcast</h1><p>Watch the host's videos in a full player, with their audio languages and subtitles.</p></div>
-          <div class="glass panel live-panel">
-            <div id="broadcast-idle"><span class="broadcast-glyph" aria-hidden="true"><i></i></span><h2>No broadcast</h2><p class="hint">When the host starts a broadcast, it appears here.</p></div>
-            <div id="broadcast-live" hidden><span class="broadcast-glyph on" aria-hidden="true"><i></i></span><h2 id="broadcast-title"></h2><p id="broadcast-detail" class="hint"></p><a id="broadcast-open" class="button silver" href="/">Open player</a></div>
-          </div>
+          <div class="page-head"><h1 tabindex="-1">Broadcast</h1><p>Watch who's live on this hub in a full player, with audio languages and subtitles.</p></div>
+          <div id="casts" class="rows casts"></div>
         </section>
 
         <section data-pane="clipboard" class="pane" hidden>

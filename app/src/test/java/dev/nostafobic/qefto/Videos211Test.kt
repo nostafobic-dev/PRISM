@@ -118,7 +118,7 @@ class Videos211ScreensTest : List211Pages() {
     @Test fun `the Watch page finds and sorts too, and plays on in the order shown`() {
         var played: Pair<List<String>, Int>? = null
         page(scroll = false) {
-            dev.nostafobic.qefto.watch.WatchFiles("Movie night", many().map { it.json() }, thumb = { id -> scene(id.removePrefix("w").toInt() + 3, 480, 270) }) { list, i ->
+            dev.nostafobic.qefto.watch.WatchFiles("Movie night", "Pixel 8", many().map { it.json() }, thumb = { id -> scene(id.removePrefix("w").toInt() + 3, 480, 270) }) { list, i ->
                 played = list.map { it: JSONObject -> it.getString("id") } to i }
         }
         shoot("videos-watch")

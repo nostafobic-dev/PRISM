@@ -91,7 +91,7 @@ class BanglaHubScreensTest : BanglaPages() {
     @Test @Config(sdk = [36], qualifiers = "w320dp-h2200dp-xhdpi", fontScale = 1.3f) fun `The hub's settings, narrow`() { start(); app(Page.HubSettings, "orchid"); pic("settings-narrow") }
 
     private fun broadcast(name: String) {
-        app(Page.HubBroadcast); assertTrue(shows("ব্রডকাস্ট চলে এই ফোনের হাবে।")); pic("cast-off-$name")
+        app(Page.HubBroadcast); assertTrue(shows("হাব চালু করুন বা যুক্ত হোন")); pic("cast-off-$name")
         tap(hasText("দেখুন")); assertTrue(shows("আগে কোনো হাবে যুক্ত হোন")); pic("watch-off-$name")
     }
     @Test fun `Broadcast, no hub`() = broadcast("day")
@@ -123,6 +123,21 @@ class BanglaHubScreensTest : BanglaPages() {
     }
     @Test fun `A broadcast's videos`() = videos("day")
     @Test @Config(sdk = [36], qualifiers = "w320dp-h1100dp-xhdpi", fontScale = 1.3f) fun `A broadcast's videos, narrow`() = videos("narrow", "jade")
+
+    /** N-404: who is live, and the password asked for. */
+    private fun others(name: String, look: String = "light") {
+        start()
+        val list = listOf(RoomCast("aaaaaaaa1", "p1", "Tablet", "Movie night", 9, false, false, true, 0, "x", "", false), RoomCast("aaaaaaaa2", "p2", "Laptop", "holiday", 1, false, true, false, 2, "x", "", false),
+            RoomCast("aaaaaaaa3", "p3", "Pixel 8", "holiday", 0, true, false, false, 0, "x", "", false))
+        Sharing.hosting(HostRoom(hub!!.access, hub!!.library, hub!!.board, casts = { list.map { obj("id" to it.id, "by" to it.by, "byName" to it.byName, "title" to it.title, "files" to it.files, "screen" to it.screen, "party" to it.party, "locked" to it.locked, "watching" to it.watching) } }))
+        app(Page.HubBroadcast, look); tap(hasText("দেখুন")); settle(2_500)
+        assertTrue(shows("পাসওয়ার্ড লাগবে")); pic("casts-$name")
+    }
+    @Test fun `Who is live`() = others("day")
+    @Test @Config(sdk = [36], qualifiers = "w320dp-h1100dp-xhdpi", fontScale = 1.3f) fun `Who is live, narrow`() = others("narrow", "orchid")
+    @Test @Config(sdk = [36], qualifiers = "w320dp-h700dp-xhdpi", fontScale = 1.3f) fun `A password asked for, narrow`() {
+        page { PasswordSheet("Movie night", "Tablet", "পাসওয়ার্ড মেলেনি। আর ৪ বার চেষ্টা করা যাবে।", false, {}) {} }; pic("password-narrow")
+    }
 
     @Suppress("UNCHECKED_CAST")
     private fun <T> flow(name: String) = Sharing::class.java.getDeclaredField(name).apply { isAccessible = true }.get(Sharing) as MutableStateFlow<List<T>>

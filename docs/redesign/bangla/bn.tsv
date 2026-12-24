@@ -259,9 +259,6 @@ Type or paste here	এখানে লিখুন বা পেস্ট কর
 Nothing shared yet	এখনো কিছু শেয়ার হয়নি
 What you send, and what others send to this phone, appears here.	আপনি যা পাঠাবেন আর অন্যরা যা পাঠাবে, সব এখানে দেখা যাবে।
 # broadcast
-Watch the hub's videos or live screen, here in Qefto.	হাবের ভিডিও বা লাইভ স্ক্রিন এখানেই দেখুন।
-This phone is the hub	এই ফোনই এখন হাব
-The devices connected to it watch what you broadcast. Start one in Go live.	যুক্ত ডিভাইসগুলো আপনার ব্রডকাস্ট দেখবে। “লাইভ করুন” ট্যাব থেকে শুরু করুন।
 # cloud: connect
 Back up and organise files in your own Telegram, encrypted on this phone.	নিজের টেলিগ্রামেই ফাইলের ব্যাকআপ রাখুন, গুছিয়ে রাখুন। এনক্রিপ্ট হবে এই ফোনেই।
 Your files, in your Telegram	আপনার ফাইল, আপনার টেলিগ্রামে
@@ -448,7 +445,6 @@ Stream your videos or screen to the devices connected to this hub.	এই হা
 New broadcast	নতুন ব্রডকাস্ট
 Title	শিরোনাম
 Movie night	সিনেমার রাত
-Only devices connected to this hub can watch: Qefto phones in Hub › Broadcast › Watch, browsers in the hub page's Broadcast tab. You see everyone and can remove them.	শুধু এই হাবে যুক্ত ডিভাইসই দেখতে পাবে। Qefto ফোনে: হাব › ব্রডকাস্ট › দেখুন। ব্রাউজারে: হাবের পেজের ব্রডকাস্ট ট্যাব। কে কে দেখছে তা আপনি দেখবেন, চাইলে সরিয়েও দিতে পারবেন।
 Viewers at once	একসঙ্গে কতজন
 Up to {n}	সর্বোচ্চ {} জন
 Folder	ফোল্ডার
@@ -2209,20 +2205,14 @@ Use a screenshot	স্ক্রিনশট ব্যবহার করুন
 Connect to a hub first	আগে কোনো হাবে যুক্ত হোন
 Broadcasts play on the devices connected to the hub. Join it in Hub › Connect, then come back here.	ব্রডকাস্ট চলে হাবে যুক্ত ডিভাইসে। “হাব › যুক্ত হোন” থেকে যুক্ত হয়ে আবার এখানে আসুন।
 Connect to a hub	হাবে যুক্ত হোন
-No broadcast right now	এখন কোনো ব্রডকাস্ট নেই
-When the hub's phone starts one, it appears here.	হাবের ফোনে শুরু হলেই এখানে দেখা যাবে।
-Live screen from the hub's phone	হাবের ফোনের লাইভ স্ক্রিন
-Watch party on: everyone watches together, the host picks and plays	ওয়াচ পার্টি চলছে: সবাই একসঙ্গে দেখছেন, কী চলবে হোস্ট ঠিক করেন
 1 video to watch	দেখার জন্য ১টি ভিডিও
 {} videos to watch	দেখার জন্য {}টি ভিডিও
-Watch live	লাইভ দেখুন
 Screen sharing was cancelled	স্ক্রিন শেয়ার বাতিল হয়েছে
 This phone can't share its screen.	এই ফোন স্ক্রিন শেয়ার করতে পারে না।
 Sound stays off. Qefto needs permission to capture what other apps play.	শব্দ বন্ধই থাকছে। অন্য অ্যাপের শব্দ নিতে Qefto-র অনুমতি লাগে।
 Those videos are already in the broadcast	ভিডিওগুলো আগে থেকেই ব্রডকাস্টে আছে
 Added 1 video. Viewers see it in a moment	১টি ভিডিও যোগ হয়েছে। দর্শকরা একটু পরেই দেখতে পাবেন
 Added {} videos. Viewers see them in a moment	{}টি ভিডিও যোগ হয়েছে। দর্শকরা একটু পরেই দেখতে পাবেন
-Broadcasting runs on this phone's hub.	ব্রডকাস্ট চলে এই ফোনের হাবে।
 Closing the screen share	স্ক্রিন শেয়ার বন্ধ হচ্ছে
 Getting your screen ready	আপনার স্ক্রিন তৈরি হচ্ছে
 My screen	আমার স্ক্রিন
@@ -2309,8 +2299,6 @@ Broadcast over	ব্রডকাস্ট শেষ
 The host stopped this broadcast.	হোস্ট ব্রডকাস্টটি বন্ধ করেছেন।
 Broadcast full	ব্রডকাস্টে জায়গা নেই
 Can't reach the hub	হাব পাওয়া যাচ্ছে না
-1 file · from the hub	১টি ফাইল · হাব থেকে
-{} files · from the hub	{}টি ফাইল · হাব থেকে
 Nothing to play yet	এখনো দেখার কিছু নেই
 Files the host adds appear here.	হোস্ট ফাইল যোগ করলে এখানে দেখা যাবে।
 Stop watching	দেখা বন্ধ করুন
@@ -2771,3 +2759,45 @@ Add to the broadcast	ব্রডকাস্টে যোগ করুন
 Nobody is watching	এখন কেউ দেখছেন না
 Stops for 1 viewer	১ জনের দেখা বন্ধ হবে
 Stops for {} viewers	{} জনের দেখা বন্ধ হবে
+# 2.1.1, part 2: every device can broadcast (Claude's wording, not read by the owner yet)
+Update the hub's phone	হাবের ফোনটি আপডেট করুন
+Start or join a hub	হাব চালু করুন বা যুক্ত হোন
+Devices on the same hub can watch. Start one on this phone, or join another phone's in the Hub tab.	একই হাবের ডিভাইসগুলো দেখতে পারে। এই ফোনে হাব চালু করুন, অথবা হাব ট্যাব থেকে অন্য ফোনের হাবে যুক্ত হোন।
+Password, if you want one	পাসওয়ার্ড, চাইলে দিন
+No password	পাসওয়ার্ড নেই
+Without one, every device connected to the hub can watch. You see who does and can remove them.	পাসওয়ার্ড না দিলে হাবে যুক্ত সব ডিভাইস দেখতে পারবে। কে দেখছেন তা দেখবেন, চাইলে সরাতেও পারবেন।
+Tell it to the people you invite. Qefto never sends it, not even to the hub.	যাঁদের দেখাতে চান তাঁদের বলে দিন। Qefto এটি কোথাও পাঠায় না, হাবেও নয়।
+Devices on this hub see it in Watch and need the password to open it.	এই হাবের ডিভাইসগুলো “দেখুন”-এ এটি দেখবে, খুলতে পাসওয়ার্ড লাগবে।
+This broadcast asks for a password.	এই ব্রডকাস্টে পাসওয়ার্ড লাগে।
+Connect to the hub again.	হাবে আবার যুক্ত হোন।
+That phone couldn't prove it's the one that broadcasts. Check that you're on your own network and try again.	ওই ফোনটিই ব্রডকাস্ট করছে কি না, নিশ্চিত হওয়া যায়নি। নিজের নেটওয়ার্কে আছেন কি না দেখে আবার চেষ্টা করুন।
+Too many wrong passwords. Try again in a few minutes.	অনেকবার ভুল পাসওয়ার্ড দেওয়া হয়েছে। কয়েক মিনিট পর আবার চেষ্টা করুন।
+Too many tries. Wait a minute, then try again.	অনেকবার চেষ্টা হয়েছে। এক মিনিট পর আবার চেষ্টা করুন।
+That's not the password. 1 try left.	পাসওয়ার্ড মেলেনি। আর ১ বার চেষ্টা করা যাবে।
+That's not the password. {} tries left.	পাসওয়ার্ড মেলেনি। আর {} বার চেষ্টা করা যাবে।
+Only a phone with Qefto can do this.	শুধু Qefto আছে এমন ফোন এটি পারে।
+The hub isn't ready yet. Try again in a moment.	হাব এখনো তৈরি হয়নি। একটু পর আবার চেষ্টা করুন।
+Hide the password	পাসওয়ার্ড লুকান
+Show the password	পাসওয়ার্ড দেখান
+Asks for a password	পাসওয়ার্ড লাগবে
+Nobody watching yet	এখনো কেউ দেখছেন না
+Watch {}	{} দেখুন
+{} asks for a password.	{} পাসওয়ার্ড চাইছে।
+That way in is over. Open the broadcast again.	এই পথে আর ঢোকা যাবে না। ব্রডকাস্টটি আবার খুলুন।
+The hub's answer couldn't be verified. Connect to it again.	হাবের উত্তর যাচাই করা যায়নি। আবার যুক্ত হোন।
+The hub's phone has an older Qefto, where only it can broadcast. Update Qefto there.	হাবের ফোনে পুরোনো Qefto আছে, সেখানে শুধু ওই ফোনই ব্রডকাস্ট করতে পারে। ওই ফোনে Qefto আপডেট করুন।
+Broadcasts from this phone	এই ফোনের ব্রডকাস্ট
+Your broadcast is on	আপনার ব্রডকাস্ট চলছে
+Too many devices. Try again later.	অনেক বেশি ডিভাইস। পরে আবার চেষ্টা করুন।
+Watch what the devices on this hub have on, here in Qefto.	এই হাবের ডিভাইসগুলো যা চালাচ্ছে, এখানেই দেখুন।
+Nobody is live	এখন কেউ লাইভ নেই
+When a device on this hub goes live, it shows here.	এই হাবের কোনো ডিভাইস লাইভ হলেই এখানে দেখা যাবে।
+Any device connected to the hub can go live, one broadcast each. A phone's videos come straight from that phone, not through the hub's.	হাবে যুক্ত যেকোনো ডিভাইস লাইভ হতে পারে, প্রতিটি একটি করে ব্রডকাস্ট। ফোনের ভিডিও সরাসরি ওই ফোন থেকেই আসে, হাবের ফোন হয়ে নয়।
+Can't reach that device	ডিভাইসটি পাওয়া যাচ্ছে না
+1 video from {}	{} থেকে ১টি ভিডিও
+{} videos from {}	{}টি ভিডিও, {} থেকে
+Watch who's live on this hub in a full player, with audio languages and subtitles.	এই হাবে কে লাইভ আছেন দেখুন, পূর্ণাঙ্গ প্লেয়ারে, অডিওর ভাষা আর সাবটাইটেলসহ।
+It asks for a password. The person who broadcasts can tell you.	এতে পাসওয়ার্ড লাগবে। যিনি ব্রডকাস্ট করছেন তাঁর কাছ থেকে জেনে নিন।
+This page isn't encrypted (http). Others on this Wi-Fi could read the password.	এই পেজটি এনক্রিপ্ট করা নয় (http)। একই ওয়াই-ফাইয়ের অন্য কেউ পাসওয়ার্ডটি পড়ে ফেলতে পারে।
+Open the hub's page again and tap Watch there.	হাবের পেজটি আবার খুলে সেখানে “দেখুন” চাপুন।
+That way in is over	এই পথে আর ঢোকা যাবে না

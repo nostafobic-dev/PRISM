@@ -79,6 +79,7 @@ import dev.nostafobic.qefto.design.qeftoFx
 import dev.nostafobic.qefto.design.rememberGlassQuality
 import dev.nostafobic.qefto.design.rememberQeftoFx
 import dev.nostafobic.qefto.design.tr
+import dev.nostafobic.qefto.design.trAs
 import dev.nostafobic.qefto.ui.shell.LargeTitle
 import dev.nostafobic.qefto.ui.shell.PageIntro
 import dev.nostafobic.qefto.ui.shell.LocalPageHeader
@@ -154,7 +155,9 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
     val context = LocalContext.current
     val toast = LocalToast.current
     val scope = rememberCoroutineScope()
-    val hub by HubService.current.collectAsState()
+    // 2.1.1 (N-404): this phone's own hub, or the one it joined: it can broadcast on either.
+    val hub = Casting.place()
+    val everyone by Sharing.everyone.collectAsState()
     // Poll the small live state while visible; the broadcast itself lives in HubService.
     var tick by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (true) { delay(1_000); tick++ } }
@@ -165,6 +168,7 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
     val broadcast = remember(hub, tick, turn) { hub?.broadcast?.current }
     val viewers = remember(hub, tick, turn) { hub?.broadcast?.viewers().orEmpty() }
     var title by rememberSaveable { mutableStateOf("") }
+    var password by rememberSaveable { mutableStateOf("") }
     var maxViewers by rememberSaveable { mutableStateOf("8") }
     var preparing by remember { mutableStateOf(false) }
     var confirmStop by remember { mutableStateOf(false) }
@@ -179,8 +183,12 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val data = result.data
         if (result.resultCode == Activity.RESULT_OK && data != null) {
-            ScreenCastService.start(context, result.resultCode, data, title, maxViewers.toInt(), CastQuality.of(quality), sound)
-            fx.start()
+            val place = Casting.now
+            scope.launch {
+                // A joined phone opens its way to the others first.
+                runCatching { place?.prepare(); ScreenCastService.start(context, result.resultCode, data, title, maxViewers.toInt(), CastQuality.of(quality), sound, password) }
+                    .onSuccess { fx.start() }.onFailure { toast.show(told(userError(it)), error = true); fx.failure() }
+            }
         } else toast.show(tr("Screen sharing was cancelled"))
     }
     fun askScreen() {
@@ -210,7 +218,7 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
         scope.launch {
             withContext(Dispatchers.IO) { out.forEach { runtime.broadcast.take(it.id) } }
             // Shown at once, not at the next look.
-            tick++
+            tick++; runtime.changed()
             toast.show(takenWords(out.size, watching, party))
         }
         return true
@@ -245,11 +253,12 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
             runCatching {
                 withContext(Dispatchers.IO) {
                     val items = build()
-                    runtime.broadcast.start(title, items, maxViewers.toInt()).also {
+                    runtime.prepare()
+                    runtime.broadcast.start(title, items, maxViewers.toInt(), password).also {
                         launch(Dispatchers.IO) { BroadcastMedia.measure(context, items) }
                     }
                 }
-            }.onSuccess { fx.confirm() }
+            }.onSuccess { runtime.changed(); CastService.start(context); tick++; fx.confirm() }
                 .onFailure { toast.show(told(userError(it)), error = true); fx.failure() }
             preparing = false
         }
@@ -280,7 +289,7 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
         // beta53 (owner: the Hub felt static): the studio moves between its states (hub off, new broadcast, on air)
         // instead of swapping, and the panel that leaves keeps what it showed while it goes.
         // 373: while it starts or stops the page stays as it is, dimmed under its first line, and changes once when that's done.
-        val now = when { hub == null -> 0; broadcast == null -> 1; else -> 2 }
+        val now = when { hub == null || !everyone -> 0; broadcast == null -> 1; else -> 2 }
         val held = remember { intArrayOf(now) }
         val stage = if (turn != null && now != 0) (if (turn == CastTurn.Starting) 1 else held[0]) else now
         held[0] = stage
@@ -302,9 +311,12 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
         val line = remember { arrayOfNulls<CastTurn>(1) }
         if (shown == stage) line[0] = turn
         val busy = line[0]
+        // Its password, shown to tell someone.
+        var wordShown by rememberSaveable(broadcast?.id) { mutableStateOf(false) }
         Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.l)) {
         when {
-            shown == 0 || runtime == null -> EmptyState(R.drawable.ic_hub, tr("Start the hub"), tr("Broadcasting runs on this phone's hub.")) {
+            shown == 0 && !everyone -> EmptyState(R.drawable.ic_hub, tr("Update the hub's phone"), told(JoinedCast.OLD_HUB))
+            shown == 0 || runtime == null -> EmptyState(R.drawable.ic_hub, tr("Start or join a hub"), tr("Devices on the same hub can watch. Start one on this phone, or join another phone's in the Hub tab.")) {
                 StartHubButton()
             }
             broadcast == null -> GlassPanel(Modifier.qeftoFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.qefto.design.QeftoRadius.card))) {
@@ -312,8 +324,11 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                 Column(Modifier.resting(busy != null), verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
                 GlassSegmented(listOf(MODE_FILES to tr("Files"), MODE_SCREEN to tr("Screen")), mode, { mode = it }, Modifier.fillMaxWidth())
                 GlassField(title, { title = it.take(80) }, label = tr("Title"), placeholder = if (mode == MODE_SCREEN) tr("My screen") else tr("Movie night"))
-                // beta69 (owner): no links or viewer codes; only devices connected to this hub can watch.
-                Note(tr("Only devices connected to this hub can watch: Qefto phones in Hub › Broadcast › Watch, browsers in the hub page's Broadcast tab. You see everyone and can remove them."))
+                // beta69 (owner): no links or viewer codes; only devices connected to this hub can watch. 2.1.1 (N-404; the
+                // owner's point 4): with a password, only those who know it.
+                PasswordField(password, { password = it }, tr("Password, if you want one"), placeholder = trAs("None", tr("No password")))
+                Note(if (password.isBlank()) tr("Without one, every device connected to the hub can watch. You see who does and can remove them.")
+                    else tr("Tell it to the people you invite. Qefto never sends it, not even to the hub."))
                 GlassSelect(tr("Viewers at once"), maxViewers, listOf("2", "4", "8", "16", "32").map { it to tr("Up to {}", it.toInt()) }, { maxViewers = it })
                 if (mode == MODE_SCREEN) {
                     GlassSelect(tr("Quality"), quality, CastQuality.entries.map { it.name to tr(it.label) }, { quality = it })
@@ -321,15 +336,15 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                         ToggleRow(tr("Share sound"), tr("What apps play: videos, music, games. Never your microphone."), sound, { sound = it })
                     }
                     GlassButton(tr("Share my screen"), ::startCast, icon = R.drawable.ic_cast, kind = ButtonKind.Primary,
-                        enabled = runtime.tls != null, modifier = Modifier.fillMaxWidth())
+                        enabled = runtime.ready, modifier = Modifier.fillMaxWidth())
                     Note(tr("Android asks before sharing starts and shows a sharing indicator the whole time. Notifications and passwords may be visible to viewers."))
                 } else {
                     // beta55 (owner): buttons share a row equally instead of wrapping at different widths. 373: what it's doing unfolds under them.
                     Unfold(preparing, above = {
                         ButtonRow {
                             GlassButton(tr("Videos"), { pickFiles.launch(arrayOf("video/*")) }, Modifier.weight(1f),
-                                icon = R.drawable.ic_play, kind = ButtonKind.Primary, enabled = !preparing && runtime.tls != null)
-                            GlassButton(tr("Folder"), { pickFolder.launch(null) }, Modifier.weight(1f), icon = R.drawable.ic_folder, enabled = !preparing && runtime.tls != null)
+                                icon = R.drawable.ic_play, kind = ButtonKind.Primary, enabled = !preparing && runtime.ready)
+                            GlassButton(tr("Folder"), { pickFolder.launch(null) }, Modifier.weight(1f), icon = R.drawable.ic_folder, enabled = !preparing && runtime.ready)
                         }
                     }) { GlassProgress(null); Note(tr("Reading files…")) }
                     Note(tr("Videos stream straight from your storage; nothing is copied. Viewers can pick the audio language and subtitles inside a video, or a matching .srt next to it in a chosen folder."))
@@ -342,12 +357,15 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
                             if (broadcast.live) LiveBadge() else StatusDot(QeftoColors.Mint)
                             QeftoText(broadcast.title, Modifier.weight(1f), style = Qefto.type.title, maxLines = 2)
+                            if (broadcast.locked) PasswordMark(wordShown) { wordShown = !wordShown }
                         }
                     }
                     Column(Modifier.resting(busy != null), verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
                     broadcast.screen?.let { feed -> CastStats(feed, air.cast, air.tick) }
-                    NoteUnder(if (runtime.urls.isEmpty()) tr("Connect to Wi-Fi or turn on this phone's hotspot so connected devices can reach this phone.") else "", StatusTone.Warning) {
-                        Note(tr("Devices connected to this hub see it in their Broadcast tab and can join from there."))
+                    NoteUnder(if (!runtime.reachable) tr("Connect to Wi-Fi or turn on this phone's hotspot so connected devices can reach this phone.") else "", StatusTone.Warning) {
+                        Unfold(wordShown && broadcast.locked, gap = QeftoSpace.xs, above = {
+                            Note(if (broadcast.locked) tr("Devices on this hub see it in Watch and need the password to open it.") else tr("Devices connected to this hub see it in their Broadcast tab and can join from there."))
+                        }) { QeftoText(broadcast.password, style = Qefto.type.headline) }
                     }
                     GlassButton(tr("Stop"), { confirmStop = true }, Modifier.fillMaxWidth(), kind = ButtonKind.Danger, icon = R.drawable.ic_stop)
                     }
@@ -398,7 +416,7 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
             scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
                 // 373: said once it has stopped; until then the page says Stopping.
                 if (screen) ScreenCastService.turn.first { it == null }
-                else { withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { launch { delay(HubService.HOLD_MS) }; running?.stop() }; closing = false }
+                else { withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { launch { delay(HubService.HOLD_MS) }; running?.stop(); hub?.changed() }; closing = false; password = "" }
                 toast.show(if (screen) tr("Screen sharing stopped") else tr("Broadcast stopped"))
             }
         }, icon = dev.nostafobic.qefto.R.drawable.ic_stop, kind = ButtonKind.Danger)

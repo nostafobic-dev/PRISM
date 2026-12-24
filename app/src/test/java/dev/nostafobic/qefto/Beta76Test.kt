@@ -208,7 +208,7 @@ class Beta76Test {
         swipeSideways(left = false)
         assertTrue("the tab before, Share", !shows("Go live") && shows("Connect first"))
         swipeSideways(left = true)
-        assertTrue("back on Broadcast, on its first view", shows("Go live") && shows("Broadcasting runs on this phone's hub"))
+        assertTrue("back on Broadcast, on its first view", shows("Go live") && shows("Start or join a hub"))
         shot("beta76-views-swipe")
     }
 

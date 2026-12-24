@@ -229,7 +229,7 @@ class List211ShotsTest : List211Pages() {
     }
 
     @org.junit.Test fun watch() {
-        page(scroll = false) { dev.nostafobic.qefto.watch.WatchFiles("Movie night", items().map { it.json() }, thumb = { id -> scene(id.removePrefix("v").toInt() + 3, 480, 270) }) { _, _ -> } }
+        page(scroll = false) { dev.nostafobic.qefto.watch.WatchFiles("Movie night", "Hub phone", items().map { it.json() }, thumb = { id -> scene(id.removePrefix("v").toInt() + 3, 480, 270) }) { _, _ -> } }
         shoot("watch")
     }
 

@@ -10,7 +10,8 @@ let view = "transfers";
 const api = {request,action,state:()=>current,refresh,view:()=>view,pendingFiles:0};
 // beta91 (owner): texts and a broadcast starting are announced like files. What this page has already seen: the texts
 // (those on the clipboard when it paired aren't news) and the broadcast it was told about or dismissed.
-let seenTexts = null, liveSeen = "", liveDismissed = "";
+let seenTexts = null;
+const liveSeen = new Set(), liveDismissed = new Set();
 const toldTexts = new Set();
 const transfers = createTransfers(api);
 
@@ -29,7 +30,7 @@ function resetSession(ended) {
   by("devices").replaceChildren(); by("credential-value").replaceChildren();
   setOptions(by("recipient"),[]); by("clip-to").value = ""; setOptions(by("clip-to"),[["all",t("Everyone")]],"","all");
   view = "transfers";
-  seenTexts = null; toldTexts.clear(); liveSeen = ""; liveDismissed = ""; by("live-banner").hidden = true; by("live-dot").hidden = true;
+  seenTexts = null; toldTexts.clear(); liveSeen.clear(); liveDismissed.clear(); by("casts").replaceChildren(); by("live-banner").hidden = true; by("live-dot").hidden = true;
   by("received-texts").replaceChildren(); by("texts-head").hidden = true;
   sessionState(t("Awaiting pairing"));
   if (ended) {message(by("pair-message"),t("Your session ended. Get a new pairing code from the host.")); by("pair-code").focus();}
@@ -164,8 +165,12 @@ by("pair-form").addEventListener("submit",event=>{
 by("credential-close").addEventListener("click",()=>by("credential-dialog").close());
 by("credential-dialog").addEventListener("close",()=>by("credential-value").replaceChildren());
 by("player-close").addEventListener("click",()=>by("player").close());
-by("live-banner-close").addEventListener("click",()=>{ liveDismissed = current?.broadcast?.id || ""; by("live-banner").hidden = true; });
-by("live-banner-watch").addEventListener("click",()=>{ liveDismissed = liveSeen = current?.broadcast?.id || ""; });
+by("live-banner-close").addEventListener("click",()=>{ for (const cast of casts(current)) liveDismissed.add(cast.id); by("live-banner").hidden = true; });
+by("live-banner-watch").addEventListener("click",event=>{
+  event.preventDefault();
+  const cast = casts(current).find(c => c.id === event.currentTarget.dataset.cast);
+  if (cast) void busy(event.currentTarget, () => watch(cast));
+});
 by("player").addEventListener("close",()=>turnOffPlayer());
 
 function renderDevices(state) {
@@ -251,26 +256,59 @@ function render(state) {
   selectView(view); transfers.render(state); renderBroadcast(state); renderClips(state); renderTexts(state);
   if(state.self.host) renderDevices(state);
 }
-/** A running broadcast opens in its own player page; this paired browser joins it as it is (beta69: no codes, no links). */
+/** What the other devices on this hub have on; an older phone's page only knows the hub's own. */
+function casts(state) {
+  const self = String(state?.self?.id || "");
+  const all = state?.casts || (state?.broadcast?.active ? [{...state.broadcast, by:"host", address:""}] : []);
+  return all.filter(cast => String(cast.by) !== self);
+}
+const caster = cast => cast.by === "host" ? t("Host phone") : cast.byName || t("A device");
+const amount = cast => cast.screen ? t("Live screen") : cast.files === 1 ? t("1 video") : t("{} videos", cast.files);
+/**
+ * Opens a broadcast in its player page. The hub's own is here; another device's (2.1.1, N-404) is on that device, and
+ * the hub gives this browser a ticket to it. A password is asked for there, where it's checked, never by the hub.
+ */
+async function watch(cast) {
+  liveSeen.add(cast.id); liveDismissed.add(cast.id);
+  if (!cast.address) { location.href = "/b/" + encodeURIComponent(cast.id); return; }
+  const way = await action("castTicket", {id:cast.id});
+  if (!/^[0-9a-z.:[\]-]+$/i.test(way.address)) throw Error(t("The host could not complete the request."));
+  location.href = location.protocol + "//" + way.address + "/b/" + encodeURIComponent(cast.id) + "#" + new URLSearchParams({t:way.ticket, h:location.origin});
+}
+/** A small sign drawn here: "lock" beside the title of a broadcast with a password (the line under it says so in words), "film" where there's no picture. */
+function sign(what) {
+  const make = (tag, set) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in set) e.setAttribute(k, set[k]); return e; };
+  const film = what === "film", svg = make("svg", {viewBox:film ? "0 0 24 24" : "0 0 14 16", "aria-hidden":"true"});
+  if (film) svg.append(make("path", {d:"M3.5 6.5h12v11h-12zM15.5 10.5l5-3v9l-5-3", fill:"none", stroke:"currentColor", "stroke-width":"1.6", "stroke-linejoin":"round"}));
+  else svg.append(make("path", {d:"M3.6 7V5a3.4 3.4 0 0 1 6.8 0v2", fill:"none", stroke:"currentColor", "stroke-width":"1.7"}), make("rect", {x:"1", y:"7", width:"12", height:"8.2", rx:"2", fill:"currentColor"}));
+  return svg;
+}
+/** Who is live, as cards; a dot on Broadcast until you look, and a banner with Watch on the other pages until you dismiss it. */
 function renderBroadcast(state) {
-  const b = state.broadcast || {};
-  by("broadcast-idle").hidden = !!b.active;
-  by("broadcast-live").hidden = !b.active;
-  // beta91: a dot on Broadcast until you look, and a Watch banner on the other pages until you dismiss it.
-  if (b.active && view === "live") liveSeen = b.id;
-  by("live-dot").hidden = !b.active || liveSeen === b.id || state.self.host;
-  const banner = by("live-banner");
-  banner.hidden = !b.active || state.self.host || view === "live" || liveDismissed === b.id;
-  if (!b.active) return;
+  const live = casts(state);
+  if (view === "live") for (const cast of live) liveSeen.add(cast.id);
+  by("live-dot").hidden = live.every(cast => liveSeen.has(cast.id)) || state.self.host;
+  const fresh = live.find(cast => !liveDismissed.has(cast.id)), banner = by("live-banner");
+  banner.hidden = !fresh || state.self.host || view === "live";
   if (!banner.hidden) {
-    by("live-banner-title").textContent = (b.screen ? t("The host phone is live") : t("A broadcast started")) + " · " + (b.title || t("Broadcast"));
-    by("live-banner-detail").textContent = b.screen ? t("Live screen") : b.party ? t("Watch party") : b.files === 1 ? t("1 video") : t("{} videos", b.files);
-    by("live-banner-watch").href = "/b/" + encodeURIComponent(b.id);
+    by("live-banner-title").textContent = t("{} is live", caster(fresh)) + " · " + (fresh.title || t("Broadcast"));
+    by("live-banner-detail").textContent = fresh.locked ? t("Asks for a password") : fresh.party ? t("Watch party") : amount(fresh);
+    by("live-banner-watch").dataset.cast = fresh.id;
   }
-  by("broadcast-title").textContent = b.title || t("Broadcast");
-  by("broadcast-detail").textContent = [b.screen ? t("Live screen") : b.files === 1 ? t("1 file") : t("{} files", b.files),
-    b.party ? t("Watch party on") : t("For devices paired with this hub")].join(" · ");
-  by("broadcast-open").href = "/b/" + encodeURIComponent(b.id);
+  rows(by("casts"), live, cast => JSON.stringify([cast.id, cast.title, cast.files, cast.party, cast.locked, cast.watching, cast.address, cast.picture]), cast => {
+    const watching = cast.locked ? t("Asks for a password") : cast.party ? t("Watch party on") : cast.watching === 1 ? t("1 watching") : cast.watching > 1 ? t("{} watching", cast.watching) : t("Nobody watching yet");
+    const tile = row(cast.title || t("Broadcast"), caster(cast) + " · " + amount(cast), "live");
+    tile.body.insertBefore(node("p", watching), tile.controls);
+    const picture = node("span", null, "cast-pic" + (cast.screen ? " screen" : "")); picture.setAttribute("aria-hidden", "true");
+    if (cast.picture) { const image = node("img"); image.alt = ""; image.src = "/api/cast/" + encodeURIComponent(cast.id); image.addEventListener("error", () => image.remove()); picture.append(image); }
+    if (cast.screen) picture.append(node("b", t("LIVE")));
+    else if (!cast.picture) picture.append(sign(cast.locked ? "lock" : "film"));
+    tile.wrap.firstElementChild.replaceWith(picture);
+    tile.wrap.classList.add("cast"); if (cast.locked) tile.body.querySelector("h3").append(sign("lock"));
+    const open = button(t("Watch"), () => watch(cast), "silver"); open.setAttribute("aria-label", t("Watch {}", cast.title || t("Broadcast")));
+    tile.wrap.append(open); tile.controls.remove();
+    return tile.wrap;
+  }, t("Nobody is live"), t("When a device on this hub goes live, it shows here."));
 }
 async function start() {
   try {

@@ -66,17 +66,19 @@ internal data class RoomOffer(val id: String, val name: String, val mime: String
     val to: String, val toName: String, val status: String, val offset: Long, val fetched: Long, val delivered: Boolean,
     val saveError: String = "")
 
-/** The broadcast running on the hub this phone joined (beta69: connected devices watch it from Broadcast › Watch). */
-internal data class RoomBroadcast(val id: String, val title: String, val files: Int, val screen: Boolean, val party: Boolean)
-
 /** A text or link on the hub's shared clipboard (beta91: announced like files, with Copy). */
 internal data class RoomClip(val id: String, val from: String, val fromName: String, val text: String,
     /** Who else got it, as the hub tells this phone ("only to you"); empty for everyone (2.1.0, 373). */
     val audience: String = "")
 
 /** What the room looks like from this phone: who it is there, who else is in, and the offers to and from it. */
-internal data class RoomState(val me: String, val devices: List<ShareDevice>, val offers: List<RoomOffer>, val broadcast: RoomBroadcast? = null,
-    val clips: List<RoomClip> = emptyList())
+internal data class RoomState(val me: String, val devices: List<ShareDevice>, val offers: List<RoomOffer>,
+    /** Every broadcast on the hub, this phone's own too (2.1.1, N-404; until then only the hub's phone had one). */
+    val casts: List<RoomCast> = emptyList(), val clips: List<RoomClip> = emptyList(),
+    /** Whether the hub lets every phone broadcast (an older one doesn't). */
+    val everyone: Boolean = true,
+    /** The devices still on the hub, told to a phone that broadcasts; null for the others. */
+    val castPeers: Set<String>? = null)
 
 /** The room this phone is in: its own hub ([HostRoom]) or another phone's that it joined ([JoinedRoom]). */
 internal interface ShareRoom {
@@ -98,6 +100,10 @@ internal interface ShareRoom {
     suspend fun clip(text: String)
     /** The same for the devices [to] only (2.1.0, 373); an error, and nothing sent, where the hub can't keep it to them. */
     suspend fun clip(text: String, to: Collection<String>): Unit = throw IOException(OLD_CLIPBOARD)
+    /** A ticket to broadcast [id] on another device ([CastDesk.ticket]). */
+    suspend fun ticket(id: String): JSONObject = throw IOException(msg("This broadcast has ended."))
+    /** The small picture of broadcast [id] for the list. */
+    suspend fun castPicture(id: String): ByteArray? = null
     /** Takes a text this phone sent off the clipboard again. */
     suspend fun unclip(id: String): Unit = throw IOException(msg("Can't remove this."))
 }
@@ -106,12 +112,17 @@ internal interface ShareRoom {
 internal val OLD_CLIPBOARD = msg("The hub phone's Qefto is older and can only send a text to everyone. Update it, or choose Everyone.")
 
 /** This phone's own hub: offers go straight into its library, and its files are shared where they are, never copied. */
-internal class HostRoom(private val access: HubAccess, private val library: HubLibrary, private val board: HubBoard? = null) : ShareRoom {
+internal class HostRoom(private val access: HubAccess, private val library: HubLibrary, private val board: HubBoard? = null,
+    /** The hub's list of broadcasts, and a ticket to one for this phone (N-404). */
+    private val casts: () -> List<JSONObject> = { emptyList() }, private val ticketTo: ((String) -> JSONObject)? = null,
+    private val pictureOf: (String) -> ByteArray? = { null }) : ShareRoom {
     override val me = "host"
     override suspend fun look() = RoomState(me,
         access.here().filter { it.id != me }.map { ShareDevice(it.id, it.name, false, it.app) },
-        library.offered(me).map { it.row() },
+        library.offered(me).map { it.row() }, casts().map(RoomCast::of),
         clips = board?.list(me).orEmpty().map { RoomClip(it.id, it.fromId, it.fromName, it.text, it.audience(me)) })
+    override suspend fun ticket(id: String) = ticketTo?.invoke(id) ?: super.ticket(id)
+    override suspend fun castPicture(id: String) = withContext(Dispatchers.IO) { pictureOf(id) }
     override suspend fun offer(to: String, file: ShareFile): String = withContext(Dispatchers.IO) {
         val source = file.file()
         // The offer points at the file itself; an offer for an existing file never deletes it.
@@ -158,13 +169,23 @@ internal data class JoinedRoom(val link: PhoneLink) : ShareRoom {
                     o.optString("to"), o.optString("toName"), o.optString("status"), o.optLong("offset"), o.optLong("fetched"),
                     o.optBoolean("delivered"), o.optString("saveError"))
             },
-            state.optJSONObject("broadcast")?.takeIf { it.optBoolean("active") }?.let { b ->
-                RoomBroadcast(b.optString("id"), b.optString("title"), b.optInt("files"), b.optBoolean("screen"), b.optBoolean("party"))
-            },
+            // An older hub only has its own phone's.
+            state.optJSONArray("casts")?.let { a -> (0 until a.length()).map { RoomCast.of(a.getJSONObject(it)) } }
+                ?: listOfNotNull(state.optJSONObject("broadcast")?.takeIf { it.optBoolean("active") }?.let { RoomCast.of(it.put("by", "host")) }),
             state.optJSONArray("clips").let { clips ->
                 (0 until (clips?.length() ?: 0)).map { clips!!.getJSONObject(it) }
                     .map { RoomClip(it.optString("id"), it.optString("from"), it.optString("fromName"), it.optString("text"), it.optString("audience")) }
-            })
+            },
+            everyone = state.has("casts"),
+            castPeers = state.optJSONArray("castPeers")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() })
+    }
+
+    override suspend fun ticket(id: String) = PhoneSend.call(link, "POST", "/api/action", JSONObject().put("op", "castTicket").put("id", id))
+    override suspend fun castPicture(id: String): ByteArray? = withContext(Dispatchers.IO) {
+        (URL("${link.base}/api/cast/$id").openConnection() as HttpsURLConnection).run {
+            connectTimeout = 6_000; readTimeout = 8_000
+            try { if (responseCode == 200) inputStream.use { it.readUpTo(256 * 1024) } else null } finally { disconnect() }
+        }
     }
 
     override suspend fun offer(to: String, file: ShareFile): String {
@@ -300,9 +321,12 @@ internal object Sharing {
     /** A problem reaching the room, shown in the Share tab ("" when fine). */
     private val troubleFlow = MutableStateFlow("")
     val trouble: StateFlow<String> = troubleFlow.asStateFlow()
-    private val broadcastFlow = MutableStateFlow<RoomBroadcast?>(null)
-    /** The broadcast on the hub this phone joined, or null (none, or this phone is the hub). */
-    val broadcast: StateFlow<RoomBroadcast?> = broadcastFlow.asStateFlow()
+    private val castsFlow = MutableStateFlow<List<RoomCast>>(emptyList())
+    /** What the other devices on this hub broadcast (2.1.1, N-404), the hub's phone first. */
+    val casts: StateFlow<List<RoomCast>> = castsFlow.asStateFlow()
+    private val everyoneFlow = MutableStateFlow(true)
+    /** False on an older hub, where only its own phone can broadcast. */
+    val everyone: StateFlow<Boolean> = everyoneFlow.asStateFlow()
     private val clipsFlow = MutableStateFlow<List<RoomClip>>(emptyList())
     /** The hub's shared clipboard, newest first (beta91: the Receive view shows what others sent). */
     val clips: StateFlow<List<RoomClip>> = clipsFlow.asStateFlow()
@@ -341,7 +365,7 @@ internal object Sharing {
                         } catch (e: CancellationException) { throw e } catch (e: Exception) {
                             if (e is PhoneSend.HttpFailure && e.status == 401) { PhoneSend.ended(); return@collectLatest }
                             // 2.1.1 (N-399): a hub that doesn't answer has nobody in it and nothing on, as far as this phone can tell.
-                            if (++misses >= 3) { troubleFlow.value = PhoneSend.friendly(e); devicesFlow.value = emptyList(); broadcastFlow.value = null }
+                            if (++misses >= 3) { troubleFlow.value = PhoneSend.friendly(e); devicesFlow.value = emptyList(); castsFlow.value = emptyList() }
                         }
                         val busy = outgoingFlow.value.any { it.phase.active && it.phase != Phase.Ready } || incomingFlow.value.any { it.phase == InPhase.Receiving }
                         delay(if (busy) 800 else 1_600)
@@ -563,7 +587,9 @@ internal object Sharing {
         val asked = outgoingFlow.value.mapTo(HashSet()) { it.offer }
         val state = room.look()
         devicesFlow.value = state.devices
-        broadcastFlow.value = state.broadcast
+        castsFlow.value = state.casts.filter { it.by != state.me }
+        everyoneFlow.value = state.everyone
+        state.castPeers?.let { Casting.joined.value?.keep(it) }
         clipsFlow.value = state.clips
         me = state.me
         // beta91 (owner): texts and a broadcast starting are announced like files, with nothing to accept.
@@ -689,7 +715,8 @@ internal object Sharing {
     /** Left the room: what was still going can't finish. */
     private fun left() {
         devicesFlow.value = emptyList()
-        broadcastFlow.value = null
+        castsFlow.value = emptyList()
+        everyoneFlow.value = true
         clipsFlow.value = emptyList()
         outgoingFlow.update { all -> all.map { if (it.phase.active) it.copy(phase = Phase.Failed, message = msg("Disconnected")) else it } }
         incomingFlow.update { all -> all.filter { !it.phase.active || it.phase == InPhase.Saving }.map { kept[it.id] ?: it } }

@@ -45,7 +45,7 @@ const thumbUrl = item => base + "/thumb/" + encodeURIComponent(item.id);
 const overlayRoot = () => document.fullscreenElement || document.webkitFullscreenElement || document.body;
 
 // ---------- screens ----------
-function show(name) { for (const screen of ["loading", "ended", "room"]) by(screen).hidden = screen !== name; }
+function show(name) { for (const screen of ["loading", "locked", "ended", "room"]) by(screen).hidden = screen !== name; }
 function toast(text, iconName) {
   const t = by("toast");
   overlayRoot().append(t);
@@ -86,15 +86,62 @@ function pairFirst(text) {
   by("exit").hidden = true; by("to-hub").hidden = false;
 }
 
-const join = () => api("/join", {method: "POST", body: "{}"});
+// 2.1.1 (N-404): what a right password gave this tab for this broadcast, so a reload doesn't ask again.
+const passKey = "qefto-pass-" + id;
+const join = (password = "") => api("/join", {method: "POST", body: JSON.stringify(password ? {password} : {pass: store?.getItem(passKey) || ""})});
+/**
+ * N-404: a broadcast of another device than the hub's phone is on that device. The hub's page sent this browser with a
+ * ticket ("t") and its own address ("h"), to go back to; both leave the address bar at once.
+ */
+let hubPage = store?.getItem("qefto-hub-page") || "";
+async function arrive() {
+  const hash = new URLSearchParams(location.hash.slice(1)), ticket = hash.get("t");
+  if (!ticket) return;
+  history.replaceState(null, "", location.pathname + location.search);
+  try { const from = new URL(hash.get("h") || ""); if (/^https?:$/.test(from.protocol)) { hubPage = from.origin + "/"; store?.setItem("qefto-hub-page", hubPage); } } catch {}
+  const answer = await fetch("/api/ticket", {method: "POST", headers: {"X-QEFTO": "1", "Content-Type": "application/json"}, body: JSON.stringify({ticket}), cache: "no-store", credentials: "same-origin", redirect: "error"});
+  if (!answer.ok) { const data = await answer.json().catch(() => ({})), error = Error(told(data.error) || say("The host did not answer.")); error.status = answer.status === 403 ? 401 : answer.status; throw error; }
+}
 async function boot() {
   show("loading");
   if (!/^[A-Za-z0-9_-]{8,40}$/.test(id)) return ended(say("This isn't a Qefto broadcast page."), say("Not a broadcast"));
   // Joining is the browser's pairing: no code to type. Opening the page again keeps this browser's one place.
-  try { enter(await join()); } catch (e) { refused(e); }
+  try { await arrive(); enter(await join()); } catch (e) { refused(e); }
 }
+/** Asks for the password; [error]: why the last one didn't do. */
+function askWord(error = "") {
+  show("locked");
+  const word = by("word"), note = by("word-error");
+  word.value = ""; note.textContent = error; note.hidden = !error; word.setAttribute("aria-invalid", String(!!error));
+  by("word-plain").hidden = location.protocol !== "http:";
+  word.focus();
+}
+by("locked-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const word = by("word").value, go = by("word-go");
+  if (!word.trim() || go.disabled) return;
+  go.disabled = true;
+  try { enter(await join(word)); } catch (why) {
+    if (why.status === 412 || why.status === 429) askWord(why.message); else refused(why);
+  } finally { go.disabled = false; }
+});
+by("word-show").addEventListener("click", () => {
+  const word = by("word"), shown = word.type === "password";
+  word.type = shown ? "text" : "password"; by("word-show").setAttribute("aria-pressed", String(shown));
+  by("word-show").setAttribute("aria-label", shown ? say("Hide the password") : say("Show the password")); word.focus();
+});
+by("word-exit").addEventListener("click", exitPage);
 /** Why this browser can't join; [unpaired]: what to say when it isn't paired. */
 function refused(e, unpaired) {
+  if (e.status === 412) {
+    store?.removeItem(passKey);
+    api("/info").then(info => { by("locked-title").textContent = info.title || say("Broadcast"); }).catch(() => {});
+    return askWord();
+  }
+  if (e.status === 401 && hubPage) {
+    ended(say("Open the hub's page again and tap Watch there."), say("That way in is over"));
+    by("exit").hidden = true; by("to-hub").hidden = false; return;
+  }
   if (e.status === 401) return pairFirst(unpaired);
   if (e.status === 403) return ended(e.message, say("You were removed"));
   if (e.status === 404 || e.status === 410) return ended(say("The host stopped this broadcast."));
@@ -114,6 +161,7 @@ by("brand").addEventListener("click", e => { e.preventDefault(); if (!by("room")
 
 function enter(data) {
   state = data; items = data.items || [];
+  if (data.pass) store?.setItem(passKey, data.pass);
   by("title").textContent = data.title;
   by("viewer-name").textContent = data.viewer; by("avatar").textContent = (data.viewer || "V").trim().charAt(0).toUpperCase();
   by("viewer").hidden = false; by("leave").hidden = false;
@@ -925,5 +973,5 @@ by("live-sound").addEventListener("click", async e => { e.stopPropagation(); if 
 function stopLive() { live?.stop(); live = null; keepAwake(false); }
 
 applyVolume();
-by("to-hub").addEventListener("click", () => { location.href = "/"; });
+by("to-hub").addEventListener("click", () => { location.href = hubPage || "/"; });
 boot();

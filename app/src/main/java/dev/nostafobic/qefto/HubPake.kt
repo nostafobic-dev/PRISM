@@ -53,7 +53,12 @@ internal object HubPake {
     fun normalize(code: String) = code.uppercase().filter { it in 'A'..'Z' || it in '0'..'9' }
 
     fun participant(id: String, code: String) =
-        ECJPAKEParticipant(id, normalize(code).toCharArray(), curve, SHA256Digest(), random)
+        exactly(id, normalize(code))
+
+    /** The same for a [secret] taken letter by letter, as a broadcast's password is ([CastPassword]). */
+    fun exactly(id: String, secret: String) = ECJPAKEParticipant(id, secret.toCharArray(), curve, SHA256Digest(), random)
+
+    fun sha256(certificate: Certificate): String = hex(MessageDigest.getInstance("SHA-256").digest(certificate.encoded))
 
     // Bouncy Castle has no public way to rebuild a received proof; its constructor is package-private (kept in
     // proguard-rules.pro).
@@ -131,11 +136,22 @@ internal object HubPake {
     }
 }
 
+/** What a [PakeDesk] proves and hands out: the hub's pairing codes ([HubAccess]) or a broadcast's password ([CastDoor], 2.1.1). */
+internal interface PakeBook {
+    /** The secret [client] is to prove; throws when it may not try now. */
+    fun secret(client: String): String
+    /** [client] didn't prove [secret]: counts it, and gives the answer. */
+    fun failed(client: String, secret: String): HubError
+    /** [client] did: what it gets, sealed for it. */
+    fun passed(name: String, secret: String, client: String): String
+    fun participant(secret: String): ECJPAKEParticipant = HubPake.participant(HubPake.HUB, secret)
+}
+
 /**
- * The hub's side of [HubPake]: the runs in progress, at most one per address and [HubPake.MAX_RUNS] in all. Rate limits,
- * codes and sessions are [HubAccess]'s, exactly as for a typed code.
+ * The hub's side of [HubPake]: the runs in progress, at most one per client (an address, or a broadcast's device) and
+ * [HubPake.MAX_RUNS] in all. Rate limits, codes and sessions are the [book]'s, exactly as for a typed code.
  */
-internal class PakeDesk(private val access: HubAccess, private val now: () -> Long) {
+internal class PakeDesk(private val book: PakeBook, private val now: () -> Long) {
     private class Run(val id: String, val client: String, val name: String, val code: String, val participant: ECJPAKEParticipant,
         val until: Long, var keying: BigInteger? = null)
     private val runs = LinkedHashMap<String, Run>()
@@ -154,8 +170,8 @@ internal class PakeDesk(private val access: HubAccess, private val now: () -> Lo
     private fun first(data: JSONObject, client: String): Answer {
         val label = data.optString("name").filter { !it.isISOControl() }.trim().take(48)
         insist(label.isNotBlank(), 400, msg("Enter a device name."))
-        val code = access.pairingSecret(client)
-        val participant = HubPake.participant(HubPake.HUB, code)
+        val code = book.secret(client)
+        val participant = book.participant(code)
         // Bouncy Castle's order: our own round 1 first, then theirs checked.
         val mine = HubPake.round1(participant.createRound1PayloadToSend())
         try { participant.validateRound1PayloadReceived(HubPake.round1(data.getJSONObject("round1"))) }
@@ -184,7 +200,7 @@ internal class PakeDesk(private val access: HubAccess, private val now: () -> Lo
                 // Bouncy Castle's order again: our round 2 made before theirs is checked.
                 HubPake.round2(run.participant.createRound2PayloadToSend())
                     .also { run.participant.validateRound2PayloadReceived(HubPake.round2(data.getJSONObject("round2"))) }
-            } catch (e: Exception) { fail(run); throw HubError(403, msg("The code is incorrect or has expired.")) }
+            } catch (e: Exception) { throw fail(run) }
             run.keying = run.participant.calculateKeyingMaterial()
             // No proof from the hub yet: the phone proves the code first (step 3), so a guess learns nothing until
             // it has been counted, and a wrong one ends the code (owner).
@@ -197,17 +213,16 @@ internal class PakeDesk(private val access: HubAccess, private val now: () -> Lo
         synchronized(this) { runs.remove(run.id) }
         val keying = synchronized(run) { run.keying } ?: throw HubError(409, msg("Pairing steps out of order. Connect again."))
         if (!HubPake.confirms(keying, HubPake.PHONE, binding, data.optString("confirm"))) {
-            fail(run)
-            throw HubError(403, msg("The code is incorrect or has expired."))
+            throw fail(run)
         }
-        val key = access.pair(run.name, run.code, client, app = true)
+        val key = book.passed(run.name, run.code, client)
         return Answer(JSONObject().put("ok", true).put("confirm", HubPake.confirmation(keying, HubPake.HUB, binding))
             .put("session", HubPake.seal(keying, binding, key)), key)
     }
 
-    private fun fail(run: Run) {
+    private fun fail(run: Run): HubError {
         synchronized(this) { runs.remove(run.id) }
-        access.failedPairing(run.client, run.code)
+        return book.failed(run.client, run.code)
     }
 
     fun clear() = synchronized(this) { runs.clear() }

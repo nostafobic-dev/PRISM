@@ -65,7 +65,8 @@ class ScreenCastService : Service() {
         val since = SystemClock.elapsedRealtime()
         val result = intent?.getIntExtra(EXTRA_RESULT, 0) ?: 0
         val consent = intent?.let { IntentCompat.getParcelableExtra(it, EXTRA_DATA, Intent::class.java) }
-        val hub = HubService.current.value
+        // 2.1.1 (N-404): its own hub, or the one it joined (the studio has it ready by now).
+        val hub = Casting.now
         if (consent == null || hub == null) { fail(msg("Start the hub first, then share your screen.")); return }
 
         val manager = getSystemService(NotificationManager::class.java)
@@ -86,8 +87,9 @@ class ScreenCastService : Service() {
         val cast = ScreenFeed(audio = wantsSound)
         feed = cast
         val broadcast = try {
-            hub.broadcast.startScreen(intent.getStringExtra(EXTRA_TITLE).orEmpty(), cast, intent.getIntExtra(EXTRA_MAX, 8))
+            hub.broadcast.startScreen(intent.getStringExtra(EXTRA_TITLE).orEmpty(), cast, intent.getIntExtra(EXTRA_MAX, 8), intent.getStringExtra(EXTRA_PASSWORD).orEmpty())
         } catch (e: Exception) { runCatching { projection.stop() }; fail(userError(e)); return }
+        hub.changed(); CastService.start(this)
         ScreenCaster.lastError = ""
         val gone = CompletableDeferred<Unit>()
         released = gone
@@ -182,6 +184,7 @@ class ScreenCastService : Service() {
         private const val EXTRA_MAX = "max"
         private const val EXTRA_QUALITY = "quality"
         private const val EXTRA_SOUND = "sound"
+        private const val EXTRA_PASSWORD = "password"
         /** The longest Starting waits for the first picture. */
         private const val PICTURE_WAIT_MS = 3_000L
         /** The longest Stopping waits for the encoder to close. */
@@ -194,18 +197,19 @@ class ScreenCastService : Service() {
 
         /** If [cast] is still the hub's broadcast, ends it so viewers see "stopped" at once. Without one, a live broadcast nobody feeds. */
         private fun leave(cast: ScreenFeed?) {
-            HubService.current.value?.broadcast?.let { hub -> hub.current?.let { if (it.live && (cast == null || it.screen === cast)) hub.stop() } }
+            for (place in listOfNotNull<CastPlace>(HubService.current.value, Casting.joined.value))
+                place.broadcast.let { hub -> hub.current?.let { if (it.live && (cast == null || it.screen === cast)) { hub.stop(); place.changed() } } }
             cast?.close()
         }
 
         /** Starts casting with the consent Android returned from the screen-capture prompt. */
         fun start(context: Context, resultCode: Int, data: Intent, title: String, maxViewers: Int,
-            quality: CastQuality, sound: Boolean) {
+            quality: CastQuality, sound: Boolean, password: String = "") {
             if (live.value == null) turned.value = CastTurn.Starting
             try { ContextCompat.startForegroundService(context, Intent(context, ScreenCastService::class.java)
                 .putExtra(EXTRA_RESULT, resultCode).putExtra(EXTRA_DATA, data).putExtra(EXTRA_TITLE, title)
                 .putExtra(EXTRA_MAX, maxViewers).putExtra(EXTRA_QUALITY, quality.name)
-                .putExtra(EXTRA_SOUND, sound)) }
+                .putExtra(EXTRA_SOUND, sound).putExtra(EXTRA_PASSWORD, password)) }
             catch (e: Exception) { if (live.value == null) turned.value = null; throw e }
         }
 

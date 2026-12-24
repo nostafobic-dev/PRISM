@@ -13,7 +13,7 @@ import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Semaphore
 
-internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_PORT, names: NameResponder? = null) : HubRoutes {
+internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_PORT, names: NameResponder? = null) : HubRoutes, CastPlace {
     companion object { const val STOP_WAIT_MS = 3_000L }
     override val access = HubAccess()
     val base = File(context.cacheDir, "local-hub").apply {
@@ -26,7 +26,9 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
     /** beta53: audio tracks and subtitles prepared for broadcast viewers; dropped when a broadcast ends. */
     override val tracks = BroadcastTracks(context).also { t -> broadcast.ended = { id -> t.forget(id) }; broadcast.taken = { id, item -> t.forget(id, item) } }
     val board = HubBoard()
-    override val assetVersion = BuildConfig.VERSION_CODE.toString() + "-" + BuildConfig.VERSION_NAME
+    /** 2.1.1 (N-404): the broadcasts on the devices of this hub. */
+    val casts = CastDesk(access) { tls?.let { t -> t.sign?.let { sign -> { key, address -> listOf(sign(key, address), t.ca) } } } }
+    override val assetVersion get() = pages.version
     private val store = GrabStore.get(context)
     private val workers = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     /** Hub-started jobs (downloads, conversions) and how to stop each one (audit F-05, decision D-8). */
@@ -37,6 +39,8 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
     /** The addresses in [urls] that are on a VPN, for the devices away from home (2.1.0, 373). */
     @Volatile var vpnUrls: Set<String> = emptySet()
     @Volatile var startingError = ""
+    override val ready get() = tls != null
+    override val reachable get() = urls.isNotEmpty()
     @Volatile var onRevoke: ((String) -> Unit)? = null
     @Volatile private var closed = false
     /** beta71 (N-161): browsers reach the hub on Wi-Fi, hotspot and VPN addresses over plain HTTP. */
@@ -54,6 +58,7 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
     init {
         access.removed = { who ->
             library.revoke(who)
+            casts.gone(who)
             onRevoke?.invoke(who)
         }
     }
@@ -94,7 +99,7 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
     fun close() {
         val handles = synchronized(this) {
             if (closed) return
-            closed = true; broadcast.stop(); tracks.close(); board.clear(); access.close(); names?.close()
+            closed = true; broadcast.stop(); casts.clear(); tracks.close(); board.clear(); access.close(); names?.close()
             servers.values.forEach { it.stop() }; servers.clear()
             urls = emptyList(); tls = null; onRevoke = null
             running.values.snapshot() // beta42: safe while tasks end meanwhile
@@ -118,40 +123,29 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
         return { running.remove(id) }
     }
 
-    override fun asset(name: String) = runCatching { context.assets.open("hub/$name") }.getOrNull()
-    private val themedRules by lazy { runCatching { context.assets.open("hub/themed.css").bufferedReader().use { it.readText() } }.getOrDefault("") }
-    /**
-     * beta94 (owner: "changing theme inside the app doesn't change the webpage theme… it should dynamically change"):
-     * the theme the phone shows right now (Day or Night from the top bar, or Auto following the phone's dark mode),
-     * whatever mode the browser is in. Made again only when the theme changes.
-     */
-    override fun theme(): String {
-        val prefs = store.settings.value
-        val dark = prefs.dark ?: ((context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
-            android.content.res.Configuration.UI_MODE_NIGHT_YES)
-        val key = if (dark) prefs.nightLook else prefs.dayLook
-        // 2.1.1 (N-393): and in the phone's language, with its letters.
-        val now = key + "|" + WebWords.tag
-        themeCache?.let { (k, css) -> if (k == now) return css }
-        val look = dev.nostafobic.qefto.design.QeftoLooks.of(key)
-        return (WebThemes.css(look, themedRules) + WebWords.css(look)).also { themeCache = now to it }
-    }
-    @Volatile private var themeCache: Pair<String, String>? = null
-    override fun font(name: String) = (WebThemes.fonts[name] ?: WebWords.fonts[name])?.let { runCatching { context.resources.openRawResource(it) }.getOrNull() }
-    /** rc18: the theme's page with its texture, as the app shows it, as WebP; made once per theme (the last two kept). */
-    override fun texture(key: String): ByteArray? {
-        synchronized(textures) { textures[key]?.let { return it } }
-        val bitmap = runCatching { dev.nostafobic.qefto.design.Textures.pageBitmap(context, key) }.getOrNull() ?: return null
-        val bytes = java.io.ByteArrayOutputStream().also { bitmap.compress(android.graphics.Bitmap.CompressFormat.WEBP_LOSSY, 80, it) }.toByteArray()
-        bitmap.recycle()
-        synchronized(textures) { textures[key] = bytes; while (textures.size > 2) textures.remove(textures.keys.first()) }
-        return bytes
-    }
-    private val textures = LinkedHashMap<String, ByteArray>()
+    private val pages = HubPages(context)
+    override fun asset(name: String) = pages.asset(name)
+    override fun theme() = pages.theme()
+    override fun font(name: String) = pages.font(name)
+    override fun texture(key: String) = pages.texture(key)
 
     /** What paired devices learn about a running broadcast: enough to open and join it (beta69: they're the only viewers). */
     private fun broadcastSummary() = broadcast.current?.let { obj("active" to true, "id" to it.id, "title" to it.title,
         "files" to it.items.size, "screen" to it.live, "party" to (broadcast.party != null)) } ?: obj("active" to false)
+
+    /** 2.1.1 (N-404): every broadcast on this hub, its own phone's first; [RoomCast] on the other side. */
+    fun castList(): List<JSONObject> = listOfNotNull(broadcast.current?.let { b -> obj("id" to b.id, "by" to "host", "byName" to access.host.name, "title" to b.title,
+        "files" to b.items.size, "screen" to b.live, "party" to (broadcast.party != null), "locked" to b.locked, "watching" to broadcast.activeViewers(),
+        "address" to "", "leaf" to "", "picture" to (!b.live && !b.locked)) }) + casts.list().map { it.json() }
+
+    /** A certificate or a place on the list for a joined phone's broadcast; [address] is where it asks from, never this phone's own. */
+    override fun cast(peer: HubPeer, data: JSONObject, address: String): JSONObject {
+        insist(address !in synchronized(this) { servers.keys.toSet() }, 403, "Not this address.")
+        return if (data.optString("op") == "castCert") casts.certify(peer, data, address) else casts.put(peer, data, address)
+    }
+
+    override fun castPicture(id: String): ByteArray? = broadcast.current?.takeIf { it.id == id }?.let { b -> if (b.locked) null else b.items.firstOrNull()?.thumbnail() }
+        ?: casts.list().firstOrNull { it.id == id }?.picture
 
     override fun state(peer: HubPeer): JSONObject {
         val who = peer.id
@@ -159,7 +153,9 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
         return obj("self" to peer.json(), "devices" to array(access.here().map { it.json() }),
             "offers" to array(library.offered(who).map { it.json() }), "broadcast" to broadcastSummary(), "clips" to board.json(who),
             // 373: a joined phone asks this before it sends a text to only some; a hub without it would show it to everyone.
-            "clipTo" to true)
+            "clipTo" to true, "casts" to array(castList()))
+            // The one that broadcasts lets go of whoever this hub let go of.
+            .also { if (casts.has(who)) it.put("castPeers", array(access.peers().map { p -> p.id })) }
     }
 
     /**
@@ -207,6 +203,8 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
             "clip" -> board.post(peer, data.optString("text"), data.optJSONArray("to")?.let { ids ->
                 HubBoard.targets(who, (0 until ids.length()).map { ids.optString(it) }, access.peers()) })
             "clipRemove" -> board.remove(key, who)
+            "castEnd" -> casts.end(who)
+            "castTicket" -> return casts.ticket(peer, key)
             "revoke" -> { insist(key != "host", 403, "The host owns this room."); access.revoke(key) }
             else -> throw HubError(404, "Unknown action.")
         }

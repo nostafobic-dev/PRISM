@@ -493,3 +493,14 @@ input[type=range]:active::-webkit-slider-thumb{transform:scale(1.35)}
   :root{font-size:min(3.82vw,1.97vh)}
   @supports (height:1svh){:root{font-size:min(3.82vw,1.97svh)}}
 }
+
+/* 2.1.1 (N-404): the password of a broadcast. */
+#locked .emblem-hero{width:auto;height:auto;justify-self:start;margin:0}
+.emblem-hero .lock{width:2rem;height:2rem}
+.word{display:grid;gap:.4rem;text-align:start;font-size:.9rem}
+.word-field{display:flex;align-items:center;border:1px solid var(--line,rgba(231,237,254,.17));border-radius:.9rem;background:var(--well,rgba(127,127,135,.12));padding-inline:.9rem .25rem}
+.word-field:focus-within{border-color:var(--accent,currentColor)}
+#locked .word input{flex:1;min-width:0;border:0;outline:0;background:none;box-shadow:none;color:inherit;font:inherit;font-size:1rem;min-height:3rem;padding:0}
+#locked .word .icon-button{border:0;background:none;box-shadow:none}
+.word-error{color:var(--fault);font-size:.92rem;text-align:start}
+.word-plain{color:var(--caution,#c98a1b);font-size:.88rem;text-align:start}

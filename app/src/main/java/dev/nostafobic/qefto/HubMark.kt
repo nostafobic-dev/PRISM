@@ -91,9 +91,9 @@ internal fun hubActivity(hosting: Boolean, joined: Boolean, live: Boolean, total
     else -> HubActivity(if (hosting) tr("Hub") else tr("Joined"), false, null)
 }
 
-/** The broadcast this phone's own hub runs (its title), or null; read every couple of seconds while it hosts, and as a screen share has started or stopped. */
+/** The broadcast this phone runs (its title), on its own hub or one it joined, or null; read every couple of seconds, and as a screen share has started or stopped. */
 @Composable
-private fun hostBroadcast(hosting: HubRuntime?): String? = produceState<String?>(null, hosting, ScreenCastService.turn.collectAsState().value) {
+private fun ownBroadcast(hosting: CastPlace?): String? = produceState<String?>(null, hosting, ScreenCastService.turn.collectAsState().value) {
     if (hosting == null) { value = null; return@produceState }
     while (true) {
         value = hosting.broadcast.current?.let { b -> b.title.ifBlank { tr("Broadcast") } }
@@ -107,10 +107,10 @@ internal fun HubIndicator(ui: HubMarkUi, gap: Dp = 0.dp, onClick: () -> Unit) {
     val joined by PhoneSend.state.collectAsState()
     val outgoing by Sharing.outgoing.collectAsState()
     val incoming by Sharing.incoming.collectAsState()
-    val joinedCast by Sharing.broadcast.collectAsState()
+    val casts by Sharing.casts.collectAsState()
     val trouble by Sharing.trouble.collectAsState()
-    val hostCast = hostBroadcast(hosting)
-    val activity = hubActivity(hosting != null, joined is PhoneSend.State.Connected, (if (hosting != null) hostCast else joinedCast?.title) != null,
+    val ownCast = ownBroadcast(Casting.place())
+    val activity = hubActivity(hosting != null, joined is PhoneSend.State.Connected, ownCast != null || (hosting == null && casts.isNotEmpty()),
         transferTotals(outgoing, incoming), silent = trouble.isNotEmpty())
     val kept = remember { mutableStateOf(HubActivity(tr("Hub"), false, null)) }
     if (activity != null) kept.value = activity
@@ -177,7 +177,7 @@ internal fun HubWindow(ui: HubMarkUi, jobs: List<WorkJob>, go: (Destination) -> 
     val hosting by HubService.current.collectAsState()
     val joined by PhoneSend.state.collectAsState()
     val devices by Sharing.devices.collectAsState()
-    val joinedCast by Sharing.broadcast.collectAsState()
+    val casts by Sharing.casts.collectAsState()
     val link = (joined as? PhoneSend.State.Connected)?.link
     val silent = Sharing.trouble.collectAsState().value.isNotEmpty() && link != null
     // The hub stopped or this phone left while it was open.
@@ -211,9 +211,10 @@ internal fun HubWindow(ui: HubMarkUi, jobs: List<WorkJob>, go: (Destination) -> 
             others.size <= 3 -> others.joinToString(", ") { it.name.ifBlank { tr("A device") } }
             else -> tr("{} and {} more", others.take(2).joinToString(", ") { it.name.ifBlank { tr("A device") } }, others.size - 2)
         })
-        val cast = if (hosting != null) host?.second else joinedCast?.title?.ifBlank { tr("Broadcast") }
+        // This phone's own first; else what the others have on.
+        val cast = if (hosting != null) host?.second else ownBroadcast(Casting.place())
         Fact(tr("Broadcast"), when {
-            cast == null -> tr("Off")
+            cast == null -> if (casts.isEmpty()) tr("Off") else casts.joinToString("\n") { tr("Live · {}", it.title.ifBlank { tr("Broadcast") }) }
             hosting != null -> (if (host?.third == 1) tr("Live · {} · 1 watching", cast) else tr("Live · {} · {} watching", cast, host?.third ?: 0))
             else -> tr("Live · {}", cast)
         })

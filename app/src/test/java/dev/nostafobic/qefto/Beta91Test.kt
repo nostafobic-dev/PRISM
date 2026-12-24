@@ -210,7 +210,8 @@ class Beta91Test {
     }
 
     private val hub = ShareDevice("host", "Rahim's Pixel", true, true)
-    private fun state(clips: List<RoomClip>, broadcast: RoomBroadcast? = null) = RoomState("me", listOf(hub, laptop), emptyList(), broadcast, clips)
+    private fun cast(id: String, title: String, files: Int, screen: Boolean, party: Boolean) = RoomCast(id, "host", "Qefto phone", title, files, screen, party, false, 0, "", "", false)
+    private fun state(clips: List<RoomClip>, broadcast: RoomCast? = null) = RoomState("me", listOf(hub, laptop), emptyList(), listOfNotNull(broadcast), clips)
 
     @Test fun textsAndBroadcastsComeAsNoticesInQefto() {
         IncomingAlert.onScreen(true)
@@ -223,11 +224,11 @@ class Beta91Test {
         RoomNotices.look(context, room, state(listOf(link, mine, old)))
         val text = RoomNotices.shown.value.single() as RoomNotices.Text
         assertEquals("Laptop", text.fromName); assertEquals("https://example.com/watch?v=1", text.text)
-        RoomNotices.look(context, room, state(listOf(link, mine, old), RoomBroadcast("b1", "Movie night", 3, false, false)))
+        RoomNotices.look(context, room, state(listOf(link, mine, old), cast("b1", "Movie night", 3, false, false)))
         val live = RoomNotices.shown.value.last() as RoomNotices.Live
         assertEquals("Rahim's Pixel", live.who); assertEquals("Movie night", live.title); assertEquals("3 videos to watch", live.detail)
         // The same broadcast isn't announced twice.
-        RoomNotices.look(context, room, state(listOf(link, mine, old), RoomBroadcast("b1", "Movie night", 3, false, false)))
+        RoomNotices.look(context, room, state(listOf(link, mine, old), cast("b1", "Movie night", 3, false, false)))
         assertEquals(2, RoomNotices.shown.value.size)
 
         val toast = ToastState()
@@ -258,7 +259,7 @@ class Beta91Test {
         RoomNotices.look(context, room, state(emptyList()))
         assertFalse(IncomingAlert.visible)
         RoomNotices.look(context, room, state(listOf(RoomClip("c9", "d1", "Laptop", "The wifi password is on the fridge")),
-            RoomBroadcast("b2", "Screen", 0, true, false)))
+            cast("b2", "Screen", 0, true, false)))
         assertTrue("nothing in QEFTO's own banner", RoomNotices.shown.value.isEmpty())
         val posted = shadowOf(manager).allNotifications
         val text = posted.first { it.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() == "Text from Laptop" }
@@ -275,7 +276,7 @@ class Beta91Test {
         assertEquals("The wifi password is on the fridge", context.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString())
         assertTrue(shadowOf(manager).allNotifications.none { it.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() == "Text from Laptop" })
         // A link also gets Open.
-        RoomNotices.look(context, room, state(listOf(RoomClip("c10", "d1", "Laptop", "https://example.com")), RoomBroadcast("b2", "Screen", 0, true, false)))
+        RoomNotices.look(context, room, state(listOf(RoomClip("c10", "d1", "Laptop", "https://example.com")), cast("b2", "Screen", 0, true, false)))
         val linkNote = shadowOf(manager).allNotifications.first { it.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() == "Text from Laptop" }
         assertEquals(listOf("Copy", "Open"), linkNote.actions.map { it.title.toString() })
     }

@@ -48,6 +48,8 @@ object WatchTrust {
      */
     private val pins = ConcurrentHashMap<String, MutableSet<String>>()
     private val hosts = ConcurrentHashMap.newKeySet<String>()
+    /** 2.1.1 (N-404): addresses where only one certificate will do: a broadcasting phone's, by its SHA-256. */
+    private val leaves = ConcurrentHashMap<String, String>()
     @Volatile private var installed = false
 
     private val system: X509TrustManager by lazy {
@@ -65,6 +67,8 @@ object WatchTrust {
         if (chain.size < 2 || hostPort == null) return false
         val ca = chain.last()
         if (sha256(ca) !in pins[hostPort].orEmpty()) return false
+        // The hub's authority could sign another one for that address; this phone holds it to the one it was told.
+        if (leaves[hostPort]?.let { it != sha256(chain[0]) } == true) return false
         return runCatching { chain[0].checkValidity(); chain[0].verify(ca.publicKey); true }.getOrDefault(false)
     }
 
@@ -141,6 +145,12 @@ object WatchTrust {
     }
 
     /**
+     * N-404: at [hostPort] only the certificate [leaf] counts from now on. With another one than before, what this phone
+     * kept for that address goes, so it's never sent to someone else.
+     */
+    fun only(hostPort: String, leaf: String) { if (leaves.put(hostPort, leaf.lowercase()) != leaf.lowercase()) jar.remove(hostPort) }
+
+    /**
      * 2.0.1 part 4: a session a hub handed this phone sealed ([dev.nostafobic.qefto.HubPake]), kept as if it had come
      * in a Set-Cookie from [hostPort] ("host:port", as [trust] spells it).
      */
@@ -184,12 +194,18 @@ class WatchClient(val link: WatchLink) {
     fun live() = "$api/live"
     private fun String.encode() = java.net.URLEncoder.encode(this, "UTF-8").replace("+", "%20")
 
-    suspend fun join(): JSONObject = call("POST", "$api/join", JSONObject())
+    /** [pass]: what a broadcast with a password gave this phone for it (N-404). */
+    suspend fun join(pass: String = ""): JSONObject = call("POST", "$api/join", JSONObject().also { if (pass.isNotEmpty()) it.put("pass", pass) })
+    /** Lets this phone in at another device's broadcast with the hub's ticket (N-404). */
+    suspend fun ticket(ticket: String) { call("POST", "${link.base}/api/ticket", JSONObject().put("ticket", ticket)) }
+    internal class Step(val json: JSONObject, val chain: Array<out java.security.cert.Certificate>)
+    /** One step of proving the password, with the certificates the answer came on. */
+    internal suspend fun step(body: JSONObject): Step { var chain: Array<out java.security.cert.Certificate> = emptyArray(); return Step(call("POST", "$api/pake", body) { chain = it.serverCertificates }, chain) }
     /** The broadcast now; [watching] tells the host which file this viewer plays. */
     suspend fun state(watching: String = ""): JSONObject = call("GET", "$api/state" + if (watching.isBlank()) "" else "?watching=${watching.encode()}")
     suspend fun leave() { runCatching { call("POST", "$api/leave", JSONObject()) } }
 
-    private suspend fun call(method: String, url: String, body: JSONObject? = null): JSONObject = withContext(Dispatchers.IO) {
+    private suspend fun call(method: String, url: String, body: JSONObject? = null, seen: (HttpsURLConnection) -> Unit = {}): JSONObject = withContext(Dispatchers.IO) {
         val connection = URL(url).openConnection() as HttpsURLConnection
         try {
             connection.requestMethod = method
@@ -206,6 +222,8 @@ class WatchClient(val link: WatchLink) {
                 connection.outputStream.use { it.write(bytes) }
             }
             val code = connection.responseCode
+            // The certificates, before the answer is read to its end and the connection goes back to the pool.
+            if (code in 200..299) seen(connection)
             val text = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
             val json = runCatching { JSONObject(text) }.getOrDefault(JSONObject())
             if (code !in 200..299) throw WatchException(code, json.optString("error").ifBlank { msg("The other phone said no ({}).", code) })

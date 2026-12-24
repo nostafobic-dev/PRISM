@@ -21,7 +21,15 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
+import dev.nostafobic.qefto.CastDoor
+import dev.nostafobic.qefto.CastGuestClient
+import dev.nostafobic.qefto.HubPake
+import dev.nostafobic.qefto.PasswordSheet
 import dev.nostafobic.qefto.PhoneSend
+import dev.nostafobic.qefto.Sharing
+import dev.nostafobic.qefto.senderName
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import dev.nostafobic.qefto.PlayerLink
 import dev.nostafobic.qefto.design.ViewSwitch
 import dev.nostafobic.qefto.design.softEdges
@@ -123,11 +131,13 @@ private sealed interface Step {
     data object Joining : Step
     /** [at] is when [state] arrived (elapsed time), so a watch party's position can be carried forward. */
     data class Watching(val client: WatchClient, val state: JSONObject, val at: Long = SystemClock.elapsedRealtime()) : Step
+    /** 2.1.1 (N-404): it asks for a password; [error]: why the last one didn't do. */
+    data class Locked(val client: WatchClient, val title: String, val who: String, val error: String = "", val busy: Boolean = false) : Step
     data class Ended(val title: String, val message: String, val retry: Boolean = false) : Step
 }
 
 /**
- * Watch the hub's broadcast inside QEFTO (N-44): its files play in QEFTO's player, a live screen with the phone's
+ * Watch a broadcast on this hub inside QEFTO (N-44; 2.1.1, N-404: any device's, there where it runs, [CastGuestClient]): its files play in QEFTO's player, a live screen with the phone's
  * hardware decoder. beta69 (owner): only through this phone's connection to the hub (Hub › Connect), with no links or
  * codes; and a watch party follows the host live, with no controls but a LIVE mark, the time, full screen and leave.
  */
@@ -179,30 +189,64 @@ class WatchActivity : ComponentActivity() {
     private fun Viewer(id: String, watching: (WatchClient?) -> Unit) {
         var step by remember { mutableStateOf<Step>(Step.Joining) }
         var attempt by remember { mutableIntStateOf(0) }
+        /** Whose broadcast it is. */
+        var who by remember { mutableStateOf("") }
+        val scope = rememberCoroutineScope()
+        val context = LocalContext.current
         LaunchedEffect(attempt) {
             step = Step.Joining
-            val link = (PhoneSend.state.value as? PhoneSend.State.Connected)?.link
-            if (link == null || id.isBlank()) {
+            val room = Sharing.room.value
+            // The hub's phone watches the others' itself; its own authority is the one that vouches for them.
+            val hub = (PhoneSend.state.value as? PhoneSend.State.Connected)?.link?.watch
+                ?: dev.nostafobic.qefto.HubService.current.value?.tls?.let { WatchLink("", "", HubPake.sha256(it.ca)) }
+            if (room == null || hub == null || id.isBlank()) {
                 step = Step.Ended(tr("Not connected"), tr("Connect to the hub in Hub › Connect, then open Broadcast › Watch.")); return@LaunchedEffect
             }
-            val c = WatchClient(WatchLink(link.base, id, link.ca))
-            step = runCatching { Step.Watching(c, c.join()) }.getOrElse(::ended)
+            // Opened from a notice, the list may not be here yet.
+            val cast = withTimeoutOrNull(5_000) { Sharing.casts.first { all -> all.any { it.id == id } }.first { it.id == id } }
+            if (cast == null) { step = Step.Ended(tr("Broadcast over"), tr("The host stopped this broadcast.")); return@LaunchedEffect }
+            who = senderName(cast.by, cast.byName)
+            step = runCatching {
+                val c = WatchClient(CastGuestClient.way(cast, hub, room::ticket))
+                try { Step.Watching(c, CastGuestClient.join(c)) }
+                catch (e: WatchException) { if (e.status != CastDoor.LOCKED) throw e; Step.Locked(c, cast.title.ifBlank { tr("Broadcast") }, who) }
+            }.getOrElse(::ended)
+        }
+        fun unlock(at: Step.Locked, word: String) {
+            step = at.copy(error = "", busy = true)
+            scope.launch {
+                step = try {
+                    CastGuestClient.prove(at.client, watchName(context), word)
+                    Step.Watching(at.client, CastGuestClient.join(at.client))
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+                    if (e is WatchException && e.status in setOf(CastDoor.LOCKED, 429)) at.copy(error = told(e.message.orEmpty()), busy = false) else ended(e)
+                }
+            }
         }
         val current = step
         LaunchedEffect(current) { watching((current as? Step.Watching)?.client) }
         // While watching, follow the host: new files, a watch party starting or moving, the screen, the end.
         if (current is Step.Watching) LaunchedEffect(current.client) {
+            var misses = 0
             while (true) {
                 val now = (step as? Step.Watching)?.state
                 val party = now?.optJSONObject("party")
                 delay(if (party != null) 1_000 else 4_000)
                 val next = runCatching { current.client.state(party?.optString("item").orEmpty()) }
                 next.onSuccess { fresh ->
+                    misses = 0
                     if ((step as? Step.Watching)?.client !== current.client) return@LaunchedEffect
                     if (party == null && fresh.optJSONObject("party") != null) partyStarted()
                     step = Step.Watching(current.client, fresh)
                 }
-                next.onFailure { e -> if (e is WatchException && e.status in setOf(401, 403, 404, 410)) { step = ended(e); return@LaunchedEffect } }
+                next.onFailure { e -> if (e is WatchException && e.status in setOf(401, 403, 404, 410)) { step = ended(e); return@LaunchedEffect }
+                    // N-404: that phone doesn't answer: it may be somewhere else on the network now, or gone.
+                    if (++misses >= 3 && current.client.link.base != (PhoneSend.state.value as? PhoneSend.State.Connected)?.link?.base) {
+                        val cast = Sharing.casts.value.firstOrNull { it.id == id }
+                        if (cast == null) { step = Step.Ended(tr("Broadcast over"), tr("The host stopped this broadcast.")); return@LaunchedEffect }
+                        if ("https://" + cast.address != current.client.link.base) { attempt++; return@LaunchedEffect }
+                    }
+                }
             }
         }
         val shown = step
@@ -217,10 +261,12 @@ class WatchActivity : ComponentActivity() {
                         if (shown.retry) GlassButton(tr("Try again"), { attempt++ }, kind = ButtonKind.Primary)
                         else GlassButton(tr("Close"), { finish() }, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
                     } }
-                    is Step.Watching -> Files(shown)
+                    is Step.Locked -> Scrolling { GlassPanel { QeftoText(shown.title, style = Qefto.type.headline); Note(tr("{} asks for a password.", shown.who)) } }
+                    is Step.Watching -> Files(shown, who)
                 }
             } }
         }
+        if (shown is Step.Locked) PasswordSheet(shown.title, shown.who, shown.error, shown.busy, close = { finish() }) { unlock(shown, it) }
     }
 
     private fun ended(e: Throwable): Step = when ((e as? WatchException)?.status) {
@@ -228,7 +274,7 @@ class WatchActivity : ComponentActivity() {
         403 -> Step.Ended(tr("You were removed"), told(e.message ?: msg("The host removed you from this broadcast.")))
         404, 410 -> Step.Ended(tr("Broadcast over"), tr("The host stopped this broadcast."))
         409 -> Step.Ended(tr("Broadcast full"), told(e.message ?: msg("This broadcast is full. Try again later.")), retry = true)
-        else -> Step.Ended(tr("Can't reach the hub"), told(PhoneSend.friendly(e)), retry = true)
+        else -> Step.Ended(tr("Can't reach that device"), told(PhoneSend.friendly(e)), retry = true)
     }
 
     /** The page's title stays; what's under it scrolls on its own, as the files are a grid that draws only what's on show. */
@@ -252,11 +298,11 @@ class WatchActivity : ComponentActivity() {
 
     /** The broadcast's files; tapping one plays it, and the rest, in QEFTO's player. */
     @Composable
-    private fun Files(step: Step.Watching) {
+    private fun Files(step: Step.Watching, who: String) {
         val context = LocalContext.current
         val items = remember(step.state) { step.state.optJSONArray("items")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty() }
         // What plays next follows the list as it's shown, searched and sorted, as in the browser.
-        WatchFiles(step.state.optString("title"), items, thumb = { loadThumb(step.client.thumb(it)) }) { items, i ->
+        WatchFiles(step.state.optString("title"), who, items, thumb = { loadThumb(step.client.thumb(it)) }) { items, i ->
             PlayerActivity.open(context, items.map { Uri.parse(step.client.file(it.optString("id"))) }, items.map { it.optString("name") }, i,
                 subtitles = items.map { if (it.optBoolean("subtitles")) step.client.sub(it.optString("id")) else "" },
                 wide = items[i].let { if (it.has("wide") && !it.isNull("wide")) it.optBoolean("wide") else null })
@@ -441,7 +487,7 @@ internal fun PartyChrome(
  * in the list as it's shown. 2.1.1 (N-402): a search by name and an order, as on the host's list.
  */
 @Composable
-internal fun WatchFiles(title: String, items: List<JSONObject>, thumb: suspend (String) -> Bitmap?, play: (List<JSONObject>, Int) -> Unit) {
+internal fun WatchFiles(title: String, who: String, items: List<JSONObject>, thumb: suspend (String) -> Bitmap?, play: (List<JSONObject>, Int) -> Unit) {
     val state = rememberLazyGridState()
     var words by rememberSaveable { mutableStateOf("") }
     var sorted by rememberSaveable { mutableStateOf(VideoSort.Added.name) }
@@ -454,7 +500,7 @@ internal fun WatchFiles(title: String, items: List<JSONObject>, thumb: suspend (
         item(key = "title", span = { GridItemSpan(maxLineSpan) }) {
             Column {
                 QeftoText(title.ifBlank { tr("Broadcast") }, style = Qefto.type.largeTitle)
-                Note(if (items.size == 1) tr("1 file · from the hub") else tr("{} files · from the hub", items.size))
+                Note(if (items.size == 1) tr("1 video from {}", who) else tr("{} videos from {}", items.size, who))
             }
         }
         if (items.isEmpty()) item(key = "none", span = { GridItemSpan(maxLineSpan) }) {

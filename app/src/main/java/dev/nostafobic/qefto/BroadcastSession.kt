@@ -92,7 +92,10 @@ internal class Broadcast(
     val maxViewers: Int,
     /** Set for a live screen cast (N-28): viewers watch [screen] instead of browsing files. */
     val screen: ScreenFeed? = null,
+    /** 2.1.1 (N-404): what a viewer has to know to join; empty lets every device on the hub in. */
+    val password: String = "",
 ) {
+    val locked get() = password.isNotEmpty()
     val live get() = screen != null
     /** beta53 (owner): files can be added while the broadcast is on; viewers see them at their next refresh. */
     @Volatile var items: List<BroadcastItem> = items
@@ -146,19 +149,35 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
 
     fun scope(id: String) = "b:$id"
 
-    @Synchronized fun start(title: String, items: List<BroadcastItem>, maxViewers: Int): Broadcast {
+    @Synchronized fun start(title: String, items: List<BroadcastItem>, maxViewers: Int, password: String = ""): Broadcast {
         insist(items.isNotEmpty(), 400, msg("Choose at least one video."))
         insist(items.size <= MAX_ITEMS, 400, msg("A broadcast can hold up to {} files.", MAX_ITEMS))
         stopLocked()
         val label = title.filter { !it.isISOControl() }.trim().take(80).ifBlank { tr("Qefto broadcast") }
-        return Broadcast(token(12), label, items, maxViewers.coerceIn(1, MAX_VIEWERS)).also { current = it }
+        return on(Broadcast(token(12), label, items, maxViewers.coerceIn(1, MAX_VIEWERS), password = CastPassword.clean(password)))
     }
 
     /** Starts a live screen cast (N-28) for the devices connected to the hub. */
-    @Synchronized fun startScreen(title: String, feed: ScreenFeed, maxViewers: Int): Broadcast {
+    @Synchronized fun startScreen(title: String, feed: ScreenFeed, maxViewers: Int, password: String = ""): Broadcast {
         stopLocked()
         val label = title.filter { !it.isISOControl() }.trim().take(80).ifBlank { tr("Live screen") }
-        return Broadcast(token(12), label, emptyList(), maxViewers.coerceIn(1, MAX_VIEWERS), feed).also { current = it }
+        return on(Broadcast(token(12), label, emptyList(), maxViewers.coerceIn(1, MAX_VIEWERS), feed, CastPassword.clean(password)))
+    }
+
+    private fun on(b: Broadcast): Broadcast {
+        current = b
+        door = if (b.locked) CastDoor(b.password, clock) else null
+        return b
+    }
+
+    /** The current broadcast's door, when it has a password (N-404). */
+    private var door: CastDoor? = null
+
+    /** The door of broadcast [id] for [peer]; none where there's no password. A device the host removed doesn't get to try. */
+    @Synchronized fun door(id: String, peer: HubPeer): CastDoor {
+        val b = current?.takeIf { it.id == id } ?: throw HubError(404, msg("This broadcast has ended."))
+        insist(peer.id !in blocked, 403, msg("The host removed you from this broadcast."))
+        return door ?: throw HubError(409, "Broadcast ${b.id} has no password.")
     }
 
     @Synchronized fun stop() { stopLocked() }
@@ -189,6 +208,7 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
     private fun stopLocked() {
         current?.let { access.cancel(scope(it.id)); it.screen?.close(); runCatching { ended(it.id) } }
         current = null
+        door = null
         party = null
         viewers.clear()
         blocked.clear()
@@ -207,11 +227,12 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
     /**
      * The paired device [peer] joins broadcast [id] under its paired name; returns the viewer's cookie token. The same
      * device joining again (a reload, the app reopening) takes its old place instead of a second one; what the old one had
-     * open is cut, but not [over], the connection this came on.
+     * open is cut, but not [over], the connection this came on. With a password, [pass] is what the door gave this device.
      */
-    @Synchronized fun join(id: String, peer: HubPeer, client: String, over: java.io.Closeable? = null): String {
+    @Synchronized fun join(id: String, peer: HubPeer, client: String, over: java.io.Closeable? = null, pass: String = ""): String {
         val b = current?.takeIf { it.id == id } ?: throw HubError(404, msg("This broadcast has ended."))
         insist(peer.id !in blocked, 403, msg("The host removed you from this broadcast."))
+        insist(door?.opens(pass, peer.id) != false, CastDoor.LOCKED, msg("This broadcast asks for a password."))
         val time = clock()
         expire(time)
         viewers.entries.filter { it.value.peerId == peer.id }.forEach { (key, old) -> viewers.remove(key); closeWires(listOf(old.id), over) }
@@ -251,7 +272,7 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
     /** Public facts shown before joining: no file list. */
     @Synchronized fun info(id: String): JSONObject {
         val b = current?.takeIf { it.id == id } ?: throw HubError(404, msg("This broadcast has ended."))
-        return obj("id" to b.id, "title" to b.title, "files" to b.items.size, "screen" to b.live)
+        return obj("id" to b.id, "title" to b.title, "files" to b.items.size, "screen" to b.live, "locked" to b.locked)
     }
 
     @Synchronized fun viewers(): List<BroadcastViewer> = viewers.values.sortedBy { it.joined }

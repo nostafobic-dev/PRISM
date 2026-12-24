@@ -83,11 +83,11 @@ internal object RoomNotices {
     private var room: ShareRoom? = null
     private var seeded = false
     private val known = mutableSetOf<String>()
-    private var live: String? = null
+    private var live = emptySet<String>()
 
     /** Called with each look at the room: what's new since the last one is announced. */
     @Synchronized fun look(context: Context?, from: ShareRoom, state: RoomState) {
-        if (from !== room) { room = from; seeded = false; known.clear(); live = null }
+        if (from !== room) { room = from; seeded = false; known.clear(); live = emptySet() }
         val ids = state.clips.map { it.id }.toSet()
         val fresh = state.clips.filter { it.id !in known && it.from != state.me }.reversed()
         known.retainAll(ids); known += ids
@@ -95,13 +95,14 @@ internal object RoomNotices {
         val texts = if (seeded) fresh else emptyList()
         seeded = true
         val hub = state.devices.firstOrNull { it.host }?.name?.takeIf { it.isNotBlank() } ?: tr("The hub phone")
-        val b = state.broadcast
-        val started = if (b != null && b.id != live) b else null
-        live = b?.id
+        // 2.1.1 (N-404): every device's, not only the hub's; this phone's own isn't news to it.
+        val on = state.casts.filter { it.by != state.me }
+        val started = on.filter { it.id !in live }
+        live = on.map { it.id }.toSet()
         // A broadcast that ended takes its notice with it.
-        if (b == null) shownFlow.update { all -> all.filterNot { it is Live } }
+        shownFlow.update { all -> all.filterNot { it is Live && it.broadcast !in live } }
         val notices = texts.map { Text("clip:${it.id}", senderName(it.from, it.fromName), it.text) } +
-            listOfNotNull(started?.let { Live("live:${it.id}", hub, it.title.ifBlank { tr("Broadcast") }, liveDetail(it), it.id) })
+            started.map { Live("live:${it.id}", if (it.by == "host") hub else senderName(it.by, it.byName), it.title.ifBlank { tr("Broadcast") }, liveDetail(it), it.id) }
         if (notices.isEmpty()) return
         if (IncomingAlert.visible || context == null) shownFlow.update { all -> (all + notices).takeLast(MAX_SHOWN) }
         else notices.forEach { runCatching { notify(context, it) } }
@@ -109,9 +110,10 @@ internal object RoomNotices {
 
     fun dismiss(key: String) = shownFlow.update { all -> all.filterNot { it.key == key } }
 
-    fun reset() = synchronized(this) { room = null; seeded = false; known.clear(); live = null; shownFlow.value = emptyList() }
+    fun reset() = synchronized(this) { room = null; seeded = false; known.clear(); live = emptySet(); shownFlow.value = emptyList() }
 
-    fun liveDetail(b: RoomBroadcast) = when {
+    fun liveDetail(b: RoomCast) = when {
+        b.locked -> tr("Asks for a password")
         b.screen -> tr("Live screen")
         b.party -> tr("Watch party · everyone watches together")
         else -> if (b.files == 1) tr("1 video to watch") else tr("{} videos to watch", b.files)
@@ -149,9 +151,9 @@ internal object RoomNotices {
                 manager.notify(notice.key, TEXT_ID, builder.build())
             }
             is Live -> {
-                val watch = PendingIntent.getActivity(context, LIVE_ID + 1, dev.nostafobic.qefto.watch.WatchActivity.intent(context, notice.broadcast),
+                val watch = PendingIntent.getActivity(context, notice.key.hashCode(), dev.nostafobic.qefto.watch.WatchActivity.intent(context, notice.broadcast),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-                manager.notify("live", LIVE_ID, Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_cast)
+                manager.notify(notice.key, LIVE_ID, Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_cast)
                     .setContentTitle(tr("{} is live", notice.who)).setContentText("${notice.title} · ${notice.detail}")
                     .setContentIntent(watch).setAutoCancel(true).setCategory(Notification.CATEGORY_EVENT)
                     .setVisibility(Notification.VISIBILITY_PRIVATE)

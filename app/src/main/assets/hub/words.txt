@@ -35,17 +35,23 @@ Text from {} · open Receive to copy it.
 Text from a device · open Receive to copy it.
 Host phone
 Paired
-The host phone is live
-A broadcast started
-Broadcast
+A device
 Live screen
-Watch party
 1 video
 {} videos
-1 file
-{} files
+{} is live
+Broadcast
+Asks for a password
+Watch party
 Watch party on
-For devices paired with this hub
+1 watching
+{} watching
+Nobody watching yet
+LIVE
+Watch
+Watch {}
+Nobody is live
+When a device on this hub goes live, it shows here.
 Host unavailable
 Open the address shown on the host phone.
 Reconnecting
@@ -126,6 +132,10 @@ Broadcasts play on devices paired with the hub. Open the hub page, pair with the
 Pair this browser first
 This isn't a Qefto broadcast page.
 Not a broadcast
+Hide the password
+Show the password
+Open the hub's page again and tap Watch there.
+That way in is over
 You were removed
 The host stopped this broadcast.
 Broadcast full
@@ -136,6 +146,8 @@ You left
 Join again
 This browser isn't paired with the hub any more, or the host ended its session. Pair again on the hub page.
 The host took {} out of the broadcast.
+1 file
+{} files
 The watch party ended.
 Watch party: you're watching live with the host.
 Sound on
@@ -202,17 +214,17 @@ Sleep timer off
 Stops at the end of this item
 Stops at {}
 Sleep timer ended playback.
-LIVE
 Qefto broadcast
 Speed {}×
 Browsers show a live screen only on an encrypted page. Watch it in the Qefto app, or open the hub with https:// (Hub › Browser setup on the phone shows how).
 This browser can't show a live screen. Use a recent Chrome, Edge, Firefox or Safari (16.4 or newer).
 Reconnecting…
+The code is incorrect or has expired.
 Too many attempts. Try again in a minute.
 Too many wrong codes. Pairing is paused for a few minutes.
-The code is incorrect or has expired.
 Enter a device name.
 Disconnect a device before pairing another.
+Too many devices. Try again later.
 Session expired. Pair this device again.
 only to you
 to you and {} more	kept
@@ -267,10 +279,11 @@ The host no longer has access to this file. Ask them to pick it again.
 This file was moved or deleted on the host phone.
 A broadcast can hold up to {} files.	kept
 Choose at least one video.
-Start a broadcast first.
-A live screen can't take files.
 This broadcast has ended.
 The host removed you from this broadcast.
+Start a broadcast first.
+A live screen can't take files.
+This broadcast asks for a password.
 This broadcast is full. Try again later.
 This device isn't connected to the hub any more. Connect again to watch.
 A live screen is already in sync for everyone.

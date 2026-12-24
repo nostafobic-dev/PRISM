@@ -142,7 +142,7 @@ class Rc7Test {
         IncomingAlert.onScreen(true)
         val room = Looking()
         val hub = ShareDevice("host", "Rahim's Pixel", true, true)
-        fun state(clips: List<RoomClip>) = RoomState("me", listOf(hub), emptyList(), null, clips)
+        fun state(clips: List<RoomClip>) = RoomState("me", listOf(hub), emptyList(), clips = clips)
         RoomNotices.look(context, room, state(emptyList()))
         RoomNotices.look(context, room, state(listOf(RoomClip("c1", "host", "Rahim's Pixel", "See you at 8"))))
         assertEquals(1, RoomNotices.shown.value.size)

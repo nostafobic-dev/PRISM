@@ -570,54 +570,43 @@ private fun JoinForm(onReady: (Boolean) -> Unit) {
 }
 
 /** What Broadcast › Watch has to show. */
-private enum class WatchStage { NoHub, Host, Silent, Quiet, Live }
+private enum class WatchStage { NoHub, Silent, Quiet, Live }
 
 /** N-367: how stiff the join form's opening is: the spring the hub's own card opens on, about a third of a second. */
 private const val FORM_STIFFNESS = 380f
 
 /**
- * Broadcast › Watch. beta69 (owner: "remove the broadcast link sharing completely, users now need to connect first and
- * then they can watch"): the broadcast on the hub this phone joined in Hub › Connect, ready to watch; nothing to scan or
- * type. A phone that isn't connected is sent to connect first; the hub's own phone broadcasts from Go live.
+ * Broadcast › Watch: who is live on this hub. beta69 (owner: "remove the broadcast link sharing completely, users now need
+ * to connect first and then they can watch"): nothing to scan or type; a phone that isn't connected is sent to connect
+ * first. 2.1.1 (N-404, the owner's point 4): every device can be, so it's a list, on the hub's own phone too.
  */
 @Composable
 private fun WatchPage(go: (Destination) -> Unit) {
     val context = LocalContext.current
     val room by Sharing.room.collectAsStateWithLifecycle()
-    val live by Sharing.broadcast.collectAsStateWithLifecycle()
+    val casts by Sharing.casts.collectAsStateWithLifecycle()
     val trouble by Sharing.trouble.collectAsStateWithLifecycle()
     QeftoPage {
-        LargeTitle(tr("Broadcast"), intro = PageIntro("hub.watch", tr("Watch the hub's videos or live screen, here in Qefto.")))
-        val last = rememberLast(live)
+        LargeTitle(tr("Broadcast"), intro = PageIntro("hub.watch", tr("Watch what the devices on this hub have on, here in Qefto.")))
+        val last = rememberLast(casts.takeIf { it.isNotEmpty() }).orEmpty()
         // 376: a broadcast that starts or ends while this page is open takes the other's place.
-        ViewSwitch(when { room == null -> WatchStage.NoHub; room is HostRoom -> WatchStage.Host; trouble.isNotEmpty() -> WatchStage.Silent; live == null -> WatchStage.Quiet; else -> WatchStage.Live }, label = "Watch") { stage ->
-        val shown = last
-        when {
-            stage == WatchStage.NoHub -> EmptyState(R.drawable.ic_hub, tr("Connect to a hub first"),
-                tr("Broadcasts play on the devices connected to the hub. Join it in Hub › Connect, then come back here.")) {
-                GlassButton(tr("Connect to a hub"), { go(Destination.Hub) }, icon = R.drawable.ic_hub, kind = ButtonKind.Primary)
-            }
-            stage == WatchStage.Host -> EmptyState(R.drawable.ic_cast, tr("This phone is the hub"),
-                tr("The devices connected to it watch what you broadcast. Start one in Go live."))
-            stage == WatchStage.Silent -> EmptyState(R.drawable.ic_hub, tr("The hub isn't answering"),
-                tr("Its phone may be off, asleep or on another network. What it broadcasts comes back here by itself."))
-            stage == WatchStage.Quiet || shown == null -> EmptyState(R.drawable.ic_cast, tr("No broadcast right now"), tr("When the hub's phone starts one, it appears here."))
-            else -> GlassPanel {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-                    if (shown.screen || shown.party) dev.nostafobic.qefto.design.LiveBadge() else StatusDot(QeftoColors.Mint)
-                    QeftoText(shown.title, Modifier.weight(1f), style = Qefto.type.title, maxLines = 2)
+        ViewSwitch(when { room == null -> WatchStage.NoHub; trouble.isNotEmpty() -> WatchStage.Silent; casts.isEmpty() -> WatchStage.Quiet; else -> WatchStage.Live }, label = "Watch") { stage ->
+            when (stage) {
+                WatchStage.NoHub -> EmptyState(R.drawable.ic_hub, tr("Connect to a hub first"),
+                    tr("Broadcasts play on the devices connected to the hub. Join it in Hub › Connect, then come back here.")) {
+                    GlassButton(tr("Connect to a hub"), { go(Destination.Hub) }, icon = R.drawable.ic_hub, kind = ButtonKind.Primary)
                 }
-                Note(when {
-                    shown.screen -> tr("Live screen from the hub's phone")
-                    shown.party -> tr("Watch party on: everyone watches together, the host picks and plays")
-                    else -> if (shown.files == 1) tr("1 video to watch") else tr("{} videos to watch", shown.files)
-                })
-                GlassButton(if (shown.screen || shown.party) tr("Watch live") else tr("Watch"), { dev.nostafobic.qefto.watch.WatchActivity.open(context, shown.id) },
-                    Modifier.fillMaxWidth(), icon = R.drawable.ic_play, kind = ButtonKind.Primary)
+                WatchStage.Silent -> EmptyState(R.drawable.ic_hub, tr("The hub isn't answering"),
+                    tr("Its phone may be off, asleep or on another network. What it broadcasts comes back here by itself."))
+                WatchStage.Quiet -> EmptyState(R.drawable.ic_cast, tr("Nobody is live"), tr("When a device on this hub goes live, it shows here."))
+                WatchStage.Live -> Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
+                    last.forEach { c -> androidx.compose.runtime.key(c.id) {
+                        CastCard(c, CastGuestClient.open(c.id), { room?.castPicture(it) }) { dev.nostafobic.qefto.watch.WatchActivity.open(context, c.id) }
+                    } }
+                }
             }
         }
-        }
-        Note(tr("Only devices connected to the hub can watch, through the same secure connection they share files on."))
+        if (room != null) Note(tr("Any device connected to the hub can go live, one broadcast each. A phone's videos come straight from that phone, not through the hub's."))
     }
 }
 

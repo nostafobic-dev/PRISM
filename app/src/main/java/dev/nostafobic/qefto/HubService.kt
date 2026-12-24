@@ -103,7 +103,7 @@ class HubService : Service() {
     private fun on(runtime: HubRuntime): Job {
         current.value = runtime
         // beta59: the Share tab sends and receives through this hub while it runs.
-        Sharing.hosting(HostRoom(runtime.access, runtime.library, runtime.board))
+        Sharing.hosting(HostRoom(runtime.access, runtime.library, runtime.board, runtime::castList, { runtime.casts.ticket(runtime.access.host, it) }, runtime::castPicture))
         // rc4 (item 11): files going in and out show in the notification shade, even with QEFTO closed.
         HubTransferNotices.start(this)
         switch.value = HubSwitch()

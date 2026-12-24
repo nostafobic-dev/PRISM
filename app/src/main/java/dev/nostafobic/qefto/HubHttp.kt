@@ -25,6 +25,12 @@ internal interface HubRoutes {
     fun state(peer: HubPeer): JSONObject
     fun action(peer: HubPeer, data: JSONObject): JSONObject
     fun asset(name: String): InputStream?
+    /** 2.1.1 (N-404): a joined phone's broadcast on this hub ("castCert", "cast"), with the [address] it asks from. */
+    fun cast(peer: HubPeer, data: JSONObject, address: String): JSONObject = throw HubError(404, "Unknown action.")
+    /** The small picture of broadcast [id] for the list; null without one. */
+    fun castPicture(id: String): ByteArray? = null
+    /** Set on a phone that only broadcasts ([CastServer]): takes a hub's ticket and gives a session. Nothing but its broadcast is served then. */
+    val admit: ((ticket: String, address: String, plain: Boolean) -> String)? get() = null
     /** beta91: the pages in the phone's themes ([WebThemes]); "" keeps their own look. */
     fun theme(): String = ""
     /** beta91: one of the themes' font files, by name ([WebThemes.fonts]). */
@@ -279,6 +285,16 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
             insist((req.headers["x-qefto"] == "1" || req.headers["x-prism"] == "1") && req.headers["origin"] == scheme + host, 403, msg("Open Qefto on its local address."))
             insist(req.headers["transfer-encoding"] == null, 400, "A fixed request length is required.")
         }
+        // N-404: a phone that only broadcasts has no hub's page, no pairing and no files to share.
+        val admit = routes.admit
+        if (admit != null) {
+            if (path == "/api/ticket") {
+                insist(req.method == Method.POST, 405, "Use POST.")
+                val key = admit(bodyJson(req).optString("ticket"), req.remoteIpAddress, plain)
+                return json(200, obj("ok" to true)).also { it.addHeader("Set-Cookie", "${sessionCookie(plain)}=$key; ${cookieRules(plain)}; Max-Age=14400") }
+            }
+            insist(path.startsWith("/api/b/") || !path.startsWith("/api/") && path != "/" && path != "/index.html", 404, "Page unavailable.")
+        }
         if (!path.startsWith("/api/")) {
             insist(reading, 405, "Method unavailable.")
             return static(req, path)
@@ -321,6 +337,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
                     // 2.1.1 (N-399): the device says it's going, so nobody waits to find out.
                     "leave" -> { routes.access.revoke(peer.id, socket.get()); json(200, obj("ok" to true)) }
                     "closing" -> { routes.access.closing(peer.id); json(200, obj("ok" to true)) }
+                    "castCert", "cast" -> { insist(!plain, 403, msg("Pair over an encrypted connection.")); json(200, routes.cast(peer, data, req.remoteIpAddress)) }
                     else -> json(200, routes.action(peer, data))
                 }
             }
@@ -329,6 +346,10 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
                 insist(req.headers["content-type"]?.substringBefore(';') == "application/octet-stream", 415, "Expected a file chunk.")
                 val offset = req.parameters["offset"]?.singleOrNull()?.toLongOrNull() ?: throw HubError(400, "Missing byte offset.")
                 json(200, obj("offset" to routes.library.chunk(path.substringAfterLast('/'), peer.id, offset, body(req, HubLibrary.MAX_CHUNK))))
+            }
+            reading && path.startsWith("/api/cast/") -> {
+                val image = routes.castPicture(path.substringAfterLast('/')) ?: throw HubError(404, "No picture.")
+                newFixedLengthResponse(Response.Status.OK, "image/jpeg", ByteArrayInputStream(image), image.size.toLong()).also { it.addHeader("Cache-Control", "private, max-age=3600") }
             }
             reading && path.startsWith("/api/file/") -> {
                 val f = routes.library.get(path.substringAfterLast('/'), peer.id)
@@ -418,14 +439,23 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
                 return json(200, hub.info(id))
             }
             op == "join" && req.method == Method.POST -> {
-                bodyJson(req)
+                val data = bodyJson(req)
                 val peer = session(req, plain)
-                val key = hub.join(id, peer, req.remoteIpAddress, socket.get())
+                // N-404: a browser types the password here; a phone proves it first ("pake") and brings its pass.
+                val typed = data.optString("password")
+                val pass = if (typed.isNotEmpty()) hub.door(id, peer).type(peer.id, typed) else data.optString("pass")
+                val key = hub.join(id, peer, req.remoteIpAddress, socket.get(), pass)
                 val (b, v) = hub.viewer(id, key)
-                return json(200, hub.state(b, v)).also {
+                return json(200, hub.state(b, v).put("pass", pass)).also {
                     it.addHeader("Set-Cookie", "${viewerCookie(plain)}=$key; ${cookieRules(plain)}; Max-Age=14400")
                 }
             }
+        }
+        if (op == "pake" && req.method == Method.POST) {
+            // N-404: a phone proves the password, as it proves a hub's code when it pairs, on the very certificate it sees.
+            insist(!plain, 403, msg("Pair over an encrypted connection."))
+            val peer = session(req, plain)
+            return json(200, hub.door(id, peer).pake.step(bodyJson(req), peer.id, HubPake.binding((socket.get() as? SSLSocket)?.session?.localCertificates)).json)
         }
         val key = cookie(req, viewerCookie(plain))
         val (b, viewer) = hub.viewer(id, key, hidden(req))

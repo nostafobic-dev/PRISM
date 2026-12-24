@@ -85,9 +85,9 @@ internal object DotSources {
     @Synchronized
     internal fun reset() = Unit
 
-    /** A broadcast on the hub this phone joined. */
-    fun broadcast(live: RoomBroadcast?) {
-        val ids = setOfNotNull(live?.let { "cast:" + it.id })
+    /** The other devices' broadcasts on this hub. */
+    fun broadcast(live: List<RoomCast>) {
+        val ids = live.map { "cast:" + it.id }.toSet()
         TabDots.report(BROADCAST, ids)
         TabDots.report(BROADCAST_WATCH, ids)
     }

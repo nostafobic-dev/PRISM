@@ -6,9 +6,32 @@ Newest first.
 
 What comes after the test build below.
 
+**The list after 2.1.1-rc1, part 2 of 3: every phone can broadcast**
+
+Broadcasting from a browser is still to come. Not tried on a phone yet.
+
+**Added**
+- **Go live on every phone.** Until now only the hub's phone could broadcast. A phone that joined the hub can too, with videos or its screen, and the hub's phone can watch the others. Each device has one broadcast at a time. A phone's videos go straight from that phone to whoever watches, not through the hub's. The hub's phone needs this version too; on an older one, Go live says so.
+- **A password, if you want one.** Set it before you go live, and show it again on the Broadcast page to tell someone. Between phones it's never sent, not even to the hub: each side proves that it knows it, as when you pair. Once right, it isn't asked for again until that broadcast ends. After five wrong tries a device waits a minute.
+- **Watch lists everyone who is live,** with a picture, how many videos, who's watching, and whether it asks for a password. With a password no picture is shown.
+- **In a browser too:** the hub's page lists who is live and opens each one. A password is typed there; on an http address the page says that others on the Wi-Fi could read it.
+
+**Changed**
+- **You're told when anyone on the hub goes live,** not only the hub's phone.
+
+**Test this** (two phones with this build, better three, and a computer)
+- **Phone A** runs the hub, **phone B** joins it. On B: Broadcast → Go live → Videos. On A: Broadcast → Watch shows B's broadcast within a moment; open it and play a video. B's page should show A as a viewer.
+- **Both at once:** go live on A too. B's Watch shows A's, and A's shows B's.
+- **Password:** on B stop, set a password and go live again. On A type a wrong one first, then the right one. Leave and open it again: it shouldn't ask.
+- **Browser on the computer:** open the hub's page → Broadcast. Watch B's broadcast, with and without a password, over http; and over https if you've set that up: there should be no warning for B either.
+- **B's screen:** share it, and watch it on A and in the browser.
+- **B with its screen off** for a few minutes while A watches: it should play on. B's notification has Stop.
+- **B leaves:** turn off B's Wi-Fi while A watches: B should go from A's list within about 15 seconds. Turn it on again: it should be back by itself.
+- **Remove A** on B's Broadcast page: A is told and can't come back in.
+
 **The list after 2.1.1-rc1, part 1 of 3: the fixes**
 
-The videos' own page came after the owner tried the demo. Parts 2 (every device can broadcast, with an optional password) and 3 (a new look for the sending, receiving and backup lists) follow. Not tried on a phone yet.
+The videos' own page came after the owner tried the demo. Part 3 (a new look for the sending, receiving and backup lists) follows. Not tried on a phone yet.
 
 **Added**
 - **The phone's PIN, pattern or password can open the Safe.** A new switch in the Safe's settings, "Unlock with the phone's screen lock", off until you turn it on: anyone who knows your phone's PIN can then open the Safe. It works with the fingerprint or without one. "Ask for both" turns it off, and a phone without a screen lock always asks for the Safe's own PIN or password. The privacy policy's sentence about this says the same now; nobody is asked to agree again.

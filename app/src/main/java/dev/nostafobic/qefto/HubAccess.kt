@@ -67,7 +67,11 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
     val host = HubPeer("host", "Qefto phone", Long.MAX_VALUE)
     var removed: (String) -> Unit = {}
     /** 2.0.1 part 4: phones pair by EC J-PAKE ([HubPake]); the runs in progress. */
-    val pake = PakeDesk(this, now)
+    val pake = PakeDesk(object : PakeBook {
+        override fun secret(client: String) = pairingSecret(client)
+        override fun failed(client: String, secret: String) = HubError(403, msg("The code is incorrect or has expired.")).also { failedPairing(client, secret) }
+        override fun passed(name: String, secret: String, client: String) = pair(name, secret, client, app = true)
+    }, now)
     /** When a PRISM phone (too old for [HubPake]) last tried to pair (owner: "Update PRISM on the other phone"); 0 if never. */
     @Volatile var oldPhoneAt = 0L
 
@@ -185,6 +189,19 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
     }
 
     /**
+     * 2.1.1 (N-404): a device another hub vouched for ([CastTicket]), under the id it has there: a broadcasting phone's
+     * viewers. A new ticket takes the place of the device's last session of the same kind.
+     */
+    @Synchronized fun admit(guest: CastGuest, address: String, plain: Boolean): String {
+        insist(guest.id.isNotBlank() && guest.name.isNotBlank(), 400, msg("Enter a device name."))
+        sessions.entries.removeAll { it.value.id == guest.id && it.value.plain == plain || it.value.until <= now() }
+        insist(sessions.size < 128, 429, msg("Too many devices. Try again later."))
+        // The hub's own phone is "host" there; here that name is this phone's.
+        val id = if (guest.id == "host") HUB_PHONE else guest.id
+        return token().also { key -> sessions[key] = HubPeer(id, guest.name.take(48), now() + 4 * 3_600_000L, guest.app, address, plain).also { saw(it.id) } }
+    }
+
+    /**
      * The device a session key belongs to. A session works only on the kind of connection it paired on ([plain] HTTP or
      * encrypted), and a plain one only from the same [address]: its cookie travels in the clear, so a copy of it is
      * useless from another device (N-161).
@@ -243,6 +260,8 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
 
     companion object {
         const val HERE_MS = 12_000L
+        /** The hub's phone, as a viewer of another phone's broadcast (N-404). */
+        const val HUB_PHONE = "the-hub"
         /** Browsers let a hidden tab ask only once a minute. */
         const val HIDDEN_MS = 75_000L
     }

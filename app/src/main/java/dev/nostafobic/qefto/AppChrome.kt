@@ -175,7 +175,7 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
     val cloud = rememberShownCloud()
     val accounts = rememberAccounts()
     // beta59: sending and receiving save into Received and notify a joined phone of files sent to it.
-    remember { Sharing.attach(context) }
+    remember { Sharing.attach(context); Casting.attach(context) }
     val profile by cloud.profile.collectAsState()
     // beta28: a red mark on the account photo when the session ended or Telegram can't be reached.
     val problem by cloud.problem.collectAsState()
@@ -203,7 +203,7 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
     // counting as seen (TabDots.kt). 2.0.1 part 2 (item 11): running work no longer lights them; the progress mark does.
     LaunchedEffect(store) {
         launch { Sharing.incoming.collect(DotSources::incoming) }
-        launch { Sharing.broadcast.collect(DotSources::broadcast) }
+        launch { Sharing.casts.collect(DotSources::broadcast) }
     }
     Looking(page.route)
     val lit by remember { TabDots.dots.map { book -> Destination.entries.filter { book.dot(it.route) }.toSet() }.distinctUntilChanged() }

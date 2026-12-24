@@ -21,7 +21,9 @@ import java.util.Date
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
 
-internal data class HubTls(val ca: X509Certificate, val leaf: X509Certificate, val ssl: SSLContext) {
+internal data class HubTls(val ca: X509Certificate, val leaf: X509Certificate, val ssl: SSLContext,
+    /** 2.1.1 (N-404): signs a certificate for a broadcasting phone's key at one address; null where the hub's own key isn't at hand (tests). */
+    val sign: ((PublicKey, String) -> X509Certificate)? = null) {
     val fingerprint: String get() = hex(MessageDigest.getInstance("SHA-256").digest(ca.encoded)).uppercase().chunked(2).joinToString(":")
     companion object {
         private const val alias = "qefto.local-hub.root.v1"
@@ -47,15 +49,20 @@ internal data class HubTls(val ca: X509Certificate, val leaf: X509Certificate, v
                 load(null); setKeyEntry("hub", leafKey.private, CharArray(0), arrayOf(leaf, ca))
             }
             val keys = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(store, CharArray(0)) }
-            return HubTls(ca, leaf, SSLContext.getInstance("TLS").apply { init(keys.keyManagers, null, random) })
+            return HubTls(ca, leaf, SSLContext.getInstance("TLS").apply { init(keys.keyManagers, null, random) }) { key, address -> certificate(key, pair, ca, setOf(address), CAST_DAYS) }
         }
 
-        internal fun certificate(key: KeyPair, signer: KeyPair, ca: X509Certificate?, hosts: Set<String>): X509Certificate {
+        /** How long a broadcasting phone's certificate is good for: longer than any broadcast, not longer than it needs. */
+        private const val CAST_DAYS = 2L
+
+        internal fun certificate(key: KeyPair, signer: KeyPair, ca: X509Certificate?, hosts: Set<String>) = certificate(key.public, signer, ca, hosts)
+        /** A certificate for [key] signed by [signer]: an authority of its own when [ca] is null, else a server's for [hosts], good for [days]. */
+        internal fun certificate(key: PublicKey, signer: KeyPair, ca: X509Certificate?, hosts: Set<String>, days: Long = 30L): X509Certificate {
             val now = System.currentTimeMillis()
             val subject = X500Name(if (ca == null) "CN=Qefto Local Hub Root" else "CN=Qefto Local Hub")
             val issuer = ca?.let { X500Name.getInstance(it.subjectX500Principal.encoded) } ?: subject
             val builder = JcaX509v3CertificateBuilder(issuer, BigInteger(155, random).add(BigInteger.ONE),
-                Date(now - 86_400_000L), Date(now + (if (ca == null) 3650L else 30L) * 86_400_000), subject, key.public)
+                Date(now - 86_400_000L), Date(now + (if (ca == null) 3650L else days) * 86_400_000), subject, key)
             builder.addExtension(Extension.basicConstraints, true, if (ca == null) BasicConstraints(0) else BasicConstraints(false))
             builder.addExtension(Extension.keyUsage, true, KeyUsage(if (ca == null) KeyUsage.keyCertSign or KeyUsage.cRLSign else KeyUsage.digitalSignature))
             if (ca != null) {
