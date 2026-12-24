@@ -103,7 +103,7 @@ class NoBounceTest {
         assertTrue("success sweeps outside a send-like button: $sweeps", sweeps.isEmpty())
         mapOf("HubSendActivity.kt" to "rememberSentFx(\"Sent\")", "ShareActivity.kt" to "rememberSentFx(\"Queued\")",
             "HubScreen.kt" to "rememberSentFx(\"Sent\")", "ShareScreen.kt" to "rememberSentFx(\"Sent\")").forEach { (file, made) ->
-            val code = File(main, file).readText()
+            val code = File(main, file).inEnglish()
             assertTrue("$file makes its button's SentFx", made in code && "sent = " in code)
         }
         // The share sheets stay open until the sweep and the check have played (rc11 closed them at once).

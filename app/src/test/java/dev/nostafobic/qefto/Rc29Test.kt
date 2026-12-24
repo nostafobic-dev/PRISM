@@ -219,7 +219,7 @@ class Rc29Test {
             "FilesScreen.kt" to listOf("GlassButton(if (granted) \"Review in Android settings\"", "GlassButton(\"Forget what you watched\""),
             "CloudBackupPage.kt" to listOf("GlassButton(\"Allow all files access\""),
         )) {
-            val src = File("src/main/java/dev/nostafobic/qefto/$file").readText()
+            val src = File("src/main/java/dev/nostafobic/qefto/$file").inEnglish()
             calls.forEach { call ->
                 val at = src.indexOf(call)
                 assertTrue("$call in $file", at >= 0)

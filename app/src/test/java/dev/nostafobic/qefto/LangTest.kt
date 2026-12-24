@@ -22,6 +22,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.File
 
+/** A source file with its texts as they were before [tr] (2.1.1), for the tests that find a button in the code by its English words. */
+internal fun File.inEnglish(): String = readText().replace(Regex("\\b(?:tr|msg)\\((\"(?:[^\"\\\\]|\\\\.)*\")\\)"), "\$1")
+
 /** 2.1.1 (N-387): Qefto in Bangla: every text in the code has its line, and the words, digits and names come out right. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
