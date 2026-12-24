@@ -558,6 +558,8 @@ internal object Sharing {
     // ---------------------------------------------------------------------------------------------------------------
 
     internal suspend fun poll(room: ShareRoom) {
+        // 2.1.1: a file offered while the hub answers isn't in that answer yet; the next look asks after it.
+        val asked = outgoingFlow.value.mapTo(HashSet()) { it.offer }
         val state = room.look()
         devicesFlow.value = state.devices
         broadcastFlow.value = state.broadcast
@@ -570,7 +572,7 @@ internal object Sharing {
         outgoingFlow.update { all ->
             all.map { row ->
                 if (!row.phase.active || row.offer.isEmpty()) return@map row
-                val o = offers[row.offer] ?: return@map when (row.phase) {
+                val o = offers[row.offer] ?: return@map if (row.offer !in asked) row else when (row.phase) {
                     Phase.Asking -> row.copy(phase = Phase.Failed, message = msg("Not accepted within 5 minutes."))
                     Phase.Ready -> row.copy(phase = Phase.Failed, message = msg("The transfer ended."))
                     // The hub forgets very old offers; a file it had whole was taken.

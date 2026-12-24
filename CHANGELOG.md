@@ -46,6 +46,9 @@ Qefto in Bangla: the whole app, and the pages a browser opens on the hub.
 - On a small phone, or with large text: the Hub card's button stands under its words, which no longer squeeze into a thin column, and while files go the mark at the top shows just "50%", so the page's name beside it stays.
 - TalkBack reads a watch party's time in the app's language.
 
+**Fixed** (in English too)
+- Sending a file no longer says "Not accepted within 5 minutes" the moment it's offered. It could, now and then, when the phone was just asking the hub what's new; the other device was still being asked, and what it answered went nowhere.
+
 **Test this**
 - In Bangla: start the hub, open **পেয়ারিং কোড**, **ব্রাউজার সেটআপ** and **দূরবর্তী সংযোগ**.
 - Open the hub's address in a computer's or another phone's browser, pair it with a wrong code and then the right one, send a file each way and a text, and watch a broadcast there.

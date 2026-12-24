@@ -135,6 +135,34 @@ class Final371ShareTest {
         }
     }
 
+    /**
+     * 2.1.1: a file offered while the phone was asking the hub what's there isn't in that answer yet. It was taken for one the
+     * hub had dropped, and said "Not accepted within 5 minutes." at once.
+     */
+    @Test fun aFileOfferedWhileThePhoneLooksIsNotGivenUp() = runBlocking<Unit> {
+        @Suppress("UNCHECKED_CAST")
+        val rows = Sharing::class.java.getDeclaredField("outgoingFlow").apply { isAccessible = true }.get(Sharing) as kotlinx.coroutines.flow.MutableStateFlow<List<Sharing.Outgoing>>
+        val laptop = ShareDevice("l", "Laptop", host = false, app = false)
+        var during: () -> Unit = { rows.value = listOf(Sharing.Outgoing(1, 1, "a.txt", 10, laptop, Sharing.Phase.Asking, offer = "new")) }
+        val room = object : ShareRoom {
+            override val me = "me"
+            override suspend fun look() = RoomState(me, listOf(laptop), emptyList()).also { during() }
+            override suspend fun offer(to: String, file: ShareFile) = "new"
+            override suspend fun upload(id: String, file: ShareFile, progress: (Long) -> Unit) = Unit
+            override suspend fun answer(id: String, yes: Boolean) = Unit
+            override suspend fun withdraw(id: String) = Unit
+            override suspend fun fetch(id: String, into: File, progress: (Long) -> Unit) = Unit
+            override suspend fun collected(id: String) = Unit
+            override suspend fun clip(text: String) = Unit
+        }
+        Sharing.poll(room)
+        assertEquals(Sharing.Phase.Asking, rows.value.single().phase)
+        // The next look asks after it: an offer that isn't there now is gone.
+        during = {}
+        Sharing.poll(room)
+        assertEquals(Sharing.Phase.Failed, rows.value.single().phase)
+    }
+
     @Test fun aBrowserThatLeavesEndsTheOffer() = runBlocking<Unit> {
         val library = HubLibrary(temp.newFolder(), access) { time }
         access.removed = library::revoke
