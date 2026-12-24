@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.Settings
 import androidx.core.content.IntentCompat
+import dev.nostafobic.qefto.design.msg
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -76,7 +77,7 @@ object ApkInstaller {
                 session.openWrite("base.apk", 0, file.length()).use { out -> file.inputStream().use { it.copyTo(out) }; session.fsync(out) }
             } else ZipFile(file).use { zip ->
                 val apks = parts(file)
-                if (apks.isEmpty()) throw IllegalArgumentException("There's no app inside this file.")
+                if (apks.isEmpty()) throw IllegalArgumentException(msg("There's no app inside this file."))
                 apks.forEachIndexed { i, entryName ->
                     coroutineContext.ensureActive()
                     val entry = zip.getEntry(entryName)
@@ -93,7 +94,7 @@ object ApkInstaller {
             session.close()
         } catch (e: Exception) {
             runCatching { session?.abandon() }
-            state.value = State.Failed(name, e.message ?: "This file couldn't be installed.")
+            state.value = State.Failed(name, e.message ?: msg("This file couldn't be installed."))
             throw e
         }
     }
@@ -136,17 +137,17 @@ class InstallReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java) ?: return
                 runCatching { context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    .onFailure { ApkInstaller.report(ApkInstaller.State.Failed(name, "Android didn't show the install screen. Open Qefto and try again.")) }
+                    .onFailure { ApkInstaller.report(ApkInstaller.State.Failed(name, msg("Android didn't show the install screen. Open Qefto and try again."))) }
             }
             PackageInstaller.STATUS_SUCCESS -> ApkInstaller.report(ApkInstaller.State.Done(name))
             else -> ApkInstaller.report(ApkInstaller.State.Failed(name, when (status) {
-                PackageInstaller.STATUS_FAILURE_ABORTED -> "Install cancelled."
-                PackageInstaller.STATUS_FAILURE_BLOCKED -> "Android blocked this install."
-                PackageInstaller.STATUS_FAILURE_CONFLICT -> "A different version of this app is installed and can't be replaced (it may be signed differently). Uninstall it first."
-                PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "This app doesn't work on this phone."
-                PackageInstaller.STATUS_FAILURE_INVALID -> "This file is damaged or isn't a complete app."
-                PackageInstaller.STATUS_FAILURE_STORAGE -> "Not enough space to install it."
-                else -> intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "The install failed."
+                PackageInstaller.STATUS_FAILURE_ABORTED -> msg("Install cancelled.")
+                PackageInstaller.STATUS_FAILURE_BLOCKED -> msg("Android blocked this install.")
+                PackageInstaller.STATUS_FAILURE_CONFLICT -> msg("A different version of this app is installed and can't be replaced (it may be signed differently). Uninstall it first.")
+                PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> msg("This app doesn't work on this phone.")
+                PackageInstaller.STATUS_FAILURE_INVALID -> msg("This file is damaged or isn't a complete app.")
+                PackageInstaller.STATUS_FAILURE_STORAGE -> msg("Not enough space to install it.")
+                else -> intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: msg("The install failed.")
             }))
         }
     }

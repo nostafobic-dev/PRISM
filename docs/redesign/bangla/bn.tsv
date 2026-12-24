@@ -1984,3 +1984,105 @@ Albums turn off and what Qefto sorted here is deleted, with your moves. Your pho
 Qefto couldn't sort these photos on this phone.	এই ফোনে ছবিগুলো সাজানো গেল না।
 This phone can't run Qefto's image model.	Qefto-র ছবি চেনার মডেল এই ফোনে চলে না।
 Album	অ্যালবাম
+
+# part 5 · Files: browsing
+Running low on space	জায়গা কমে এসেছে
+Only {} left on this phone. Clean can find big files and duplicates to remove.	ফোনে আর মাত্র {} খালি আছে। “ক্লিন” থেকে বড় ফাইল ও ডুপ্লিকেট খুঁজে সরাতে পারেন।
+Installed	ইনস্টল করা আছে
+Installed · {}	ইনস্টল করা আছে · {}
+{} items · {}	{}টি · {}
+{} items	{}টি
+1 file · {}	১টি ফাইল · {}
+{} files · {}	{}টি ফাইল · {}
+Photos on this phone appear here.	এই ফোনের ছবি এখানে দেখা যাবে।
+Videos on this phone appear here.	এই ফোনের ভিডিও এখানে দেখা যাবে।
+This place has no files.	এখানে কোনো ফাইল নেই।
+Starred: it's on Browse	স্টার দেওয়া হয়েছে: “সব ফাইল”-এ পাবেন
+Couldn't create that folder.	ফোল্ডারটি তৈরি করা গেল না।
+Copy here	এখানে কপি করুন
+No folders inside. Tap {} to put them here.	ভেতরে কোনো ফোল্ডার নেই। এখানে রাখতে “{}” ট্যাপ করুন।
+Nothing on this phone is called anything like "{}".	এই ফোনে “{}” নামের কাছাকাছি কিছু নেই।
+
+# part 5 · Files: what a selection does
+Upload to cloud	ক্লাউডে আপলোড করুন
+To cloud	ক্লাউডে রাখুন
+Connect Qefto Cloud first (the Cloud side).	আগে Qefto ক্লাউড যুক্ত করুন (ক্লাউডে গিয়ে)।
+Pick files or folders to upload.	কোন ফাইল বা ফোল্ডার আপলোড করবেন, নির্বাচন করুন।
+these folders	এই ফোল্ডারগুলো
+They're deleted from the phone for good, not only from this album. To keep them, use More → Remove from album.	শুধু এই অ্যালবাম থেকে নয়, ফোন থেকেই চিরতরে মুছে যাবে। রেখে দিতে চাইলে “আরও → অ্যালবাম থেকে সরান” ব্যবহার করুন।
+That's {} files: share up to {} at once, or make a ZIP.	{}টি ফাইল নির্বাচন করেছেন: একসঙ্গে সর্বোচ্চ {}টি শেয়ার করা যায়। চাইলে ZIP বানিয়ে নিন।
+Compress to ZIP	ZIP বানান
+Compress	বানান
+Archive	আর্কাইভ
+Compressing stopped	ZIP বানানো থামানো হয়েছে
+Saved {}	{} সেভ হয়েছে
+Couldn't make the ZIP. There may not be enough space.	ZIP বানানো গেল না। হয়তো যথেষ্ট জায়গা নেই।
+Removed from {}; it's still on your phone	{} অ্যালবাম থেকে সরানো হয়েছে, ফোনে এখনো আছে
+Removed {} from {}; they're still on your phone	{}টি ছবি {} অ্যালবাম থেকে সরানো হয়েছে, ফোনে এখনো আছে
+Pick files or folders to move to the Safe.	কোন ফাইল বা ফোল্ডার সেফ-এ মুভ করবেন, নির্বাচন করুন।
+Open the Safe first: Cloud side → Safe.	আগে সেফ খুলুন: “ক্লাউড → সেফ”।
+the folder {}	{} ফোল্ডার
+Moving stopped	মুভ করা থামানো হয়েছে
+Copying stopped	কপি করা থামানো হয়েছে
+Copied to {}	কপি হয়েছে {}-এ
+Moved {} of {}. Some couldn't be moved there.	{2}টির মধ্যে {1}টি মুভ হয়েছে। বাকিগুলো ওখানে মুভ করা গেল না।
+Copied {} of {}. Some couldn't be copied there.	{2}টির মধ্যে {1}টি কপি হয়েছে। বাকিগুলো ওখানে কপি করা গেল না।
+Couldn't rename it. The name may already be used.	নাম বদলানো গেল না। হয়তো এই নামে আগে থেকেই কিছু আছে।
+
+# part 5 · Files: Clean
+Nothing goes without asking	না জানিয়ে কিছুই মোছা হয় না
+Clean only lists files. Nothing is deleted until you pick it and confirm.	“ক্লিন” শুধু ফাইলের তালিকা দেখায়। আপনি নির্বাচন করে নিশ্চিত না করলে কিছুই মোছে না।
+In the folder {}	আছে {} ফোল্ডারে
+Delete {} files	{}টি মুছুন
+Delete {} · {}	{}টি মুছুন · {}
+Nothing on this phone is over {} MB.	এই ফোনে {} MB-এর বেশি কিছু নেই।
+No duplicates found	কোনো ডুপ্লিকেট পাওয়া যায়নি
+Found 1 file with copies · {} to free	১টি ফাইলের বাড়তি কপি পাওয়া গেছে · {} খালি করা যাবে
+Found {} files with copies · {} to free	{}টি ফাইলের বাড়তি কপি পাওয়া গেছে · {} খালি করা যাবে
+1 group · {} in extra copies	১টি ফাইলের বাড়তি কপি আছে · {}
+{} groups · {} in extra copies	{}টি ফাইলের বাড়তি কপি আছে · {}
+{} copies · {} each	{}টি কপি · প্রতিটি {}
+Removed 1 extra copy	১টি বাড়তি কপি মোছা হয়েছে
+Removed {} extra copies	{}টি বাড়তি কপি মোছা হয়েছে
+
+# part 5 · Files: apps and settings
+Backing up {} ({} of {})…	{1} ব্যাকআপ হচ্ছে ({3}টির মধ্যে {2} নম্বর)…
+Couldn't back up {}.	{} ব্যাকআপ করা গেল না।
+Couldn't back up those apps.	অ্যাপগুলো ব্যাকআপ করা গেল না।
+Uploading 1 app to Qefto Cloud → App backups	১টি অ্যাপ আপলোড হচ্ছে: Qefto ক্লাউড → App backups
+Uploading {} apps to Qefto Cloud → App backups	{}টি অ্যাপ আপলোড হচ্ছে: Qefto ক্লাউড → App backups
+Saved 1 app to {} / Apps	১টি অ্যাপ সেভ হয়েছে {} / Apps ফোল্ডারে
+Saved {} apps to {} / Apps	{}টি অ্যাপ সেভ হয়েছে {} / Apps ফোল্ডারে
+Save {} to phone	{}টি ফোনে সেভ করুন
+Sorting your photos again	ছবিগুলো আবার সাজানো হচ্ছে
+This folder fills the album.	এই ফোল্ডারের ছবি অ্যালবামে আসে।
+Use all of Internal storage	ফোনের পুরো মেমোরি ব্যবহার করুন
+{} part-watched	{}টি আধা দেখা
+The player forgot what you watched	দেখার ইতিহাস মুছে ফেলা হয়েছে
+
+# part 5 · installing an app file
+{} is installed	{} ইনস্টল হয়েছে
+Allow Qefto to install apps, then tap the file again	Qefto-কে অ্যাপ ইনস্টল করার অনুমতি দিন, তারপর ফাইলটিতে আবার ট্যাপ করুন
+Preparing {}…	{} তৈরি হচ্ছে…
+There's no app inside this file.	এই ফাইলের ভেতরে কোনো অ্যাপ নেই।
+This file couldn't be installed.	ফাইলটি ইনস্টল করা গেল না।
+Android didn't show the install screen. Open Qefto and try again.	অ্যান্ড্রয়েড ইনস্টলের স্ক্রিন দেখায়নি। Qefto খুলে আবার চেষ্টা করুন।
+Install cancelled.	ইনস্টল বাতিল হয়েছে।
+Android blocked this install.	অ্যান্ড্রয়েড এই ইনস্টল আটকে দিয়েছে।
+A different version of this app is installed and can't be replaced (it may be signed differently). Uninstall it first.	এই অ্যাপের অন্য একটি ভার্সন আগে থেকেই ইনস্টল করা, সেটির জায়গায় এটি বসানো যাচ্ছে না (হয়তো স্বাক্ষর আলাদা)। আগে সেটি আনইনস্টল করুন।
+This app doesn't work on this phone.	এই অ্যাপ এই ফোনে চলে না।
+This file is damaged or isn't a complete app.	ফাইলটি নষ্ট, কিংবা পুরো অ্যাপ এতে নেই।
+Not enough space to install it.	ইনস্টল করার মতো যথেষ্ট জায়গা নেই।
+The install failed.	ইনস্টল হয়নি।
+
+# part 5 · copying, moving and deleting: the notification
+Copying and moving files	ফাইল কপি ও মুভ করা
+Working on your files	আপনার ফাইল নিয়ে কাজ চলছে
+Copying an item to {}	১টি কপি হচ্ছে {}-এ
+Copying {} items to {}	{}টি কপি হচ্ছে {}-এ
+Moving an item to {}	১টি মুভ হচ্ছে {}-এ
+Moving {} items to {}	{}টি মুভ হচ্ছে {}-এ
+Compressing an item into {}	১টি দিয়ে {} তৈরি হচ্ছে
+Compressing {} items into {}	{}টি দিয়ে {} তৈরি হচ্ছে
+Deleting an item	১টি মোছা হচ্ছে
+Deleting {} items	{}টি মোছা হচ্ছে

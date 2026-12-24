@@ -205,3 +205,22 @@ speed-limit notice {} from Telegram (upload speed limited)
 stopped ({})
 Telegram {} {}
 ? MB/s
+DCIM
+group-{}
+dup-{}-{}
+busy-{}
+cat:{}
+split_{}.apk
+{}.zip
+{} LIKE ?
+/Android/data/
+/Android/obb/
+app icons
+Copying
+Moving
+Moved
+Compressing
+Compressed
+Deleting
+{} GB
+{} MB

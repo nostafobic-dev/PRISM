@@ -309,7 +309,7 @@ background `AlbumSortWorker`, phone/cloud items), `photos/PhotoModel.kt` (LiteRT
 
 **Links out:** Cloud ("Upload to Cloud", "To the Safe", backed-up marks via `cloud/Cloud` + `CloudIndex`), Player
 (videos and songs open in `PlayerActivity`), Hub (`Explorer.kt` is also Share's Send explorer).
-**Tests:** `FilesTest`, `FileSelectionTest`, `Rc20Test` (copy/move/ZIP jobs and their notification), `ImageViewerTest`, `Rc10ViewerTest` (a photo lands in its tile, the tile takes over in the same frame, an opening waits for its own picture), `ClosingPhotoTest` (375: a closing photo leaves with its page, frame by frame; `375-photo-*.png`), `Part5Test` (2.0.1 part 5: the cloud mark on video cards and photo tiles, item 21's empty tile and landing, the grid following the viewer), `PhotoAlbumsTest`, `Beta34Test`, `Beta56Test`,
+**Tests:** `BanglaFilesScreensTest` (every page in Bangla), `FilesTest`, `FileSelectionTest`, `Rc20Test` (copy/move/ZIP jobs and their notification), `ImageViewerTest`, `Rc10ViewerTest` (a photo lands in its tile, the tile takes over in the same frame, an opening waits for its own picture), `ClosingPhotoTest` (375: a closing photo leaves with its page, frame by frame; `375-photo-*.png`), `Part5Test` (2.0.1 part 5: the cloud mark on video cards and photo tiles, item 21's empty tile and landing, the grid following the viewer), `PhotoAlbumsTest`, `Beta34Test`, `Beta56Test`,
 `Beta77Test`, `Beta79Test`, `Beta89Test` (explorer parts), `Rc38Test` (hold to select in Search).
 
 ---

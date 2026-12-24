@@ -4,7 +4,7 @@ Newest first.
 
 ## 2.1.1 · not built yet
 
-Qefto in Bangla, part by part. Inside Hub and Files most words are still in English until their parts are done.
+Qefto in Bangla, part by part. Inside the Hub most words are still in English until its part is done.
 
 **Films in the player** (in English too)
 
@@ -31,6 +31,18 @@ Qefto in Bangla, part by part. Inside Hub and Files most words are still in Engl
 
 **Test this**
 - Play a long video and swipe a little to the side, slowly and quickly, upright and in full screen: the time moves 3 to 7 seconds. Then swipe across the whole screen: it still goes minutes.
+
+**Part 5: Files**
+
+**Added**
+- In Bangla now: the whole Files side. **Browse** with its kinds, places and folders, what a selection does (copy, move, ZIP, rename, delete, share, to the Cloud and the Safe), **Search**, **Clean** with large files and duplicates, **Apps**, and Files' settings.
+- Also the notification while files are copied, moved, packed or deleted, and what happens when you install an app file.
+- Stays as it is: names of files and folders (Download, DCIM, Apps, App backups) and what Android itself says about an install.
+
+**Test this**
+- In Bangla: open Files, a folder, hold a file and go through **আরও**; copy something big and look at the notification.
+- **ক্লিন**: pick a large file (you needn't delete it), then **ডুপ্লিকেট খুঁজুন**.
+- **অ্যাপ**: pick one and save it to the phone. Install an APK from a folder and cancel it.
 
 **Part 4: Cloud and the Safe**
 

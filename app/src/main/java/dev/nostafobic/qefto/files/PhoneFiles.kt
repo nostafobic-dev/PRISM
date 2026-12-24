@@ -14,6 +14,7 @@ import androidx.core.graphics.drawable.toBitmap
 import dev.nostafobic.qefto.PictureMemory
 import dev.nostafobic.qefto.PreviewCache
 import dev.nostafobic.qefto.PreviewSize
+import dev.nostafobic.qefto.design.msg
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,7 +41,7 @@ data class PhoneFile(val path: String, val name: String, val size: Long, val mod
 
 /** The Files side's sections of the phone. */
 enum class Category(val label: String) {
-    Images("Images"), Videos("Videos"), Audio("Audio"), Documents("Documents"), Archives("Archives"), Apks("APKs");
+    Images(msg("Images")), Videos(msg("Videos")), Audio(msg("Audio")), Documents(msg("Documents")), Archives(msg("Archives")), Apks(msg("APKs"));
 }
 
 /** Sort order: field and direction, written like "size" or "-date". */

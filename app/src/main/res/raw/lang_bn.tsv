@@ -941,15 +941,120 @@ They're removed from the phone for good. Folders are deleted with everything in 
 Delete this?	এটি মুছবেন?
 Delete {} items?	{}টি মুছবেন?
 # FilesScreen
+Browse	সব ফাইল
+Everything on this phone, by kind and by folder.	এই ফোনের সবকিছু, ধরন ও ফোল্ডার অনুযায়ী।
+Running low on space	জায়গা কমে এসেছে
+Only {} left on this phone. Clean can find big files and duplicates to remove.	ফোনে আর মাত্র {} খালি আছে। “ক্লিন” থেকে বড় ফাইল ও ডুপ্লিকেট খুঁজে সরাতে পারেন।
+Clean	ক্লিন
+{} is installed	{} ইনস্টল হয়েছে
+Allow Qefto to install apps, then tap the file again	Qefto-কে অ্যাপ ইনস্টল করার অনুমতি দিন, তারপর ফাইলটিতে আবার ট্যাপ করুন
+Preparing {}…	{} তৈরি হচ্ছে…
 Allow access to your files	ফাইল দেখার অনুমতি দিন
 To show, sort and clean every file on this phone, Android asks you to allow Qefto "All files access". Nothing leaves the phone.	এই ফোনের সব ফাইল দেখাতে, সাজাতে ও ক্লিন করতে অ্যান্ড্রয়েডে Qefto-কে সব ফাইল দেখার অনুমতি (“All files access”) দিতে হবে। কিছুই ফোনের বাইরে যায় না।
 Allow in Android settings	অ্যান্ড্রয়েড সেটিংসে অনুমতি দিন
+Upload to cloud	ক্লাউডে আপলোড করুন
+Not installed	ইনস্টল করা নেই
+Installed	ইনস্টল করা আছে
+All folders	সব ফোল্ডার
+Downloads from any app	সব অ্যাপের ডাউনলোড
+Camera	Camera
+Phone storage	ফোনের স্টোরেজ
+{} used	{} ব্যবহৃত
+{} free of {}	{2}-এর মধ্যে {1} খালি
+Loading…	লোড হচ্ছে…
+Photos on this phone appear here.	এই ফোনের ছবি এখানে দেখা যাবে।
+Starred: it's on Browse	স্টার দেওয়া হয়েছে: “সব ফাইল”-এ পাবেন
+Videos on this phone appear here.	এই ফোনের ভিডিও এখানে দেখা যাবে।
+This place has no files.	এখানে কোনো ফাইল নেই।
+{} videos · {}	{}টি ভিডিও · {}
+Installed · {}	ইনস্টল করা আছে · {}
+Couldn't create that folder.	ফোল্ডারটি তৈরি করা গেল না।
+Connect Qefto Cloud first (the Cloud side).	আগে Qefto ক্লাউড যুক্ত করুন (ক্লাউডে গিয়ে)।
+Pick files or folders to upload.	কোন ফাইল বা ফোল্ডার আপলোড করবেন, নির্বাচন করুন।
+these folders	এই ফোল্ডারগুলো
+To cloud	ক্লাউডে রাখুন
+They're deleted from the phone for good, not only from this album. To keep them, use More → Remove from album.	শুধু এই অ্যালবাম থেকে নয়, ফোন থেকেই চিরতরে মুছে যাবে। রেখে দিতে চাইলে “আরও → অ্যালবাম থেকে সরান” ব্যবহার করুন।
+That's {} files: share up to {} at once, or make a ZIP.	{}টি ফাইল নির্বাচন করেছেন: একসঙ্গে সর্বোচ্চ {}টি শেয়ার করা যায়। চাইলে ZIP বানিয়ে নিন।
+Compress to ZIP	ZIP বানান
+Removed from {}; it's still on your phone	{} অ্যালবাম থেকে সরানো হয়েছে, ফোনে এখনো আছে
+Removed {} from {}; they're still on your phone	{}টি ছবি {} অ্যালবাম থেকে সরানো হয়েছে, ফোনে এখনো আছে
+Pick files or folders to move to the Safe.	কোন ফাইল বা ফোল্ডার সেফ-এ মুভ করবেন, নির্বাচন করুন।
+Open the Safe first: Cloud side → Safe.	আগে সেফ খুলুন: “ক্লাউড → সেফ”।
+the folder {}	{} ফোল্ডার
+Moving {} to the Safe	{} সেফ-এ মুভ হচ্ছে
+Copy here	এখানে কপি করুন
+Moving stopped	মুভ করা থামানো হয়েছে
+Copying stopped	কপি করা থামানো হয়েছে
+Copied to {}	কপি হয়েছে {}-এ
+Moved {} of {}. Some couldn't be moved there.	{2}টির মধ্যে {1}টি মুভ হয়েছে। বাকিগুলো ওখানে মুভ করা গেল না।
+Copied {} of {}. Some couldn't be copied there.	{2}টির মধ্যে {1}টি কপি হয়েছে। বাকিগুলো ওখানে কপি করা গেল না।
+Archive	আর্কাইভ
+Compress	বানান
+Compressing stopped	ZIP বানানো থামানো হয়েছে
+Saved {}	{} সেভ হয়েছে
+Couldn't make the ZIP. There may not be enough space.	ZIP বানানো গেল না। হয়তো যথেষ্ট জায়গা নেই।
+Couldn't rename it. The name may already be used.	নাম বদলানো গেল না। হয়তো এই নামে আগে থেকেই কিছু আছে।
+{} selected	{}টি নির্বাচিত
+In the folder {}	আছে {} ফোল্ডারে
 Stop selecting	নির্বাচন বন্ধ করুন
 Select files	ফাইল নির্বাচন করুন
-{} selected	{}টি নির্বাচিত
 Tap files and folders	ফাইল ও ফোল্ডারে ট্যাপ করুন
 Select none	কোনোটি নয়
+No folders inside. Tap {} to put them here.	ভেতরে কোনো ফোল্ডার নেই। এখানে রাখতে “{}” ট্যাপ করুন।
+Uploading {}	{} আপলোড হচ্ছে
+Find any file on this phone by its name.	নাম লিখে এই ফোনের যেকোনো ফাইল খুঁজুন।
+File name	ফাইলের নাম
+Search your phone	ফোনে খুঁজুন
+Type at least two letters of a file's name.	ফাইলের নামের অন্তত দুটি অক্ষর লিখুন।
+Nothing on this phone is called anything like "{}".	এই ফোনে “{}” নামের কাছাকাছি কিছু নেই।
+Large files	বড় ফাইল
+Duplicates	ডুপ্লিকেট
+Free space: the biggest files, and copies of the same file.	জায়গা খালি করুন: সবচেয়ে বড় ফাইল আর একই ফাইলের বাড়তি কপি।
+Nothing goes without asking	না জানিয়ে কিছুই মোছা হয় না
+Clean only lists files. Nothing is deleted until you pick it and confirm.	“ক্লিন” শুধু ফাইলের তালিকা দেখায়। আপনি নির্বাচন করে নিশ্চিত না করলে কিছুই মোছে না।
+Over {} MB	{} MB-এর বেশি
+1 file · {}	১টি ফাইল · {}
+{} files · {}	{}টি ফাইল · {}
+Tap files to pick them. Change the size in You › Settings › Files.	ফাইলে ট্যাপ করে নির্বাচন করুন। সাইজ বদলানো যায় “প্রোফাইল › সেটিংস › ফাইল”-এ।
+Delete {} · {}	{}টি মুছুন · {}
+No large files	বড় ফাইল নেই
+Nothing on this phone is over {} MB.	এই ফোনে {} MB-এর বেশি কিছু নেই।
+No duplicates found	কোনো ডুপ্লিকেট পাওয়া যায়নি
+Found 1 file with copies · {} to free	১টি ফাইলের বাড়তি কপি পাওয়া গেছে · {} খালি করা যাবে
+Found {} files with copies · {} to free	{}টি ফাইলের বাড়তি কপি পাওয়া গেছে · {} খালি করা যাবে
+Duplicate files	ডুপ্লিকেট ফাইল
+1 group · {} in extra copies	১টি ফাইলের বাড়তি কপি আছে · {}
+{} groups · {} in extra copies	{}টি ফাইলের বাড়তি কপি আছে · {}
+Files with exactly the same content, wherever they are.	যেখানেই থাকুক, হুবহু এক এমন ফাইল।
+Comparing {} of {} files of the same size…	একই সাইজের {2}টি ফাইলের মধ্যে {1}টি মেলানো হচ্ছে…
+Listing files…	ফাইলের তালিকা হচ্ছে…
+Find duplicates	ডুপ্লিকেট খুঁজুন
+Look again	আবার খুঁজুন
+Delete {} files	{}টি মুছুন
+Qefto compares the files' contents, not just their names. The oldest copy of each is kept unless you change the selection.	শুধু নাম নয়, ফাইলের ভেতরটাও মিলিয়ে দেখা হয়। আপনি না বদলালে সবচেয়ে পুরোনো কপিটি থেকে যাবে।
+No duplicates	ডুপ্লিকেট নেই
+Every file on this phone is one of a kind.	এই ফোনের প্রতিটি ফাইল একটিই আছে।
+{} copies · {} each	{}টি কপি · প্রতিটি {}
+Removed 1 extra copy	১টি বাড়তি কপি মোছা হয়েছে
+Removed {} extra copies	{}টি বাড়তি কপি মোছা হয়েছে
 Qefto looks at each photo on this phone, on the phone itself.	Qefto এই ফোনের প্রতিটি ছবি ফোনেই দেখে নেয়।
+Sorting your photos again	ছবিগুলো আবার সাজানো হচ্ছে
+This folder fills the album.	এই ফোল্ডারের ছবি অ্যালবামে আসে।
+Use all of Internal storage	ফোনের পুরো মেমোরি ব্যবহার করুন
+Backing up {} ({} of {})…	{1} ব্যাকআপ হচ্ছে ({3}টির মধ্যে {2} নম্বর)…
+Couldn't back up {}.	{} ব্যাকআপ করা গেল না।
+Couldn't back up those apps.	অ্যাপগুলো ব্যাকআপ করা গেল না।
+Uploading 1 app to Qefto Cloud → App backups	১টি অ্যাপ আপলোড হচ্ছে: Qefto ক্লাউড → App backups
+Uploading {} apps to Qefto Cloud → App backups	{}টি অ্যাপ আপলোড হচ্ছে: Qefto ক্লাউড → App backups
+Saved 1 app to {} / Apps	১টি অ্যাপ সেভ হয়েছে {} / Apps ফোল্ডারে
+Saved {} apps to {} / Apps	{}টি অ্যাপ সেভ হয়েছে {} / Apps ফোল্ডারে
+Apps	অ্যাপ
+Back up your apps' install files to the phone or to Qefto Cloud.	অ্যাপের ইনস্টল ফাইল ফোনে বা Qefto ক্লাউডে রেখে দিন।
+Find an app	অ্যাপ খুঁজুন
+Save {} to phone	{}টি ফোনে সেভ করুন
+Tap apps to pick them. Apps from the Play Store that come in parts are saved as one .apks file.	অ্যাপে ট্যাপ করে নির্বাচন করুন। প্লে স্টোরের যেসব অ্যাপ কয়েক অংশে আসে, সেগুলো একটি .apks ফাইলে সেভ হয়।
+No apps	কোনো অ্যাপ নেই
+No apps to show.	দেখানোর মতো কোনো অ্যাপ নেই।
 No app matches "{}".	“{}” নামে কোনো অ্যাপ নেই।
 Preparing {} ({} of {})…	{1} তৈরি হচ্ছে ({3}টির মধ্যে {2} নম্বর)…
 Couldn't read {}.	{} পড়া গেল না।
@@ -958,15 +1063,30 @@ Uploading 1 app to {}	১টি অ্যাপ আপলোড হচ্ছে 
 Uploading {} apps to {}	{}টি অ্যাপ আপলোড হচ্ছে {}-এ
 Their install files go to {}.	এদের ইনস্টল ফাইল যাবে {}-এ।
 Tap apps to pick them.	অ্যাপ নির্বাচন করতে ট্যাপ করুন।
-Find an app	অ্যাপ খুঁজুন
 Upload {}	{}টি আপলোড করুন
 Apps from the Play Store that come in parts go up as one .apks file.	প্লে স্টোরের যেসব অ্যাপ কয়েক ভাগে আসে, সেগুলো একটি .apks ফাইল হয়ে আপলোড হয়।
-No apps	কোনো অ্যাপ নেই
-No apps to show.	দেখানোর মতো কোনো অ্যাপ নেই।
 {}, picked	{}, নির্বাচিত
 {}, not picked	{}, নির্বাচিত নয়
 in parts	কয়েক ভাগে
 system	সিস্টেম
+How the Files side shows and cleans your phone.	ফাইল অংশে কী দেখা যাবে, কীভাবে ক্লিন হবে।
+Access	অনুমতি
+All files access is on	সব ফাইল দেখার অনুমতি আছে
+All files access is off	সব ফাইল দেখার অনুমতি নেই
+Files needs Android's "All files access" to see every file. It's the same permission Qefto uses for custom download folders. Nothing leaves the phone unless you upload it.	সব ফাইল দেখতে অ্যান্ড্রয়েডের “All files access” অনুমতি লাগে। পছন্দের ফোল্ডারে ডাউনলোড করতেও এই একই অনুমতি কাজে লাগে। আপনি আপলোড না করলে কিছুই ফোনের বাইরে যায় না।
+Review in Android settings	অ্যান্ড্রয়েড সেটিংসে দেখুন
+Showing files	ফাইল দেখানো
+Hidden files	লুকানো ফাইল
+Files and folders whose names start with a dot.	যেসব ফাইল ও ফোল্ডারের নাম ডট (.) দিয়ে শুরু।
+Player memory	প্লেয়ারের স্মৃতি
+Nothing part-watched	আধা দেখা কিছু নেই
+{} part-watched	{}টি আধা দেখা
+The player remembers where you stopped in each video (and long audio), the speed and audio track you picked for it, and your speed, repeat and shuffle. Only on this phone; never for the Safe.	কোন ভিডিও (বা লম্বা অডিও) কোথায় থামিয়েছেন, কোন গতি ও অডিও ট্র্যাক সিলেক্ট করেছেন, প্লেয়ার তা মনে রাখে। শুধু এই ফোনেই থাকে, তবে সেফ-এর ফাইলের বেলায় এগুলো মনে রাখা হয় না।
+Forget what you watched	দেখার ইতিহাস মুছুন
+The player forgot what you watched	দেখার ইতিহাস মুছে ফেলা হয়েছে
+Cleaning	ক্লিন
+Large file size	বড় ফাইলের সাইজ
+App backups are saved in {} / Apps, or in Qefto Cloud → App backups.	অ্যাপের ব্যাকআপ থাকে {} / Apps ফোল্ডারে, অথবা Qefto ক্লাউড → App backups-এ।
 # FreeUp
 Nothing to free up	খালি করার কিছু নেই
 Free up {}?	{} খালি করবেন?
@@ -1029,9 +1149,7 @@ Backing up your folders	আপনার ফোল্ডারের ব্যা
 Backing up {} files	{}টি ফাইলের ব্যাকআপ হচ্ছে
 Looking for new files	নতুন ফাইল খোঁজা হচ্ছে
 Moving {} to another account	{} অন্য অ্যাকাউন্টে মুভ হচ্ছে
-Moving {} to the Safe	{} সেফ-এ মুভ হচ্ছে
 Moving {} to the cloud	{} ক্লাউডে মুভ হচ্ছে
-Uploading {}	{} আপলোড হচ্ছে
 Downloading {} from the cloud	{} ক্লাউড থেকে ডাউনলোড হচ্ছে
 # JobsMark
 All done	সব শেষ
@@ -1047,7 +1165,6 @@ Hide	আড়াল করুন
 # LibraryScreen
 They're removed from the phone for good.	ফোন থেকে একেবারে মুছে যাবে।
 Deleted {}	{}টি মুছে ফেলা হয়েছে
-{} videos · {}	{}টি ভিডিও · {}
 Play all	সব প্লে করুন
 Library	লাইব্রেরি
 Videos and songs Qefto downloaded to {}. Tap to play.	Qefto যেসব ভিডিও ও গান {} ফোল্ডারে ডাউনলোড করেছে। ট্যাপ করলেই চলবে।
@@ -1359,7 +1476,6 @@ Grant All files access in Android Settings to use this folder.	এই ফোল�
 Choose a download folder.	ডাউনলোডের ফোল্ডার নির্বাচন করুন।
 Choose a folder on shared storage.	ফোনের স্টোরেজের কোনো ফোল্ডার নির্বাচন করুন।
 Android protects this folder. Choose another.	অ্যান্ড্রয়েড এই ফোল্ডার ব্যবহার করতে দেয় না। অন্য একটি নির্বাচন করুন।
-Phone storage	ফোনের স্টোরেজ
 Choose a writable shared-storage folder.	ফাইল রাখা যায়, এমন একটি ফোল্ডার নির্বাচন করুন।
 Choose the storage folder again to grant write access.	ফাইল রাখার অনুমতি দিতে ফোল্ডারটি আবার নির্বাচন করুন।
 Unknown save location.	সেভ করার জায়গাটি চেনা যাচ্ছে না।
@@ -1485,9 +1601,7 @@ Backup is on	ব্যাকআপ চালু আছে
 New files in the folders you turned on go to your cloud by themselves, each only once.	যেসব ফোল্ডার চালু করেছেন, সেগুলোর নতুন ফাইল নিজে থেকেই ক্লাউডে আপলোড হবে, প্রতিটি একবারই।
 Storage at a glance	এক নজরে স্টোরেজ
 How much of this phone is used and free. It updates as your files change.	ফোনের কতটা ব্যবহৃত, কতটা খালি। ফাইল বদলালে এটিও বদলায়।
-Clean	ক্লিন
 Finds exact duplicates and your biggest files, so you can free up space.	হুবহু ডুপ্লিকেট আর সবচেয়ে বড় ফাইল খুঁজে দেয়, যাতে জায়গা খালি করতে পারেন।
-Find any file on this phone by its name.	নাম লিখে এই ফোনের যেকোনো ফাইল খুঁজুন।
 Pick folders, and their new files go to your cloud by themselves.	ফোল্ডার নির্বাচন করুন, সেগুলোর নতুন ফাইল নিজে থেকেই ক্লাউডে আপলোড হবে।
 Find anything in your cloud by its name.	নাম দিয়ে আপনার ক্লাউডের যেকোনো কিছু খুঁজুন।
 Send files to a phone nearby with a pairing code. No cable, no internet.	পেয়ারিং কোড দিয়ে কাছের ফোনে ফাইল পাঠান। কেবল বা ইন্টারনেট লাগে না।
@@ -1802,6 +1916,31 @@ Show more	আরও দেখান
 # design/TransferRate
 about {} min left	আর প্রায় {} মিনিট
 about {} h {} min left	আর প্রায় {} ঘণ্টা {} মিনিট
+# files/ApkInstaller
+There's no app inside this file.	এই ফাইলের ভেতরে কোনো অ্যাপ নেই।
+This file couldn't be installed.	ফাইলটি ইনস্টল করা গেল না।
+Android didn't show the install screen. Open Qefto and try again.	অ্যান্ড্রয়েড ইনস্টলের স্ক্রিন দেখায়নি। Qefto খুলে আবার চেষ্টা করুন।
+Install cancelled.	ইনস্টল বাতিল হয়েছে।
+Android blocked this install.	অ্যান্ড্রয়েড এই ইনস্টল আটকে দিয়েছে।
+A different version of this app is installed and can't be replaced (it may be signed differently). Uninstall it first.	এই অ্যাপের অন্য একটি ভার্সন আগে থেকেই ইনস্টল করা, সেটির জায়গায় এটি বসানো যাচ্ছে না (হয়তো স্বাক্ষর আলাদা)। আগে সেটি আনইনস্টল করুন।
+This app doesn't work on this phone.	এই অ্যাপ এই ফোনে চলে না।
+This file is damaged or isn't a complete app.	ফাইলটি নষ্ট, কিংবা পুরো অ্যাপ এতে নেই।
+Not enough space to install it.	ইনস্টল করার মতো যথেষ্ট জায়গা নেই।
+The install failed.	ইনস্টল হয়নি।
+# files/FileJobs
+Copying an item to {}	১টি কপি হচ্ছে {}-এ
+Copying {} items to {}	{}টি কপি হচ্ছে {}-এ
+Moving an item to {}	১টি মুভ হচ্ছে {}-এ
+Moving {} items to {}	{}টি মুভ হচ্ছে {}-এ
+Compressing an item into {}	১টি দিয়ে {} তৈরি হচ্ছে
+Compressing {} items into {}	{}টি দিয়ে {} তৈরি হচ্ছে
+Deleting an item	১টি মোছা হচ্ছে
+Deleting {} items	{}টি মোছা হচ্ছে
+Copying and moving files	ফাইল কপি ও মুভ করা
+Working on your files	আপনার ফাইল নিয়ে কাজ চলছে
+# files/PhoneFiles
+Images	ছবি
+Archives	ZIP ও আর্কাইভ
 # photos/Albums
 Selfies & portraits	সেলফি ও পোর্ট্রেট
 People	মানুষ
@@ -1820,5 +1959,3 @@ Download, queue and play	ডাউনলোড, সারি ও প্লে
 Share with devices nearby	কাছের ডিভাইসে শেয়ার করুন
 Your Telegram, encrypted	আপনার টেলিগ্রাম, এনক্রিপ্ট করা
 Manage and clean this phone	ফোনের ফাইল পরিচালনা করুন
-Browse	সব ফাইল
-Apps	অ্যাপ

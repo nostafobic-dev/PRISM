@@ -17,6 +17,7 @@ import dev.nostafobic.qefto.QeftoLog
 import dev.nostafobic.qefto.R
 import dev.nostafobic.qefto.bytesLine
 import dev.nostafobic.qefto.design.TransferMeter
+import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.paceLine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -68,7 +69,7 @@ object FileJobs {
     /** Copies (or moves, [moving]) [files] into [target]; [done] hears how it went, on the main thread. */
     fun copy(context: Context, files: List<File>, target: File, moving: Boolean, done: (Outcome) -> Unit) {
         val kind = if (moving) Kind.Move else Kind.Copy
-        val into = target.name.ifBlank { "Internal storage" }
+        val into = target.name.ifBlank { tr("Internal storage") }
         run(context.applicationContext, kind, files, into, done) { moved ->
             var ok = 0
             for (file in files) {
@@ -85,7 +86,7 @@ object FileJobs {
      * Cancel stops it between two files (what's gone stays gone); [done] hears how it went, on the main thread.
      */
     fun delete(context: Context, files: List<File>, done: (Outcome) -> Unit) {
-        val into = files.firstOrNull()?.parentFile?.name?.ifBlank { null } ?: "Internal storage"
+        val into = files.firstOrNull()?.parentFile?.name?.ifBlank { null } ?: tr("Internal storage")
         run(context.applicationContext, Kind.Delete, files, into, done) { moved ->
             var ok = 0
             for (file in files) {
@@ -101,7 +102,7 @@ object FileJobs {
     fun zip(context: Context, files: List<File>, folder: File, name: String, done: (Outcome) -> Unit) {
         val archive = if (name.endsWith(".zip", true)) name else "$name.zip"
         run(context.applicationContext, Kind.Zip, files, archive, done) { moved ->
-            state.update { it?.copy(name = files.singleOrNull()?.name ?: "${files.size} items") }
+            state.update { it?.copy(name = files.singleOrNull()?.name ?: tr("{} items", files.size)) }
             val zip = PhoneFiles.zip(context, files, folder, name, moved)
             Outcome(Kind.Zip, files.size, if (zip != null) files.size else 0, archive, zip)
         }
@@ -152,13 +153,14 @@ internal data class FileJobNotice(val title: String, val text: String, val sub: 
 
 /** "Copying 3 items to Download", the item going and "1.2 GB / 3.4 GB", the speed and time left, and the bar. */
 internal fun fileJobNotice(job: FileJobs.Running, rate: Float?): FileJobNotice {
-    val items = if (job.count == 1) "an item" else "${job.count} items"
+    val one = job.count == 1
     val title = when (job.kind) {
-        FileJobs.Kind.Zip -> "Compressing $items into ${job.into}"
-        FileJobs.Kind.Delete -> "Deleting $items"
-        else -> "${job.kind.going} $items to ${job.into}"
+        FileJobs.Kind.Copy -> if (one) tr("Copying an item to {}", job.into) else tr("Copying {} items to {}", job.count, job.into)
+        FileJobs.Kind.Move -> if (one) tr("Moving an item to {}", job.into) else tr("Moving {} items to {}", job.count, job.into)
+        FileJobs.Kind.Zip -> if (one) tr("Compressing an item into {}", job.into) else tr("Compressing {} items into {}", job.count, job.into)
+        FileJobs.Kind.Delete -> if (one) tr("Deleting an item") else tr("Deleting {} items", job.count)
     }
-    val text = listOfNotNull(job.name.ifBlank { null }, bytesLine(job.done, job.bytes), if (job.waiting > 0) "${job.waiting} more waiting" else null)
+    val text = listOfNotNull(job.name.ifBlank { null }, bytesLine(job.done, job.bytes), if (job.waiting > 0) tr("{} more waiting", job.waiting) else null)
         .joinToString(" · ")
     val percent = if (job.bytes > 0) (job.done * 100 / job.bytes).toInt().coerceIn(0, 100) else null
     return FileJobNotice(title, text, paceLine(rate, job.done, job.bytes), percent)
@@ -181,10 +183,10 @@ class FileJobService : Service() {
             return START_NOT_STICKY
         }
         val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Copying and moving files", NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("Copying and moving files"), NotificationManager.IMPORTANCE_LOW))
         // Into the foreground first, always: a service started for it that stops without has QEFTO closed by Android.
         val first = FileJobs.running.value
-        val notice = first?.let { fileJobNotice(it, null) } ?: FileJobNotice("Working on your files", "", null, null)
+        val notice = first?.let { fileJobNotice(it, null) } ?: FileJobNotice(tr("Working on your files"), "", null, null)
         runCatching { startForeground(ID, notification(notice), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) }
             .onFailure { stopSelf(startId); return START_NOT_STICKY }
         // The job was over before the service started.
@@ -220,8 +222,8 @@ class FileJobService : Service() {
             .setProgress(100, notice.percent ?: 0, notice.percent == null)
             // The files' names stay off the lock screen.
             .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setPublicVersion(Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_folder).setContentTitle("Working on your files").build())
-            .addAction(Notification.Action.Builder(null, "Cancel", cancel).build())
+            .setPublicVersion(Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_folder).setContentTitle(tr("Working on your files")).build())
+            .addAction(Notification.Action.Builder(null, tr("Cancel"), cancel).build())
         notice.sub?.let { builder.setSubText(it) }
         LiveUpdate.promote(builder, notice.percent?.let { "$it%" })
         return builder.build()

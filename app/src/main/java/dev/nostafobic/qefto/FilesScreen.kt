@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import dev.nostafobic.qefto.design.msg
 import dev.nostafobic.qefto.design.num
 import dev.nostafobic.qefto.design.softEdges
 import dev.nostafobic.qefto.design.TipKind
@@ -100,6 +101,9 @@ import dev.nostafobic.qefto.design.entrance
 import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.design.qeftoClickable
 import dev.nostafobic.qefto.design.tr
+import dev.nostafobic.qefto.design.told
+import dev.nostafobic.qefto.design.trAs
+import dev.nostafobic.qefto.design.dateTimeText
 import dev.nostafobic.qefto.files.AppBackup
 import dev.nostafobic.qefto.files.Category
 import dev.nostafobic.qefto.files.FileKind
@@ -127,8 +131,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import dev.nostafobic.qefto.design.qeftoCombinedClickable
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
-import java.text.DateFormat
-import java.util.Date
 
 /** The Files side (N-41): this phone's storage, sorted, starred, searched and cleaned, and its apps backed up. */
 @Composable
@@ -142,7 +144,7 @@ internal fun FilesScreen(store: GrabStore, prefs: Preferences, tab: Destination,
             if (!open) AccessGate(tab.label) else when (tab) {
                 Destination.FilesSearch -> FilesSearchPage(prefs)
                 Destination.FilesClean -> CleanPage(prefs)
-                else -> PhoneBrowser(prefs, "Browse", null, intro = PageIntro("files.browse", "Everything on this phone, by kind and by folder."),
+                else -> PhoneBrowser(prefs, tr("Browse"), null, intro = PageIntro("files.browse", tr("Everything on this phone, by kind and by folder.")),
                     homeExtra = { LowSpaceTip { go(Destination.FilesClean) } })
             }
         }
@@ -158,9 +160,9 @@ private fun LowSpaceTip(onClean: () -> Unit) {
     val context = LocalContext.current
     val (used, total) = remember { PhoneFiles.space() }
     if (total <= 0L || total - used > total / 10) return
-    InlineTip("lowSpace", TipKind.Warning, "Running low on space",
-        "Only ${Formatter.formatShortFileSize(context, total - used)} left on this phone. Clean can find big files and duplicates to remove.",
-        Modifier.padding(bottom = QeftoSpace.m), days = 7, action = "Clean", onAction = onClean)
+    InlineTip("lowSpace", TipKind.Warning, tr("Running low on space"),
+        tr("Only {} left on this phone. Clean can find big files and duplicates to remove.", num(Formatter.formatShortFileSize(context, total - used))),
+        Modifier.padding(bottom = QeftoSpace.m), days = 7, action = tr("Clean"), onAction = onClean)
 }
 
 /** Whether QEFTO has "All files access", checked again whenever QEFTO comes back (from Android's settings). */
@@ -183,20 +185,20 @@ internal fun rememberInstaller(): (File, String) -> Unit {
     val state by dev.nostafobic.qefto.files.ApkInstaller.status.collectAsState()
     LaunchedEffect(state) {
         when (val s = state) {
-            is dev.nostafobic.qefto.files.ApkInstaller.State.Done -> { toast.show("${s.name} is installed"); dev.nostafobic.qefto.files.ApkInstaller.clear() }
-            is dev.nostafobic.qefto.files.ApkInstaller.State.Failed -> { toast.show(s.message, error = true); dev.nostafobic.qefto.files.ApkInstaller.clear() }
+            is dev.nostafobic.qefto.files.ApkInstaller.State.Done -> { toast.show(tr("{} is installed", s.name)); dev.nostafobic.qefto.files.ApkInstaller.clear() }
+            is dev.nostafobic.qefto.files.ApkInstaller.State.Failed -> { toast.show(told(s.message), error = true); dev.nostafobic.qefto.files.ApkInstaller.clear() }
             else -> Unit
         }
     }
     return remember(context) {
         { file, name ->
             if (!dev.nostafobic.qefto.files.ApkInstaller.allowed(context)) {
-                toast.show("Allow Qefto to install apps, then tap the file again", "Allow") {
+                toast.show(tr("Allow Qefto to install apps, then tap the file again"), tr("Allow")) {
                     runCatching { context.startActivity(dev.nostafobic.qefto.files.ApkInstaller.allowIntent(context)) }
                 }
                 runCatching { context.startActivity(dev.nostafobic.qefto.files.ApkInstaller.allowIntent(context)) }
             } else scope.launch {
-                toast.show("Preparing $name…")
+                toast.show(tr("Preparing {}…", name))
                 runCatching { dev.nostafobic.qefto.files.ApkInstaller.install(context, file, name) }
             }
         }
@@ -253,7 +255,7 @@ private fun depth(place: String) = when {
  */
 @Composable
 internal fun PhoneBrowser(prefs: Preferences, title: String, summary: String?, upload: ((List<File>, List<File>) -> Unit)? = null,
-    uploadLabel: String = "Upload to cloud", onBack: (() -> Unit)? = null, homeExtra: @Composable () -> Unit = {},
+    uploadLabel: String = tr("Upload to cloud"), onBack: (() -> Unit)? = null, homeExtra: @Composable () -> Unit = {},
     installedApps: (@Composable (back: () -> Unit) -> Unit)? = null, intro: PageIntro? = null) =
     BackupMarks { PhoneBrowserContent(prefs, title, summary, intro, upload, uploadLabel, onBack, homeExtra, installedApps) }
 
@@ -286,7 +288,7 @@ private fun PhoneBrowserContent(prefs: Preferences, title: String, summary: Stri
             // phone, and the installed apps (their install files go up).
             current == "cat:Apks" && installedApps != null -> {
                 var view by rememberSaveable { mutableStateOf(ApkView.Files) }
-                SubTabs(ApkView.entries.map { it to it.label }, view, { view = it }) { shown ->
+                SubTabs(ApkView.entries.map { it to tr(it.label) }, view, { view = it }) { shown ->
                     when (shown) {
                         ApkView.Files -> BrowseList(prefs, current, upload, uploadLabel, open = { open(current, it) }, up = ::back)
                         ApkView.Installed -> installedApps(::back)
@@ -299,7 +301,7 @@ private fun PhoneBrowserContent(prefs: Preferences, title: String, summary: Stri
 }
 
 /** rc3: the two views of APKs in the Cloud's Upload picker. */
-internal enum class ApkView(val label: String) { Files("Not installed"), Installed("Installed") }
+internal enum class ApkView(val label: String) { Files(msg("Not installed")), Installed(msg("Installed")) }
 
 @Composable
 private fun BrowseHome(title: String, summary: String?, intro: PageIntro?, onBack: (() -> Unit)? = null, extra: @Composable () -> Unit = {}, albums: Boolean = false,
@@ -315,26 +317,26 @@ private fun BrowseHome(title: String, summary: String?, intro: PageIntro?, onBac
         LargeTitle(title, summary, onBack = onBack, intro = intro)
         extra()
         StorageCard(space.first, space.second)
-        GroupLabel("Kinds")
+        GroupLabel(tr("Kinds"))
         KindGrid(Category.entries.map { category ->
             val (count, bytes) = counts[category] ?: (-1 to 0L)
-            KindItem(category.label, if (count < 0) "…" else "$count · ${Formatter.formatShortFileSize(context, bytes)}", icon(category)) {
+            KindItem(tr(category.label), if (count < 0) "…" else num("$count · ${Formatter.formatShortFileSize(context, bytes)}"), icon(category)) {
                 open("cat:${category.name}")
             }
         })
         // rc37: the albums are a page of Images now (Albums beside its title); new photos are still sorted as this opens.
         if (albums) PhoneAlbumsUpkeep(hidden, reload)
-        GroupLabel("Places")
+        GroupLabel(tr("Places"))
         GlassPanel(spacing = QeftoSpace.xs, contentPadding = androidx.compose.foundation.layout.PaddingValues(QeftoSpace.s)) {
             // beta97 (owner: "star most used folders"): starred folders, a tap away. rc29 (owner: "remove Files → Places →
             // Starred"): the list of everything starred is gone; starred folders stay here, starred files keep their star.
             val folders = remember(starred) { starred.map(::File).filter { it.isDirectory }.sortedBy { it.name.lowercase() } }
             folders.forEach { f ->
-                PlaceRow(R.drawable.ic_star_filled, f.name, f.parentFile?.path?.removePrefix(PhoneFiles.root.path)?.trimStart('/')?.ifBlank { null } ?: "Internal storage") { open("dir:${f.path}") }
+                PlaceRow(R.drawable.ic_star_filled, f.name, f.parentFile?.path?.removePrefix(PhoneFiles.root.path)?.trimStart('/')?.ifBlank { null } ?: tr("Internal storage")) { open("dir:${f.path}") }
             }
-            PlaceRow(R.drawable.ic_phone, "Internal storage", "All folders") { open("dir:${PhoneFiles.root.path}") }
-            PlaceRow(R.drawable.ic_download, "Download", "Downloads from any app") { open("dir:${File(PhoneFiles.root, "Download").path}") }
-            PlaceRow(R.drawable.ic_photo, "Camera", "DCIM") { open("dir:${File(PhoneFiles.root, "DCIM").path}") }
+            PlaceRow(R.drawable.ic_phone, tr("Internal storage"), tr("All folders")) { open("dir:${PhoneFiles.root.path}") }
+            PlaceRow(R.drawable.ic_download, tr("Download"), tr("Downloads from any app")) { open("dir:${File(PhoneFiles.root, "Download").path}") }
+            PlaceRow(R.drawable.ic_photo, tr("Camera"), "DCIM") { open("dir:${File(PhoneFiles.root, "DCIM").path}") }
         }
     }
     }
@@ -368,15 +370,15 @@ private fun StorageCard(used: Long, total: Long) {
         Modifier.entrance().fillMaxWidth().tipAnchor("files.storage", RoundedCornerShape(QeftoRadius.card)).then(Modifier.toneCard(RoundedCornerShape(QeftoRadius.card))).padding(QeftoSpace.xl),
         verticalArrangement = Arrangement.spacedBy(QeftoSpace.s),
     ) {
-        QeftoText("Phone storage", style = Qefto.type.callout, color = p.muted)
-        dev.nostafobic.qefto.design.RollingText("${Formatter.formatShortFileSize(context, used)} used", style = Qefto.type.title, color = p.ink)
+        QeftoText(tr("Phone storage"), style = Qefto.type.callout, color = p.muted)
+        dev.nostafobic.qefto.design.RollingText(tr("{} used", num(Formatter.formatShortFileSize(context, used))), style = Qefto.type.title, color = p.ink)
         val accent = p.accent
         Box(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(p.well).drawBehind {
             val w = size.width * fill.value.coerceIn(0f, 1f)
             if (w > 0f) drawRoundRect(accent, size = androidx.compose.ui.geometry.Size(w, size.height),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f))
         })
-        QeftoText("${Formatter.formatShortFileSize(context, (total - used).coerceAtLeast(0))} free of ${Formatter.formatShortFileSize(context, total)}",
+        QeftoText(tr("{} free of {}", num(Formatter.formatShortFileSize(context, (total - used).coerceAtLeast(0))), num(Formatter.formatShortFileSize(context, total))),
             style = Qefto.type.caption, color = p.muted)
     }
 }
@@ -419,9 +421,9 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
         value = if (place == "cat:Apks" && upload != null) PhoneFiles.installedApks(context, files.orEmpty()) else emptySet()
     }
     val title = when {
-        folder != null -> if (folder.path == PhoneFiles.root.path) "Internal storage" else folder.name
+        folder != null -> if (folder.path == PhoneFiles.root.path) tr("Internal storage") else folder.name
         album != null -> albumSet.label(album)
-        else -> Category.valueOf(place.removePrefix("cat:")).label
+        else -> tr(Category.valueOf(place.removePrefix("cat:")).label)
     }
     fun stop() { selecting = false; selected.clear() }
     // beta72: as the Cloud's Upload picker, a tap picks a file straight away (folders still open); no picks, no selection.
@@ -456,7 +458,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
                 PlayerActivity.open(context, media.map { GrabFiles.uriFor(context, it.file) }, media.map { it.name }, media.indexOfFirst { it.path == file.path }.coerceAtLeast(0))
             }
             else -> runCatching { openGrowing(view, GrabFiles.uriFor(context, file.file), file.name, bounds[file.path]) }
-                .onFailure { toast.show("No app here opens ${file.name}.", error = true) }
+                .onFailure { toast.show(tr("No app here opens {}.", file.name), error = true) }
         }
     }
     fun tap(file: PhoneFile) { if (selecting || (pickerMode && !file.folder)) { selecting = true; toggle(file) } else openFile(file) }
@@ -514,9 +516,9 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
     // simply there, in the frame the picture lands.
     val titleSummary = files.let { list ->
         when {
-            list == null -> "Loading…"
-            list.isEmpty() -> "Empty"
-            else -> "${list.size} item${if (list.size == 1) "" else "s"} · ${Formatter.formatShortFileSize(context, list.filter { !it.folder }.sumOf { it.size })}"
+            list == null -> tr("Loading…")
+            list.isEmpty() -> tr("Empty")
+            else -> num(Formatter.formatShortFileSize(context, list.filter { !it.folder }.sumOf { it.size })).let { size -> if (list.size == 1) tr("1 item · {}", size) else tr("{} items · {}", list.size, size) }
         }
     }
     // rc37 (owner: "put albums inside photos section"): Albums beside Images' title (not in the Upload picker).
@@ -542,9 +544,9 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
                 // beta89 (owner): tiles shaped like the photos stand in while they load.
                 list == null -> items(18, key = { "loading-$it" }) { Box(Modifier.aspectRatio(1f).skeleton(RoundedCornerShape(12.dp))) }
                 list.isEmpty() -> item(key = "empty", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                    if (album != null) EmptyState(albumIcon(album), "Nothing here yet",
-                        "Photos and videos sorted into this album appear here. To add one, hold it in another album, then More → Move to album.")
-                    else EmptyState(R.drawable.ic_photo, "Nothing here", "Photos on this phone appear here.")
+                    if (album != null) EmptyState(albumIcon(album), tr("Nothing here yet"),
+                        tr("Photos and videos sorted into this album appear here. To add one, hold it in another album, then More → Move to album."))
+                    else EmptyState(R.drawable.ic_photo, tr("Nothing here"), tr("Photos on this phone appear here."))
                 }
                 else -> mediaTiles(pictures, selecting = selecting, selected = selected, touch = touch,
                     tap = { tile -> list.firstOrNull { it.path == tile.key }?.let { tap(it) } },
@@ -563,13 +565,13 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
             SortBar(sort, { sortKey = it.key }, selecting, { if (it) selecting = true else stop() },
                 if (folder != null) ({ newFolder = true }) else null,
                 tools = if (here == null || pickerMode) emptyList() else listOf(
-                    if (here.path in starred) ExplorerTool(R.drawable.ic_star_filled, "Starred") { Starred.toggle(context, here.path); toast.show("Star removed") }
-                    else ExplorerTool(R.drawable.ic_star, "Star") { Starred.toggle(context, here.path); toast.show("Starred: it's on Browse") }))
+                    if (here.path in starred) ExplorerTool(R.drawable.ic_star_filled, tr("Starred")) { Starred.toggle(context, here.path); toast.show(tr("Star removed")) }
+                    else ExplorerTool(R.drawable.ic_star, tr("Star")) { Starred.toggle(context, here.path); toast.show(tr("Starred: it's on Browse")) }))
         }
         val list = files
         // beta89 (owner chose "Continue watching"): the phone's videos you stopped part-way, above the rest.
         if (videos && list != null && list.size > 1 && shownGroup == null) item(key = "grouping") {
-            dev.nostafobic.qefto.design.GlassChoiceChip("Group series", grouping, {
+            dev.nostafobic.qefto.design.GlassChoiceChip(tr("Group series"), grouping, {
                 grouping = !grouping
                 groupPrefs.edit().putBoolean("group", grouping).apply()
             }, Modifier.partSlide(slide))
@@ -585,9 +587,9 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
             // beta89 (owner): rows (or video cards) shaped like what's coming stand in while it loads.
             list == null -> if (videos) items(3, key = { "loading-$it" }) { SkeletonVideoCards(it) }
                 else cardSkeleton(8)
-            list.isEmpty() && videos -> item(key = "empty") { EmptyState(R.drawable.ic_video, "Nothing here", "Videos on this phone appear here.", Modifier.animateItem()) }
+            list.isEmpty() && videos -> item(key = "empty") { EmptyState(R.drawable.ic_video, tr("Nothing here"), tr("Videos on this phone appear here."), Modifier.animateItem()) }
             list.isEmpty() -> item(key = "empty") {
-                EmptyState(R.drawable.ic_folder, "Nothing here", "This place has no files.", Modifier.animateItem())
+                EmptyState(R.drawable.ic_folder, tr("Nothing here"), tr("This place has no files."), Modifier.animateItem())
             }
             videos && shownGroup != null -> {
                 // One series or set of movies, in watching order; playing goes on to the next.
@@ -598,11 +600,11 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
                     Column(Modifier.partSlide(slide), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
                         dev.nostafobic.qefto.design.SeriesBack { openGroup = null }
                         QeftoText(group.title, style = Qefto.type.title, maxLines = 2)
-                        Note("${group.items.size} videos · ${Formatter.formatShortFileSize(context, group.items.sumOf { it.size })}")
+                        Note(tr("{} videos · {}", group.items.size, num(Formatter.formatShortFileSize(context, group.items.sumOf { it.size }))))
                     }
                 }
                 videoRows(group.items, { it.path }) { file, modifier, index ->
-                    VideoCard(file.asLibraryItem(), modifier.partSlide(slide).dragSelectable(drag, file.path), number = index + 1, selected = if (selecting) file.path in selected.asSet() else null, longLabel = "Select", backedUp = backedUp(file),
+                    VideoCard(file.asLibraryItem(), modifier.partSlide(slide).dragSelectable(drag, file.path), number = index + 1, selected = if (selecting) file.path in selected.asSet() else null, longLabel = tr("Select"), backedUp = backedUp(file),
                         onClick = {
                             if (selecting) toggle(file)
                             else PlayerActivity.open(context, group.items.map { GrabFiles.uriFor(context, it.file) }, group.items.map { it.name }, index)
@@ -612,14 +614,14 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
             }
             videos -> videoRows(groupEntries, { e -> when (e) { is VideoGroups.Entry.Single -> e.item.path; is VideoGroups.Entry.Group -> "group:" + e.title } }) { e, modifier, _ ->
                 when (e) {
-                    is VideoGroups.Entry.Single -> VideoCard(e.item.asLibraryItem(), modifier.partSlide(slide).dragSelectable(drag, e.item.path), selected = if (selecting) e.item.path in selected.asSet() else null, longLabel = "Select", backedUp = backedUp(e.item),
+                    is VideoGroups.Entry.Single -> VideoCard(e.item.asLibraryItem(), modifier.partSlide(slide).dragSelectable(drag, e.item.path), selected = if (selecting) e.item.path in selected.asSet() else null, longLabel = tr("Select"), backedUp = backedUp(e.item),
                         onClick = { tap(e.item) },
                         onHold = { if (!selecting) { selecting = true; selected.add(e.item.path) } else toggle(e.item) })
                     is VideoGroups.Entry.Group -> {
                         val paths = e.items.map { it.path }
                         VideoCard(e.items.first().asLibraryItem(), modifier.partSlide(slide).dragSelectable(drag, "group:" + e.title),
                             group = VideoGroups.Entry.Group(e.title, e.items.map { it.asLibraryItem() }),
-                            selected = if (selecting) paths.all { it in selected.asSet() } else null, longLabel = "Select", backedUp = e.items.all(backedUp),
+                            selected = if (selecting) paths.all { it in selected.asSet() } else null, longLabel = tr("Select"), backedUp = e.items.all(backedUp),
                             onClick = { if (selecting) toggleGroup(paths) else openGroup = e.title },
                             onHold = { if (!selecting) { selecting = true; selected.addAll(paths.filter { it !in selected.asSet() }) } else toggleGroup(paths) })
                     }
@@ -630,7 +632,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
                 Box(Modifier.dragSelectable(drag, file.path)) {
                     FileRow(file, file.path in starred, selecting, file.path in selected.asSet(),
                         onClick = { tap(file) },
-                        detail = if (file.path in appOnPhone) "Installed · " + describe(context, file) else null,
+                        detail = if (file.path in appOnPhone) tr("Installed · {}", describe(context, file)) else null,
                         onLongClick = { if (!selecting) { selecting = true; selected.add(file.path) } else toggle(file) },
                         bounds = { bounds[file.path] = it })
                 }
@@ -638,9 +640,9 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
         }
     }
     }
-    if (newFolder && folder != null) NameDialog("New folder", "", "Create", { newFolder = false }) { name ->
+    if (newFolder && folder != null) NameDialog(tr("New folder"), "", tr("Create"), { newFolder = false }) { name ->
         newFolder = false
-        if (PhoneFiles.makeFolder(folder, name) == null) toast.show("Couldn't create that folder.", error = true) else reload++
+        if (PhoneFiles.makeFolder(folder, name) == null) toast.show(tr("Couldn't create that folder."), error = true) else reload++
     }
     // rc38 (N-312): the selection's bars and actions, shared with Search (PhoneSelectionTools).
     PhoneSelectionTools(selecting, selected, ::stop, shown = shownGroup?.items ?: files.orEmpty(), folder = folder, album = album,
@@ -703,12 +705,12 @@ private fun PhoneSelectionTools(selecting: Boolean, selected: SnapshotStateList<
                 val list = chosen().filter { it.isFile }
                 val folders = chosen().filter { it.isDirectory }
                 when {
-                    !canUpload -> toast.show("Connect Qefto Cloud first (the Cloud side).", error = true)
-                    list.isEmpty() && folders.isEmpty() -> toast.show("Pick files or folders to upload.")
+                    !canUpload -> toast.show(tr("Connect Qefto Cloud first (the Cloud side)."), error = true)
+                    list.isEmpty() && folders.isEmpty() -> toast.show(tr("Pick files or folders to upload."))
                     // beta97: on the Files side, folders' files already in the cloud are asked about first (FolderTwinsGate).
                     folders.isNotEmpty() && upload == null -> {
                         stop()
-                        asking = FolderUpload(folders, dev.nostafobic.qefto.cloud.CloudSpace.Cloud, if (folders.size == 1) folders[0].name else "these folders") { moves ->
+                        asking = FolderUpload(folders, dev.nostafobic.qefto.cloud.CloudSpace.Cloud, if (folders.size == 1) folders[0].name else tr("these folders")) { moves ->
                             sendToCloud(context, list, null, folders, moves)
                             fly.fly(R.drawable.ic_cloud_upload, "logo")
                             toast.show(uploadMessage(list, folders))
@@ -724,7 +726,7 @@ private fun PhoneSelectionTools(selecting: Boolean, selected: SnapshotStateList<
             bars.bottom = {
                 // beta72: the Upload picker has one thing to do with a selection.
                 if (pickerMode) SelectionBar(selected.isNotEmpty(), listOf(SelectionKey(R.drawable.ic_cloud_upload, uploadLabel, onClick = send)))
-                else SelectionActions(selected.isNotEmpty(), uploadLabel = "To cloud", onUpload = send,
+                else SelectionActions(selected.isNotEmpty(), uploadLabel = tr("To cloud"), onUpload = send,
                     onMove = { picking = true }, onCopy = { picking = false },
                     onDelete = { deleting = selected.toList() }, onMore = { more = true })
             }
@@ -734,8 +736,8 @@ private fun PhoneSelectionTools(selecting: Boolean, selected: SnapshotStateList<
     }
     FolderTwinsGate(asking) { asking = null }
     if (deleting.isNotEmpty()) ConfirmDelete(deleting.size, { deleting = emptyList() },
-        note = if (album != null) "They're deleted from the phone for good, not only from this album. To keep them, use More → Remove from album."
-            else "They're removed from the phone for good. Folders are deleted with everything in them.") {
+        note = if (album != null) tr("They're deleted from the phone for good, not only from this album. To keep them, use More → Remove from album.")
+            else tr("They're removed from the phone for good. Folders are deleted with everything in them.")) {
         val targets = deleting
         deleting = emptyList()
         stop()
@@ -745,9 +747,9 @@ private fun PhoneSelectionTools(selecting: Boolean, selected: SnapshotStateList<
             changed()
             if (removed == targets.size) dev.nostafobic.qefto.design.QeftoHaptics.confirm(view)
             toast.show(when {
-                outcome.stopped -> "Deleting stopped"
-                removed == targets.size -> "Deleted"
-                else -> "Deleted $removed of ${targets.size}"
+                outcome.stopped -> tr("Deleting stopped")
+                removed == targets.size -> tr("Deleted")
+                else -> tr("Deleted {} of {}", removed, targets.size)
             }, error = !outcome.stopped && removed < targets.size)
         }
     }
@@ -756,43 +758,43 @@ private fun PhoneSelectionTools(selecting: Boolean, selected: SnapshotStateList<
         val allStarred = selected.isNotEmpty() && selected.all { it in starred }
         dev.nostafobic.qefto.design.GlassMenu(listOfNotNull(
             // rc2 (owner's item-1 loophole A: folders in a selection were skipped silently): folders share what's in them.
-            dev.nostafobic.qefto.design.MenuItem(R.drawable.ic_share, "Share") {
+            dev.nostafobic.qefto.design.MenuItem(R.drawable.ic_share, tr("Share")) {
                 val picks = chosen()
                 scope.launch {
                     val list = withContext(Dispatchers.IO) { phoneFilesOf(picks) }
                     when {
-                        list.isEmpty() -> toast.show("Nothing to share: the folders are empty.")
-                        list.size > PHONE_SHARE_LIMIT -> toast.show("That's ${list.size} files: share up to $PHONE_SHARE_LIMIT at once, or make a ZIP.", error = true)
+                        list.isEmpty() -> toast.show(tr("Nothing to share: the folders are empty."))
+                        list.size > PHONE_SHARE_LIMIT -> toast.show(tr("That's {} files: share up to {} at once, or make a ZIP.", list.size, PHONE_SHARE_LIMIT), error = true)
                         else -> shareFiles(context, list)
                     }
                 }
             },
-            dev.nostafobic.qefto.design.MenuItem(if (allStarred) R.drawable.ic_star_filled else R.drawable.ic_star, if (allStarred) "Remove star" else "Star") {
+            dev.nostafobic.qefto.design.MenuItem(if (allStarred) R.drawable.ic_star_filled else R.drawable.ic_star, if (allStarred) tr("Remove star") else tr("Star")) {
                 val on = !selected.all { it in starred }
                 selected.forEach { path -> if ((path in starred) != on) Starred.toggle(context, path) }
-                toast.show(if (on) "Starred" else "Stars removed"); changed()
+                toast.show(if (on) tr("Starred") else tr("Stars removed")); changed()
             },
-            dev.nostafobic.qefto.design.MenuItem(R.drawable.ic_archive, "Compress to ZIP") { zipping = true },
+            dev.nostafobic.qefto.design.MenuItem(R.drawable.ic_archive, tr("Compress to ZIP")) { zipping = true },
             // rc2 (owner's item-1 loophole B): in an album, pictures can leave it without being deleted.
-            if (album != null) dev.nostafobic.qefto.design.MenuItem(R.drawable.ic_close, "Remove from album") {
+            if (album != null) dev.nostafobic.qefto.design.MenuItem(R.drawable.ic_close, tr("Remove from album")) {
                 val ids = selected.toList()
                 dev.nostafobic.qefto.photos.PhotoAlbums.remove(context, dev.nostafobic.qefto.photos.PhotoAlbums.Side.Phone, ids)
                 stop(); dev.nostafobic.qefto.design.QeftoHaptics.confirm(view)
-                toast.show(if (ids.size == 1) "Removed from ${albumSet.label(album)}; it's still on your phone" else "Removed ${ids.size} from ${albumSet.label(album)}; they're still on your phone")
+                toast.show(if (ids.size == 1) tr("Removed from {}; it's still on your phone", albumSet.label(album)) else tr("Removed {} from {}; they're still on your phone", ids.size, albumSet.label(album)))
             } else null,
             // beta77: with albums on, photos and videos can be put in another album (or a new one).
             if (albumsWork != dev.nostafobic.qefto.photos.PhotoAlbums.Work.Off && chosen().any { PhoneFiles.kind(it.name) == FileKind.Image })
-                dev.nostafobic.qefto.design.MenuItem(R.drawable.ic_albums, "Move to album") { movingTo = true } else null,
-            single?.let { dev.nostafobic.qefto.design.MenuItem(R.drawable.ic_edit, "Rename") { renaming = it } },
-            dev.nostafobic.qefto.design.MenuItem(R.drawable.ic_info, "Details") { details = true },
-            dev.nostafobic.qefto.design.MenuItem(R.drawable.ic_lock_folder, "Move to the Safe") {
+                dev.nostafobic.qefto.design.MenuItem(R.drawable.ic_albums, tr("Move to album")) { movingTo = true } else null,
+            single?.let { dev.nostafobic.qefto.design.MenuItem(R.drawable.ic_edit, tr("Rename")) { renaming = it } },
+            dev.nostafobic.qefto.design.MenuItem(R.drawable.ic_info, tr("Details")) { details = true },
+            dev.nostafobic.qefto.design.MenuItem(R.drawable.ic_lock_folder, tr("Move to the Safe")) {
                 val list = chosen().filter { it.isFile }
                 // rc2 (owner's item-1 loophole A): folders go into the Safe whole, as the Cloud's Upload → Move does.
                 val folders = chosen().filter { it.isDirectory }
                 val cloud = Cloud.get(context)
                 when {
-                    list.isEmpty() && folders.isEmpty() -> toast.show("Pick files or folders to move to the Safe.")
-                    cloud.engineFor(dev.nostafobic.qefto.cloud.CloudSpace.Safe) == null -> toast.show("Open the Safe first: Cloud side → Safe.", error = true)
+                    list.isEmpty() && folders.isEmpty() -> toast.show(tr("Pick files or folders to move to the Safe."))
+                    cloud.engineFor(dev.nostafobic.qefto.cloud.CloudSpace.Safe) == null -> toast.show(tr("Open the Safe first: Cloud side → Safe."), error = true)
                     else -> {
                         // Each original leaves the phone once it's safely in the Safe (or the Safe already has the same file).
                         if (list.isNotEmpty()) cloud.uploadFiles(list, dev.nostafobic.qefto.cloud.CloudIndex.ROOT, dev.nostafobic.qefto.cloud.CloudSpace.Safe) { file, ok ->
@@ -801,13 +803,13 @@ private fun PhoneSelectionTools(selecting: Boolean, selected: SnapshotStateList<
                         folders.forEach { cloud.uploadFolderInto(it, dev.nostafobic.qefto.cloud.CloudIndex.ROOT, dev.nostafobic.qefto.cloud.CloudSpace.Safe, removeOriginals = true) }
                         stop(); fly.fly(R.drawable.ic_lock, "logo")
                         val things = listOfNotNull(
-                            list.takeIf { it.isNotEmpty() }?.let { if (it.size == 1) it[0].name else "${it.size} files" },
-                            folders.takeIf { it.isNotEmpty() }?.let { if (it.size == 1) "the folder ${it[0].name}" else "${it.size} folders" })
-                        toast.show("Moving ${things.joinToString(" and ")} to the Safe")
+                            list.takeIf { it.isNotEmpty() }?.let { if (it.size == 1) it[0].name else tr("{} files", it.size) },
+                            folders.takeIf { it.isNotEmpty() }?.let { if (it.size == 1) tr("the folder {}", it[0].name) else tr("{} folders", it.size) })
+                        toast.show(tr("Moving {} to the Safe", both(things)))
                     }
                 }
             },
-            dev.nostafobic.qefto.design.MenuItem(R.drawable.ic_invert, "Invert selection") {
+            dev.nostafobic.qefto.design.MenuItem(R.drawable.ic_invert, tr("Invert selection")) {
                 val all = selectable.map { it.path }
                 val now = all.filter { it !in selected.asSet() }
                 selected.clear(); selected.addAll(now)
@@ -821,10 +823,10 @@ private fun PhoneSelectionTools(selecting: Boolean, selected: SnapshotStateList<
         dev.nostafobic.qefto.photos.PhotoAlbums.move(context, dev.nostafobic.qefto.photos.PhotoAlbums.Side.Phone, media, key)
         stop()
         dev.nostafobic.qefto.design.QeftoHaptics.confirm(view)
-        toast.show(if (media.size == 1) "Moved to ${albumSet.label(key)}" else "Moved ${media.size} to ${albumSet.label(key)}")
+        toast.show(if (media.size == 1) tr("Moved to {}", albumSet.label(key)) else tr("Moved {} to {}", media.size, albumSet.label(key)))
     }
     picking?.let { moving ->
-        FolderPicker(if (moving) "Move to" else "Copy to", if (moving) "Move here" else "Copy here", folder ?: PhoneFiles.root, { picking = null }) { target ->
+        FolderPicker(if (moving) tr("Move to") else tr("Copy to"), if (moving) tr("Move here") else tr("Copy here"), folder ?: PhoneFiles.root, { picking = null }) { target ->
             picking = null
             val list = chosen()
             stop()
@@ -834,16 +836,16 @@ private fun PhoneSelectionTools(selecting: Boolean, selected: SnapshotStateList<
                 val done = outcome.ok
                 changed()
                 when {
-                    outcome.stopped -> toast.show("${if (moving) "Moving" else "Copying"} stopped")
-                    done == list.size -> { dev.nostafobic.qefto.design.QeftoHaptics.confirm(view); toast.show("${if (moving) "Moved" else "Copied"} to ${target.name.ifBlank { "Internal storage" }}") }
-                    else -> toast.show("${if (moving) "Moved" else "Copied"} $done of ${list.size}. Some couldn't be ${if (moving) "moved" else "copied"} there.", error = true)
+                    outcome.stopped -> toast.show(if (moving) tr("Moving stopped") else tr("Copying stopped"))
+                    done == list.size -> { dev.nostafobic.qefto.design.QeftoHaptics.confirm(view); target.name.ifBlank { tr("Internal storage") }.let { toast.show(if (moving) tr("Moved to {}", it) else tr("Copied to {}", it)) } }
+                    else -> toast.show(if (moving) tr("Moved {} of {}. Some couldn't be moved there.", done, list.size) else tr("Copied {} of {}. Some couldn't be copied there.", done, list.size), error = true)
                 }
             }
         }
     }
     if (zipping) {
         val list = chosen()
-        NameDialog("Compress to ZIP", list.singleOrNull()?.name?.substringBeforeLast('.') ?: "Archive", "Compress", { zipping = false }) { name ->
+        NameDialog(tr("Compress to ZIP"), list.singleOrNull()?.name?.substringBeforeLast('.') ?: tr("Archive"), tr("Compress"), { zipping = false }) { name ->
             zipping = false
             val into = folder ?: list.firstOrNull()?.parentFile ?: PhoneFiles.root
             stop()
@@ -851,34 +853,34 @@ private fun PhoneSelectionTools(selecting: Boolean, selected: SnapshotStateList<
                 val zip = outcome.zip
                 changed()
                 when {
-                    outcome.stopped -> toast.show("Compressing stopped")
-                    zip != null -> { dev.nostafobic.qefto.design.QeftoHaptics.confirm(view); toast.show("Saved ${zip.name}") }
-                    else -> toast.show("Couldn't make the ZIP. There may not be enough space.", error = true)
+                    outcome.stopped -> toast.show(tr("Compressing stopped"))
+                    zip != null -> { dev.nostafobic.qefto.design.QeftoHaptics.confirm(view); toast.show(tr("Saved {}", zip.name)) }
+                    else -> toast.show(tr("Couldn't make the ZIP. There may not be enough space."), error = true)
                 }
             }
         }
     }
     renaming?.let { file ->
-        NameDialog("Rename", file.name, "Rename", { renaming = null }) { name ->
+        NameDialog(tr("Rename"), file.name, tr("Rename"), { renaming = null }) { name ->
             renaming = null
-            if (PhoneFiles.rename(context, file, name) == null) toast.show("Couldn't rename it. The name may already be used.", error = true)
+            if (PhoneFiles.rename(context, file, name) == null) toast.show(tr("Couldn't rename it. The name may already be used."), error = true)
             else { stop(); changed() }
         }
     }
     if (details) {
         val list = chosen()
-        GlassDialog({ details = false }, if (list.size == 1) "Details" else "${list.size} items", actions = { GlassButton("Done", { details = false }, kind = ButtonKind.Primary) }) {
+        GlassDialog({ details = false }, if (list.size == 1) tr("Details") else trAs("${list.size} items", tr("{} selected", list.size)), actions = { GlassButton(tr("Done"), { details = false }, kind = ButtonKind.Primary) }) {
             val folders = list.count { it.isDirectory }
             QeftoText(listOfNotNull(
-                (list.size - folders).takeIf { it > 0 }?.let { "$it file${if (it == 1) "" else "s"}" },
-                folders.takeIf { it > 0 }?.let { "$it folder${if (it == 1) "" else "s"}" },
-                bytes?.let { Formatter.formatFileSize(context, it) },
+                (list.size - folders).takeIf { it > 0 }?.let { if (it == 1) tr("1 file") else tr("{} files", it) },
+                folders.takeIf { it > 0 }?.let { if (it == 1) tr("1 folder") else tr("{} folders", it) },
+                bytes?.let { num(Formatter.formatFileSize(context, it)) },
             ).joinToString(" · "))
             list.singleOrNull()?.let { one ->
                 Note(one.path)
-                Note("Changed " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(one.lastModified())))
-                if (one.isFile) Note(PhoneFiles.mimeOf(one.name).ifBlank { "Unknown type" })
-            } ?: list.mapNotNull { it.parent }.distinct().let { places -> Note(if (places.size == 1) "In ${places[0]}" else "In ${places.size} places") }
+                Note(tr("Changed {}", dateTimeText(context, one.lastModified())))
+                if (one.isFile) Note(PhoneFiles.mimeOf(one.name).ifBlank { tr("Unknown type") })
+            } ?: list.mapNotNull { it.parent }.distinct().let { places -> Note(if (places.size == 1) trAs("In ${places[0]}", tr("In the folder {}", places[0])) else tr("In {} places", places.size)) }
         }
     }
 }
@@ -911,10 +913,10 @@ internal fun SelectionTop(count: Int, bytes: Long?, all: Boolean, close: () -> U
 internal fun SelectionActions(enabled: Boolean, uploadLabel: String, onUpload: () -> Unit, onMove: () -> Unit, onCopy: () -> Unit,
     onDelete: () -> Unit, onMore: () -> Unit) = SelectionBar(enabled, listOf(
     SelectionKey(R.drawable.ic_cloud_upload, uploadLabel, onClick = onUpload),
-    SelectionKey(R.drawable.ic_move, "Move", onClick = onMove),
-    SelectionKey(R.drawable.ic_copy, "Copy", onClick = onCopy),
-    SelectionKey(R.drawable.ic_trash, "Delete", danger = true, onClick = onDelete),
-    SelectionKey(R.drawable.ic_more, "More", onClick = onMore),
+    SelectionKey(R.drawable.ic_move, tr("Move"), onClick = onMove),
+    SelectionKey(R.drawable.ic_copy, tr("Copy"), onClick = onCopy),
+    SelectionKey(R.drawable.ic_trash, tr("Delete"), danger = true, onClick = onDelete),
+    SelectionKey(R.drawable.ic_more, tr("More"), onClick = onMore),
 ))
 
 /** Picks a folder on the phone to move or copy into (beta22): open folders, go up, make a new one. */
@@ -928,22 +930,22 @@ private fun FolderPicker(title: String, action: String, start: File, dismiss: ()
         value = withContext(Dispatchers.IO) { at.listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") }?.sortedBy { it.name.lowercase() }.orEmpty() }
     }
     GlassDialog(dismiss, title, actions = {
-        GlassButton("Cancel", dismiss, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton(tr("Cancel"), dismiss, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
         GlassButton(action, { pick(at) }, kind = ButtonKind.Primary)
     }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-            if (at.path != PhoneFiles.root.path) GlassIconButton(R.drawable.ic_chevron_back, "Up", { at = at.parentFile ?: PhoneFiles.root })
+            if (at.path != PhoneFiles.root.path) GlassIconButton(R.drawable.ic_chevron_back, tr("Up"), { at = at.parentFile ?: PhoneFiles.root })
             Column(Modifier.weight(1f)) {
-                QeftoText(if (at.path == PhoneFiles.root.path) "Internal storage" else at.name, style = Qefto.type.headline, maxLines = 1)
-                Note(at.path.removePrefix(PhoneFiles.root.path).trimStart('/').replace("/", " / ").ifBlank { "Top" })
+                QeftoText(if (at.path == PhoneFiles.root.path) tr("Internal storage") else at.name, style = Qefto.type.headline, maxLines = 1)
+                Note(at.path.removePrefix(PhoneFiles.root.path).trimStart('/').replace("/", " / ").ifBlank { tr("Top") })
             }
-            GlassIconButton(R.drawable.ic_folder_add, "New folder", { creating = true }, tint = QeftoColors.Muted)
+            GlassIconButton(R.drawable.ic_folder_add, tr("New folder"), { creating = true }, tint = QeftoColors.Muted)
         }
         Box(Modifier.fillMaxWidth().height(300.dp)) {
             val list = folders
             when {
                 list == null -> GlassProgress(null, Modifier.fillMaxWidth())
-                list.isEmpty() -> Note("No folders inside. Tap $action to put them here.")
+                list.isEmpty() -> Note(tr("No folders inside. Tap {} to put them here.", action))
                 else -> androidx.compose.foundation.lazy.rememberLazyListState().let { rows ->
                     androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().softEdges(rows), state = rows) {
                         items(list.size, key = { list[it].path }) { i ->
@@ -955,10 +957,10 @@ private fun FolderPicker(title: String, action: String, start: File, dismiss: ()
             }
         }
     }
-    if (creating) NameDialog("New folder", "", "Create", { creating = false }) { name ->
+    if (creating) NameDialog(tr("New folder"), "", tr("Create"), { creating = false }) { name ->
         creating = false
         val made = PhoneFiles.makeFolder(at, name)
-        if (made == null) toast.show("Couldn't create that folder.", error = true) else at = made
+        if (made == null) toast.show(tr("Couldn't create that folder."), error = true) else at = made
     }
 }
 
@@ -980,13 +982,16 @@ private fun sendToCloud(context: android.content.Context, files: List<File>, upl
 /** Where the Files side's uploads go in the cloud. */
 private const val FROM_PHONE = "From phone"
 
+/** [things] in a sentence: "3 files", "3 files and the folder Trip". */
+private fun both(things: List<String>) = if (things.size == 2) tr("{} and {}", things[0], things[1]) else things.joinToString()
+
 /** "Uploading clip.mp4", "Uploading 3 files", "Uploading Holiday and 2 files" (beta56). */
 internal fun uploadMessage(files: List<File>, folders: List<File>): String {
     val things = buildList {
-        when (folders.size) { 0 -> Unit; 1 -> add(folders[0].name); else -> add("${folders.size} folders") }
-        when (files.size) { 0 -> Unit; 1 -> add(if (folders.isEmpty()) files[0].name else "1 file"); else -> add("${files.size} files") }
+        when (folders.size) { 0 -> Unit; 1 -> add(folders[0].name); else -> add(tr("{} folders", folders.size)) }
+        when (files.size) { 0 -> Unit; 1 -> add(if (folders.isEmpty()) files[0].name else tr("1 file")); else -> add(tr("{} files", files.size)) }
     }
-    return "Uploading " + things.joinToString(" and ")
+    return tr("Uploading {}", both(things))
 }
 
 /** rc2: the most phone files one share sheet gets (Android carries their list in one message). */
@@ -1008,7 +1013,7 @@ private fun shareFiles(context: android.content.Context, files: List<File>) {
     val intent = if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0]).setType(GrabFiles.mimeType(files[0].name))
     else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris).setType("*/*")
     runCatching {
-        context.startActivity(Intent.createChooser(intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(Intent.createChooser(intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), tr("Share")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }
 
@@ -1049,8 +1054,8 @@ internal fun FileRow(file: PhoneFile, starred: Boolean, selecting: Boolean, sele
         thumbKey = file.path,
         thumb = if (file.kind == FileKind.Image || file.kind == FileKind.Video || file.kind == FileKind.Apk) ({ PhoneFiles.thumbnail(context, file, PreviewSize.Row) }) else null,
         bounds = bounds, description = described) {
-        if (starred) QeftoIcon(R.drawable.ic_star_filled, "Starred", size = 14.dp, tint = QeftoColors.Caution)
-        if (backedUp) QeftoIcon(R.drawable.ic_cloud, "Backed up", size = 14.dp, tint = QeftoColors.Success)
+        if (starred) QeftoIcon(R.drawable.ic_star_filled, tr("Starred"), size = 14.dp, tint = QeftoColors.Caution)
+        if (backedUp) QeftoIcon(R.drawable.ic_cloud, tr("Backed up"), size = 14.dp, tint = QeftoColors.Success)
     }
 }
 
@@ -1101,18 +1106,18 @@ private fun FilesSearchPage(prefs: Preferences) {
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val drag = rememberDragSelect(selected, { selecting }) { results.orEmpty().map { SweepEntry(it.path, listOf(it.path)) } }
     QeftoLazyPage(Modifier.dragSelect(drag, listState), state = listState) {
-        item(key = "title") { LargeTitle("Search", intro = PageIntro("files.search", "Find any file on this phone by its name.")) }
+        item(key = "title") { LargeTitle(tr("Search"), intro = PageIntro("files.search", tr("Find any file on this phone by its name."))) }
         item(key = "field") {
-            GlassField(text, { text = it.take(80) }, Modifier.fillMaxWidth(), placeholder = "File name", leading = R.drawable.ic_search,
-                trailing = if (text.isNotEmpty()) ({ dev.nostafobic.qefto.design.PlainIconButton(R.drawable.ic_close, "Clear", { text = "" }) }) else null)
+            GlassField(text, { text = it.take(80) }, Modifier.fillMaxWidth(), placeholder = tr("File name"), leading = R.drawable.ic_search,
+                trailing = if (text.isNotEmpty()) ({ dev.nostafobic.qefto.design.PlainIconButton(R.drawable.ic_close, tr("Clear"), { text = "" }) }) else null)
         }
         val list = results
         when {
             list == null -> cardSkeleton(6)
-            text.trim().length < 2 -> item(key = "hint") { EmptyState(R.drawable.ic_search, "Search your phone", "Type at least two letters of a file's name.", Modifier.animateItem()) }
-            list.isEmpty() -> item(key = "none") { EmptyState(R.drawable.ic_search, "No matches", "Nothing on this phone is called anything like \"$text\".", Modifier.animateItem()) }
+            text.trim().length < 2 -> item(key = "hint") { EmptyState(R.drawable.ic_search, tr("Search your phone"), tr("Type at least two letters of a file's name."), Modifier.animateItem()) }
+            list.isEmpty() -> item(key = "none") { EmptyState(R.drawable.ic_search, tr("No matches"), tr("Nothing on this phone is called anything like \"{}\".", text), Modifier.animateItem()) }
             else -> {
-                item(key = "count") { Note("${list.size} match${if (list.size == 1) "" else "es"}") }
+                item(key = "count") { Note(if (list.size == 1) tr("1 match") else tr("{} matches", list.size)) }
                 // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
                 cardItems(list, key = { it.path }) { file ->
                     Box(Modifier.dragSelectable(drag, file.path)) {
@@ -1127,9 +1132,9 @@ private fun FilesSearchPage(prefs: Preferences) {
                             file.kind == FileKind.Video || file.kind == FileKind.Audio ->
                                 PlayerActivity.open(context, listOf(GrabFiles.uriFor(context, file.file)), listOf(file.name))
                             else -> runCatching { GrabFiles.open(context, GrabFiles.uriFor(context, file.file), file.name) }
-                                .onFailure { toast.show("No app here opens ${file.name}.", error = true) }
+                                .onFailure { toast.show(tr("No app here opens {}.", file.name), error = true) }
                         }
-                    }, detail = file.path.removePrefix(PhoneFiles.root.path).trimStart('/').substringBeforeLast('/', "Internal storage"),
+                    }, detail = file.path.removePrefix(PhoneFiles.root.path).trimStart('/').substringBeforeLast('/', tr("Internal storage")),
                         // rc38: holding a result picks it.
                         onLongClick = { if (!selecting) { selecting = true; selected.add(file.path) } else toggle(file) })
                     }
@@ -1140,7 +1145,7 @@ private fun FilesSearchPage(prefs: Preferences) {
     // Move and Copy start in the picks' folder when they share one; a ZIP goes beside the first pick.
     val common = selected.map { File(it).parentFile?.path }.distinct().singleOrNull()?.let(::File)
     PhoneSelectionTools(selecting, selected, ::stop, shown = results.orEmpty(), folder = common, album = null,
-        upload = null, uploadLabel = "To cloud", changed = { reload++ })
+        upload = null, uploadLabel = tr("To cloud"), changed = { reload++ })
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -1152,7 +1157,7 @@ private fun CleanPage(prefs: Preferences) {
     val context = LocalContext.current
     var view by rememberSaveable { mutableStateOf("large") }
     // beta79 (owner: look-alikes "detects similar ones, but not the exact duplicate one"): Large files and Duplicates.
-    SubTabs(listOf("large" to "Large files", "duplicates" to "Duplicates"), view, { view = it }) { current ->
+    SubTabs(listOf("large" to tr("Large files"), "duplicates" to tr("Duplicates")), view, { view = it }) { current ->
         if (current == "large") LargeFiles(prefs) else Duplicates()
         // 2.0.1 part 5: a panel seen retires its tip.
         LaunchedEffect(current) { Tips.used(context, if (current == "large") "largeFiles" else "duplicates") }
@@ -1171,28 +1176,28 @@ private fun LargeFiles(prefs: Preferences) {
     PruneSelection(selected, files?.map { it.path })
     val chosen = files.orEmpty().filter { it.path in selected.asSet() }
     QeftoLazyPage {
-        item(key = "title") { LargeTitle("Clean", intro = PageIntro("files.clean", "Free space: the biggest files, and copies of the same file.")) }
+        item(key = "title") { LargeTitle(tr("Clean"), intro = PageIntro("files.clean", tr("Free space: the biggest files, and copies of the same file."))) }
         // 2.0.1 part 5b: an inline tip until it's closed (in either panel).
         item(key = "tip") {
-            InlineTip("clean", TipKind.Info, "Nothing goes without asking", "Clean only lists files. Nothing is deleted until you pick it and confirm.")
+            InlineTip("clean", TipKind.Info, tr("Nothing goes without asking"), tr("Clean only lists files. Nothing is deleted until you pick it and confirm."))
         }
         item(key = "summary") {
             val list = files
             GlassPanel {
-                SectionTitle("Over ${prefs.largeMb} MB", list?.let { "${it.size} file${if (it.size == 1) "" else "s"} · ${Formatter.formatShortFileSize(context, it.sumOf { f -> f.size })}" } ?: "Looking…")
-                Note("Tap files to pick them. Change the size in You › Settings › Files.")
-                if (chosen.isNotEmpty()) GlassButton("Delete ${chosen.size} · ${Formatter.formatShortFileSize(context, chosen.sumOf { it.size })}",
+                SectionTitle(tr("Over {} MB", prefs.largeMb), list?.let { val size = num(Formatter.formatShortFileSize(context, it.sumOf { f -> f.size })); if (it.size == 1) tr("1 file · {}", size) else tr("{} files · {}", it.size, size) } ?: tr("Looking…"))
+                Note(tr("Tap files to pick them. Change the size in You › Settings › Files."))
+                if (chosen.isNotEmpty()) GlassButton(tr("Delete {} · {}", chosen.size, num(Formatter.formatShortFileSize(context, chosen.sumOf { it.size }))),
                     { confirm = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_trash, kind = ButtonKind.Danger)
             }
         }
         val list = files
         if (list == null) cardSkeleton(8)
-        else if (list.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_weight, "No large files", "Nothing on this phone is over ${prefs.largeMb} MB.", Modifier.animateItem()) }
+        else if (list.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_weight, tr("No large files"), tr("Nothing on this phone is over {} MB.", prefs.largeMb), Modifier.animateItem()) }
         // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
         else cardItems(list, key = { it.path }) { file ->
             Box {
             FileRow(file, false, true, file.path in selected.asSet(), onClick = { if (file.path in selected) selected.remove(file.path) else selected.add(file.path) },
-                detail = "${Formatter.formatShortFileSize(context, file.size)} · ${file.path.removePrefix(PhoneFiles.root.path).trimStart('/').substringBeforeLast('/', "")}")
+                detail = "${num(Formatter.formatShortFileSize(context, file.size))} · ${file.path.removePrefix(PhoneFiles.root.path).trimStart('/').substringBeforeLast('/', "")}")
             }
         }
     }
@@ -1202,7 +1207,7 @@ private fun LargeFiles(prefs: Preferences) {
         val picked = chosen
         dev.nostafobic.qefto.files.FileJobs.delete(context, targets) { outcome ->
             selected.clear(); reload++
-            toast.show("Freed ${Formatter.formatShortFileSize(context, picked.filter { !it.file.exists() }.sumOf { it.size })}",
+            toast.show(tr("Freed {}", num(Formatter.formatShortFileSize(context, picked.filter { !it.file.exists() }.sumOf { it.size }))),
                 error = !outcome.stopped && outcome.ok < targets.size)
         }
     }
@@ -1236,8 +1241,8 @@ private fun Duplicates() {
                 selected.clear()
                 // Keep the oldest copy of each file (usually the original) and pick the rest.
                 found.forEach { group -> selected.addAll(group.sortedBy { it.modified }.drop(1).map { it.path }) }
-                if (found.isNotEmpty() || again) toast.show(if (found.isEmpty()) "No duplicates found" else
-                    "Found ${found.size} file${if (found.size == 1) "" else "s"} with copies · ${Formatter.formatShortFileSize(context, found.sumOf { it.first().size * (it.size - 1) })} to free")
+                if (found.isNotEmpty() || again) toast.show(if (found.isEmpty()) tr("No duplicates found") else
+                    num(Formatter.formatShortFileSize(context, found.sumOf { it.first().size * (it.size - 1) })).let { size -> if (found.size == 1) tr("Found 1 file with copies · {} to free", size) else tr("Found {} files with copies · {} to free", found.size, size) })
             }
             job = null
         }
@@ -1245,49 +1250,49 @@ private fun Duplicates() {
     PruneSelection(selected, groups?.flatten()?.map { it.path })
     val chosen = groups.orEmpty().flatten().filter { it.path in selected.asSet() }
     QeftoLazyPage {
-        item(key = "title") { LargeTitle("Clean", intro = PageIntro("files.clean", "Free space: the biggest files, and copies of the same file.")) }
+        item(key = "title") { LargeTitle(tr("Clean"), intro = PageIntro("files.clean", tr("Free space: the biggest files, and copies of the same file."))) }
         // 2.0.1 part 5b: an inline tip until it's closed (in either panel).
         item(key = "tip") {
-            InlineTip("clean", TipKind.Info, "Nothing goes without asking", "Clean only lists files. Nothing is deleted until you pick it and confirm.")
+            InlineTip("clean", TipKind.Info, tr("Nothing goes without asking"), tr("Clean only lists files. Nothing is deleted until you pick it and confirm."))
         }
         item(key = "panel") {
             GlassPanel(Modifier.animateContentSize(androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 420f))) {
-                SectionTitle("Duplicate files", groups?.takeIf { it.isNotEmpty() }?.let { list ->
-                    "${list.size} group${if (list.size == 1) "" else "s"} · ${Formatter.formatShortFileSize(context, list.sumOf { it.first().size * (it.size - 1) })} in extra copies"
-                } ?: "Files with exactly the same content, wherever they are.")
+                SectionTitle(tr("Duplicate files"), groups?.takeIf { it.isNotEmpty() }?.let { list ->
+                    num(Formatter.formatShortFileSize(context, list.sumOf { it.first().size * (it.size - 1) })).let { size -> if (list.size == 1) tr("1 group · {} in extra copies", size) else tr("{} groups · {} in extra copies", list.size, size) }
+                } ?: tr("Files with exactly the same content, wherever they are."))
                 val p = progress
                 androidx.compose.animation.AnimatedContent(p != null, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "Duplicates panel") { looking ->
                     if (looking) Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
                         val now = progress
                         GlassProgress(if (now != null && now.second > 0) now.first.toFloat() / now.second else null, Modifier.fillMaxWidth())
                         Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
-                            Note(if (now != null && now.second > 0) "Comparing ${now.first} of ${now.second} files of the same size…" else "Listing files…", modifier = Modifier.weight(1f))
-                            GlassButton("Stop", { job?.cancel(); job = null; progress = null }, icon = R.drawable.ic_stop, kind = ButtonKind.Danger)
+                            Note(if (now != null && now.second > 0) tr("Comparing {} of {} files of the same size…", now.first, now.second) else tr("Listing files…"), modifier = Modifier.weight(1f))
+                            GlassButton(tr("Stop"), { job?.cancel(); job = null; progress = null }, icon = R.drawable.ic_stop, kind = ButtonKind.Danger)
                         }
                     } else dev.nostafobic.qefto.design.ButtonRow {
-                        GlassButton(if (groups == null) "Find duplicates" else "Look again", ::scan, Modifier.weight(1f), icon = R.drawable.ic_duplicate,
+                        GlassButton(if (groups == null) tr("Find duplicates") else tr("Look again"), ::scan, Modifier.weight(1f), icon = R.drawable.ic_duplicate,
                             kind = ButtonKind.Primary, enabled = job == null)
-                        if (chosen.isNotEmpty()) GlassButton("Delete ${chosen.size}", { confirm = true }, Modifier.weight(1f), icon = R.drawable.ic_trash, kind = ButtonKind.Danger)
+                        if (chosen.isNotEmpty()) GlassButton(trAs("Delete ${chosen.size}", tr("Delete {} files", chosen.size)), { confirm = true }, Modifier.weight(1f), icon = R.drawable.ic_trash, kind = ButtonKind.Danger)
                     }
                 }
-                Note("Qefto compares the files' contents, not just their names. The oldest copy of each is kept unless you change the selection.")
+                Note(tr("Qefto compares the files' contents, not just their names. The oldest copy of each is kept unless you change the selection."))
             }
         }
         val list = groups
         if (list != null && list.isEmpty()) item(key = "none") {
-            Box(Modifier.animateItem()) { EmptyState(R.drawable.ic_duplicate, "No duplicates", "Every file on this phone is one of a kind.") }
+            Box(Modifier.animateItem()) { EmptyState(R.drawable.ic_duplicate, tr("No duplicates"), tr("Every file on this phone is one of a kind.")) }
         }
         list?.forEachIndexed { i, group ->
             val key = group.first().path
             item(key = "group-$key") {
-                QeftoText("${group.size} copies · ${Formatter.formatShortFileSize(context, group.first().size)} each", Modifier.animateItem().padding(top = QeftoSpace.s),
+                QeftoText(tr("{} copies · {} each", group.size, num(Formatter.formatShortFileSize(context, group.first().size))), Modifier.animateItem().padding(top = QeftoSpace.s),
                     style = Qefto.type.label, color = QeftoColors.Muted)
             }
             // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
             cardItems(group, key = { "dup-$key-${it.path}" }) { file ->
                 Box {
                     FileRow(file, false, true, file.path in selected.asSet(), onClick = { if (file.path in selected) selected.remove(file.path) else selected.add(file.path) },
-                        detail = file.path.removePrefix(PhoneFiles.root.path).trimStart('/').substringBeforeLast('/', "Internal storage"))
+                        detail = file.path.removePrefix(PhoneFiles.root.path).trimStart('/').substringBeforeLast('/', tr("Internal storage")))
                 }
             }
         }
@@ -1299,7 +1304,7 @@ private fun Duplicates() {
             val removed = outcome.ok
             groups = groups?.map { g -> g.filter { it.file.exists() } }?.filter { it.size > 1 }
             selected.clear()
-            toast.show("Removed $removed extra cop${if (removed == 1) "y" else "ies"}", error = !outcome.stopped && removed < targets.size)
+            toast.show(if (removed == 1) tr("Removed 1 extra copy") else tr("Removed {} extra copies", removed), error = !outcome.stopped && removed < targets.size)
         }
     }
 }
@@ -1365,11 +1370,11 @@ private fun PhoneAlbumsEdit(prefs: Preferences, onBack: () -> Unit) {
         if (key == null) AlbumsEditPage(counts, onBack, side = "phone", onFolders = { folderFor = it },
             onSortAgain = {
                 albums.sortAgain(context, dev.nostafobic.qefto.photos.PhotoAlbums.Side.Phone) { albums.phoneItems(context, prefs.showHidden) }
-                toast.show("Sorting your photos again")
+                toast.show(tr("Sorting your photos again"))
             })
-        else PhoneFolderPage("Fill ${set.label(key)}", PageIntro("albums.fill", "Photos in the folders you choose, now and later, go into this album."),
-            set.folders[key].orEmpty().filter { it.startsWith("phone:") }.map { it.removePrefix("phone:") }.toSet(), "Fills this album",
-            "This folder fills the album.", { folder, top -> if (top) "Use all of Internal storage" else "Use ${folder.name}" }, R.drawable.ic_albums,
+        else PhoneFolderPage(tr("Fill {}", set.label(key)), PageIntro("albums.fill", tr("Photos in the folders you choose, now and later, go into this album.")),
+            set.folders[key].orEmpty().filter { it.startsWith("phone:") }.map { it.removePrefix("phone:") }.toSet(), tr("Fills this album"),
+            tr("This folder fills the album."), { folder, top -> if (top) tr("Use all of Internal storage") else tr("Use {}", folder.name) }, R.drawable.ic_albums,
             close = { folderFor = null }, toggles = true, pick = { folder ->
                 albums.edit(context) { it.toggleFolder(key, "phone:" + folder.path) }
                 folderFor = null
@@ -1401,7 +1406,7 @@ private fun AppsPage(prefs: Preferences) {
             val cloud = Cloud.get(context)
             val folder = if (toCloud) runCatching { cloud.ensureFolder(listOf("App backups")) }.getOrNull() else null
             for ((i, app) in targets.withIndex()) {
-                working = "Backing up ${app.label} (${i + 1} of ${targets.size})…"
+                working = tr("Backing up {} ({} of {})…", app.label, i + 1, targets.size)
                 val file = runCatching { AppBackup.export(context, app) }.getOrNull() ?: continue
                 if (toCloud && folder != null) { cloud.uploadFiles(listOf(file), folder) { f, _ -> f.delete() }; saved++ }
                 else runCatching {
@@ -1411,30 +1416,30 @@ private fun AppsPage(prefs: Preferences) {
             working = null
             selected.clear()
             toast.show(when {
-                saved == 0 -> "Couldn't back up ${if (targets.size == 1) targets[0].label else "those apps"}."
-                toCloud -> "Uploading $saved app${if (saved == 1) "" else "s"} to Qefto Cloud → App backups"
-                else -> "Saved $saved app${if (saved == 1) "" else "s"} to ${prefs.destination.label} / Apps"
+                saved == 0 -> if (targets.size == 1) tr("Couldn't back up {}.", targets[0].label) else tr("Couldn't back up those apps.")
+                toCloud -> if (saved == 1) tr("Uploading 1 app to Qefto Cloud → App backups") else tr("Uploading {} apps to Qefto Cloud → App backups", saved)
+                else -> if (saved == 1) tr("Saved 1 app to {} / Apps", prefs.destination.label) else tr("Saved {} apps to {} / Apps", saved, prefs.destination.label)
             }, error = saved == 0)
         }
     }
 
     QeftoLazyPage {
-        item(key = "title") { LargeTitle("Apps", intro = PageIntro("files.apps", "Back up your apps' install files to the phone or to Qefto Cloud.")) }
+        item(key = "title") { LargeTitle(tr("Apps"), intro = PageIntro("files.apps", tr("Back up your apps' install files to the phone or to Qefto Cloud."))) }
         item(key = "tools") {
             GlassPanel {
-                GlassField(text, { text = it.take(60) }, Modifier.fillMaxWidth(), placeholder = "Find an app", leading = R.drawable.ic_search)
+                GlassField(text, { text = it.take(60) }, Modifier.fillMaxWidth(), placeholder = tr("Find an app"), leading = R.drawable.ic_search)
                 val w = working
                 if (w != null) { Note(w); GlassProgress(null, Modifier.fillMaxWidth()) }
                 else if (selected.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
                     val targets = apps.orEmpty().filter { it.pkg in selected.asSet() }
-                    GlassButton("Save ${targets.size} to phone", { backup(targets, false) }, icon = R.drawable.ic_download, kind = ButtonKind.Primary)
-                    if (cloudOn) GlassButton("To cloud", { backup(targets, true) }, icon = R.drawable.ic_cloud_upload)
-                } else Note("Tap apps to pick them. Apps from the Play Store that come in parts are saved as one .apks file.")
+                    GlassButton(tr("Save {} to phone", targets.size), { backup(targets, false) }, icon = R.drawable.ic_download, kind = ButtonKind.Primary)
+                    if (cloudOn) GlassButton(tr("To cloud"), { backup(targets, true) }, icon = R.drawable.ic_cloud_upload)
+                } else Note(tr("Tap apps to pick them. Apps from the Play Store that come in parts are saved as one .apks file."))
             }
         }
         val list = apps
         if (list == null) items(8, key = { "busy-$it" }) { SkeletonRow(it) }
-        else if (shown.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_apps, "No apps", if (text.isBlank()) "No apps to show." else tr("No app matches \"{}\".", text), Modifier.animateItem()) }
+        else if (shown.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_apps, tr("No apps"), if (text.isBlank()) tr("No apps to show.") else tr("No app matches \"{}\".", text), Modifier.animateItem()) }
         else items(shown, key = { it.pkg }) { app ->
             // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
             Box(Modifier.animateItem()) {
@@ -1538,19 +1543,19 @@ private fun FilesSettingsPage(store: GrabStore, prefs: Preferences, granted: Boo
     val context = LocalContext.current
     val toast = LocalToast.current
     QeftoPage {
-        LargeTitle("Settings", intro = PageIntro("files.settings", "How the Files side shows and cleans your phone."))
-        SectionCard("Access", detail = if (granted) "All files access is on" else "All files access is off", icon = R.drawable.ic_shield) {
-            Note("Files needs Android's \"All files access\" to see every file. It's the same permission Qefto uses for custom download folders. Nothing leaves the phone unless you upload it.")
-            GlassButton(if (granted) "Review in Android settings" else "Allow in Android settings", {
+        LargeTitle(tr("Settings"), intro = PageIntro("files.settings", tr("How the Files side shows and cleans your phone.")))
+        SectionCard(tr("Access"), detail = if (granted) tr("All files access is on") else tr("All files access is off"), icon = R.drawable.ic_shield) {
+            Note(tr("Files needs Android's \"All files access\" to see every file. It's the same permission Qefto uses for custom download folders. Nothing leaves the phone unless you upload it."))
+            GlassButton(if (granted) tr("Review in Android settings") else tr("Allow in Android settings"), {
                 runCatching {
                     context.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}"))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
             }, Modifier.fillMaxWidth(), icon = R.drawable.ic_shield, kind = if (granted) ButtonKind.Secondary else ButtonKind.Primary)
         }
-        SectionCard("Showing files", icon = R.drawable.ic_eye) {
-            ToggleRow("Hidden files", "Files and folders whose names start with a dot.", prefs.showHidden, { v -> store.setPreferences { it.copy(showHidden = v) } })
-            GlassSelect("Sort by", prefs.fileSort, SORTS, { v -> store.setPreferences { it.copy(fileSort = v) } }, Modifier.fillMaxWidth())
+        SectionCard(tr("Showing files"), icon = R.drawable.ic_eye) {
+            ToggleRow(tr("Hidden files"), tr("Files and folders whose names start with a dot."), prefs.showHidden, { v -> store.setPreferences { it.copy(showHidden = v) } })
+            GlassSelect(tr("Sort by"), prefs.fileSort, SORTS, { v -> store.setPreferences { it.copy(fileSort = v) } }, Modifier.fillMaxWidth())
         }
         PhotoAlbumsSettings(dev.nostafobic.qefto.photos.PhotoAlbums.Side.Phone, sortAgain = {
             dev.nostafobic.qefto.photos.PhotoAlbums.sortAgain(context, dev.nostafobic.qefto.photos.PhotoAlbums.Side.Phone) {
@@ -1561,17 +1566,17 @@ private fun FilesSettingsPage(store: GrabStore, prefs: Preferences, granted: Boo
         // here in Settings › Files, not Media's.
         val memory by PlaybackMemory.version.collectAsState()
         val going = remember(memory) { PlaybackMemory.unfinished(context).size }
-        SectionCard("Player memory", detail = if (going == 0) "Nothing part-watched" else "$going part-watched", icon = R.drawable.ic_history) {
-            Note("The player remembers where you stopped in each video (and long audio), the speed and audio track you picked for it, and your speed, repeat and shuffle. Only on this phone; never for the Safe.")
-            GlassButton("Forget what you watched", {
+        SectionCard(tr("Player memory"), detail = if (going == 0) tr("Nothing part-watched") else tr("{} part-watched", going), icon = R.drawable.ic_history) {
+            Note(tr("The player remembers where you stopped in each video (and long audio), the speed and audio track you picked for it, and your speed, repeat and shuffle. Only on this phone; never for the Safe."))
+            GlassButton(tr("Forget what you watched"), {
                 PlaybackMemory.forgetAll(context)
-                toast.show("The player forgot what you watched")
+                toast.show(tr("The player forgot what you watched"))
             }, Modifier.fillMaxWidth(), icon = R.drawable.ic_clean, kind = ButtonKind.Secondary)
         }
-        SectionCard("Cleaning", icon = R.drawable.ic_clean) {
-            GlassSelect("Large file size", prefs.largeMb.toString(), listOf(50, 100, 250, 500, 1024).map { it.toString() to if (it >= 1024) "${it / 1024} GB" else "$it MB" },
+        SectionCard(tr("Cleaning"), icon = R.drawable.ic_clean) {
+            GlassSelect(tr("Large file size"), prefs.largeMb.toString(), listOf(50, 100, 250, 500, 1024).map { it.toString() to num(if (it >= 1024) "${it / 1024} GB" else "$it MB") },
                 { v -> store.setPreferences { it.copy(largeMb = v.toInt()) } }, Modifier.fillMaxWidth())
-            Note("App backups are saved in ${prefs.destination.label} / Apps, or in Qefto Cloud → App backups.")
+            Note(tr("App backups are saved in {} / Apps, or in Qefto Cloud → App backups.", prefs.destination.label))
         }
     }
 }
