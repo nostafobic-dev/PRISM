@@ -567,7 +567,6 @@ Close Qefto	Qefto বন্ধ করুন
 Agree and continue	সম্মতি দিয়ে এগিয়ে যান
 Automatic backup	স্বয়ংক্রিয় ব্যাকআপ
 Sign out of Telegram	টেলিগ্রাম থেকে সাইন আউট
-Delete {n} files	{}টি ফাইল মুছুন
 Your cloud keeps an exact copy of each file, and Bring back downloads it again. Untick what should stay on this phone.	প্রতিটি ফাইলের হুবহু কপি ক্লাউডে থাকবে, “ফিরিয়ে আনুন” চাপলেই আবার ফিরে আসবে। যা ফোনে রাখতে চান, সেটি বাদ দিন।
 All files	সব ফাইল
 {n} of {n} · {}	{2}টির মধ্যে {1}টি · {3}
@@ -950,8 +949,6 @@ Moved {}. {} couldn't go and stayed where they were; Backup says why.	{}টি �
 Qefto downloads each file to this phone and uploads it to {}'s cloud, encrypted with its key. This account keeps its own.	Qefto প্রতিটি ফাইল এই ফোনে ডাউনলোড করে, তারপর {}-এর চাবিতে এনক্রিপ্ট করে তার ক্লাউডে আপলোড করে। এই অ্যাকাউন্টের ফাইল যেমন আছে, তেমনই থাকবে।
 Qefto downloads each file to this phone, uploads it to {}'s cloud encrypted with its key, and only then deletes it from this account.	Qefto প্রতিটি ফাইল এই ফোনে ডাউনলোড করে, {}-এর চাবিতে এনক্রিপ্ট করে তার ক্লাউডে আপলোড করে, তারপরই এই অ্যাকাউন্ট থেকে মোছে।
 The folder you picked keeps files as they are: they won't be encrypted in {}'s cloud.	আপনার নির্বাচিত ফোল্ডারে ফাইল যেমন আছে তেমনই থাকে: {}-এর ক্লাউডে সেগুলো এনক্রিপ্ট হবে না।
-1 file, {}: it takes about as long as downloading and uploading it. It carries on if you leave this screen or Qefto.	১টি ফাইল, {}: ডাউনলোড আর আপলোডে যত সময় লাগে, প্রায় ততটাই লাগবে। এই স্ক্রিন বা Qefto থেকে বেরিয়ে গেলেও কাজ চলবে।
-{} files, {}: it takes about as long as downloading and uploading them. It carries on if you leave this screen or Qefto.	{}টি ফাইল, {}: ডাউনলোড আর আপলোডে যত সময় লাগে, প্রায় ততটাই লাগবে। এই স্ক্রিন বা Qefto থেকে বেরিয়ে গেলেও কাজ চলবে।
 A file that can't go stays where it was. Folders come along with what's inside.	যে ফাইল যেতে পারবে না, সেটি আগের জায়গাতেই থাকবে। ফোল্ডারের সঙ্গে ভেতরের সবকিছুও যাবে।
 # part 3 · written while building (2026-12-24): Download
 Paste a video or audio link	ভিডিও বা অডিওর লিংক পেস্ট করুন
@@ -2358,7 +2355,6 @@ Show {} more · 1 file below	আরও {}টি দেখান · নিচে 
 Show {} more · {} files below	আরও {}টি দেখান · নিচে {}টি ফাইল
 Clear finished	শেষ হওয়াগুলো সরান
 wants to send you this	আপনাকে এটি পাঠাতে চায়
-{} of {}	{2}-এর মধ্যে {1}
 saving…	সেভ হচ্ছে…
 saved in Received	Received ফোল্ডারে সেভ হয়েছে
 saved in Received as {}	Received ফোল্ডারে সেভ হয়েছে, নাম {}

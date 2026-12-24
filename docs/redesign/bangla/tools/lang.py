@@ -52,7 +52,10 @@ def main():
     for line in open(ROOT + '/docs/redesign/bangla/bn.tsv', encoding='utf-8'):
         if line.startswith('#') or '\t' not in line: continue
         en, bn = line.rstrip('\n').split('\t')[:2]
-        if bn.strip(): drafts[plain(en)] = bn.strip()
+        if not bn.strip(): continue
+        # One English text, one Bangla: a second line would quietly change the words of a page finished before.
+        if drafts.get(plain(en), bn.strip()) != bn.strip(): sys.exit(f'Two lines for "{en}" in bn.tsv: "{drafts[plain(en)]}" and "{bn.strip()}". Keep one.')
+        drafts[plain(en)] = bn.strip()
     files = collections.OrderedDict()
     policy = open(ROOT + '/PRIVACY.md', encoding='utf-8').read().split('## The short version')[1].split('\n## ')[0]
     files['PRIVACY.md, the short version'] = [re.sub(r'\[([^]]+)]\([^)]+\)', r'\1', l[2:].replace('**', '')).strip() for l in policy.split('\n') if l.startswith('- ')]

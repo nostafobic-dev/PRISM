@@ -138,7 +138,7 @@ class BanglaHubScreensTest : BanglaPages() {
     @Test fun `A watch party on another phone`() {
         page { dev.nostafobic.qefto.watch.PartyChrome("holiday.mp4", false, { 83_000 }, { 3_723_000 }, true, false, {}, {}, {}) {} }
         assertTrue(shows("হোস্ট থামিয়ে রেখেছেন")); pic("party")
-        assertEquals(1, compose.onAllNodes(hasContentDescription("১:০২:০৩-এর মধ্যে ১:২৩")).fetchSemanticsNodes().size)
+        assertEquals(1, compose.onAllNodes(hasContentDescription("১:২৩ / ১:০২:০৩")).fetchSemanticsNodes().size)
     }
 
     /** Each case of the words put together from parts, in English as they were and in Bangla. */

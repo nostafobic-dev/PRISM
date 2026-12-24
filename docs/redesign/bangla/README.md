@@ -53,6 +53,8 @@ Each part: the pages in both languages on the comparison page first, then the ow
 5. `python3 docs/redesign/bangla/tools/lang.py` writes `res/raw/lang_bn.tsv` and names what's missing. `LangTest` checks the same.
 6. Pictures in a class of their own on `BanglaPages` (`BanglaMediaScreensTest.kt`): Bangla by day and night, and a narrow phone with larger text (320 dp, 1.3). `shoot` fails on a word left in English, cut or broken in two. Then the full suite, CHANGELOG under 2.1.1, push. No APK.
 
+**One English text, one Bangla line:** `bn.tsv` is one list for the whole app, so before adding a short shared text ("{} of {}", "Off") look for it; `lang.py` stops where two lines differ. Another meaning gets `trAs`.
+
 **Saved, thrown and logged texts (N-388):** `msg("… {}", part)` where they're written, `told(…)` where they're shown, `told(userError(e))` for an error. `tl.py` leaves `error(…)`, `IOException(…)`, `check(…) { … }` and log lines to you: a `tr` there would put Bangla into the log. After `apply`, look for a folder's or section's name it wrapped (`section = tr("Cloud")`, `"Documents"`): those are data. A typed number or code goes through `latinDigits`. Media's own (`MediaEngine`, `Storage`, `OutboundPolicy`) are done, so another side only needs `told` where it shows them. Times and dates: `timeText`, `momentText`, `dateTimeText`, `agoText`, `languageName` (`design/Dates.kt`), not Android's.
 
 Words too long for a narrow phone: `fitted(words, style, room)` (`design/Controls.kt`) sets them a little smaller together; two buttons side by side stand in a `ButtonRow` or a `FlowRow`. A test that looks a button up in the source by its English words reads it with `File.inEnglish()` (`LangTest.kt`).
