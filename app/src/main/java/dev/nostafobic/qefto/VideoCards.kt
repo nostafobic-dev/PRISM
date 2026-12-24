@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items as rowItems
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.qefto.design.GlassStyle
@@ -76,12 +77,13 @@ internal fun <T> LazyListScope.videoRows(items: List<T>, key: (T) -> String, car
 /**
  * A video as a card: the picture at 16:9 with its [resolution] (top left), [corner] text such as its length (bottom
  * right) and a [number] (bottom left), the title and [note] below. [stacked] draws a group's edge behind it.
- * [selected] is null when not selecting; otherwise a ring (top right) shows, filled with a tick when picked.
+ * [selected] is null when not selecting; otherwise a ring (top right) shows, filled with a tick when picked. [watching]
+ * (2.1.1): how many viewers of a broadcast play it now, with an eye (bottom left).
  */
 @Composable
 internal fun VideoTile(title: String, note: String, thumb: ImageBitmap?, modifier: Modifier, resolution: String? = null, corner: String? = null,
     number: Int = 0, stacked: Boolean = false, selected: Boolean? = null, label: String = tr("Play {}", title), longLabel: String = tr("Share"),
-    watched: Float = 0f, backedUp: Boolean = false, icon: Int = R.drawable.ic_video, onClick: () -> Unit, onHold: (() -> Unit)?) {
+    watched: Float = 0f, backedUp: Boolean = false, icon: Int = R.drawable.ic_video, watching: Int = 0, onClick: () -> Unit, onHold: (() -> Unit)?) {
     val shape = RoundedCornerShape(QeftoRadius.media)
     // N-350: a picked card still sits smaller, easing there on the buttons' curve instead of bouncing.
     val pick by animateFloatAsState(if (selected == true) 1f else 0f,
@@ -117,6 +119,12 @@ internal fun VideoTile(title: String, note: String, thumb: ImageBitmap?, modifie
                 resolution?.let { QeftoText(it, Modifier.align(Alignment.TopStart).padding(QeftoSpace.xs).then(badge), style = Qefto.type.caption, color = Color.White) }
                 corner?.let { QeftoText(it, Modifier.align(Alignment.BottomEnd).padding(QeftoSpace.xs).then(badge), style = Qefto.type.caption, color = Color.White) }
                 if (number > 0) QeftoText(num("$number"), Modifier.align(Alignment.BottomStart).padding(QeftoSpace.xs).then(badge), style = Qefto.type.caption, color = Color.White)
+                if (watching > 0) Row(Modifier.align(Alignment.BottomStart).padding(QeftoSpace.xs).then(badge)
+                    .clearAndSetSemantics { contentDescription = if (watching == 1) tr("1 watching") else tr("{} watching", watching) },
+                    horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs), verticalAlignment = Alignment.CenterVertically) {
+                    QeftoIcon(R.drawable.ic_eye, null, size = 13.dp, tint = Color.White)
+                    QeftoText(num("$watching"), style = Qefto.type.caption, color = Color.White)
+                }
                 // The circle and tick, as on the photo grid's tiles.
                 if (ring > 0.01f) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp)
                     .graphicsLayer { alpha = ring; scaleX = 0.6f + 0.4f * ring; scaleY = 0.6f + 0.4f * ring }

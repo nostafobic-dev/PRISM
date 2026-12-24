@@ -1,6 +1,8 @@
 package dev.nostafobic.qefto
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -106,6 +108,21 @@ class BanglaHubScreensTest : BanglaPages() {
     }
     @Test @Config(sdk = [36], qualifiers = "w411dp-h1900dp-xhdpi") fun `Broadcast`() = live("day")
     @Test @Config(sdk = [36], qualifiers = "w320dp-h2600dp-xhdpi", fontScale = 1.3f) fun `Broadcast, narrow`() = live("narrow", "jade")
+
+    /** N-402: a broadcast's videos on their own page, with the bar for the ticked ones, and the pop-up behind +. */
+    private fun videos(name: String, look: String = "light") {
+        start()
+        app(Page.HubBroadcast, look)
+        change { hub!!.broadcast.start("Movie night", listOf("holiday", "notes", "Tablet").mapIndexed { i, n -> BroadcastItem("$i", "$n.mp4", "video/mp4", 48_000_000L * (i + 1), opener = { throw java.io.IOException() }, durationMs = 95_000L * (i + 1)) }, 8) }
+        settle(1_500)
+        assertTrue(shows("এখন চলছে ৩টি")); tap(SemanticsMatcher("the videos' card") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "ভিডিও খুলুন" }); settle(1_000)
+        assertTrue(shows("যেগুলো সরাবেন সেগুলোতে টিক দিন")); pic("videos-$name", "notes")
+        tap(hasText("যোগের ক্রম")); assertTrue(shows("বেশি দৈর্ঘ্যের আগে")); pic("videos-sort-$name", "notes"); tapLast("নাম A–Z")
+        tap(SemanticsMatcher("ticks one") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "holiday নির্বাচন করুন" })
+        assertTrue(shows("১টি নির্বাচিত")); assertTrue(shows("এখন কেউ দেখছেন না")); pic("videos-picked-$name", "notes")
+    }
+    @Test fun `A broadcast's videos`() = videos("day")
+    @Test @Config(sdk = [36], qualifiers = "w320dp-h1100dp-xhdpi", fontScale = 1.3f) fun `A broadcast's videos, narrow`() = videos("narrow", "jade")
 
     @Suppress("UNCHECKED_CAST")
     private fun <T> flow(name: String) = Sharing::class.java.getDeclaredField(name).apply { isAccessible = true }.get(Sharing) as MutableStateFlow<List<T>>

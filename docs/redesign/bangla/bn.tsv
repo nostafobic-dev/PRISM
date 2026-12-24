@@ -2740,8 +2740,6 @@ Removed from the broadcast. The watch party on it ended	ব্রডকাস্
 Removed from the broadcast. It stopped for 1 viewer	ব্রডকাস্ট থেকে সরানো হয়েছে। ১ জনের দেখা বন্ধ হয়েছে
 Removed from the broadcast. It stopped for {} viewers	ব্রডকাস্ট থেকে সরানো হয়েছে। {} জনের দেখা বন্ধ হয়েছে
 Removed from the broadcast	ব্রডকাস্ট থেকে সরানো হয়েছে
-On now	এখন চলছে
-Remove one and the others keep playing.	একটি সরালেও বাকিগুলো চলতে থাকবে।
 1 watching	১ জন দেখছেন
 {} watching	{} জন দেখছেন
 Nothing here is called anything like "{}".	এখানে “{}” নামের কাছাকাছি কিছু নেই।
@@ -2756,3 +2754,20 @@ Its phone may be off, asleep or on another network. What it broadcasts comes bac
 The host took this file out of the broadcast, or stopped the broadcast.	হোস্ট এই ফাইলটি ব্রডকাস্ট থেকে সরিয়েছেন, অথবা ব্রডকাস্ট বন্ধ করেছেন।
 Couldn't reach the hub. Check your connection; it tries again when you press play.	হাব পাওয়া যাচ্ছে না। সংযোগ দেখে নিন; প্লে চাপলে আবার চেষ্টা হবে।
 The host took {} out of the broadcast.	হোস্ট ব্রডকাস্ট থেকে {} সরিয়ে দিয়েছেন।
+# 2.1.1, the videos' own page (Claude's wording, not read by the owner yet)
+Order added	যোগের ক্রম
+Longest first	বেশি দৈর্ঘ্যের আগে
+Shortest first	কম দৈর্ঘ্যের আগে
+Search by name	নাম দিয়ে খুঁজুন
+{} videos removed	{}টি ভিডিও সরানো হয়েছে
+{} videos removed. The watch party on one of them ended	{}টি ভিডিও সরানো হয়েছে। সেগুলোর একটির ওয়াচ পার্টিও শেষ
+{} videos removed. They stopped for 1 viewer	{}টি ভিডিও সরানো হয়েছে। ১ জনের দেখা বন্ধ হয়েছে
+{} videos removed. They stopped for {} viewers	{}টি ভিডিও সরানো হয়েছে। {} জনের দেখা বন্ধ হয়েছে
+{} on now	এখন চলছে {}টি
+{} on now · {} being watched	এখন চলছে {}টি · দেখা হচ্ছে {}টি
+Tick the ones to remove; the others keep playing.	যেগুলো সরাবেন সেগুলোতে টিক দিন; বাকিগুলো চলতে থাকবে।
+Pick {}	{} নির্বাচন করুন
+Add to the broadcast	ব্রডকাস্টে যোগ করুন
+Nobody is watching	এখন কেউ দেখছেন না
+Stops for 1 viewer	১ জনের দেখা বন্ধ হবে
+Stops for {} viewers	{} জনের দেখা বন্ধ হবে

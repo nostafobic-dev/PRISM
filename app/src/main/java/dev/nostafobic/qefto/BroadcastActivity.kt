@@ -17,10 +17,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -85,7 +81,12 @@ import dev.nostafobic.qefto.design.rememberQeftoFx
 import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.ui.shell.LargeTitle
 import dev.nostafobic.qefto.ui.shell.PageIntro
+import dev.nostafobic.qefto.ui.shell.LocalPageHeader
 import dev.nostafobic.qefto.ui.shell.LocalPagePadding
+import dev.nostafobic.qefto.ui.shell.LocalShellBars
+import dev.nostafobic.qefto.ui.shell.ShellBars
+import dev.nostafobic.qefto.design.LocalPullBottomInset
+import dev.nostafobic.qefto.design.rememberLast
 import dev.nostafobic.qefto.design.resting
 import dev.nostafobic.qefto.ui.shell.QeftoPage
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -123,13 +124,20 @@ class BroadcastActivity : ComponentActivity() {
             QeftoTheme(glass = GlassStyle(prefs.glassIntensity, rememberGlassQuality(prefs.liveBlur)), look = dev.nostafobic.qefto.design.rememberLook(prefs.dark, prefs.dayLook, prefs.nightLook)) {
                 dev.nostafobic.qefto.design.QeftoSystemBars()
                 val insets = WindowInsets.safeDrawing.asPaddingValues()
-                CompositionLocalProvider(LocalToast provides toast, LocalPagePadding provides PaddingValues(
+                // N-402: the videos' page puts its bar here; there's no frame around the studio to show it.
+                val bars = remember { ShellBars() }
+                CompositionLocalProvider(LocalToast provides toast, LocalShellBars provides bars, LocalPullBottomInset provides insets.calculateBottomPadding() + QeftoSpace.l, LocalPagePadding provides PaddingValues(
                     start = QeftoSpace.l, end = QeftoSpace.l, top = insets.calculateTopPadding() + QeftoSpace.l,
                     bottom = insets.calculateBottomPadding() + 96.dp)) {
                     // rc21: the studio's see-through cards get the field's frosted texture under them (FrostedField).
                     val frosted = remember { dev.nostafobic.qefto.design.FrostedField() }
                     Box(Modifier.fillMaxSize().qeftoBackdrop(frosted)) {
                         CompositionLocalProvider(dev.nostafobic.qefto.design.LocalFrostedField provides frosted) { BroadcastStudio(onClose = ::finish) }
+                        androidx.compose.animation.AnimatedContent(bars.bottom, Modifier.align(Alignment.BottomCenter).padding(bottom = insets.calculateBottomPadding())
+                            .padding(horizontal = QeftoSpace.l, vertical = QeftoSpace.m).fillMaxWidth(), transitionSpec = {
+                            androidx.compose.animation.slideInVertically(androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 420f)) { it } togetherWith
+                                androidx.compose.animation.slideOutVertically { it } using androidx.compose.animation.SizeTransform(clip = false)
+                        }, label = "Studio's bar") { bar -> bar?.invoke() }
                         IncomingFiles()
                         GlassToastHost(toast, Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(insets))
                     }
@@ -189,22 +197,23 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
         else askScreen()
     }
 
-    // 2.1.1 (N-400, owner: "I need to restart the whole broadcast just to remove a video file"): one file goes, the rest stay on.
-    fun take(item: BroadcastItem) {
-        val runtime = hub ?: return
-        val last = runtime.broadcast.current?.items?.size == 1
-        if (last) { confirmStop = true; return }
-        val watching = viewers.count { it.watching == item.id }
-        val party = runtime.broadcast.party?.itemId == item.id
+    // 2.1.1 (N-400, owner: "I need to restart the whole broadcast just to remove a video file"): these go, the rest stay on.
+    // N-402: several at once, ticked on their own page. False when they're all of them: then it asks to stop the broadcast.
+    fun take(ids: Set<String>): Boolean {
+        val runtime = hub ?: return false
+        val items = runtime.broadcast.current?.items.orEmpty()
+        val out = items.filter { it.id in ids }
+        if (out.isEmpty()) return true
+        if (out.size == items.size) { confirmStop = true; return false }
+        val watching = viewers.count { v -> out.any { it.id == v.watching } }
+        val party = out.any { it.id == runtime.broadcast.party?.itemId }
         scope.launch {
-            withContext(Dispatchers.IO) { runtime.broadcast.take(item.id) }
-            toast.show(when {
-                party -> tr("Removed from the broadcast. The watch party on it ended")
-                watching == 1 -> tr("Removed from the broadcast. It stopped for 1 viewer")
-                watching > 1 -> tr("Removed from the broadcast. It stopped for {} viewers", watching)
-                else -> tr("Removed from the broadcast")
-            })
+            withContext(Dispatchers.IO) { out.forEach { runtime.broadcast.take(it.id) } }
+            // Shown at once, not at the next look.
+            tick++
+            toast.show(takenWords(out.size, watching, party))
         }
+        return true
     }
 
     // beta53 (owner): files can be added while the broadcast is on.
@@ -219,6 +228,7 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                     runtime.broadcast.add(items).also { launch(Dispatchers.IO) { BroadcastMedia.measure(context, items) } }
                 }
             }.onSuccess { n ->
+                tick++
                 // N-354: the card-wide success sweep is gone (a send-like button's now); its buzz stays.
                 fx.confirm()
                 toast.show(when (n) { 0 -> tr("Those videos are already in the broadcast"); 1 -> tr("Added 1 video. Viewers see it in a moment")
@@ -258,7 +268,14 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
         }
     }
 
-    QeftoPage {
+    // 2.1.1 (N-402): the videos have a page of their own, one tap in, which goes with the broadcast.
+    var listing by rememberSaveable { mutableStateOf(false) }
+    val files = rememberLast(broadcast?.takeIf { !it.live })
+    LaunchedEffect(broadcast == null) { if (broadcast == null) listing = false }
+    dev.nostafobic.qefto.design.PageSwitch(listing && broadcast?.live == false, label = "Broadcast's videos", forward = { _, to -> to }) { list ->
+    if (list && files != null) CompositionLocalProvider(LocalPageHeader provides null) {
+        OnAirVideos(remember(tick, files) { files.items }, viewers, adding, { pickFiles.launch(arrayOf("video/*")) }, { pickFolder.launch(null) }, ::take) { listing = false }
+    } else QeftoPage {
         LargeTitle(tr("Broadcast"), onBack = onClose, intro = PageIntro("hub.broadcast", tr("Stream your videos or screen to the devices connected to this hub.")))
         // beta53 (owner: the Hub felt static): the studio moves between its states (hub off, new broadcast, on air)
         // instead of swapping, and the panel that leaves keeps what it showed while it goes.
@@ -325,7 +342,6 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
                             if (broadcast.live) LiveBadge() else StatusDot(QeftoColors.Mint)
                             QeftoText(broadcast.title, Modifier.weight(1f), style = Qefto.type.title, maxLines = 2)
-                            if (!broadcast.live) GlassChip(if (broadcast.items.size == 1) tr("1 file") else tr("{} files", broadcast.items.size))
                         }
                     }
                     Column(Modifier.resting(busy != null), verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
@@ -333,19 +349,10 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                     NoteUnder(if (runtime.urls.isEmpty()) tr("Connect to Wi-Fi or turn on this phone's hotspot so connected devices can reach this phone.") else "", StatusTone.Warning) {
                         Note(tr("Devices connected to this hub see it in their Broadcast tab and can join from there."))
                     }
-                    // beta53 (owner): more videos while it's on.
-                    if (!broadcast.live) {
-                        Unfold(adding, above = {
-                            ButtonRow {
-                                GlassButton(tr("Add videos"), { pickFiles.launch(arrayOf("video/*")) }, Modifier.weight(1f), icon = R.drawable.ic_play, enabled = !adding)
-                                GlassButton(tr("Add folder"), { pickFolder.launch(null) }, Modifier.weight(1f), icon = R.drawable.ic_folder, enabled = !adding)
-                            }
-                        }) { GlassProgress(null); Note(tr("Adding videos…")) }
-                    }
                     GlassButton(tr("Stop"), { confirmStop = true }, Modifier.fillMaxWidth(), kind = ButtonKind.Danger, icon = R.drawable.ic_stop)
                     }
                 }
-                if (!broadcast.live) Box(Modifier.resting(busy != null)) { OnAirFiles(broadcast, air.viewers, air.tick, ::take) }
+                if (!broadcast.live) Box(Modifier.resting(busy != null)) { OnAirCard(remember(air.tick, broadcast) { broadcast.items }, air.viewers) { listing = true } }
                 GlassPanel(Modifier.resting(busy != null)) {
                     val now = air.at
                     SectionTitle(tr("Viewers"), tr("{} watching · up to {}", air.watching(), broadcast.maxViewers))
@@ -378,6 +385,7 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
         }
         }
     }
+    }
 
     if (confirmStop) GlassDialog(onDismiss = { confirmStop = false }, title = if (broadcast?.live == true) tr("Stop sharing your screen?") else tr("Stop broadcast?"), actions = {
         GlassButton(tr("Keep going"), { confirmStop = false }, icon = dev.nostafobic.qefto.R.drawable.ic_check, kind = ButtonKind.Quiet)
@@ -396,40 +404,6 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
         }, icon = dev.nostafobic.qefto.R.drawable.ic_stop, kind = ButtonKind.Danger)
     }) { Note(tr("Every viewer is disconnected at once.")) }
 }
-
-/** The files that are on, each with who's playing it and Remove (2.1.1, N-400). Six show; the rest unfold. */
-@Composable
-private fun OnAirFiles(broadcast: Broadcast, viewers: List<BroadcastViewer>, tick: Int, take: (BroadcastItem) -> Unit) {
-    val context = LocalContext.current
-    var all by rememberSaveable(broadcast.id) { mutableStateOf(false) }
-    val items = remember(tick, broadcast) { broadcast.items }
-    GlassPanel {
-        SectionTitle(tr("On now"), tr("Remove one and the others keep playing."))
-        ComingRows(if (all) items else items.take(FILES_SHOWN), key = { it.id }, empty = {}) { item ->
-            val watching = viewers.count { it.watching == item.id }
-            val thumb by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, item.id) {
-                value = withContext(Dispatchers.IO) { runCatching { item.thumbnail()?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }.getOrNull() }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
-                Box(Modifier.size(64.dp, 36.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(QeftoColors.Well), contentAlignment = Alignment.Center) {
-                    dev.nostafobic.qefto.design.QeftoIcon(if (item.audio) R.drawable.ic_music else R.drawable.ic_video, null, size = 16.dp, tint = QeftoColors.Muted)
-                    thumb?.let { dev.nostafobic.qefto.design.FadeInImage(it, Modifier.fillMaxSize()) }
-                }
-                Column(Modifier.weight(1f)) {
-                    QeftoText(item.name.substringBeforeLast('.').ifBlank { item.name }, style = Qefto.type.body, maxLines = 1)
-                    Note(listOfNotNull(if (item.durationMs > 0) mediaClock(item.durationMs) else null, dev.nostafobic.qefto.design.num(android.text.format.Formatter.formatShortFileSize(context, item.size)),
-                        when (watching) { 0 -> null; 1 -> tr("1 watching"); else -> tr("{} watching", watching) }).joinToString(" · "))
-                }
-                dev.nostafobic.qefto.design.GlassIconButton(R.drawable.ic_trash, tr("Remove {}", item.name), { take(item) })
-            }
-        }
-        Unfold(items.size > FILES_SHOWN, gap = 0.dp) {
-            GlassButton(if (all) tr("Show fewer") else tr("Show all {}", items.size), { all = !all }, Modifier.fillMaxWidth(), kind = ButtonKind.Quiet)
-        }
-    }
-}
-
-private const val FILES_SHOWN = 6
 
 /**
  * Watch party: this phone is the remote. Every viewer's player follows the chosen item, play/pause

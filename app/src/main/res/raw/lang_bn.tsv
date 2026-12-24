@@ -234,10 +234,6 @@ Already on	চালু আছে
 Screen sharing was cancelled	স্ক্রিন শেয়ার বাতিল হয়েছে
 This phone can't share its screen.	এই ফোন স্ক্রিন শেয়ার করতে পারে না।
 Sound stays off. Qefto needs permission to capture what other apps play.	শব্দ বন্ধই থাকছে। অন্য অ্যাপের শব্দ নিতে Qefto-র অনুমতি লাগে।
-Removed from the broadcast. The watch party on it ended	ব্রডকাস্ট থেকে সরানো হয়েছে। এটির ওয়াচ পার্টিও শেষ
-Removed from the broadcast. It stopped for 1 viewer	ব্রডকাস্ট থেকে সরানো হয়েছে। ১ জনের দেখা বন্ধ হয়েছে
-Removed from the broadcast. It stopped for {} viewers	ব্রডকাস্ট থেকে সরানো হয়েছে। {} জনের দেখা বন্ধ হয়েছে
-Removed from the broadcast	ব্রডকাস্ট থেকে সরানো হয়েছে
 Those videos are already in the broadcast	ভিডিওগুলো আগে থেকেই ব্রডকাস্টে আছে
 Added 1 video. Viewers see it in a moment	১টি ভিডিও যোগ হয়েছে। দর্শকরা একটু পরেই দেখতে পাবেন
 Added {} videos. Viewers see them in a moment	{}টি ভিডিও যোগ হয়েছে। দর্শকরা একটু পরেই দেখতে পাবেন
@@ -268,13 +264,8 @@ Videos stream straight from your storage; nothing is copied. Viewers can pick th
 Closing the broadcast	ব্রডকাস্ট বন্ধ হচ্ছে
 Disconnecting 1 viewer	১ জন দর্শক বিচ্ছিন্ন হচ্ছেন
 Disconnecting {} viewers	{} জন দর্শক বিচ্ছিন্ন হচ্ছেন
-1 file	১টি ফাইল
-{} files	{}টি ফাইল
 Connect to Wi-Fi or turn on this phone's hotspot so connected devices can reach this phone.	ওয়াই-ফাইয়ে যুক্ত হোন বা এই ফোনের হটস্পট চালু করুন, তাহলে যুক্ত ডিভাইস এই ফোন খুঁজে পাবে।
 Devices connected to this hub see it in their Broadcast tab and can join from there.	এই হাবে যুক্ত ডিভাইসের ব্রডকাস্ট ট্যাবে এটি দেখা যায়, সেখান থেকেই ঢোকা যায়।
-Add videos	ভিডিও যোগ করুন
-Add folder	ফোল্ডার যোগ করুন
-Adding videos…	ভিডিও যোগ হচ্ছে…
 Viewers	দর্শক
 {} watching · up to {}	{} জন দেখছেন · সর্বোচ্চ {} জন
 Nobody has joined yet.	এখনো কেউ আসেননি।
@@ -293,12 +284,6 @@ Keep going	চলতে থাকুক
 Screen sharing stopped	স্ক্রিন শেয়ার বন্ধ হয়েছে
 Broadcast stopped	ব্রডকাস্ট বন্ধ হয়েছে
 Every viewer is disconnected at once.	সব দর্শক সঙ্গে সঙ্গে বিচ্ছিন্ন হয়ে যাবেন।
-On now	এখন চলছে
-Remove one and the others keep playing.	একটি সরালেও বাকিগুলো চলতে থাকবে।
-1 watching	১ জন দেখছেন
-{} watching	{} জন দেখছেন
-Show fewer	কম দেখান
-Show all {}	সব দেখান ({})
 Watch party	ওয়াচ পার্টি
 Everyone plays the same file at the same moment. You control it from here.	সবাই একই মুহূর্তে একই ভিডিও দেখেন। নিয়ন্ত্রণ আপনার হাতে।
 File	ফাইল
@@ -344,6 +329,43 @@ The host phone couldn't prepare this audio track.	হাবের ফোন এ�
 This video has no such subtitles.	এই ভিডিওতে ওই সাবটাইটেল নেই।
 These subtitles are pictures, which a browser can't show. Qefto's own player can.	এই সাবটাইটেল আসলে ছবি, ব্রাউজার তা দেখাতে পারে না। Qefto-র নিজের প্লেয়ার পারে।
 The host phone couldn't read these subtitles.	হাবের ফোন এই সাবটাইটেল পড়তে পারেনি।
+# BroadcastVideos
+Order added	যোগের ক্রম
+Name A–Z	নাম A–Z
+Name Z–A	নাম Z–A
+Largest first	বড়গুলো আগে
+Smallest first	ছোটগুলো আগে
+Longest first	বেশি দৈর্ঘ্যের আগে
+Shortest first	কম দৈর্ঘ্যের আগে
+Name	নাম
+Size	সাইজ
+Length	দৈর্ঘ্য
+Removed from the broadcast. The watch party on it ended	ব্রডকাস্ট থেকে সরানো হয়েছে। এটির ওয়াচ পার্টিও শেষ
+Removed from the broadcast. It stopped for 1 viewer	ব্রডকাস্ট থেকে সরানো হয়েছে। ১ জনের দেখা বন্ধ হয়েছে
+Removed from the broadcast. It stopped for {} viewers	ব্রডকাস্ট থেকে সরানো হয়েছে। {} জনের দেখা বন্ধ হয়েছে
+Removed from the broadcast	ব্রডকাস্ট থেকে সরানো হয়েছে
+{} videos removed. The watch party on one of them ended	{}টি ভিডিও সরানো হয়েছে। সেগুলোর একটির ওয়াচ পার্টিও শেষ
+{} videos removed. They stopped for 1 viewer	{}টি ভিডিও সরানো হয়েছে। ১ জনের দেখা বন্ধ হয়েছে
+{} videos removed. They stopped for {} viewers	{}টি ভিডিও সরানো হয়েছে। {} জনের দেখা বন্ধ হয়েছে
+{} videos removed	{}টি ভিডিও সরানো হয়েছে
+Search by name	নাম দিয়ে খুঁজুন
+Sorted by {}, {}. Change	{} অনুযায়ী সাজানো, {}। বদলান
+Sort by	সাজানোর নিয়ম
+No matches	কিছু পাওয়া যায়নি
+Nothing here is called anything like "{}".	এখানে “{}” নামের কাছাকাছি কিছু নেই।
+{} on now · {} being watched	এখন চলছে {}টি · দেখা হচ্ছে {}টি
+{} on now	এখন চলছে {}টি
+Open {}	{} খুলুন
+Tick the ones to remove; the others keep playing.	যেগুলো সরাবেন সেগুলোতে টিক দিন; বাকিগুলো চলতে থাকবে।
+Adding videos…	ভিডিও যোগ হচ্ছে…
+Pick {}	{} নির্বাচন করুন
+Add videos	ভিডিও যোগ করুন
+Add to the broadcast	ব্রডকাস্টে যোগ করুন
+Clear the picks	সব নির্বাচন বাদ দিন
+{} picked	{}টি নির্বাচিত
+Nobody is watching	এখন কেউ দেখছেন না
+Stops for 1 viewer	১ জনের দেখা বন্ধ হবে
+Stops for {} viewers	{} জনের দেখা বন্ধ হবে
 # CloudAccountsUi
 this account	এই অ্যাকাউন্ট
 not signed in	সাইন ইন করা নেই
@@ -508,7 +530,6 @@ Folder name	ফোল্ডারের নাম
 Files in this folder are uploaded as they are. Anyone who gets into your Telegram account, and Telegram itself, can see them, and you can open them in Telegram's own apps. The folder's name stays private.	এই ফোল্ডারের ফাইল যেমন আছে তেমনই আপলোড হবে। আপনার টেলিগ্রাম অ্যাকাউন্টে কেউ ঢুকলে সে, আর টেলিগ্রাম নিজেও, সেগুলো দেখতে পাবে। আপনিও টেলিগ্রামের অ্যাপে খুলতে পারবেন। ফোল্ডারের নাম গোপনই থাকবে।
 Encrypt files in this folder	এই ফোল্ডারের ফাইল এনক্রিপ্ট করুন
 Recommended. Can't be changed later.	এটিই ভালো। পরে আর বদলানো যাবে না।
-Open {}	{} খুলুন
 Select	নির্বাচন করুন
 Couldn't save it.	সেভ করা গেল না।
 Saved {} of {}	{2}টির মধ্যে {1}টি সেভ হয়েছে
@@ -534,6 +555,8 @@ Checking for changes	কিছু বদলেছে কি না দেখা 
 Cloud	ক্লাউড
 Kinds	ধরন
 Places	জায়গা
+1 file	১টি ফাইল
+{} files	{}টি ফাইল
 Your cloud	আপনার ক্লাউড
 Folders backed up from the phone	ফোন থেকে ব্যাকআপ রাখা ফোল্ডার
 The old camera-roll backup	ক্যামেরার ছবির পুরোনো ব্যাকআপ
@@ -700,7 +723,6 @@ Opening {} more accounts…	আরও {}টি অ্যাকাউন্ট �
 Search all your clouds	সব ক্লাউডে খুঁজুন
 Search your cloud	আপনার ক্লাউডে খুঁজুন
 Names are searched on this phone; nothing is sent to Telegram.	নাম খোঁজা হয় এই ফোনেই, টেলিগ্রামে কিছুই যায় না।
-No matches	কিছু পাওয়া যায়নি
 Nothing in your clouds is called anything like "{}".	আপনার কোনো ক্লাউডে “{}” নামের কিছু নেই।
 Nothing in your cloud is called anything like "{}".	আপনার ক্লাউডে “{}” নামের কিছু নেই।
 1 match	১টি পাওয়া গেছে
@@ -1008,7 +1030,6 @@ Reading the next {}…	পরের {}টি আনা হচ্ছে…
 Load the next {}	পরের {}টি আনুন
 best quality	সেরা কোয়ালিটি
 {} kbps	{} kbps
-Clear the picks	সব নির্বাচন বাদ দিন
 Choose format and quality	ফরম্যাট ও কোয়ালিটি নির্বাচন করুন
 Reading the list…	তালিকা আনা হচ্ছে…
 Format	ফরম্যাট
@@ -1043,18 +1064,10 @@ No live blur, no weave on the page; solid glass in your theme's colours, no shad
 {}, selected	{}, নির্বাচিত
 {}, not selected	{}, নির্বাচিত নয়
 Open folder {}	{} ফোল্ডার খুলুন
-Name A–Z	নাম A–Z
-Name Z–A	নাম Z–A
 Newest first	নতুনগুলো আগে
 Oldest first	পুরোনোগুলো আগে
-Largest first	বড়গুলো আগে
-Smallest first	ছোটগুলো আগে
 Type	ধরন
 Date	তারিখ
-Size	সাইজ
-Name	নাম
-Sorted by {}, {}. Change	{} অনুযায়ী সাজানো, {}। বদলান
-Sort by	সাজানোর নিয়ম
 They're removed from the phone for good. Folders are deleted with everything in them.	ফোন থেকে চিরতরে মুছে যাবে। ফোল্ডার মুছলে ভেতরের সবকিছুও মুছে যাবে।
 Delete this?	এটি মুছবেন?
 Delete {} items?	{}টি মুছবেন?
@@ -1208,6 +1221,8 @@ App backups are saved in {} / Apps, or in Qefto Cloud → App backups.	অ্য
 # FreeUp
 Nothing to free up	খালি করার কিছু নেই
 Free up {}?	{} খালি করবেন?
+Show fewer	কম দেখান
+Show all {}	সব দেখান ({})
 Your accounts' clouds keep an exact copy of each file, and Bring back downloads it again. Untick what should stay on this phone.	প্রতিটি ফাইলের হুবহু কপি আপনার অ্যাকাউন্টগুলোর ক্লাউডে থাকবে, “ফিরিয়ে আনুন” চাপলেই আবার ফিরে আসবে। যা ফোনে রাখতে চান, সেটি বাদ দিন।
 Your cloud keeps an exact copy of each file, and Bring back downloads it again. Untick what should stay on this phone.	প্রতিটি ফাইলের হুবহু কপি ক্লাউডে থাকবে, “ফিরিয়ে আনুন” চাপলেই আবার ফিরে আসবে। যা ফোনে রাখতে চান, সেটি বাদ দিন।
 All files	সব ফাইল
@@ -1865,7 +1880,6 @@ Tap a file to pick it. Hold a folder to send all of it.	ফাইলে ট্�
 {} · tap to pick	{}টি · ট্যাপ করে নির্বাচন করুন
 Allow Qefto to see your files first (on the previous screen).	আগে Qefto-কে ফাইল দেখার অনুমতি দিন (আগের পেজে)।
 Close search	খোঁজা বন্ধ করুন
-Nothing here is called anything like "{}".	এখানে “{}” নামের কাছাকাছি কিছু নেই।
 # SendTo
 Nobody ticked	কাউকে টিক দেওয়া হয়নি
 Everyone · {} devices	সবাইকে · {}টি ডিভাইস
@@ -1951,7 +1965,6 @@ To pick photos, videos, documents and folders, Android asks you to allow Qefto "
 Images	ছবি
 Folders	ফোল্ডার
 On this phone	এই ফোনে
-{} picked	{}টি নির্বাচিত
 nobody ticked	কাউকে টিক দেওয়া হয়নি
 Hide; sending carries on in the list	আড়াল করুন, পাঠানো তালিকায় চলতে থাকবে
 Stopped	থামানো হয়েছে
@@ -2185,6 +2198,8 @@ Selected	নির্বাচিত
 Not selected	নির্বাচিত নয়
 Watched	দেখা হয়েছে
 {}% watched	{}% দেখা হয়েছে
+1 watching	১ জন দেখছেন
+{} watching	{} জন দেখছেন
 Continue watching	যেখানে থেমেছিলেন
 Continue {}	{} চালিয়ে যান
 Part-watched	আধা দেখা
@@ -2690,7 +2705,6 @@ Search results	খোঁজার ফলাফল
 Play song {}	গান প্লে করুন: {}
 Play video {}	ভিডিও প্লে করুন: {}
 Date added	যোগ করার তারিখ
-Length	দৈর্ঘ্য
 Now playing · {}	এখন চলছে · {}
 Pause (Space)	থামান (Space)
 This browser can't play {} files. Try Chrome or Safari, or ask the host to convert it to MP4 (video) or M4A (audio).	এই ব্রাউজারে {} ফাইল চলে না। Chrome বা Safari-তে দেখুন, অথবা হোস্টকে MP4 (ভিডিও) বা M4A (অডিও) করে দিতে বলুন।

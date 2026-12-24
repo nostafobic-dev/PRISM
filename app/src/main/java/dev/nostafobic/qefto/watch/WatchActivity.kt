@@ -59,6 +59,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -87,7 +88,11 @@ import androidx.compose.ui.viewinterop.AndroidView
 import dev.nostafobic.qefto.GrabStore
 import dev.nostafobic.qefto.PlayerActivity
 import dev.nostafobic.qefto.R
+import dev.nostafobic.qefto.NoVideoFound
+import dev.nostafobic.qefto.VideoFinder
+import dev.nostafobic.qefto.VideoSort
 import dev.nostafobic.qefto.VideoTile
+import dev.nostafobic.qefto.found
 import dev.nostafobic.qefto.mediaClock
 import dev.nostafobic.qefto.design.ButtonKind
 import dev.nostafobic.qefto.design.EmptyState
@@ -250,7 +255,8 @@ class WatchActivity : ComponentActivity() {
     private fun Files(step: Step.Watching) {
         val context = LocalContext.current
         val items = remember(step.state) { step.state.optJSONArray("items")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty() }
-        WatchFiles(step.state.optString("title"), items, thumb = { loadThumb(step.client.thumb(it)) }) { i ->
+        // What plays next follows the list as it's shown, searched and sorted, as in the browser.
+        WatchFiles(step.state.optString("title"), items, thumb = { loadThumb(step.client.thumb(it)) }) { items, i ->
             PlayerActivity.open(context, items.map { Uri.parse(step.client.file(it.optString("id"))) }, items.map { it.optString("name") }, i,
                 subtitles = items.map { if (it.optBoolean("subtitles")) step.client.sub(it.optString("id")) else "" },
                 wide = items[i].let { if (it.has("wide") && !it.isNull("wide")) it.optBoolean("wide") else null })
@@ -430,11 +436,18 @@ internal fun PartyChrome(
     }
 }
 
-/** What a broadcast has to play: [items] as the hub tells them, their pictures from [thumb]; [play] opens one, by its place. */
+/**
+ * What a broadcast has to play: [items] as the hub tells them, their pictures from [thumb]; [play] opens one, by its place
+ * in the list as it's shown. 2.1.1 (N-402): a search by name and an order, as on the host's list.
+ */
 @Composable
-internal fun WatchFiles(title: String, items: List<JSONObject>, thumb: suspend (String) -> Bitmap?, play: (Int) -> Unit) {
+internal fun WatchFiles(title: String, items: List<JSONObject>, thumb: suspend (String) -> Bitmap?, play: (List<JSONObject>, Int) -> Unit) {
     val state = rememberLazyGridState()
-    LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize().softEdges(state), state,
+    var words by rememberSaveable { mutableStateOf("") }
+    var sorted by rememberSaveable { mutableStateOf(VideoSort.Added.name) }
+    val sort = VideoSort.of(sorted)
+    val shown = remember(items, words, sorted) { items.found(words, sort, { it.optString("name") }, { it.optString("folder") }, { it.optLong("size") }, { it.optLong("durationMs") }) }
+    LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize().imePadding().softEdges(state), state,
         contentPadding = PaddingValues(start = QeftoSpace.l, end = QeftoSpace.l, top = QeftoSpace.l,
             bottom = QeftoSpace.l + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
@@ -447,8 +460,10 @@ internal fun WatchFiles(title: String, items: List<JSONObject>, thumb: suspend (
         if (items.isEmpty()) item(key = "none", span = { GridItemSpan(maxLineSpan) }) {
             EmptyState(R.drawable.ic_play, tr("Nothing to play yet"), tr("Files the host adds appear here."))
         }
+        else item(key = "find", span = { GridItemSpan(maxLineSpan) }) { VideoFinder(words, { words = it }, sort, { sorted = it.name }) }
+        if (items.isNotEmpty() && shown.isEmpty()) item(key = "nothing", span = { GridItemSpan(maxLineSpan) }) { NoVideoFound(words) }
         // One the host adds or takes out: the others move up or make room.
-        itemsIndexed(items, key = { i, item -> item.optString("id").ifBlank { "$i" } }) { i, item -> FileCard(item, Modifier.animateItem(), thumb) { play(i) } }
+        itemsIndexed(shown, key = { i, item -> item.optString("id").ifBlank { "$i" } }) { i, item -> FileCard(item, Modifier.animateItem(), thumb) { play(shown, i) } }
     }
 }
 
