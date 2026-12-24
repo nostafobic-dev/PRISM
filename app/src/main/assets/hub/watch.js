@@ -939,7 +939,7 @@ window.addEventListener("pagehide", () => {
 // ---------- live screen (N-28) ----------
 function startLive(data) {
   liveMode = true;
-  by("library").hidden = true; by("party").hidden = true;
+  by("library").hidden = true;
   by("theater").hidden = false;
   stage.classList.add("live"); stage.classList.remove("audio", "paused");
   by("video").hidden = true; by("poster").hidden = true;

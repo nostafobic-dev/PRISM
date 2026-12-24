@@ -33,6 +33,8 @@ class LiveDecoder(
     private var audio: MediaCodec? = null
     private var track: AudioTrack? = null
     private var configured = false
+    /** Pixels the decoder was made for. */
+    private var room = 0
     private val thread = Thread({ run() }, "qefto-live").apply { isDaemon = true }
 
     fun start() = thread.start()
@@ -78,7 +80,11 @@ class LiveDecoder(
         val w = meta.optInt("width", 1280).coerceAtLeast(16)
         val h = meta.optInt("height", 720).coerceAtLeast(16)
         onSize(w, h)
-        if (video != null) return
+        // A phone's screen only turns, which a decoder takes as it comes. A computer's window can grow (N-406), and pictures
+        // too big for the decoder's buffers would be lost: then a new one, which starts at the key frame that follows.
+        if (video != null && w * h <= room) return
+        runCatching { video?.stop() }; runCatching { video?.release() }; video = null
+        configured = false; room = w * h
         video = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC).apply {
             configure(MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
                 setInteger(MediaFormat.KEY_LOW_LATENCY, 1)

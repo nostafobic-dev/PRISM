@@ -9,6 +9,14 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
 
+/** 2.1.1 (N-406): a video that isn't on this phone but in a browser's page ([PageCast]), read as someone watches it. */
+internal interface FarFile {
+    /** The file from byte [at] on. Nothing is fetched before the first read. */
+    fun open(at: Long): InputStream
+    /** The picture the page made of it; null until it has. */
+    fun thumbnail(): ByteArray?
+}
+
 /**
  * One media file in a broadcast. Bytes are streamed straight from the source (a SAF Uri on the
  * phone, a File in tests); nothing is copied into the cache (audit F-11).
@@ -21,12 +29,14 @@ internal class BroadcastItem(
     /** Folder path inside a picked folder, e.g. "Season 1/Extras"; empty for the top level. */
     val folder: String = "",
     val modified: Long = 0,
-    private val opener: () -> FileInputStream,
+    private val opener: () -> FileInputStream = { throw java.io.FileNotFoundException() },
     private val subtitleOpener: (() -> InputStream)? = null,
     private val thumbnailer: (() -> ByteArray?)? = null,
     durationMs: Long = 0,
     /** beta53: a path FFmpeg can read the file at, when the phone gives QEFTO one (else it is fed through a pipe). */
     val path: String? = null,
+    /** Set for a browser's video: its bytes and picture come from here, not from [opener]. */
+    val far: FarFile? = null,
 ) {
     @Volatile var durationMs: Long = durationMs
     /** 2.1.1 (N-395): a wide video, once measured, so a viewer's player opens sideways at once. */
@@ -42,7 +52,8 @@ internal class BroadcastItem(
         "\"" + hex(digest).take(32) + "\""
     }
 
-    fun open(): FileInputStream = try { opener() } catch (e: SecurityException) {
+    /** The file from byte [at] on. */
+    fun open(at: Long = 0): InputStream = far?.open(at) ?: try { opener().at(at) } catch (e: SecurityException) {
         throw HubError(410, msg("The host no longer has access to this file. Ask them to pick it again."))
     } catch (e: java.io.FileNotFoundException) {
         throw HubError(410, msg("This file was moved or deleted on the host phone."))
@@ -53,6 +64,7 @@ internal class BroadcastItem(
     }
 
     @Synchronized fun thumbnail(): ByteArray? {
+        far?.let { return it.thumbnail() }
         if (!thumbnailTried) {
             thumbnailTried = true
             thumbnail = runCatching { thumbnailer?.invoke() }.getOrNull()
@@ -65,6 +77,9 @@ internal class BroadcastItem(
         "durationMs" to durationMs, "audio" to audio, "subtitles" to hasSubtitles, "wide" to wide,
     )
 }
+
+/** This file read from byte [start] on; closed when it can't be. */
+internal fun <T : FileInputStream> T.at(start: Long): T = also { if (start > 0) try { it.channel.position(start) } catch (e: Exception) { it.close(); throw e } }
 
 /**
  * Watch party: the host drives one item and every viewer follows. Position is stored with the time it
@@ -206,13 +221,18 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
     }
 
     private fun stopLocked() {
+        val live = current?.screen != null
         current?.let { access.cancel(scope(it.id)); it.screen?.close(); runCatching { ended(it.id) } }
         current = null
         door = null
         party = null
         viewers.clear()
         blocked.clear()
-        closeWires(wires.keys.toList())
+        val left = wires.keys.toList()
+        // A screen's viewers are told that it's over (ScreenFeed.close), and nothing else comes after that: time to read it
+        // before they're cut off, or they'd take it for a lost connection. Someone who joins again is another viewer.
+        if (live && left.isNotEmpty()) kotlin.concurrent.thread(isDaemon = true, name = "qefto-live-end") { Thread.sleep(END_MS); synchronized(this) { closeWires(left) } }
+        else closeWires(left)
         changed()
     }
 
@@ -318,6 +338,8 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
         const val MAX_VIEWERS = 32
         const val SESSION_MS = 4 * 3_600_000L
         const val PRESENCE_MS = 30_000L
+        /** How long a screen's viewers have to read that it's over. */
+        const val END_MS = 1_500L
         const val COOKIE = "__Host-qefto-b"
     }
 }

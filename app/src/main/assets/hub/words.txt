@@ -1,4 +1,28 @@
 # What the pages' scripts say and the hub answers, for WebWords.kt ("kept": with parts of the hub's). Written by docs/redesign/bangla/tools/lang.py; LangTest checks it.
+{}'s screen
+A device
+{}'s videos
+The browser asks which screen or window to share.
+Videos play from this computer, through the hub, while this page is open.
+Videos play from this device, through the hub, while this page is open.
+Share this screen
+Choose videos
+1 viewer
+{} viewers
+1 video
+{} videos
+Keep this page open: closing it ends the broadcast.
+It runs in another tab of this browser.
+This browser can't share a screen. Chrome, Edge and Brave can.
+Browsers share a screen only over https. Open {} on this computer.
+Browsers share a screen only over https. On the hub's phone, turn on “Let browsers use https://” in Hub › Browser setup, then open {} on this computer.
+Choose at least one video.
+A broadcast can hold up to {} files.	kept
+Your broadcast ended.
+{} can't be read any more, so it left the broadcast.
+Broadcast stopped
+Hide the password
+Show the password
 Everyone
 Awaiting pairing
 Your session ended. Get a new pairing code from the host.
@@ -35,10 +59,7 @@ Text from {} · open Receive to copy it.
 Text from a device · open Receive to copy it.
 Host phone
 Paired
-A device
 Live screen
-1 video
-{} videos
 {} is live
 Broadcast
 Asks for a password
@@ -57,6 +78,8 @@ Open the address shown on the host phone.
 Reconnecting
 The host removed you.
 The host stopped sharing their screen.
+This computer didn't let the browser share its screen. Check its screen recording permission, then try again.
+This browser couldn't go on sharing the screen. Try again.
 Stopped
 Could not read the selected file.
 Checking the file · {}%…
@@ -132,8 +155,6 @@ Broadcasts play on devices paired with the hub. Open the hub page, pair with the
 Pair this browser first
 This isn't a Qefto broadcast page.
 Not a broadcast
-Hide the password
-Show the password
 Open the hub's page again and tap Watch there.
 That way in is over
 You were removed
@@ -277,8 +298,6 @@ Pairing step repeated. Connect again.
 Pairing steps out of order. Connect again.
 The host no longer has access to this file. Ask them to pick it again.
 This file was moved or deleted on the host phone.
-A broadcast can hold up to {} files.	kept
-Choose at least one video.
 This broadcast has ended.
 The host removed you from this broadcast.
 Start a broadcast first.
@@ -296,3 +315,11 @@ The host phone doesn't have enough free space to prepare this audio track.
 The host phone couldn't prepare this audio track. Giving Qefto access to all files on the host phone can help.
 This video has no such subtitles.
 These subtitles are pictures, which a browser can't show. Qefto's own player can.
+Too many wrong passwords. Try again in a few minutes.
+Too many tries. Wait a minute, then try again.
+That's not the password. 1 try left.
+That's not the password. {} tries left.	kept
+Only a phone with Qefto can do this.
+The hub isn't ready yet. Try again in a moment.
+That way in is over. Open the broadcast again.
+The hub's answer couldn't be verified. Connect to it again.

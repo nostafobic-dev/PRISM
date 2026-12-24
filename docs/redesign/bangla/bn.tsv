@@ -2796,8 +2796,29 @@ Any device connected to the hub can go live, one broadcast each. A phone's video
 Can't reach that device	ডিভাইসটি পাওয়া যাচ্ছে না
 1 video from {}	{} থেকে ১টি ভিডিও
 {} videos from {}	{}টি ভিডিও, {} থেকে
-Watch who's live on this hub in a full player, with audio languages and subtitles.	এই হাবে কে লাইভ আছেন দেখুন, পূর্ণাঙ্গ প্লেয়ারে, অডিওর ভাষা আর সাবটাইটেলসহ।
+Watch who's live on this hub, or go live from this browser.	এই হাবে কে লাইভ আছেন দেখুন, বা এই ব্রাউজার থেকে লাইভ করুন।
 It asks for a password. The person who broadcasts can tell you.	এতে পাসওয়ার্ড লাগবে। যিনি ব্রডকাস্ট করছেন তাঁর কাছ থেকে জেনে নিন।
 This page isn't encrypted (http). Others on this Wi-Fi could read the password.	এই পেজটি এনক্রিপ্ট করা নয় (http)। একই ওয়াই-ফাইয়ের অন্য কেউ পাসওয়ার্ডটি পড়ে ফেলতে পারে।
 Open the hub's page again and tap Watch there.	হাবের পেজটি আবার খুলে সেখানে “দেখুন” চাপুন।
 That way in is over	এই পথে আর ঢোকা যাবে না
+# broadcasting from a browser (N-406)
+Go live from this browser	এই ব্রাউজার থেকে লাইভ করুন
+This screen	এই স্ক্রিন
+Choose videos	ভিডিও নির্বাচন করুন
+Share this screen	এই স্ক্রিন শেয়ার করুন
+{}'s videos	{}-এর ভিডিও
+{}'s screen	{}-এর স্ক্রিন
+The browser asks which screen or window to share.	কোন স্ক্রিন বা উইন্ডো শেয়ার করবেন, ব্রাউজার জিজ্ঞেস করবে।
+Videos play from this computer, through the hub, while this page is open.	এই পেজ যতক্ষণ খোলা থাকবে, ভিডিও এই কম্পিউটার থেকে হাবের মাধ্যমে চলবে।
+Videos play from this device, through the hub, while this page is open.	এই পেজ যতক্ষণ খোলা থাকবে, ভিডিও এই ডিভাইস থেকে হাবের মাধ্যমে চলবে।
+1 viewer	১ জন দর্শক
+{} viewers	{} জন দর্শক
+Keep this page open: closing it ends the broadcast.	এই পেজ খোলা রাখুন: বন্ধ করলে ব্রডকাস্ট শেষ হয়ে যাবে।
+It runs in another tab of this browser.	এটি এই ব্রাউজারের অন্য একটি ট্যাবে চলছে।
+Your broadcast ended.	আপনার ব্রডকাস্ট শেষ হয়ে গেছে।
+{} can't be read any more, so it left the broadcast.	{} আর পড়া যাচ্ছে না, তাই ব্রডকাস্ট থেকে সরানো হয়েছে।
+This browser can't share a screen. Chrome, Edge and Brave can.	এই ব্রাউজার স্ক্রিন শেয়ার করতে পারে না। Chrome, Edge ও Brave পারে।
+Browsers share a screen only over https. Open {} on this computer.	ব্রাউজার শুধু https-এ স্ক্রিন শেয়ার করে। এই কম্পিউটারে {} খুলুন।
+Browsers share a screen only over https. On the hub's phone, turn on “Let browsers use https://” in Hub › Browser setup, then open {} on this computer.	ব্রাউজার শুধু https-এ স্ক্রিন শেয়ার করে। হাবের ফোনে হাব › ব্রাউজার সেটআপ থেকে “ব্রাউজারে https:// চালু” অন করুন, তারপর এই কম্পিউটারে {} খুলুন।
+This computer didn't let the browser share its screen. Check its screen recording permission, then try again.	এই কম্পিউটার ব্রাউজারকে স্ক্রিন শেয়ার করতে দেয়নি। স্ক্রিন রেকর্ডিংয়ের অনুমতি দেখে আবার চেষ্টা করুন।
+This browser couldn't go on sharing the screen. Try again.	ব্রাউজারটি স্ক্রিন শেয়ার চালিয়ে যেতে পারেনি। আবার চেষ্টা করুন।

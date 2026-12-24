@@ -120,7 +120,7 @@ class HubService : Service() {
     }
 
     private fun look(runtime: HubRuntime) {
-        try { runtime.refresh(); runtime.access.expire(); runtime.library.expire() }
+        try { runtime.refresh(); runtime.access.expire(); runtime.library.expire(); runtime.pageCasts.expire() }
         catch (e: Exception) {
             if (runtime.startingError != userError(e)) QeftoLog.w("hub", "Hub problem: ${userError(e)}", e)
             runtime.startingError = userError(e)
@@ -165,7 +165,8 @@ class HubService : Service() {
         val watching = if (b == null) 0 else runtime.broadcast.activeViewers()
         // On the main thread, where the hub is stopped too: nothing is taken or said once it's closing.
         withContext(Dispatchers.Main) {
-            if (watching > 0) {
+            // N-406: a browser's broadcast goes through this phone too.
+            if (watching + runtime.pageCasts.watching() > 0) {
                 if (wifiLock == null) wifiLock = getSystemService(WifiManager::class.java)
                     .createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "Qefto:broadcast").apply { setReferenceCounted(false); acquire() }
                 if (wakeLock == null) wakeLock = getSystemService(PowerManager::class.java)

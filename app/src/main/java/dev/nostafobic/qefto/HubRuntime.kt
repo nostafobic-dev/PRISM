@@ -28,6 +28,8 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
     val board = HubBoard()
     /** 2.1.1 (N-404): the broadcasts on the devices of this hub. */
     val casts = CastDesk(access) { tls?.let { t -> t.sign?.let { sign -> { key, address -> listOf(sign(key, address), t.ca) } } } }
+    /** 2.1.1 (N-406): the broadcasts that run in browsers' pages, through this phone. */
+    override val pageCasts = PageCasts(access).also { p -> p.ended = { id -> tracks.forget(id) }; p.taken = { id, item -> tracks.forget(id, item) } }
     override val assetVersion get() = pages.version
     private val store = GrabStore.get(context)
     private val workers = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -59,6 +61,7 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
         access.removed = { who ->
             library.revoke(who)
             casts.gone(who)
+            pageCasts.gone(who)
             onRevoke?.invoke(who)
         }
     }
@@ -99,7 +102,7 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
     fun close() {
         val handles = synchronized(this) {
             if (closed) return
-            closed = true; broadcast.stop(); casts.clear(); tracks.close(); board.clear(); access.close(); names?.close()
+            closed = true; broadcast.stop(); casts.clear(); pageCasts.clear(); tracks.close(); board.clear(); access.close(); names?.close()
             servers.values.forEach { it.stop() }; servers.clear()
             urls = emptyList(); tls = null; onRevoke = null
             running.values.snapshot() // beta42: safe while tasks end meanwhile
@@ -123,6 +126,18 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
         return { running.remove(id) }
     }
 
+    /**
+     * 2.1.1 (N-406): where this phone watches a broadcast that runs on its own hub: its own server, with a session of its
+     * own. Null while the hub isn't up.
+     */
+    fun here(): dev.nostafobic.qefto.watch.WatchLink? = tls?.let { t ->
+        val ca = HubPake.sha256(t.ca)
+        dev.nostafobic.qefto.watch.WatchLink("https://127.0.0.1:$port", "", ca).also {
+            dev.nostafobic.qefto.watch.WatchTrust.trust(it, ca)
+            dev.nostafobic.qefto.watch.WatchTrust.keep(it.hostPort, "__Host-qefto", access.own())
+        }
+    }
+
     private val pages = HubPages(context)
     override fun asset(name: String) = pages.asset(name)
     override fun theme() = pages.theme()
@@ -136,7 +151,8 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
     /** 2.1.1 (N-404): every broadcast on this hub, its own phone's first; [RoomCast] on the other side. */
     fun castList(): List<JSONObject> = listOfNotNull(broadcast.current?.let { b -> obj("id" to b.id, "by" to "host", "byName" to access.host.name, "title" to b.title,
         "files" to b.items.size, "screen" to b.live, "party" to (broadcast.party != null), "locked" to b.locked, "watching" to broadcast.activeViewers(),
-        "address" to "", "leaf" to "", "picture" to (!b.live && !b.locked)) }) + casts.list().map { it.json() }
+        "address" to "", "leaf" to "", "picture" to (!b.live && !b.locked)) }) + casts.list().map { it.json() } +
+        pageCasts.list().map { it.json() }
 
     /** A certificate or a place on the list for a joined phone's broadcast; [address] is where it asks from, never this phone's own. */
     override fun cast(peer: HubPeer, data: JSONObject, address: String): JSONObject {
@@ -145,7 +161,7 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
     }
 
     override fun castPicture(id: String): ByteArray? = broadcast.current?.takeIf { it.id == id }?.let { b -> if (b.locked) null else b.items.firstOrNull()?.thumbnail() }
-        ?: casts.list().firstOrNull { it.id == id }?.picture
+        ?: casts.list().firstOrNull { it.id == id }?.picture ?: pageCasts.picture(id)
 
     override fun state(peer: HubPeer): JSONObject {
         val who = peer.id
@@ -153,7 +169,9 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
         return obj("self" to peer.json(), "devices" to array(access.here().map { it.json() }),
             "offers" to array(library.offered(who).map { it.json() }), "broadcast" to broadcastSummary(), "clips" to board.json(who),
             // 373: a joined phone asks this before it sends a text to only some; a hub without it would show it to everyone.
-            "clipTo" to true, "casts" to array(castList()))
+            "clipTo" to true, "casts" to array(castList()),
+            // N-406: a page on http:// says where to share the computer's screen, or what to turn on first.
+            "https" to store.settings.value.browserTls)
             // The one that broadcasts lets go of whoever this hub let go of.
             .also { if (casts.has(who)) it.put("castPeers", array(access.peers().map { p -> p.id })) }
     }

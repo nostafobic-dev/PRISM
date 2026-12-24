@@ -29,6 +29,8 @@ internal interface HubRoutes {
     fun cast(peer: HubPeer, data: JSONObject, address: String): JSONObject = throw HubError(404, "Unknown action.")
     /** The small picture of broadcast [id] for the list; null without one. */
     fun castPicture(id: String): ByteArray? = null
+    /** 2.1.1 (N-406): the broadcasts that run in browsers' pages, through this hub; none on a phone that only broadcasts. */
+    val pageCasts: PageCasts? get() = null
     /** Set on a phone that only broadcasts ([CastServer]): takes a hub's ticket and gives a session. Nothing but its broadcast is served then. */
     val admit: ((ticket: String, address: String, plain: Boolean) -> String)? get() = null
     /** beta91: the pages in the phone's themes ([WebThemes]); "" keeps their own look. */
@@ -337,10 +339,12 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
                     // 2.1.1 (N-399): the device says it's going, so nobody waits to find out.
                     "leave" -> { routes.access.revoke(peer.id, socket.get()); json(200, obj("ok" to true)) }
                     "closing" -> { routes.access.closing(peer.id); json(200, obj("ok" to true)) }
+                    in PageCasts.OPS -> json(200, (routes.pageCasts ?: throw HubError(404, "Unknown action.")).action(peer, data))
                     "castCert", "cast" -> { insist(!plain, 403, msg("Pair over an encrypted connection.")); json(200, routes.cast(peer, data, req.remoteIpAddress)) }
                     else -> json(200, routes.action(peer, data))
                 }
             }
+            path.startsWith("/api/page/") && req.method == Method.POST -> page(req, path, peer)
             // PATCH from browsers; POST too, for the QEFTO app sending to another phone (beta11).
             path.startsWith("/api/chunk/") && (req.method == Method.PATCH || req.method == Method.POST) -> {
                 insist(req.headers["content-type"]?.substringBefore(';') == "application/octet-stream", 415, "Expected a file chunk.")
@@ -353,7 +357,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
             }
             reading && path.startsWith("/api/file/") -> {
                 val f = routes.library.get(path.substringAfterLast('/'), peer.id)
-                stream(req, { FileInputStream(f.file) }, f.file.length(), f.name, f.mime, "\"" + f.digest + "\"", cache = false)
+                stream(req, { FileInputStream(f.file).at(it) }, f.file.length(), f.name, f.mime, "\"" + f.digest + "\"", cache = false)
             }
             reading && path.startsWith("/api/received/") -> {
                 val f = routes.library.received(path.substringAfterLast('/'), peer.id)
@@ -363,7 +367,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
                 // beta59: what the recipient has read, so the sender sees it arrive. 371: only of a download (Save file, or a
                 // QEFTO phone): playing it in the page doesn't save it.
                 val saving = req.parameters.containsKey("download")
-                stream(req, { Fetched(f.file, check) { from, to -> if (saving) f.fetched(from, to) } }, f.file.length(), f.name, f.mime,
+                stream(req, { at -> Fetched(f.file, check) { from, to -> if (saving) f.fetched(from, to) }.at(at) }, f.file.length(), f.name, f.mime,
                     "\"" + f.digest + "\"", cache = false)
             }
             else -> throw HubError(404, "Action unavailable.")
@@ -431,7 +435,10 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         val id = parts.getOrNull(0).orEmpty()
         val op = parts.getOrNull(1).orEmpty()
         val itemId = parts.getOrNull(2).orEmpty()
-        val hub = routes.broadcast
+        // N-406: a browser's broadcast has its own place and its own cookie, so one can watch it and the phone's at once.
+        val pages = routes.pageCasts?.hub(id)
+        val hub = pages ?: routes.broadcast
+        val seat = viewerCookie(plain) + if (pages != null) "-$id" else ""
         when {
             // beta69: only devices paired with this hub see or join its broadcast (no links, no viewer codes).
             op == "info" && req.method == Method.GET -> {
@@ -447,7 +454,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
                 val key = hub.join(id, peer, req.remoteIpAddress, socket.get(), pass)
                 val (b, v) = hub.viewer(id, key)
                 return json(200, hub.state(b, v).put("pass", pass)).also {
-                    it.addHeader("Set-Cookie", "${viewerCookie(plain)}=$key; ${cookieRules(plain)}; Max-Age=14400")
+                    it.addHeader("Set-Cookie", "$seat=$key; ${cookieRules(plain)}; Max-Age=14400")
                 }
             }
         }
@@ -457,7 +464,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
             val peer = session(req, plain)
             return json(200, hub.door(id, peer).pake.step(bodyJson(req), peer.id, HubPake.binding((socket.get() as? SSLSocket)?.session?.localCertificates)).json)
         }
-        val key = cookie(req, viewerCookie(plain))
+        val key = cookie(req, seat)
         val (b, viewer) = hub.viewer(id, key, hidden(req))
         // A viewer cookie sent in the clear only works from the address that joined (N-161).
         insist(!plain || viewer.client == req.remoteIpAddress, 401, msg("Open the broadcast again from the hub."))
@@ -469,7 +476,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
             }
             op == "leave" && req.method == Method.POST -> {
                 hub.leave(key, socket.get())
-                json(200, obj("ok" to true)).also { it.addHeader("Set-Cookie", "${viewerCookie(plain)}=; ${cookieRules(plain)}; Max-Age=0") }
+                json(200, obj("ok" to true)).also { it.addHeader("Set-Cookie", "$seat=; ${cookieRules(plain)}; Max-Age=0") }
             }
             op == "file" && (req.method == Method.GET || req.method == Method.HEAD) -> {
                 val item = b.item(itemId)
@@ -478,12 +485,14 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
                 // 2.1.1 (N-400): taken out of the broadcast while it's playing, it stops here.
                 val still = { if (!b.has(item.id)) { runCatching { wire?.close() }; throw IOException(msg("This file is not in the broadcast.")) } }
                 val audio = req.parameters["audio"]?.singleOrNull()?.toIntOrNull()
-                if (audio == null) stream(req, item::open, item.size, item.name, item.mime, item.etag, cache = true, still = still)
+                // A browser's video isn't fetched for a question about it (NanoHTTPD would read it all).
+                val open: (Long) -> InputStream = if (req.method == Method.HEAD && item.far != null) { _ -> ByteArrayInputStream(ByteArray(0)) } else item::open
+                if (audio == null) stream(req, open, item.size, item.name, item.mime, item.etag, cache = true, still = still)
                 else {
                     // beta53: the copy with the audio track this viewer picked, once the host phone has made it.
                     val file = routes.tracks?.audioFile(b, item, audio) ?: throw HubError(409, msg("This audio track isn't ready yet."))
                     val mime = if (file.extension == "mp4") "video/mp4" else "video/x-matroska"
-                    stream(req, { FileInputStream(file) }, file.length(), item.name, mime, "\"" + item.etag.trim('"') + "-a$audio\"", cache = true, still = still)
+                    stream(req, { FileInputStream(file).at(it) }, file.length(), item.name, mime, "\"" + item.etag.trim('"') + "-a$audio\"", cache = true, still = still)
                 }
             }
             op == "tracks" && req.method == Method.GET -> {
@@ -529,6 +538,21 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         }
     }
 
+    /** 2.1.1 (N-406): `/api/page/<id>/(ask|piece/<ask>|frames)`: the page a browser's broadcast runs in ([PageCast]). */
+    private fun page(req: IHTTPSession, path: String, peer: HubPeer): Response {
+        val parts = path.removePrefix("/api/page/").split('/')
+        val cast = (routes.pageCasts ?: throw HubError(404, "Action unavailable.")).of(peer, parts[0])
+        if (hidden(req)) routes.access.saw(peer.id, hidden = true)
+        val op = parts.getOrNull(1)
+        if (op != "ask") insist(req.headers["content-type"]?.substringBefore(';') == "application/octet-stream", 415, "Expected bytes.")
+        return json(200, when (op) {
+            "ask" -> cast.ask(bodyJson(req))
+            "piece" -> cast.deliver(parts.getOrNull(2).orEmpty()) { size -> body(req, size) }
+            "frames" -> cast.frames(body(req, MAX_FRAMES))
+            else -> throw HubError(404, "Action unavailable.")
+        })
+    }
+
     /** The paired device behind this request's session cookie; a plain-HTTP session only from the address that paired. */
     private fun session(req: IHTTPSession, plain: Boolean) =
         routes.access.session(cookie(req, sessionCookie(plain)), req.remoteIpAddress, plain)
@@ -567,10 +591,10 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         }
 
     /**
-     * Serves bytes with Range support. [cache] allows private caching with ETag revalidation. [still] is asked before
+     * Serves bytes with Range support, [open]ed at the first one asked for. [cache] allows private caching with ETag revalidation. [still] is asked before
      * every piece and throws once this may not go on.
      */
-    private fun stream(req: IHTTPSession, open: () -> FileInputStream, length: Long, name: String, type: String,
+    private fun stream(req: IHTTPSession, open: (Long) -> InputStream, length: Long, name: String, type: String,
         etag: String, cache: Boolean, still: (() -> Unit)? = null): Response {
         val range = req.headers["range"]
         val cacheControl = if (cache) "private, max-age=3600" else "no-store"
@@ -580,8 +604,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         }
         val mime = type.substringBefore(';').lowercase()
         val inline = mime in INLINE
-        val input = open()
-        try { input.channel.position(span.start) } catch (e: Exception) { input.close(); throw e }
+        val input = open(span.start)
         val response = newFixedLengthResponse(if (range == null) Response.Status.OK else Response.Status.PARTIAL_CONTENT,
             if (inline) mime else "application/octet-stream", still?.let { Watched(input, it) } ?: input, span.length)
         response.addHeader("Accept-Ranges", "bytes")
@@ -606,6 +629,8 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         const val PLAIN_COOKIE = "qefto"
         const val PLAIN_VIEWER_COOKIE = "qefto-b"
         private const val MAX_CONNECTIONS = 64
+        /** What a page sends of its screen at a time. */
+        private const val MAX_FRAMES = 4 * 1024 * 1024
         private const val HANDSHAKE_TIMEOUT_MS = 20_000
         private const val TLS_HANDSHAKE = 0x16
         private val ON_ANDROID = runCatching { Class.forName("dalvik.system.VMRuntime") }.isSuccess
@@ -623,6 +648,9 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
             "ui.js" to "text/javascript; charset=utf-8",
             "watch.js" to "text/javascript; charset=utf-8",
             "live.js" to "text/javascript; charset=utf-8",
+            "golive.js" to "text/javascript; charset=utf-8",
+            "screen.js" to "text/javascript; charset=utf-8",
+            "tick.js" to "text/javascript; charset=utf-8",
             "theme.js" to "text/javascript; charset=utf-8",
             "lang.js" to "text/javascript; charset=utf-8",
             "words.js" to "text/javascript; charset=utf-8",

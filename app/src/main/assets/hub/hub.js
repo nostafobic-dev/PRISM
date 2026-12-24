@@ -2,6 +2,7 @@ import {by,node,button,busy,notify,message,setOptions,row,rows,readCode,wireCode
 import {createTransfers,targets} from "./transfer.js";
 import {followTheme} from "./theme.js";
 import {t,num,told} from "./lang.js";
+import {createGoLive} from "./golive.js";
 
 let current = null, sessionEpoch = 0, pendingRefresh = null, refreshAgain = false;
 // Downloads, the queue, the shared library and the converter were removed in beta10: downloading belongs in the
@@ -14,6 +15,8 @@ let seenTexts = null;
 const liveSeen = new Set(), liveDismissed = new Set();
 const toldTexts = new Set();
 const transfers = createTransfers(api);
+/** 2.1.1 (N-406): broadcasting from this browser. */
+const golive = createGoLive(api);
 
 function sessionState(label, state = "") {
   const status = by("session-status");
@@ -22,7 +25,7 @@ function sessionState(label, state = "") {
 }
 function resetSession(ended) {
   sessionEpoch++; current = null;
-  transfers.reset();
+  transfers.reset(); golive.reset();
   for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
   turnOffPlayer();
   by("workspace").hidden = true; by("gate").hidden = false;
@@ -270,10 +273,14 @@ const amount = cast => cast.screen ? t("Live screen") : cast.files === 1 ? t("1 
  */
 async function watch(cast) {
   liveSeen.add(cast.id); liveDismissed.add(cast.id);
-  if (!cast.address) { location.href = "/b/" + encodeURIComponent(cast.id); return; }
-  const way = await action("castTicket", {id:cast.id});
+  // N-406: leaving this page would end what it broadcasts, so then it opens beside it; asked for now, while it's still the tap.
+  const beside = golive.live() ? window.open("", "_blank") : null;
+  if (beside) beside.opener = null;
+  const go = url => { if (beside) beside.location.replace(url); else location.href = url; };
+  if (!cast.address) { go(location.origin + "/b/" + encodeURIComponent(cast.id)); return; }
+  const way = await action("castTicket", {id:cast.id}).catch(error => { beside?.close(); throw error; });
   if (!/^[0-9a-z.:[\]-]+$/i.test(way.address)) throw Error(t("The host could not complete the request."));
-  location.href = location.protocol + "//" + way.address + "/b/" + encodeURIComponent(cast.id) + "#" + new URLSearchParams({t:way.ticket, h:location.origin});
+  go(location.protocol + "//" + way.address + "/b/" + encodeURIComponent(cast.id) + "#" + new URLSearchParams({t:way.ticket, h:location.origin}));
 }
 /** A small sign drawn here: "lock" beside the title of a broadcast with a password (the line under it says so in words), "film" where there's no picture. */
 function sign(what) {
@@ -283,9 +290,10 @@ function sign(what) {
   else svg.append(make("path", {d:"M3.6 7V5a3.4 3.4 0 0 1 6.8 0v2", fill:"none", stroke:"currentColor", "stroke-width":"1.7"}), make("rect", {x:"1", y:"7", width:"12", height:"8.2", rx:"2", fill:"currentColor"}));
   return svg;
 }
-/** Who is live, as cards; a dot on Broadcast until you look, and a banner with Watch on the other pages until you dismiss it. */
+/** Who is live, as cards, then going live from here; a dot on Broadcast until you look, and a banner with Watch on the other pages until you dismiss it. */
 function renderBroadcast(state) {
   const live = casts(state);
+  golive.render(state);
   if (view === "live") for (const cast of live) liveSeen.add(cast.id);
   by("live-dot").hidden = live.every(cast => liveSeen.has(cast.id)) || state.self.host;
   const fresh = live.find(cast => !liveDismissed.has(cast.id)), banner = by("live-banner");
@@ -309,6 +317,7 @@ function renderBroadcast(state) {
     tile.wrap.append(open); tile.controls.remove();
     return tile.wrap;
   }, t("Nobody is live"), t("When a device on this hub goes live, it shows here."));
+  by("casts").hidden = !live.length && golive.on();
 }
 async function start() {
   try {

@@ -220,6 +220,28 @@ button,.button{width:auto;border-radius:1.125rem;min-height:2.75rem}
 .cast-pic.screen{background:#101114}
 .cast-pic b{font-size:.72rem;font-weight:600;letter-spacing:.02em;color:#fff;background:#d93036;border-radius:1rem;padding:.12rem .55rem}
 .cast h3 svg{width:.8rem;height:.95rem;margin-inline-start:.45rem;vertical-align:-.1rem;opacity:.75}
+/* 2.1.1 (N-406): going live from this browser, and its card while it's on. */
+#onair,#golive{margin-top:1rem}
+#golive .segmented{margin:.35rem 0 .25rem}
+#golive .segmented button:not([aria-pressed=true]){color:var(--muted)}
+#golive .segmented button,#onair-stop,#golive-go{min-height:2.75rem}
+#golive .hint{margin-top:.8rem}
+.caution{color:var(--caution,#e0a84a);font-size:.9rem;line-height:1.5;margin-top:.6rem;overflow-wrap:anywhere}
+.caution a{color:inherit;font-weight:600}
+.word-field{position:relative}
+.word-field input{padding-inline-end:3.25rem}
+.word-field button{position:absolute;inset-block:0;inset-inline-end:.125rem;width:2.75rem;min-height:0;display:grid;place-items:center;color:var(--muted);background:none;border:0}
+.word-field button[aria-pressed=true]{color:var(--ink)}
+.word-field svg{width:1.25rem;height:1.25rem;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.onair-head{display:flex;align-items:center;gap:.625rem;min-width:0}
+.onair-head h2{flex:1;min-width:0;margin:0;overflow-wrap:anywhere;font-size:1.25rem}
+.live-tag{font-size:.72rem;font-weight:600;letter-spacing:.02em;color:#fff;background:#d93036;border-radius:1rem;padding:.12rem .55rem}
+.live-dot-on{flex:none;width:.625rem;height:.625rem;border-radius:50%;background:var(--mint,#2e9e57)}
+.tag{flex:none;font-size:.8rem;color:var(--muted);border:1px solid var(--line);border-radius:1rem;padding:.2rem .7rem}
+.onair .caution{margin-top:.25rem}
+#onair-stop{margin-top:1rem}
+.neutral.danger{color:var(--error)}
+@media (prefers-color-scheme:light){.caution{color:var(--caution,#8a5a00)}}
 @media(max-width:26rem){.cast{flex-wrap:wrap}.cast-pic{width:5.5rem}.cast>.silver{flex:1 0 100%}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 

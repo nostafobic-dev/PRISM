@@ -201,6 +201,12 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
         return token().also { key -> sessions[key] = HubPeer(id, guest.name.take(48), now() + 4 * 3_600_000L, guest.app, address, plain).also { saw(it.id) } }
     }
 
+    /** 2.1.1 (N-406): a session for the hub's own phone at its own server, where it watches the browsers' broadcasts. */
+    @Synchronized fun own(): String {
+        sessions.entries.removeAll { it.value.id == host.id }
+        return token().also { sessions[it] = host }
+    }
+
     /**
      * The device a session key belongs to. A session works only on the kind of connection it paired on ([plain] HTTP or
      * encrypted), and a plain one only from the same [address]: its cookie travels in the clear, so a copy of it is

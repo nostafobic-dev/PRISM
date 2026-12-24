@@ -14,7 +14,7 @@ PLACE = re.compile(r'\{=?\w*\}')
 plain = lambda k: PLACE.sub('{}', k)
 
 WEB = ROOT + '/app/src/main/assets/hub/'
-ANSWERS = ['HubAccess', 'HubBoard', 'HubHttp', 'HubLibrary', 'HubRuntime', 'HubPake', 'BroadcastSession', 'BroadcastTracks', 'ScreenFeed']
+ANSWERS = ['HubAccess', 'HubBoard', 'HubHttp', 'HubLibrary', 'HubRuntime', 'HubPake', 'BroadcastSession', 'BroadcastTracks', 'ScreenFeed', 'CastNet', 'CastServer', 'PageCast']
 
 KEPT = set()    # texts with places in msg("…", part): saved, thrown or logged in English; told() knows them by their words
 

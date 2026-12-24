@@ -152,7 +152,7 @@ internal class BroadcastTracks(private val context: Context) {
         val input = item.path ?: "pipe:0"
         val process = MediaEngine.toolProcess(context, "libffprobe.so", listOf("-v", "error", "-of", "json", "-show_streams", "-show_format",
             "-probesize", "20000000", "-i", input)).start()
-        val feeder = if (item.path == null) feed(item::open, process) else null
+        val feeder = if (item.path == null) feed({ if (item.far == null) item.open() else FirstBytes(item.open(), FAR_LOOK) }, process) else null
         try {
             val text = process.inputStream.bufferedReader().use { it.readText() }
             process.waitFor()
@@ -201,7 +201,7 @@ internal class BroadcastTracks(private val context: Context) {
             val process = MediaEngine.toolProcess(context, "libffmpeg.so", args).redirectErrorStream(false).start()
             job.process = process
             if (job.cancelled) process.destroy()
-            val feeder = if (item.path == null) feed(item::open, process) else null
+            val feeder = if (item.path == null) feed({ item.open() }, process) else null
             val drain = thread(isDaemon = true, name = "broadcast-tracks-err") { runCatching { process.errorStream.bufferedReader().use { it.readText() } } }
             process.inputStream.bufferedReader().forEachLine { line ->
                 ConvertCommand.progress(line, tracks.durationMs)?.let { job.progress = it }
@@ -242,7 +242,7 @@ internal class BroadcastTracks(private val context: Context) {
             if (!out(track).isFile) {
                 val args = MediaTracks.subtitleArguments(tracks.subtitles, item.path ?: "pipe:0") { File(dir, "s${it.n}.vtt.part").path }
                 val process = MediaEngine.toolProcess(context, "libffmpeg.so", args).start()
-                val feeder = if (item.path == null) feed(item::open, process) else null
+                val feeder = if (item.path == null) feed({ item.open() }, process) else null
                 val exit = try {
                     thread(isDaemon = true) { runCatching { process.inputStream.readBytes() } }
                     process.errorStream.bufferedReader().use { it.readText() }
@@ -287,7 +287,15 @@ internal class BroadcastTracks(private val context: Context) {
         runCatching { open().use { input -> process.outputStream.use { out -> input.copyTo(out, 256 * 1024) } } }
     }
 
+    /** The first [left] bytes of [input]: enough to see the tracks, without fetching a browser's whole video for it (N-406). */
+    private class FirstBytes(input: InputStream, private var left: Long) : java.io.FilterInputStream(input) {
+        override fun read(): Int = if (left <= 0) -1 else super.read().also { if (it >= 0) left-- }
+        override fun read(b: ByteArray, off: Int, len: Int): Int =
+            if (left <= 0) -1 else super.read(b, off, minOf(len.toLong(), left).toInt()).also { if (it > 0) left -= it }
+    }
+
     companion object {
+        private const val FAR_LOOK = 8L shl 20
         /** Finished audio copies kept per broadcast. */
         const val KEEP = 3
         /** Free space left over after a copy, so the phone never fills up. */

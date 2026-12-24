@@ -6,15 +6,21 @@ Newest first.
 
 What comes after the test build below.
 
-**The list after 2.1.1-rc1, part 2 of 3: every phone can broadcast**
+**The list after 2.1.1-rc1, part 2 of 3: every phone can broadcast, and browsers too**
 
-Broadcasting from a browser is still to come. Not tried on a phone yet.
+Not tried on a phone yet.
 
 **Added**
 - **Go live on every phone.** Until now only the hub's phone could broadcast. A phone that joined the hub can too, with videos or its screen, and the hub's phone can watch the others. Each device has one broadcast at a time. A phone's videos go straight from that phone to whoever watches, not through the hub's. The hub's phone needs this version too; on an older one, Go live says so.
 - **A password, if you want one.** Set it before you go live, and show it again on the Broadcast page to tell someone. Between phones it's never sent, not even to the hub: each side proves that it knows it, as when you pair. Once right, it isn't asked for again until that broadcast ends. After five wrong tries a device waits a minute.
 - **Watch lists everyone who is live,** with a picture, how many videos, who's watching, and whether it asks for a password. With a password no picture is shown.
 - **In a browser too:** the hub's page lists who is live and opens each one. A password is typed there; on an http address the page says that others on the Wi-Fi could read it.
+- **Go live from a browser.** The hub's page → Broadcast has a form for it: a title, a password if you want one, and Choose videos. The videos stay on the computer: the page sends each piece through the hub's phone as someone watches it, so keep the page open. Closing it ends the broadcast; the browser asks first. Works on any phone, tablet or computer that joined the hub in a browser.
+- **Share a computer's screen** the same way, with its sound where the browser can give it. Browsers allow that only over https, so on http the page gives the address to open instead. Chrome, Edge and Brave can; a browser that can't says so.
+
+**Fixed**
+- **A live screen didn't open in a browser:** the Watch page said "Can't reach the host". This was so in 2.1.0 too, for a phone's screen.
+- **A screen that was stopped** could look like a lost connection to who was watching in the app. They're now told that it's over.
 
 **Changed**
 - **You're told when anyone on the hub goes live,** not only the hub's phone.
@@ -29,6 +35,10 @@ Broadcasting from a browser is still to come. Not tried on a phone yet.
 - **B with its screen off** for a few minutes while A watches: it should play on. B's notification has Stop.
 - **B leaves:** turn off B's Wi-Fi while A watches: B should go from A's list within about 15 seconds. Turn it on again: it should be back by itself.
 - **Remove A** on B's Broadcast page: A is told and can't come back in.
+- **Videos from the computer:** on the hub's page → Broadcast, choose two or three videos, one of them big. Watch them on a phone and jump around in the long one. Try it with a password too. Then close the computer's page: the browser should ask, and the phone should say that the broadcast is over.
+- **The hub's phone with its screen off** while another phone watches the computer's videos: they should play on.
+- **The computer's screen:** open the hub's page over https (Hub → Browser setup) → Broadcast → This screen. Watch it on a phone and in another browser. Share a browser tab with sound as well, and a small window that you then make bigger: the phone's picture should follow. Over http the page should give you the https address.
+- **A phone's screen in a browser** (over https): this is the fault above, so it should show now.
 
 **The list after 2.1.1-rc1, part 1 of 3: the fixes**
 

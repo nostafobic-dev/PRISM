@@ -23,7 +23,6 @@ import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import dev.nostafobic.qefto.CastDoor
 import dev.nostafobic.qefto.CastGuestClient
-import dev.nostafobic.qefto.HubPake
 import dev.nostafobic.qefto.PasswordSheet
 import dev.nostafobic.qefto.PhoneSend
 import dev.nostafobic.qefto.Sharing
@@ -198,7 +197,7 @@ class WatchActivity : ComponentActivity() {
             val room = Sharing.room.value
             // The hub's phone watches the others' itself; its own authority is the one that vouches for them.
             val hub = (PhoneSend.state.value as? PhoneSend.State.Connected)?.link?.watch
-                ?: dev.nostafobic.qefto.HubService.current.value?.tls?.let { WatchLink("", "", HubPake.sha256(it.ca)) }
+                ?: dev.nostafobic.qefto.HubService.current.value?.here()
             if (room == null || hub == null || id.isBlank()) {
                 step = Step.Ended(tr("Not connected"), tr("Connect to the hub in Hub › Connect, then open Broadcast › Watch.")); return@LaunchedEffect
             }
@@ -244,7 +243,7 @@ class WatchActivity : ComponentActivity() {
                     if (++misses >= 3 && current.client.link.base != (PhoneSend.state.value as? PhoneSend.State.Connected)?.link?.base) {
                         val cast = Sharing.casts.value.firstOrNull { it.id == id }
                         if (cast == null) { step = Step.Ended(tr("Broadcast over"), tr("The host stopped this broadcast.")); return@LaunchedEffect }
-                        if ("https://" + cast.address != current.client.link.base) { attempt++; return@LaunchedEffect }
+                        if (cast.address.isNotEmpty() && "https://" + cast.address != current.client.link.base) { attempt++; return@LaunchedEffect }
                     }
                 }
             }

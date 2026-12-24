@@ -91,8 +91,28 @@
 
         <!-- 2.1.1 (N-404): every device on the hub can broadcast; this lists who does. -->
         <section data-pane="live" class="pane" hidden>
-          <div class="page-head"><h1 tabindex="-1">Broadcast</h1><p>Watch who's live on this hub in a full player, with audio languages and subtitles.</p></div>
+          <div class="page-head"><h1 tabindex="-1">Broadcast</h1><p>Watch who's live on this hub, or go live from this browser.</p></div>
           <div id="casts" class="rows casts"></div>
+          <article id="onair" class="glass panel onair" hidden>
+            <div class="onair-head"><b id="onair-live" class="live-tag" hidden>LIVE</b><i id="onair-dot" class="live-dot-on" aria-hidden="true"></i><h2 id="onair-title"></h2><span id="onair-lock" class="tag" hidden>Password</span></div>
+            <p id="onair-count" class="hint"></p>
+            <p id="onair-note" class="caution"></p>
+            <button id="onair-stop" type="button" class="neutral danger">Stop</button>
+          </article>
+          <section id="golive" class="glass panel" aria-labelledby="golive-head" hidden>
+            <h2 id="golive-head">Go live from this browser</h2>
+            <div id="golive-kind" class="segmented" role="group" aria-labelledby="golive-head"><button type="button" data-kind="videos" aria-pressed="true">Videos</button><button type="button" data-kind="screen" aria-pressed="false">This screen</button></div>
+            <p id="golive-cant" class="caution" hidden></p>
+            <form id="golive-form" novalidate>
+              <label for="golive-title">Title</label><input id="golive-title" type="text" maxlength="80" autocomplete="off">
+              <label for="golive-word">Password, if you want one</label>
+              <div class="word-field"><input id="golive-word" type="password" maxlength="64" placeholder="None" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="golive-plain"><button id="golive-show" type="button" aria-pressed="false" aria-label="Show the password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 12C4.6 8 8 5.5 12 5.5S19.4 8 21.2 12c-1.8 4-5.2 6.5-9.2 6.5S4.6 16 2.8 12z"/><circle cx="12" cy="12" r="2.8"/></svg></button></div>
+              <p id="golive-plain" class="caution" hidden>This page isn't encrypted (http). Others on this Wi-Fi could read the password.</p>
+              <p id="golive-about" class="hint"></p>
+              <button id="golive-go" type="submit" class="silver">Choose videos</button>
+              <input id="golive-files" type="file" accept="video/*,.mkv,.avi,.ts,.m2ts,.flv,.wmv" multiple hidden>
+            </form>
+          </section>
         </section>
 
         <section data-pane="clipboard" class="pane" hidden>
