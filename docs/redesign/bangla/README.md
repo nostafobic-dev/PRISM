@@ -10,10 +10,10 @@ The owner, 2026-12-23: *"Before fdroid fixes, I wan't to add multiple language s
 | `words.js` | The 39 key words with their options; the first of each is Claude's pick |
 | `bn.tsv` | The app's text so far, in the owner's words since 2026-12-24: English, a tab, Bangla. `{n}` is a number, `{}` any part, `{=}` a part that keeps its English digits, `{2}` the second part |
 | `README.bn.md`, `PRIVACY-start.bn.md` | Drafts of the GitHub page and the beginning of the privacy policy. Links to other `.bn.md` files don't work yet |
-| `test-version.patch` | The throwaway test version (never merge it): `Bn.kt` looks each text up where it's drawn, and `LangKit.kt`, `Lang*Test.kt` and `Shots*Test.kt` draw every page in either language. The pictures' words in it (`pages-bn.mjs`, `store-bn.mjs`) are still the first draft: the slogan, and লক for তালা, change in part 7 |
-| `tools/` | `mk_tests.py` (writes the `Lang*Test.kt` classes), `hub_bn.json` (the hub's page in a browser), `cut_fonts.py` and `metrics.py` (the Bangla font, cut to Bangla letters, its lines as high as Host Grotesk's), `run.sh`, `build.py` and `template.html` (the comparison page) |
+| `test-version.patch` | The throwaway test version (never merge it): `Bn.kt` looks each text up where it's drawn, and `LangKit.kt`, `Lang*Test.kt` and `Shots*Test.kt` draw every page in either language. The pictures' words in it (`pages-bn.mjs`, `store-bn.mjs`) are the owner's since M486, for the ten pictures on the comparison page |
+| `tools/` | `mk_tests.py` (writes the `Lang*Test.kt` classes), `hub_bn.json` (the hub's page in a browser), `cut_fonts.py` and `metrics.py` (the Bangla font, cut to Bangla letters, its lines as high as Host Grotesk's), `run.sh` (draws pages), `pics.sh` (the ten GitHub and store pictures), `missing.py` (texts in a Kotlin file that have no Bangla yet), `cut_anek.py` (the font from npm), `part2.tsv` (part 2's texts that no picture shows), `build2.py`, `template2.html`, `plan2.html` and `check.mjs` (the comparison page since part 2; `build2.py` still reads its list of pages from `build.py`) |
 
-To draw the pages again: a worktree at commit `a28d44d`, `git apply test-version.patch`, delete the other test classes there except `PhotoTestKit.kt` (they are only slow to build), then `run.sh bn anek '*Lang*'` (about 2 min). The scripts hold the scratchpad paths of the session that made them: change those first.
+To draw the pages again: a worktree at commit `a28d44d`, `git apply test-version.patch`, delete the other test classes there except `PhotoTestKit.kt` (they are only slow to build), then `run.sh bn '*Lang*'` (4 to 5 min for all 43 pages) and, for the pictures, `run.sh bn '*ShotsATest*' '*ShotsBTest*' '*ShotsCTest*' '*HubThemesTest*'` and `pics.sh` (1 min each; copy `readme-store-hub-code.txt` to `bn-store-hub-code.txt` in between). The scripts hold the scratchpad paths of the session that made them: change those first.
 
 ## What the test version showed
 
@@ -41,13 +41,21 @@ To draw the pages again: a worktree at commit `a28d44d`, `git apply test-version
 
 Each part: the pages in both languages on the comparison page first, then the owner's word, then the code.
 
-**Answered (2026-12-24, `choices.md`):** every question so far. Nothing waits for the owner before part 2 starts.
+**Answered (2026-12-24, `choices.md`):** every question so far. Part 2's pages are on the comparison page (M486); **its code waits for the owner's "go".**
 
 ## Part 2, step by step
 
-1. **Show first, build after.** Draw the pages again with today's `bn.tsv` and update the comparison page (its link is in Claude Code's memory for this repo, not here). The owner's choices are kept under each English text, so keep the page's database and the texts' keys. Point out the words Claude carried further (end of `choices.md`), the switch in You, and the first start.
+1. **Show first, build after. Done (M486), waiting for the owner's "go":** read the page's database first, they may have changed lines there. What was asked: draw the pages again with today's `bn.tsv` and update the comparison page (its link is in Claude Code's memory for this repo, not here). The owner's choices are kept under each English text, so keep the page's database and the texts' keys. Point out the words Claude carried further (end of `choices.md`), the switch in You, and the first start.
 2. **The first language (the owner, 2026-12-24: "yes, open in Bangla if the phone is in Bangla"):** a fresh install opens in Bangla if the phone is in Bangla, otherwise in English, with the choice on the first page of the welcome tour too. People who update keep English until they switch.
 3. **The language system:** `tr`, one file per language, a context for words like "Done", whole sentences with places for numbers, Bangla digits, and the test that finds a missing or unused line. File, folder and people's names never go through it.
 4. **The font:** Anek Bangla at 400, 500, 600 and 800 (`tools/cut_fonts.py`, then `metrics.py`; about 160 KB each), as the fallback behind every theme's own face, with no letter spacing for Bangla. Its copyright line goes into `licenses/ThemeFonts-OFL.txt` and the README's credits.
 5. **The switch** in You under Settings (English · বাংলা), then the texts of the frame, You, the welcome tour and the first privacy page.
 6. **Checks:** every page in both languages, larger text, a narrow phone, TalkBack reading Bangla, English exactly as before. Full suite, `SKELETON.md`, CHANGELOG with **Test this**, no APK (CLAUDE.md › Long lists).
+
+**Found while drawing part 2's pages (M486), to build into its code:**
+
+- **The welcome tour's first page:** the choice (`GlassSegmented`, English · বাংলা, 240 dp) stands under the text. On a narrow phone with larger text (320 × 568 dp, 1.3) the picture must take what's left after the words, or the choice is squeezed to a line: the layout in `test-version.patch` › `WelcomeTour.kt` does that, checked in both languages and in Orchid.
+- **You on that narrow phone:** "আপনার ক্লাউডে" breaks letter by letter beside "১৭ GB · ৪৯৭টি ফাইল". Put the size under the label when both don't fit. Not fixed in the test version.
+- **Two small choices by Claude, shown to the owner:** version numbers keep 0–9 (they match the release on GitHub), and theme names are written in Bangla letters.
+- **Texts no picture shows** (112: the first start, the frame's short messages, You's account, themes, app icon, style, lock, log and about) are in `bn.tsv` under "# part 2" and on the comparison page. The tips' words aren't drafted yet; the Background guide belongs to part 4.
+- **To ask:** people who update keep English, so someone on a Bangla phone may never notice the switch. Claude suggests one tip, once, that points to it.

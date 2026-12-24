@@ -60,7 +60,7 @@ Looking…	খোঁজা হচ্ছে…
 # welcome tour
 Welcome to Qefto	Qefto-তে স্বাগতম
 One app with four sides. Hold the Qefto logo at the top, then slide to the side you want and let go.	এক অ্যাপের চারটি দিক। ওপরের Qefto লোগোটি চেপে ধরুন, আঙুল টেনে পছন্দের দিকে নিয়ে ছেড়ে দিন।
-Paste a link from YouTube, Instagram, Facebook and more. Pick the quality, follow the queue, and play everything in your library.	ইউটিউব, ইনস্টাগ্রাম, ফেসবুক বা অন্য সাইটের লিংক পেস্ট করুন। কোয়ালিটি নির্বাচন করুন, সারিতে অগ্রগতি দেখুন, আর লাইব্রেরি থেকে সবকিছু চালান।
+Paste a link from YouTube, Instagram, Facebook and more. Pick the quality, follow the queue, and play everything in your library.	ইউটিউব, ইনস্টাগ্রাম, ফেসবুক বা অন্য সাইটের লিংক পেস্ট করুন। কোয়ালিটি নির্বাচন করুন, সারিতে অগ্রগতি দেখুন, আর লাইব্রেরি থেকে সবকিছু প্লে করুন।
 Your phone as a private server: share files and links with browsers nearby, send to another phone, or broadcast your screen.	আপনার ফোনই একটি ব্যক্তিগত সার্ভার। কাছের ব্রাউজারে ফাইল ও লিংক শেয়ার করুন, অন্য ফোনে পাঠান, কিংবা নিজের স্ক্রিন ব্রডকাস্ট করুন।
 Your own Telegram as cloud storage, encrypted on this phone before anything leaves. Back up photos and folders, and keep private files in the Safe.	আপনার টেলিগ্রামই আপনার ক্লাউড। ফোন থেকে বেরোনোর আগেই সবকিছু এনক্রিপ্ট হয়ে যায়। ছবি ও ফোল্ডারের ব্যাকআপ রাখুন, আর একান্ত ব্যক্তিগত ফাইল রাখুন সেফ-এ।
 See everything on your phone by kind, star what matters, find large files and duplicates, and back up your apps.	ফোনের সব ফাইল ধরন অনুযায়ী দেখুন, দরকারিগুলোতে স্টার দিন, বড় ও ডুপ্লিকেট ফাইল খুঁজে বের করুন, অ্যাপের ব্যাকআপও রাখুন।
@@ -582,6 +582,125 @@ I'm currently 19. I love technology and the way things work. I'm always hunting 
 Watch party	ওয়াচ পার্টি
 Passphrase	পাসফ্রেজ
 Encrypted	এনক্রিপ্ট করা
+# part 2: what the pictures don't show · first start
+Privacy policy	গোপনীয়তা নীতি
+Short version	সংক্ষেপে
+Open Qefto and agree to its privacy policy first.	আগে Qefto খুলে গোপনীয়তা নীতিতে সম্মতি দিন।
+The privacy policy couldn't be loaded. It's in PRIVACY.md in Qefto's source code.	গোপনীয়তা নীতি খোলা গেল না। Qefto-র সোর্স কোডের PRIVACY.md ফাইলে এটি পাবেন।
+{}, page {n} of {n}	{1}, {3}টির মধ্যে {2} নম্বর পাতা
+# part 2 · the frame
+Qefto, {} side. Hold to switch sides.	Qefto, {} দিক। অন্য দিকে যেতে চেপে ধরুন।
+All sides	সব দিক
+Hold to switch	বদলাতে চেপে ধরুন
+{}, current side	{}, এখন এই দিকে আছেন
+Something new on another side	অন্য দিকে নতুন কিছু এসেছে
+Day	দিন
+Night	রাত
+Follow the phone	ফোন অনুযায়ী
+Theme: {}. Change	থিম: {}। বদলান
+App settings	অ্যাপের সেটিংস
+Profile and app settings	প্রোফাইল ও অ্যাপের সেটিংস
+Copied link from {}	{} থেকে কপি করা লিংক
+That tip won't show again. You › Tips turns them all off.	এই টিপসটি আর দেখানো হবে না। সব বন্ধ করতে যান “প্রোফাইল › টিপস”-এ।
+Broadcasts now play on connected devices only. Connect to the hub, then open Watch.	ব্রডকাস্ট এখন শুধু যুক্ত ডিভাইসেই চলে। হাবে যুক্ত হয়ে “দেখুন” খুলুন।
+Qefto was stopped in the background, so it cleared its downloaded copies as it started again	Qefto ব্যাকগ্রাউন্ডে বন্ধ হয়ে গিয়েছিল, তাই আবার চালু হওয়ার সময় নামানো কপিগুলো মুছে দিয়েছে
+# part 2 · You: the account
+Not signed in	সাইন ইন করা নেই
+Connect your Telegram to use Qefto Cloud.	Qefto Cloud ব্যবহার করতে আপনার টেলিগ্রাম যুক্ত করুন।
+Signed out of Telegram. Log in again on the Cloud side.	টেলিগ্রাম থেকে সাইন আউট হয়ে গেছে। ক্লাউডে গিয়ে আবার সাইন ইন করুন।
+This phone is offline. Qefto Cloud reconnects when it's back.	ফোনে এখন ইন্টারনেট নেই। সংযোগ ফিরলেই Qefto Cloud আবার যুক্ত হবে।
+Your phone paused Qefto's connection to save battery. Reconnect, or let Qefto run in the background.	ব্যাটারি বাঁচাতে ফোন Qefto-র সংযোগ থামিয়ে দিয়েছে। আবার যুক্ত হোন, অথবা Qefto-কে ব্যাকগ্রাউন্ডে চলতে দিন।
+Qefto can't reach Telegram right now. It keeps trying.	এই মুহূর্তে টেলিগ্রামে যুক্ত হওয়া যাচ্ছে না। Qefto চেষ্টা চালিয়ে যাচ্ছে।
+Qefto Cloud ran into a problem. The Cloud side says what happened.	Qefto Cloud-এ একটি সমস্যা হয়েছে। কী হয়েছে, ক্লাউডে গেলে দেখতে পাবেন।
+Reconnect	আবার যুক্ত হোন
+Reconnecting…	আবার যুক্ত হচ্ছে…
+Background	ব্যাকগ্রাউন্ড
+Log in again	আবার সাইন ইন করুন
+Other accounts	অন্যান্য অ্যাকাউন্ট
+{n} on this phone	এই ফোনে {}টি
+Account and cloud settings	অ্যাকাউন্ট ও ক্লাউডের সেটিংস
+{} is already on this phone	{} এই ফোনে আগে থেকেই আছে
+# part 2 · You: themes
+Dark	ডার্ক
+Linen	লিনেন
+Matcha	মাচা
+Zest	জেস্ট
+Murano	মুরানো
+Pitlane	পিটলেন
+Cobalt	কোবাল্ট
+Espresso	এসপ্রেসো
+Radar	রাডার
+Jade	জেড
+Warm paper, white cards, ink	উষ্ণ কাগজ, সাদা কার্ড, কালির কালো
+Near black, charcoal cards, white	প্রায় কালো, কয়লা রঙের কার্ড, সাদা লেখা
+Warm cream, charcoal, one blue line	উষ্ণ ক্রিম, কয়লা রং, একটি নীল রেখা
+Cream, forest and a pink fizz	ক্রিম, বনের সবুজ আর একটু গোলাপি
+Lemon, charcoal and electric lavender	লেবু হলুদ, কয়লা রং আর উজ্জ্বল ল্যাভেন্ডার
+Rose marble, oxblood and jade glass	গোলাপি মার্বেল, গাঢ় লাল আর জেড-সবুজ কাচ
+Dove grey, carbon and electric violet	হালকা ধূসর, কার্বন কালো আর উজ্জ্বল বেগুনি
+Plum night and a soft lime	গাঢ় বেগুনি রাত আর হালকা লেবু-সবুজ
+Ink navy, soft pink spark	গাঢ় নীল, সঙ্গে হালকা গোলাপি
+Espresso and a soft cyan	কফির বাদামি আর হালকা আকাশি
+Midnight navy and soft green	মাঝরাতের নীল আর হালকা সবুজ
+Deep jade and soft gold	গাঢ় জেড-সবুজ আর হালকা সোনালি
+Use {}	{} ব্যবহার করুন
+{} is your day theme. It shows when the phone is in light mode.	{} এখন আপনার দিনের থিম। ফোন লাইট মোডে থাকলে এটি দেখা যাবে।
+{} is your night theme. It shows when the phone is in dark mode.	{} এখন আপনার রাতের থিম। ফোন ডার্ক মোডে থাকলে এটি দেখা যাবে।
+{} is your day theme. It shows when you pick Day at the top right.	{} এখন আপনার দিনের থিম। ওপরে ডান দিকে “দিন” নির্বাচন করলে এটি দেখা যাবে।
+{} is your night theme. It shows when you pick Night at the top right.	{} এখন আপনার রাতের থিম। ওপরে ডান দিকে “রাত” নির্বাচন করলে এটি দেখা যাবে।
+# part 2 · You: app icon
+{} by day, {} by night	দিনে {}, রাতে {}
+On your home screen	হোম স্ক্রিনে আছে
+Restore default icon	মূল আইকন ফিরিয়ে আনুন
+{} icon	{} আইকন
+{} icon, in use	{} আইকন, ব্যবহার হচ্ছে
+Show fewer icons	কম আইকন দেখান
+Show all {n} icons	{}টি আইকনের সব দেখান
+App icon now matches {}.	অ্যাপ আইকন এখন {} থিমের সঙ্গে মিলিয়ে।
+Change the app icon with day and night?	দিন-রাতের সঙ্গে অ্যাপ আইকনও বদলাবে?
+Yes, follow	হ্যাঁ, বদলাবে
+In Auto, Qefto follows the phone's dark mode. The icon can follow it too: your day theme's icon by day and your night theme's by night. It changes while Qefto is open, so after the phone switches it catches up when you next open Qefto. Turn it off any time in You → App icon.	অটোতে Qefto ফোনের ডার্ক মোড অনুযায়ী বদলায়। আইকনও বদলাতে পারে: দিনে দিনের থিমের আইকন, রাতে রাতের থিমের। আইকন বদলায় Qefto খোলা থাকলে, তাই ফোনের মোড বদলানোর পর যখন Qefto খুলবেন, তখন বদলাবে। যেকোনো সময় বন্ধ করা যায় “প্রোফাইল › অ্যাপ আইকন”-এ।
+Day and night	দিন ও রাত
+The app icon: {} by day, {} by night	অ্যাপ আইকন: দিনে {}, রাতে {}
+Restore the default icon?	মূল আইকন ফিরিয়ে আনবেন?
+Use the {} icon too?	{} থিমের আইকনও নেবেন?
+Keep current	এখনকারটিই থাক
+Restore	ফিরিয়ে আনুন
+Change icon	আইকন বদলান
+Qefto has its default icon again.	Qefto-র মূল আইকন ফিরে এসেছে।
+Qefto's icon is now {}.	Qefto-র আইকন এখন {}।
+Qefto stays open and the new icon shows in a few seconds. Some launchers take the old one off the home screen: add Qefto again from the app drawer. Change it back any time in You → App icon.	Qefto খোলাই থাকবে, কয়েক সেকেন্ডের মধ্যে নতুন আইকন দেখা যাবে। কিছু ফোনে পুরোনো আইকনটি হোম স্ক্রিন থেকে সরে যায়, তখন অ্যাপের তালিকা থেকে Qefto আবার হোম স্ক্রিনে রাখুন। যেকোনো সময় আবার বদলানো যায় “প্রোফাইল › অ্যাপ আইকন”-এ।
+Do this every time	প্রতিবার এমনই হোক
+Change the icon with Day and Night by itself, without asking.	দিন-রাতের সঙ্গে আইকন নিজে থেকেই বদলাবে, আর জানতে চাইবে না।
+# part 2 · You: style
+Slower and softer	ধীর ও কোমল
+Fast and precise	দ্রুত ও নিখুঁত
+A dark bar with a raised ball that rolls to the chosen tab	গাঢ় বার, ওপরে একটি বল গড়িয়ে নির্বাচিত ট্যাবে যায়
+Real blur behind the top bar's buttons; light and shadows that settle as you press	ওপরের বারের বাটনের পেছনে সত্যিকারের ব্লার, চাপ দিলে আলো-ছায়াও নড়ে
+One light blur under the top bar, none behind its buttons; light and shadows stay still	ওপরের বারের নিচে হালকা একটি ব্লার, বাটনের পেছনে নেই, আলো-ছায়া স্থির
+No live blur, no weave on the page; solid glass in your theme's colours, no shadows	কোনো ব্লার, নকশা বা ছায়া নেই, শুধু থিমের রঙের সমান কাচ
+{} motion. {}	{} অ্যানিমেশন। {}
+{} effects. {}	{} ইফেক্ট। {}
+{} tab bar. {}	{} ট্যাব বার। {}
+# part 2 · You: lock, reports, log, about
+Ask for your fingerprint, face or screen lock when Qefto opens.	Qefto খুললেই আঙুলের ছাপ, মুখ বা স্ক্রিন লক চাইবে।
+Lock after	কখন লক হবে
+When I leave	বেরোলেই
+{n} min	{} মিনিট
+Qefto locks as soon as you leave it. Restarting the phone always asks.	Qefto থেকে বেরোলেই লক হয়ে যায়। ফোন রিস্টার্ট করলে সব সময়ই আনলক করতে হয়।
+Qefto locks once it has been in the background this long, even if the phone closed it meanwhile. Restarting the phone always asks.	Qefto এতক্ষণ ব্যাকগ্রাউন্ডে থাকলে লক হয়ে যায়, এর মধ্যে ফোন অ্যাপটি বন্ধ করে দিলেও। ফোন রিস্টার্ট করলে সব সময়ই আনলক করতে হয়।
+Last error report	সর্বশেষ সমস্যার রিপোর্ট
+Copy report	রিপোর্ট কপি করুন
+Preparing…	তৈরি হচ্ছে…
+The log couldn't be prepared.	লগটি তৈরি করা গেল না।
+Qefto troubleshooting log	Qefto-র সমস্যার লগ
+Share the troubleshooting log	সমস্যার লগ শেয়ার করুন
+The log is empty	লগে কিছু নেই
+Copied the newest part of the log	লগের সবচেয়ে নতুন অংশ কপি হয়েছে
+Log cleared	লগ মুছে ফেলা হয়েছে
+No app on this phone can open Telegram links	এই ফোনের কোনো অ্যাপে টেলিগ্রামের লিংক খোলে না
+No app on this phone can open X links	এই ফোনের কোনো অ্যাপে X-এর লিংক খোলে না
+No email app on this phone	এই ফোনে কোনো ইমেইল অ্যাপ নেই
 # made-up names in the demo only
 Mila	মিলা
 mila	mila

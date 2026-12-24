@@ -126,3 +126,5 @@ To the three questions left open they said: *"yes, go with your suggestions for 
 **The words are in the drafts now:** `bn.tsv`, `README.bn.md`, `PRIVACY-start.bn.md`, `tools/hub_bn.json`. The tables above stay as they wrote them.
 
 **Carried further by Claude, from what they changed elsewhere; show them these in part 2:** tap is ট্যাপ করুন (they wrote it once); locked is লক, not তালা; star is স্টার; "Play" is প্লে করুন and "Download, queue and play" is ডাউনলোড, সারি ও প্লে (their README line says প্লে); "Send files" is ফাইল সেন্ড করুন, while sentences keep পাঠান as theirs do; "Remote" is দূরবর্তী; "Cleaning" is ক্লিন. A plain key (not the recovery key) stays চাবি, as in their line.
+
+**2026-12-24, 05:24 UTC, in chat:** the owner, about the banner that still showed the first draft's slogan: "I prefer this one: ডাউনলোড করুন। ব্যাকআপ রাখুন। যেকোনো স্ক্রিনে দেখুন।" It was their pick already; the ten pictures now carry it and the rest of their words.
