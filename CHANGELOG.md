@@ -2,9 +2,12 @@
 
 Newest first.
 
-## 2.1.1 · not built yet
+## 2.1.1-rc1 (377) · 2026-12-24 · test build
 
-Qefto in Bangla: the whole app, and the pages a browser opens on the hub.
+Qefto in Bangla: the whole app, and the pages a browser opens on the hub. This build is for the player first (**Films in the player**, just below).
+
+- It installs beside your Qefto as an app of its own and leaves yours alone, so it starts empty: allow all files access, then open the film from Files once before trying Continue watching. The other way round, updating an older test build keeps that one's settings.
+- Built without the Telegram app ID, which wasn't in this session's settings: **Cloud asks for one of your own** (my.telegram.org) before you can sign in.
 
 **Films in the player** (in English too)
 
