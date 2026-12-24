@@ -34,7 +34,6 @@ class Cast211Test : List211Pages() {
     @After fun leave() { Casting.joined(null); everyone(true); access.close() }
 
     private fun everyone(on: Boolean) { @Suppress("UNCHECKED_CAST") (Sharing::class.java.getDeclaredField("everyoneFlow").apply { isAccessible = true }.get(Sharing) as MutableStateFlow<Boolean>).value = on }
-    private fun casts(list: List<RoomCast>) { @Suppress("UNCHECKED_CAST") (Sharing::class.java.getDeclaredField("castsFlow").apply { isAccessible = true }.get(Sharing) as MutableStateFlow<List<RoomCast>>).value = list }
 
     /** This phone on another phone's hub, which answers here ([desk]). */
     private fun joined(): JoinedCast {
@@ -93,10 +92,12 @@ class Cast211Test : List211Pages() {
         RoomCast("aaaaaaaa1", "p1", "Old phone", "Trip videos", 9, false, false, true, 0, "192.168.1.50:4000", "", false),
         RoomCast("aaaaaaaa2", "p2", "Tablet", "Birthday films", 14, false, false, false, 2, "192.168.1.51:4000", "", true),
         RoomCast("aaaaaaaa3", "p3", "Desktop phone", "Desktop phone's screen", 0, true, false, false, 1, "192.168.1.52:4000", "", false))
+    /** What the hub has on its list now; its page looks about once a second. */
+    @Volatile private var live = emptyList<RoomCast>()
     private fun watch(look: String = "jade", list: List<RoomCast> = some) {
-        startHub()
+        startHub(); live = list
         val picture = java.io.ByteArrayOutputStream().also { scene(4, 320, 180).compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
-        Sharing.hosting(HostRoom(hub!!.access, hub!!.library, hub!!.board, casts = { list.map { obj("id" to it.id, "by" to it.by, "byName" to it.byName, "title" to it.title, "files" to it.files,
+        Sharing.hosting(HostRoom(hub!!.access, hub!!.library, hub!!.board, casts = { live.map { obj("id" to it.id, "by" to it.by, "byName" to it.byName, "title" to it.title, "files" to it.files,
             "screen" to it.screen, "party" to it.party, "locked" to it.locked, "watching" to it.watching, "address" to it.address, "leaf" to it.leaf, "picture" to it.picture) } }, pictureOf = { picture }))
         app(Page.HubBroadcast, look); tap(hasText("Watch")); settle(3_000)
     }
@@ -106,7 +107,9 @@ class Cast211Test : List211Pages() {
         for (line in listOf("Trip videos", "Old phone · 9 videos", "Asks for a password", "Tablet · 14 videos", "2 watching", "1 watching")) assertTrue(line, shows(line))
         shoot("cast-watch"); assertFalse("a screen has no count of videos", shows("Desktop phone · "))
         // One ends: the others stay.
-        casts(some.drop(1)); settle(300); assertFalse(shows("Trip videos")); assertTrue(shows("Birthday films"))
+        live = some.drop(1); val end = System.currentTimeMillis() + 15_000
+        while (shows("Trip videos") && System.currentTimeMillis() < end) settle(300)
+        assertFalse(shows("Trip videos")); assertTrue(shows("Birthday films"))
     }
     @Test fun `who is live, by day`() { watch("light"); shoot("cast-watch-light") }
     @Test @Config(sdk = [36], qualifiers = "w320dp-h800dp-xhdpi", fontScale = 1.3f) fun `who is live, on a narrow phone with large text`() { watch("espresso"); shoot("cast-watch-narrow") }
