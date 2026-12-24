@@ -62,13 +62,12 @@ import dev.nostafobic.qefto.design.QeftoHaptics
 import dev.nostafobic.qefto.design.QeftoIcon
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
+import dev.nostafobic.qefto.design.namedDayText
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlin.math.abs
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Date
-import java.util.Locale
 
 /** A photo or video in a [MediaGrid]: its key, when it was taken or saved, and how to get its picture. */
 @Immutable
@@ -77,13 +76,12 @@ internal class GridTile(val key: String, val date: Long, val video: Boolean, val
 
 /** Day headers like Google Photos: Today, Yesterday, "Thu, Dec 4", and the year for older days. */
 internal fun dayTitle(time: Long, now: Long = System.currentTimeMillis()): String {
-    if (time <= 0) return "Undated"
-    if (DateUtils.isToday(time)) return "Today"
-    if (DateUtils.isToday(time + DateUtils.DAY_IN_MILLIS)) return "Yesterday"
+    if (time <= 0) return tr("Undated")
+    if (DateUtils.isToday(time)) return tr("Today")
+    if (DateUtils.isToday(time + DateUtils.DAY_IN_MILLIS)) return tr("Yesterday")
     val c = Calendar.getInstance().apply { timeInMillis = time }
     val n = Calendar.getInstance().apply { timeInMillis = now }
-    val pattern = if (c.get(Calendar.YEAR) == n.get(Calendar.YEAR)) "EEE, MMM d" else "EEE, MMM d, yyyy"
-    return SimpleDateFormat(pattern, Locale.getDefault()).format(Date(time))
+    return namedDayText(time, year = c.get(Calendar.YEAR) != n.get(Calendar.YEAR))
 }
 
 /** Goes to this day's first moment, and gives it. */
@@ -343,7 +341,7 @@ private fun DayHeader(day: Long, list: List<GridTile>, selecting: Boolean, selec
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
         if (selecting) Box(Modifier.size(22.dp).clip(CircleShape).background(if (all) QeftoColors.Accent else Color.Transparent)
             .border(1.5.dp, if (all) QeftoColors.Accent else QeftoColors.Muted, CircleShape)
-            .semantics { contentDescription = if (all) "Unselect this day" else "Select this day" }
+            .semantics { contentDescription = if (all) tr("Unselect this day") else tr("Select this day") }
             .pointerInput(all) {
                 awaitEachGesture {
                     awaitFirstDown()
@@ -355,7 +353,7 @@ private fun DayHeader(day: Long, list: List<GridTile>, selecting: Boolean, selec
             }, contentAlignment = Alignment.Center) {
             if (all) QeftoIcon(R.drawable.ic_check, null, size = 13.dp, tint = QeftoColors.OnAccent)
         }
-        QeftoText(if (day == -1L) "Undated" else dayTitle(day), style = Qefto.type.label, color = QeftoColors.White)
+        QeftoText(if (day == -1L) tr("Undated") else dayTitle(day), style = Qefto.type.label, color = QeftoColors.White)
     }
 }
 
@@ -377,7 +375,7 @@ private fun MediaTile(tile: GridTile, selecting: Boolean, selected: Boolean, tou
     Box(Modifier.aspectRatio(1f)
         .graphicsLayer { alpha = if (viewer != null && viewer.showing == tile.key) 0f else 1f }
         .semantics {
-            contentDescription = tile.label + (if (tile.cloud) ", backed up" else "") + if (selecting) (if (selected) ", selected" else ", not selected") else ""
+            contentDescription = tile.label + (if (tile.cloud) ", " + tr("backed up") else "") + if (selecting) ", " + (if (selected) tr("selected") else tr("not selected")) else ""
             // TalkBack: the grid's own touch layer handles fingers; these are its double-tap and hold.
             onClick { tap(); true }
             onLongClick { hold(); true }

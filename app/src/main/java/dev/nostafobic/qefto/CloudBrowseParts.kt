@@ -6,6 +6,10 @@ package dev.nostafobic.qefto
 import android.graphics.Bitmap
 import android.text.format.DateUtils
 import android.text.format.Formatter
+import dev.nostafobic.qefto.design.agoText
+import dev.nostafobic.qefto.design.num
+import dev.nostafobic.qefto.design.told
+import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.files.FileSort
 import dev.nostafobic.qefto.files.PhoneFiles
 import androidx.compose.foundation.layout.Arrangement
@@ -116,14 +120,14 @@ internal fun CloudEntryRow(node: CloudNode, items: Int, space: CloudSpace, selec
     val described = entryDetail(context, node.folder, if (node.folder) items.toLong() else node.size, cloudDate(node))
     ExplorerRow(node.name, detail ?: described, fileKindIcon(cloudKind(node)), node.folder, selecting, selected, onClick, onLongClick,
         thumbKey = node.id to node.thumb, thumb = thumb, bounds = bounds, description = described, opening = opening) {
-        if (space == CloudSpace.Cloud && !node.encrypted) QeftoIcon(R.drawable.ic_lock_open_rot, "Not encrypted", size = 14.dp, tint = QeftoColors.Caution)
+        if (space == CloudSpace.Cloud && !node.encrypted) QeftoIcon(R.drawable.ic_lock_open_rot, tr("Not encrypted"), size = 14.dp, tint = QeftoColors.Caution)
     }
 }
 
 /** Picks a cloud folder to move into (beta34), like the Files side's: open folders, go up, make a new one. */
 @Composable
 internal fun CloudFolderPicker(cloud: Cloud, space: CloudSpace, moving: List<String>, start: String, dismiss: () -> Unit,
-    title: String = "Move to", across: Boolean = false, pick: (String) -> Unit) {
+    title: String = tr("Move to"), across: Boolean = false, pick: (String) -> Unit) {
     val index = cloud.engineFor(space)?.index ?: return
     val version by cloud.version.collectAsState()
     val toast = LocalToast.current
@@ -131,32 +135,32 @@ internal fun CloudFolderPicker(cloud: Cloud, space: CloudSpace, moving: List<Str
     var creating by remember { mutableStateOf(false) }
     val folders = remember(at, version) { index.children(at).filter { it.folder && it.id !in moving }.sortedBy { it.name.lowercase() } }
     val path = remember(at, version) { index.path(at) }
-    val root = if (space == CloudSpace.Safe) "Safe" else "Cloud Explorer"
+    val root = if (space == CloudSpace.Safe) tr("Safe") else tr("Cloud Explorer")
     // A folder can't go inside itself.
     val blocked = moving.any { id -> index.get(id)?.folder == true && index.isInside(at, id) && at != CloudIndex.ROOT }
     val nodes = remember(moving) { moving.mapNotNull { index.get(it) } }
     GlassDialog(dismiss, title, actions = {
-        GlassButton("Cancel", dismiss, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
-        GlassButton(if (across) "Here" else "Move here", { pick(at) }, kind = ButtonKind.Primary, enabled = !blocked)
+        GlassButton(tr("Cancel"), dismiss, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton(if (across) tr("Here") else tr("Move here"), { pick(at) }, kind = ButtonKind.Primary, enabled = !blocked)
     }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-            if (at != CloudIndex.ROOT) GlassIconButton(R.drawable.ic_chevron_back, "Up", { at = path.dropLast(1).lastOrNull()?.id ?: CloudIndex.ROOT })
+            if (at != CloudIndex.ROOT) GlassIconButton(R.drawable.ic_chevron_back, tr("Up"), { at = path.dropLast(1).lastOrNull()?.id ?: CloudIndex.ROOT })
             Column(Modifier.weight(1f)) {
                 QeftoText(path.lastOrNull()?.name ?: root, style = Qefto.type.headline, maxLines = 1)
-                Note(path.joinToString(" / ") { it.name }.ifBlank { "Top" })
+                Note(path.joinToString(" / ") { it.name }.ifBlank { tr("Top") })
             }
-            GlassIconButton(R.drawable.ic_folder_add, "New folder", { creating = true }, tint = QeftoColors.Muted)
+            GlassIconButton(R.drawable.ic_folder_add, tr("New folder"), { creating = true }, tint = QeftoColors.Muted)
         }
         // beta88: from the Safe, a folder that keeps files as they are would store them unencrypted.
         val warning = when {
             space != CloudSpace.Cloud -> ""
-            across -> if (index.encrypts(at)) "" else "Files here are stored as they are, not encrypted."
-            nodes.any { !it.folder && index.encrypts(at) != it.encrypted } -> "Files keep how they were uploaded: encrypted ones stay encrypted, others stay as they are. Upload again to change that."
+            across -> if (index.encrypts(at)) "" else tr("Files here are stored as they are, not encrypted.")
+            nodes.any { !it.folder && index.encrypts(at) != it.encrypted } -> tr("Files keep how they were uploaded: encrypted ones stay encrypted, others stay as they are. Upload again to change that.")
             else -> ""
         }
         NoteUnder(warning, StatusTone.Warning) {
             Box(Modifier.fillMaxWidth().height(300.dp)) {
-                if (folders.isEmpty()) Note(if (across) "No folders inside. Tap Here to put them here." else "No folders inside. Tap Move here to put them here.")
+                if (folders.isEmpty()) Note(if (across) tr("No folders inside. Tap Here to put them here.") else tr("No folders inside. Tap Move here to put them here."))
                 else androidx.compose.foundation.lazy.rememberLazyListState().let { rows ->
                     androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().softEdges(rows), state = rows) {
                         items(folders, key = { it.id }) { f -> MenuRow(R.drawable.ic_folder, f.name) { at = f.id } }
@@ -165,9 +169,9 @@ internal fun CloudFolderPicker(cloud: Cloud, space: CloudSpace, moving: List<Str
             }
         }
     }
-    if (creating) NameDialog("New folder", "", "Create", { creating = false }, taken = { cloudNameTaken(index, at, it) }) { name ->
+    if (creating) NameDialog(tr("New folder"), "", tr("Create"), { creating = false }, taken = { cloudNameTaken(index, at, it) }) { name ->
         creating = false
-        cloud.makeFolder(at, name.trim(), index.encrypts(at), space) { error -> if (error != null) toast.show(error, error = true) }
+        cloud.makeFolder(at, name.trim(), index.encrypts(at), space) { error -> if (error != null) toast.show(told(error), error = true) }
     }
 }
 
@@ -177,20 +181,20 @@ internal fun NewFolderDialog(parentEncrypted: Boolean, safe: Boolean, dismiss: (
     var encrypted by rememberSaveable { mutableStateOf(parentEncrypted) }
     // rc26 (owner: "it allows the user to create multiple folders with the same name"): said as it's typed.
     val clash = name.trim().takeIf { it.isNotEmpty() }?.let(taken)
-    GlassDialog(dismiss, "New folder", actions = {
-        GlassButton("Cancel", dismiss, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
-        GlassButton("Create", { create(name, safe || encrypted) }, kind = ButtonKind.Primary, enabled = name.isNotBlank() && clash == null)
+    GlassDialog(dismiss, tr("New folder"), actions = {
+        GlassButton(tr("Cancel"), dismiss, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton(tr("Create"), { create(name, safe || encrypted) }, kind = ButtonKind.Primary, enabled = name.isNotBlank() && clash == null)
     }) {
-        NoteUnder(clash.orEmpty()) { GlassField(name, { name = it.take(120) }, Modifier.fillMaxWidth(), placeholder = "Folder name") }
-        if (!safe) NoteUnder(if (encrypted) "" else "Files in this folder are uploaded as they are. Anyone who gets into your Telegram account, and Telegram itself, can see them, and you can open them in Telegram's own apps. The folder's name stays private.", StatusTone.Warning) {
-            ToggleRow("Encrypt files in this folder", "Recommended. Can't be changed later.", encrypted, { encrypted = it })
+        NoteUnder(clash.orEmpty()) { GlassField(name, { name = it.take(120) }, Modifier.fillMaxWidth(), placeholder = tr("Folder name")) }
+        if (!safe) NoteUnder(if (encrypted) "" else tr("Files in this folder are uploaded as they are. Anyone who gets into your Telegram account, and Telegram itself, can see them, and you can open them in Telegram's own apps. The folder's name stays private."), StatusTone.Warning) {
+            ToggleRow(tr("Encrypt files in this folder"), tr("Recommended. Can't be changed later."), encrypted, { encrypted = it })
         }
     }
 }
 
 /** rc26: what the naming dialogs say when [name] is already used in [parent] of [index] (null: it's free). */
 internal fun cloudNameTaken(index: CloudIndex?, parent: String, name: String, except: String? = null): String? =
-    index?.taken(parent, CloudOp.cleanName(name), except)?.let(::takenNote)
+    index?.taken(parent, CloudOp.cleanName(name), except)?.let(::takenNote)?.let(::told)
 
 /** beta50: a cloud video as the Library's card: its preview, resolution and length from what was saved with it. */
 @Composable
@@ -209,13 +213,13 @@ internal fun CloudVideoCard(cloud: Cloud, node: CloudNode, space: CloudSpace, mo
     }
     // beta91: a series or set of movies: its count, and the stacked edge behind.
     if (group != null) {
-        VideoTile(title, note = Formatter.formatShortFileSize(context, group.items.sumOf { it.size }), thumb = thumb, modifier = modifier,
-            corner = "${group.items.size} videos", stacked = true, selected = selected, label = "Open $title", longLabel = "Select", onClick = onClick, onHold = onHold)
+        VideoTile(title, note = num(Formatter.formatShortFileSize(context, group.items.sumOf { it.size })), thumb = thumb, modifier = modifier,
+            corner = tr("{} videos", group.items.size), stacked = true, selected = selected, label = tr("Open {}", title), longLabel = tr("Select"), onClick = onClick, onHold = onHold)
         return
     }
-    VideoTile(title, watched = watched, note = listOf(Formatter.formatShortFileSize(context, node.size), android.text.format.DateUtils.getRelativeTimeSpanString(cloudDate(node)).toString()).joinToString(" · "),
+    VideoTile(title, watched = watched, note = listOf(num(Formatter.formatShortFileSize(context, node.size)), agoText(cloudDate(node))).joinToString(" · "),
         thumb = thumb, modifier = modifier, resolution = resolutionLabel(node.width, node.height), corner = if (node.durationMs > 0) mediaClock(node.durationMs) else null,
-        selected = selected, longLabel = "Select", onClick = onClick, onHold = onHold)
+        selected = selected, longLabel = tr("Select"), onClick = onClick, onHold = onHold)
 }
 
 
@@ -230,10 +234,10 @@ internal fun cloudLibraryItem(space: CloudSpace, node: CloudNode, account: Strin
  * the user, which is no failure). Only a real failure is an error.
  */
 internal fun savedNote(r: Cloud.SaveReport, where: String): Pair<String, Boolean>? = when {
-    r.saved + r.stopped < r.total -> (if (r.total == 1) r.error ?: "Couldn't save it." else "Saved ${r.saved} of ${r.total}") to true
+    r.saved + r.stopped < r.total -> (if (r.total == 1) r.error?.let(::told) ?: tr("Couldn't save it.") else tr("Saved {} of {}", r.saved, r.total)) to true
     r.saved == 0 -> null
-    r.stopped > 0 -> "Saved ${r.saved} to $where / Cloud; you stopped ${r.stopped}" to false
-    r.already == r.total -> "Already on your phone, in $where / Cloud" to false
-    r.already > 0 -> "Saved to $where / Cloud (${r.already} were already there)" to false
-    else -> "Saved to $where / Cloud" to false
+    r.stopped > 0 -> tr("Saved {} to {} / Cloud; you stopped {}", r.saved, where, r.stopped) to false
+    r.already == r.total -> tr("Already on your phone, in {} / Cloud", where) to false
+    r.already > 0 -> tr("Saved to {} / Cloud ({} were already there)", where, r.already) to false
+    else -> tr("Saved to {} / Cloud", where) to false
 }

@@ -126,13 +126,15 @@ data class CloudTransfer(
     val state: State = State.Waiting, val error: String = "",
     /** beta51: the file a download to open is for ([Cloud.transferKey]), so its row can show the progress. */
     val node: String = "",
-    /** beta88: where a file is moving ("the Safe", "the cloud"): down here and up there, in one row. */
+    /** beta88: where a file is moving ([TO_SAFE], [TO_CLOUD]): down here and up there, in one row. */
     val moveTo: String = "",
     /** rc20: a folder backup's file: its own notification shows it ([CameraBackupWorker]), the cloud's doesn't. */
     val backup: Boolean = false,
     /** rc34 (N-308): the account a file moves or copies to from this one; its row shows both photos. */
     val toAccount: String = "",
 ) {
+    companion object { const val TO_SAFE = "the Safe"; const val TO_CLOUD = "the cloud" }
+
     enum class State { Waiting, Running, Done, Failed }
     val fraction: Float? get() = if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else null
 }

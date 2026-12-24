@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat
 import dev.nostafobic.qefto.QeftoActivity
 import dev.nostafobic.qefto.QeftoLog
 import dev.nostafobic.qefto.R
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -46,7 +47,7 @@ class CloudService : Service() {
         // rc32 (N-305): every account's transfers stop, and the notice shows them all.
         if (intent?.action == STOP_ALL) { Cloud.live().forEach { it.stopTransfers() }; stopSelf(startId); return START_NOT_STICKY }
         val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Cloud transfers", NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("Cloud transfers"), NotificationManager.IMPORTANCE_LOW))
         runCatching { startForeground(ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) }
             .onFailure { QeftoLog.w("cloud", "The transfers' service couldn't enter the foreground", it); stopSelf(startId); return START_NOT_STICKY }
         running = true
@@ -76,7 +77,7 @@ class CloudService : Service() {
      * rc4 (owner: QEFTO Cloud's notice ran over three lines; "like Brave's"): the file as the title, "18 MB / 2.98 GB"
      * under it, the speed and time left beside the app's name, the bar, and Cancel; a Live Update on Android 16.
      */
-    private fun notification(notice: CloudNotice = CloudNotice("Preparing…", "", null, null, true)): Notification {
+    private fun notification(notice: CloudNotice = CloudNotice(tr("Preparing…"), "", null, null, true)): Notification {
         val open = PendingIntent.getActivity(this, ID, Intent(this, QeftoActivity::class.java).putExtra("cloud", true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val builder = Notification.Builder(this, CHANNEL)
@@ -91,12 +92,12 @@ class CloudService : Service() {
             // On the lock screen, where it now sits as a Live Update, without the file's name.
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(Notification.Builder(this, CHANNEL).setSmallIcon(if (notice.upload) R.drawable.ic_cloud_upload else R.drawable.ic_cloud)
-                .setContentTitle(if (notice.upload) "Uploading to Qefto Cloud" else "Downloading from Qefto Cloud").build())
+                .setContentTitle(if (notice.upload) tr("Uploading to Qefto Cloud") else tr("Downloading from Qefto Cloud")).build())
             .apply { if (notice.sub != null) setSubText(notice.sub) }
-            .addAction(Notification.Action.Builder(null, "Cancel", PendingIntent.getService(this, ID + 1,
+            .addAction(Notification.Action.Builder(null, tr("Cancel"), PendingIntent.getService(this, ID + 1,
                 Intent(this, CloudService::class.java).setAction(STOP_ALL), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build())
             .apply { if (notice.percent != null) setProgress(100, notice.percent, false) else setProgress(0, 0, true) }
-        dev.nostafobic.qefto.LiveUpdate.promote(builder, notice.percent?.let { "$it%" })
+        dev.nostafobic.qefto.LiveUpdate.promote(builder, notice.percent?.let { tr("{}%", it) })
         return builder.build()
     }
 
@@ -148,12 +149,12 @@ internal data class CloudNotice(val title: String, val text: String, val sub: St
 internal fun cloudNotice(current: CloudTransfer, more: Int, rate: Float?, slowed: Boolean): CloudNotice {
     val waiting = current.state == CloudTransfer.State.Waiting
     val text = listOfNotNull(
-        if (waiting) "Waiting" else dev.nostafobic.qefto.bytesLine(current.done, current.total),
-        if (more > 0) "$more more" else null,
+        if (waiting) tr("Waiting") else dev.nostafobic.qefto.bytesLine(current.done, current.total),
+        if (more > 0) tr("{} more", more) else null,
     ).joinToString(" · ")
     val sub = listOfNotNull(
         if (waiting) null else dev.nostafobic.qefto.paceLine(rate, current.done, current.total),
-        if (slowed) "Telegram is slowing uploads" else null,
+        if (slowed) tr("Telegram is slowing uploads") else null,
     ).joinToString(" · ").ifBlank { null }
     val percent = current.fraction?.let { (it * 100).toInt().coerceIn(0, 100) }
     return CloudNotice(current.name, text, sub, if (waiting) null else percent, current.upload)

@@ -6,6 +6,8 @@ package dev.nostafobic.qefto.cloud
 import android.content.Context
 import dev.nostafobic.qefto.CrashLog
 import dev.nostafobic.qefto.QeftoLog
+import dev.nostafobic.qefto.design.msg
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -51,7 +53,7 @@ val Cloud.safeRemembered get() = fingerOn && secrets.plain(SAFE_KEY) != null && 
 fun Cloud.openRememberedSafe(context: Context) {
     val key = secrets.get(SAFE_KEY) ?: run { safeState.value = SafePhase.Locked(); return }
     if (!SafeLock.available(context)) { safeState.value = SafePhase.Locked(); return }
-    SafeLock.confirm(context, "Open the Safe", fingerprintOnly = true, other = if (safeUsesPin) "Use PIN" else "Use password") { ok, error ->
+    SafeLock.confirm(context, tr("Open the Safe"), fingerprintOnly = true, other = if (safeUsesPin) tr("Use PIN") else tr("Use password")) { ok, error ->
         if (ok) scope.launch { openSafe(key) } else safeState.value = SafePhase.Locked(error.orEmpty())
     }
 }
@@ -109,7 +111,7 @@ fun Cloud.setupSafe(passphrase: CharArray, pin: Boolean = false) {
     val backend = backend ?: return
     val valid = if (pin) passphrase.size == 6 && passphrase.all(Char::isDigit) else passphrase.size >= 8
     if (!valid) { safeState.value = SafePhase.NotSetUp; passphrase.fill(' '); return }
-    safeState.value = SafePhase.Working("Making the Safe's keys")
+    safeState.value = SafePhase.Working(msg("Making the Safe's keys"))
     scope.launch {
         try {
             val created = withContext(Dispatchers.Default) { Keychain.create(passphrase, purpose = Keychain.SAFE_PURPOSE) }
@@ -135,7 +137,7 @@ fun Cloud.safeRecoverySaved() {
 /** Unlocks with the passphrase. In "ask for both" mode a fingerprint is asked for afterwards ([context] shows it). */
 fun Cloud.unlockSafe(passphrase: CharArray, context: Context) {
     val keys = safeKeychain ?: return
-    safeState.value = SafePhase.Working("Unlocking")
+    safeState.value = SafePhase.Working(msg("Unlocking"))
     scope.launch {
         val attempt = runCatching { withContext(Dispatchers.Default) { keys.unlock(passphrase) } }
         val key = attempt.getOrNull()
@@ -151,7 +153,7 @@ fun Cloud.unlockSafe(passphrase: CharArray, context: Context) {
                 val sealed = CloudCrypto.unb64(secrets.plain(SAFE_BIO)!!)
                 SafeLock.open(context, place, sealed) { fromFinger, error ->
                     if (fromFinger != null && fromFinger.contentEquals(key)) scope.launch { openSafe(key) }
-                    else safeState.value = SafePhase.Locked(error ?: "The Safe asks for your fingerprint too.")
+                    else safeState.value = SafePhase.Locked(error ?: msg("The Safe asks for your fingerprint too."))
                 }
             }
             else -> { keepSafeKey(key); openSafe(key) }
@@ -160,14 +162,14 @@ fun Cloud.unlockSafe(passphrase: CharArray, context: Context) {
 }
 
 /** rc28: what a wrong PIN or password is told. */
-internal fun wrongSafeSecret(pin: Boolean) = "That ${if (pin) "PIN" else "password"} doesn't open the Safe."
+internal fun wrongSafeSecret(pin: Boolean) = if (pin) msg("That PIN doesn't open the Safe.") else msg("That password doesn't open the Safe.")
 
 fun Cloud.unlockSafeWithRecovery(code: String) {
     val keys = safeKeychain ?: return
-    val secret = RecoveryKey.parse(code) ?: run { safeState.value = SafePhase.Locked("That recovery key has a typo. It's 32 letters and digits."); return }
+    val secret = RecoveryKey.parse(code) ?: run { safeState.value = SafePhase.Locked(msg("That recovery key has a typo. It's 32 letters and digits.")); return }
     scope.launch {
         val key = runCatching { keys.unlockWithRecovery(secret) }.getOrNull()
-        if (key == null) safeState.value = SafePhase.Locked("That recovery key doesn't open the Safe.") else { keepSafeKey(key); openSafe(key) }
+        if (key == null) safeState.value = SafePhase.Locked(msg("That recovery key doesn't open the Safe.")) else { keepSafeKey(key); openSafe(key) }
     }
 }
 
@@ -185,10 +187,10 @@ fun Cloud.unlockSafeWithFingerprint(context: Context) {
 /** Turns fingerprint unlock on (the Safe must be open) or off. */
 fun Cloud.setFingerprint(context: Context, on: Boolean, done: (String?) -> Unit) {
     if (!on) { secrets.clear(SAFE_BIO, SAFE_STRICT); SafeLock.forget(place); done(null); return }
-    val key = safeKey ?: return done("Unlock the Safe first.")
+    val key = safeKey ?: return done(msg("Unlock the Safe first."))
     SafeLock.seal(context, place, key) { sealed, error ->
         if (sealed != null) secrets.putPlain(SAFE_BIO, CloudCrypto.b64(sealed))
-        done(if (sealed == null) error ?: "Fingerprint unlock wasn't turned on." else null)
+        done(if (sealed == null) error ?: msg("Fingerprint unlock wasn't turned on.") else null)
     }
 }
 
@@ -197,9 +199,9 @@ fun Cloud.setFingerprint(context: Context, on: Boolean, done: (String?) -> Unit)
  * wrapped copy in the channel changes, and the recovery key keeps working.
  */
 fun Cloud.changeSafeSecret(secret: CharArray, pin: Boolean, done: (String?) -> Unit) {
-    val backend = backend ?: return done("The cloud isn't open.")
-    val keys = safeKeychain ?: return done("The Safe isn't set up.")
-    val key = safeKey ?: return done("Unlock the Safe first.")
+    val backend = backend ?: return done(msg("The cloud isn't open."))
+    val keys = safeKeychain ?: return done(msg("The Safe isn't set up."))
+    val key = safeKey ?: return done(msg("Unlock the Safe first."))
     scope.launch {
         val error = try {
             val next = withContext(Dispatchers.Default) { keys.withPassphrase(key, secret) }
@@ -225,7 +227,7 @@ private suspend fun Cloud.openSafe(key: ByteArray) {
         if (e is kotlinx.coroutines.CancellationException) throw e
         dev.nostafobic.qefto.CrashLog.record(context, e, fatal = false)
         safeEngine = null
-        safeState.value = SafePhase.Failed("The Safe couldn't open: ${friendly(e)}")
+        safeState.value = SafePhase.Failed(msg("The Safe couldn't open: {}", friendly(e)))
     }
 }
 
@@ -272,9 +274,9 @@ internal fun Cloud.forgetSafe() {
 fun Cloud.deleteSafe(done: (String?) -> Unit) {
     val backend = backend
     val main = engine
-    if (backend == null || main == null) { done("Open your cloud first."); return }
+    if (backend == null || main == null) { done(msg("Open your cloud first.")); return }
     val before = safeState.value
-    safeState.value = SafePhase.Working("Deleting the Safe")
+    safeState.value = SafePhase.Working(msg("Deleting the Safe"))
     scope.launch {
         try {
             val all = backend.messages()

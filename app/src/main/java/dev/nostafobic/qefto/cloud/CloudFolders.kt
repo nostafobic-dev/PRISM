@@ -4,6 +4,8 @@
 package dev.nostafobic.qefto.cloud
 
 import dev.nostafobic.qefto.QeftoLog
+import dev.nostafobic.qefto.design.msg
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -53,7 +55,8 @@ fun Cloud.rename(id: String, name: String, space: CloudSpace = CloudSpace.Cloud,
 }
 
 /** rc26: what the dialogs and a refused change say when [existing] already has the name. */
-fun takenNote(existing: CloudNode) = (if (existing.folder) "A folder" else "A file") + " called “${existing.name}” is already here. Choose another name."
+fun takenNote(existing: CloudNode) = if (existing.folder) msg("A folder called “{}” is already here. Choose another name.", existing.name)
+    else msg("A file called “{}” is already here. Choose another name.", existing.name)
 
 fun Cloud.move(id: String, parent: String, space: CloudSpace = CloudSpace.Cloud) { val e = engineFor(space) ?: return; scope.launch { runCatching { e.move(id, parent) }; changed(space) } }
 fun Cloud.delete(id: String, space: CloudSpace = CloudSpace.Cloud) { val e = engineFor(space) ?: return; scope.launch { runCatching { e.delete(id) }; changed(space) } }
@@ -67,10 +70,10 @@ fun Cloud.delete(id: String, space: CloudSpace = CloudSpace.Cloud) { val e = eng
 fun Cloud.deleteMany(ids: List<String>, space: CloudSpace = CloudSpace.Cloud, done: (deleted: Int, stopped: Boolean) -> Unit = { _, _ -> }) {
     val e = engineFor(space) ?: return
     if (ids.isEmpty()) return
-    val where = if (space == CloudSpace.Safe) "the Safe" else "the cloud"
     val running = arrayOfNulls<kotlinx.coroutines.Job>(1)
     val tracker = dev.nostafobic.qefto.Jobs.track(dev.nostafobic.qefto.JobKind.Delete,
-        "Deleting ${if (ids.size == 1) "an item" else "${ids.size} items"} from $where", ids.size) { running[0]?.cancel() }
+        if (space == CloudSpace.Safe) (if (ids.size == 1) tr("Deleting an item from the Safe") else tr("Deleting {} items from the Safe", ids.size))
+            else if (ids.size == 1) tr("Deleting an item from the cloud") else tr("Deleting {} items from the cloud", ids.size), ids.size) { running[0]?.cancel() }
     running[0] = scope.launch {
         var gone = 0
         var stopped = false
@@ -107,7 +110,7 @@ fun Cloud.deleteMany(ids: List<String>, space: CloudSpace = CloudSpace.Cloud, do
 fun Cloud.moveAcross(ids: List<String>, from: CloudSpace, to: CloudSpace, parent: String, done: (moved: Int, failed: Int) -> Unit = { _, _ -> }) {
     val source = engineFor(from) ?: return done(0, ids.size)
     val target = engineFor(to) ?: return done(0, ids.size)
-    val where = if (to == CloudSpace.Safe) "the Safe" else "the cloud"
+    val where = if (to == CloudSpace.Safe) CloudTransfer.TO_SAFE else CloudTransfer.TO_CLOUD
     // Every file to move, with the folders above it (from the selected item down); empty folders go as folders.
     val work = ArrayList<Pair<CloudNode, List<String>>>()
     val folders = ArrayList<String>()
@@ -138,7 +141,7 @@ fun Cloud.moveAcross(ids: List<String>, from: CloudSpace, to: CloudSpace, parent
                 if (node.folder) { ensureFolderIn(target, path + node.name, encrypted, parent); return@stoppable }
                 // Room for one copy on the phone at a time (it's deleted before the next file).
                 if (cache.usableSpace < node.size + (64L shl 20)) throw CloudTransferException(
-                    "Not enough free space on this phone to move it (it needs ${android.text.format.Formatter.formatShortFileSize(context, node.size)} for a moment).")
+                    msg("Not enough free space on this phone to move it (it needs {} for a moment).", android.text.format.Formatter.formatShortFileSize(context, node.size)))
                 val into = ensureFolderIn(target, path, encrypted, parent)
                 // Under its own name in a folder of its own, so the upload keeps the name and type.
                 val dir = File(cache, transfer.id).apply { mkdirs() }
@@ -173,7 +176,7 @@ fun Cloud.moveAcross(ids: List<String>, from: CloudSpace, to: CloudSpace, parent
 
 /** The folder at [names] under [from] (the top of the cloud), made where missing (encrypted unless [encrypted] is false). */
 suspend fun Cloud.ensureFolder(names: List<String>, encrypted: Boolean = true, from: String = CloudIndex.ROOT, space: CloudSpace = CloudSpace.Cloud): String =
-    ensureFolderIn(engineFor(space) ?: throw CloudTransferException(if (space == CloudSpace.Safe) "The Safe is locked." else "The cloud is locked."), names, encrypted, from)
+    ensureFolderIn(engineFor(space) ?: throw CloudTransferException(if (space == CloudSpace.Safe) tr("The Safe is locked.") else tr("The cloud is locked.")), names, encrypted, from)
 
 /** [ensureFolder] in [engine] itself (beta88: a transfer keeps the engine it started with, even if the Safe locks). */
 internal suspend fun Cloud.ensureFolderIn(engine: CloudEngine, names: List<String>, encrypted: Boolean, from: String): String {
@@ -200,5 +203,5 @@ fun Cloud.search(text: String): List<Pair<CloudSpace, CloudNode>> {
 fun Cloud.location(space: CloudSpace, node: CloudNode): String {
     val index = engineFor(space)?.index ?: return ""
     val parents = index.path(node.parent).map { it.name }
-    return (listOf(if (space == CloudSpace.Safe) "Safe" else "Cloud") + parents).joinToString(" / ")
+    return (listOf(if (space == CloudSpace.Safe) tr("Safe") else tr("Cloud")) + parents).joinToString(" / ")
 }

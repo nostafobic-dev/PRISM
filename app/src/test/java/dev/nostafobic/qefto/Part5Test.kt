@@ -165,12 +165,41 @@ class Part5Test {
         val slow = across(2_000)
         val quick = across(120)
         val span = SwipeSeek.span(clock.duration)
-        // Half a width: about a quarter of the span slow, nearly 0.9 of it quick (the touch slop takes a little off).
-        assertTrue("slow $slow", slow > span * 0.18 && slow < span * 0.27)
-        assertTrue("quick $quick", quick > span * 0.7 && quick <= span * 0.9 + 1)
+        // Half a width: the small steps it starts in (2.1.1), then a share of the span by its speed.
+        assertTrue("slow $slow", slow > span * 0.04 && slow < span * 0.27)
+        assertTrue("quick $quick", quick > span * 0.15 && quick <= span * 0.9 + 1)
         // beta43 gave the same 45 s for both.
         println("part5 swipe: span ${span.toLong()} ms, slow $slow ms, quick $quick ms")
-        assertTrue(quick > 3 * slow)
+        assertTrue("slow $slow, quick $quick", quick > 2.5 * slow)
+        // 2.1.1 (the owner: "it should be 3-7 sec"): a small swipe is a small step, forward or back, slow or quick.
+        fun small(dp: Int, ms: Long): Long {
+            val d = compose.density.density
+            compose.onRoot().performTouchInput { swipe(Offset(width * 0.5f, height * 0.5f), Offset(width * 0.5f + dp * d, height * 0.5f), ms) }
+            compose.waitForIdle()
+            return seeks.last() - clock.position
+        }
+        for ((dp, ms) in listOf(60 to 60L, 60 to 400L, 100 to 80L, 100 to 700L)) for (way in listOf(1, -1)) {
+            val step = small(dp * way, ms) * way
+            assertTrue("$dp dp in $ms ms, way $way: $step ms", step in 3_000L..7_000L)
+        }
+    }
+
+    @Test fun aSmallSwipeIsThreeToSevenSecondsAndAWholeWidthGoesAsFarAsBefore() {
+        for (screen in listOf(320f, 411f, 891f)) for (minutes in listOf(10, 25, 120)) for (speed in listOf(600f, 1_500f)) {
+            val length = minutes * 60_000L
+            fun at(dp: Float) = SwipeSeek.place(dp, length, speed, screen)
+            assertTrue("$screen dp, $minutes min: ${at(45f)}, ${at(90f)}", at(45f) >= 3_000 && at(90f) <= 7_100)
+            assertEquals("a whole width", SwipeSeek.width(length, speed), at(screen), 1.0)
+            assertEquals("back the way it came", -at(150f), at(-150f), 0.001)
+            assertEquals(0.0, at(0f), 0.0)
+            // Never backwards, and never a leap from one dp to the next.
+            var last = 0.0
+            for (dp in 1..screen.toInt()) { val now = at(dp.toFloat()); assertTrue("$dp dp", now > last && now - last < 3_000); last = now }
+        }
+        // A short clip has less than that to give: even all the way.
+        val clip = 30_000L
+        assertEquals(SwipeSeek.width(clip, 600f) / 2, SwipeSeek.place(411f / 2, clip, 600f, 411f), 1.0)
+        assertEquals(0.0, SwipeSeek.place(50f, 0, 600f, 411f), 0.0)
     }
 
     // ---------------------------------------------------------------------------------------------

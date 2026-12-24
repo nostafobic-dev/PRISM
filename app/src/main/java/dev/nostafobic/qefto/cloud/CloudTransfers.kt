@@ -9,6 +9,7 @@ import android.net.Uri
 import dev.nostafobic.qefto.PictureMemory
 import dev.nostafobic.qefto.PreviewSize
 import dev.nostafobic.qefto.QeftoLog
+import dev.nostafobic.qefto.design.msg
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.CoroutineScope
@@ -80,7 +81,7 @@ internal fun Cloud.dropSafeKey(engine: CloudEngine?, stop: Boolean) {
 internal suspend fun Cloud.alreadyThere(engine: CloudEngine, space: CloudSpace, size: Long, open: () -> java.io.InputStream): String? {
     val twin = runCatching { engine.sameContent(size, open) }.getOrNull() ?: return null
     QeftoLog.i("cloud", "Skipped a file already in the cloud ($size bytes, same content as ${twin.id})")
-    return "Same file already in ${location(space, twin)} (${twin.name}), skipped"
+    return msg("Same file already in {} ({}), skipped", location(space, twin), twin.name)
 }
 
 private val Cloud.sameContentPrefs get() = context.getSharedPreferences(place.name("qefto.cloud.same"), Context.MODE_PRIVATE)

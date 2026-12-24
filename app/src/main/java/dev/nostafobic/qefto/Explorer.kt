@@ -67,15 +67,17 @@ import dev.nostafobic.qefto.design.QeftoIcon
 import dev.nostafobic.qefto.design.QeftoRadius
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
+import dev.nostafobic.qefto.design.dayText
 import dev.nostafobic.qefto.design.entrance
 import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.design.glassShadow
+import dev.nostafobic.qefto.design.num
 import dev.nostafobic.qefto.design.qeftoClickable
 import dev.nostafobic.qefto.design.qeftoCombinedClickable
 import dev.nostafobic.qefto.design.tr
+import dev.nostafobic.qefto.design.trAs
 import dev.nostafobic.qefto.files.FileKind
 import dev.nostafobic.qefto.files.FileSort
-import java.text.DateFormat
 import java.util.Date
 
 /*
@@ -103,8 +105,8 @@ internal class SelectionKey(@DrawableRes val icon: Int, val label: String, val d
 
 /** A row's second line: "12 items · Dec 4, 2026" for a folder, "29 MB · Dec 4, 2026" for a file. */
 internal fun entryDetail(context: android.content.Context, folder: Boolean, sizeOrCount: Long, modified: Long): String {
-    val date = if (modified > 0) DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(modified)) else ""
-    val size = if (folder) "$sizeOrCount item${if (sizeOrCount == 1L) "" else "s"}" else Formatter.formatShortFileSize(context, sizeOrCount)
+    val date = if (modified > 0) dayText(modified) else ""
+    val size = if (folder) (if (sizeOrCount == 1L) tr("1 item") else tr("{} items", sizeOrCount)) else num(Formatter.formatShortFileSize(context, sizeOrCount))
     return listOf(size, date).filter { it.isNotBlank() }.joinToString(" · ")
 }
 
@@ -177,10 +179,10 @@ internal fun ExplorerRow(name: String, detail: String, @DrawableRes icon: Int, f
     // and rows): the row keeps its size and its check grows in on the buttons' curve, without overshooting.
     val pick by androidx.compose.animation.core.animateFloatAsState(if (selecting && selected) 1f else 0f,
         androidx.compose.animation.core.tween(PICK_MS, easing = dev.nostafobic.qefto.design.ButtonEase), label = "Pick")
-    val label = if (selecting) "$name, ${if (selected) "selected" else "not selected"}" else if (folder) "Open folder $name" else name
+    val label = if (selecting) (if (selected) tr("{}, selected", name) else tr("{}, not selected", name)) else if (folder) tr("Open folder {}", name) else name
     Row(
         (if (spot == null) Modifier.entrance() else Modifier).fillMaxWidth()
-            .then(if (onLongClick != null) Modifier.qeftoCombinedClickable(label = label, longLabel = "Select",
+            .then(if (onLongClick != null) Modifier.qeftoCombinedClickable(label = label, longLabel = tr("Select"),
                 shape = shape, onLongClick = onLongClick, onClick = onClick)
                 else Modifier.qeftoClickable(label = label, shape = shape, onClick = onClick))
             .cardRow(spot, picked = selected)
@@ -230,7 +232,11 @@ internal fun SelectionBar(enabled: Boolean, keys: List<SelectionKey>) {
             .glass(pill, Qefto.glass, solid = dev.nostafobic.qefto.design.floatsSolid(), raised = false).padding(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        keys.forEach { ActionKey(it.icon, it.label, enabled, it.danger, it.onClick) }
+        // 2.1.1: the words a little smaller together where one wouldn't fit under its icon.
+        androidx.compose.foundation.layout.BoxWithConstraints {
+            val style = dev.nostafobic.qefto.design.fitted(keys.map { it.label }, Qefto.type.caption, maxWidth / keys.size.coerceAtLeast(1) - 4.dp)
+            Row { keys.forEach { ActionKey(it.icon, it.label, enabled, it.danger, style, it.onClick) } }
+        }
     }
 }
 
@@ -280,7 +286,7 @@ internal fun KindGrid(items: List<KindItem>) {
 internal fun KindTile(title: String, detail: String, @DrawableRes icon: Int, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(QeftoRadius.tile)
     Row(
-        modifier.entrance().heightIn(min = KIND_TILE_HEIGHT).qeftoClickable(label = "Open $title", shape = shape, onClick = onClick)
+        modifier.entrance().heightIn(min = KIND_TILE_HEIGHT).qeftoClickable(label = tr("Open {}", title), shape = shape, onClick = onClick)
             .glass(shape, Qefto.glass, button = true).padding(horizontal = KIND_TILE_SIDE, vertical = QeftoSpace.m),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -348,7 +354,8 @@ internal fun PlaceRow(@DrawableRes icon: Int, title: String, detail: String?, on
 
 
 @Composable
-internal fun androidx.compose.foundation.layout.RowScope.ActionKey(@DrawableRes icon: Int, label: String, enabled: Boolean, danger: Boolean = false, onClick: () -> Unit) {
+internal fun androidx.compose.foundation.layout.RowScope.ActionKey(@DrawableRes icon: Int, label: String, enabled: Boolean, danger: Boolean = false,
+    style: androidx.compose.ui.text.TextStyle = Qefto.type.caption, onClick: () -> Unit) {
     val shown by androidx.compose.animation.core.animateFloatAsState(if (enabled) 1f else 0.35f, label = "Action")
     // 2.1.0 buttons (N-340): a tap tints the key's pill (beta27's ring, the squish and the pop are gone).
     val view = androidx.compose.ui.platform.LocalView.current
@@ -362,14 +369,14 @@ internal fun androidx.compose.foundation.layout.RowScope.ActionKey(@DrawableRes 
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         QeftoIcon(icon, null, size = 22.dp, tint = ink)
-        QeftoText(label, style = Qefto.type.caption, color = if (danger) QeftoColors.Fault else QeftoColors.Silver, maxLines = 1)
+        QeftoText(label, style = style, color = if (danger) QeftoColors.Fault else QeftoColors.Silver, maxLines = 1)
     }
 }
 
 
 /** The ways a list can be sorted, in the words Settings › Files uses. */
-internal val SORTS = listOf("name" to "Name A–Z", "-name" to "Name Z–A", "-date" to "Newest first", "date" to "Oldest first",
-    "-size" to "Largest first", "size" to "Smallest first", "type" to "Type")
+internal val SORTS get() = listOf("name" to tr("Name A–Z"), "-name" to tr("Name Z–A"), "-date" to tr("Newest first"), "date" to tr("Oldest first"),
+    "-size" to tr("Largest first"), "size" to tr("Smallest first"), "type" to tr("Type"))
 
 /**
  * A list's tools: how it's sorted, selecting, and the page's own. The checkup's E3: the four sort chips made the row wrap
@@ -384,17 +391,17 @@ internal fun SortBar(sort: FileSort, onSort: (FileSort) -> Unit, selecting: Bool
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(QeftoSpace.s),
         itemVerticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.heightIn(min = dev.nostafobic.qefto.design.MinTouch), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
-            val name = sort.by.replaceFirstChar { it.uppercase() }
+            val name = when (sort.by) { "date" -> tr("Date"); "size" -> tr("Size"); "type" -> tr("Type"); else -> tr("Name") }
             GlassChoiceChip("$name ${if (sort.descending) "↓" else "↑"}", false, { choosing = true },
-                Modifier.semantics { contentDescription = "Sorted by ${sort.by}, ${SORTS.firstOrNull { it.first == sort.key }?.second ?: name}. Change" })
-            GlassChoiceChip(if (selecting) "Done" else "Select", selecting, { onSelecting(!selecting) })
+                Modifier.semantics { contentDescription = tr("Sorted by {}, {}. Change", trAs(sort.by, name), SORTS.firstOrNull { it.first == sort.key }?.second ?: name) })
+            GlassChoiceChip(if (selecting) tr("Done") else tr("Select"), selecting, { onSelecting(!selecting) })
         }
         if (newFolder != null || tools.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs), verticalAlignment = Alignment.CenterVertically) {
             tools.forEach { GlassIconButton(it.icon, it.label, it.onClick, tint = QeftoColors.Muted) }
-            if (newFolder != null) GlassIconButton(R.drawable.ic_folder_add, "New folder", newFolder, tint = QeftoColors.Muted)
+            if (newFolder != null) GlassIconButton(R.drawable.ic_folder_add, tr("New folder"), newFolder, tint = QeftoColors.Muted)
         }
     }
-    if (choosing) dev.nostafobic.qefto.design.ChoiceSheet("Sort by", sort.key, SORTS, { choosing = false }) { onSort(FileSort.of(it)) }
+    if (choosing) dev.nostafobic.qefto.design.ChoiceSheet(tr("Sort by"), sort.key, SORTS, { choosing = false }) { onSort(FileSort.of(it)) }
 }
 
 
@@ -418,10 +425,10 @@ internal fun NameDialog(title: String, initial: String, action: String, dismiss:
     // rc26: a name already used next to it says so as it's typed, and can't be chosen.
     val clash = name.trim().takeIf { it.isNotEmpty() && it != initial.trim() }?.let(taken)
     GlassDialog(dismiss, title, actions = {
-        GlassButton("Cancel", dismiss, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton(tr("Cancel"), dismiss, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
         GlassButton(action, { done(name) }, kind = ButtonKind.Primary, enabled = name.isNotBlank() && '/' !in name && clash == null)
     }) {
-        dev.nostafobic.qefto.design.NoteUnder(clash.orEmpty()) { GlassField(name, { name = it.take(200) }, Modifier.fillMaxWidth(), placeholder = "Name") }
+        dev.nostafobic.qefto.design.NoteUnder(clash.orEmpty()) { GlassField(name, { name = it.take(200) }, Modifier.fillMaxWidth(), placeholder = tr("Name")) }
     }
 }
 
@@ -439,10 +446,10 @@ internal fun <T> PruneSelection(selected: androidx.compose.runtime.snapshots.Sna
 
 @Composable
 internal fun ConfirmDelete(count: Int, dismiss: () -> Unit,
-    note: String = "They're removed from the phone for good. Folders are deleted with everything in them.", confirm: () -> Unit) {
-    GlassDialog(dismiss, if (count == 1) "Delete this?" else "Delete $count items?", actions = {
-        GlassButton("Cancel", dismiss, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
-        GlassButton("Delete", confirm, kind = ButtonKind.Danger)
+    note: String = tr("They're removed from the phone for good. Folders are deleted with everything in them."), confirm: () -> Unit) {
+    GlassDialog(dismiss, if (count == 1) tr("Delete this?") else tr("Delete {} items?", count), actions = {
+        GlassButton(tr("Cancel"), dismiss, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton(tr("Delete"), confirm, kind = ButtonKind.Danger)
     }) { Note(note) }
 }
 

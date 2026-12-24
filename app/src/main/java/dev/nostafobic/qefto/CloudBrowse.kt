@@ -6,6 +6,9 @@ package dev.nostafobic.qefto
 import android.content.Intent
 import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
+import dev.nostafobic.qefto.design.num
+import dev.nostafobic.qefto.design.told
+import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.files.FileSort
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
@@ -105,13 +108,13 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
     }
     val path = remember(version, folderId, space) { folderId?.let { index?.path(it) }.orEmpty() }
     val title = when {
-        kind != null -> CLOUD_KINDS.firstOrNull { it.first == kind }?.second ?: "Files"
+        kind != null -> tr(CLOUD_KINDS.firstOrNull { it.first == kind }?.second ?: "Files")
         album != null -> albumSet.label(album)
-        folderId == CloudIndex.ROOT -> if (safe) "Safe" else "Cloud Explorer"
-        else -> path.lastOrNull()?.name ?: if (safe) "Safe" else "Cloud Explorer"
+        folderId == CloudIndex.ROOT -> if (safe) tr("Safe") else tr("Cloud Explorer")
+        else -> path.lastOrNull()?.name ?: if (safe) tr("Safe") else tr("Cloud Explorer")
     }
-    val summary = if (entries.isEmpty()) "Empty"
-        else "${entries.size} item${if (entries.size == 1) "" else "s"} · ${Formatter.formatShortFileSize(context, entries.filter { !it.folder }.sumOf { it.size })}"
+    val summary = if (entries.isEmpty()) tr("Empty")
+        else num(Formatter.formatShortFileSize(context, entries.filter { !it.folder }.sumOf { it.size })).let { size -> if (entries.size == 1) tr("1 item · {}", size) else tr("{} items · {}", entries.size, size) }
     val encrypted = safe || folderId == null || (index?.encrypts(folderId) ?: true)
     // beta35: a list with songs or videos opens the connection to Telegram's file servers, so the first one starts sooner.
     val firstMedia = entries.firstOrNull { it.kind == CloudNode.Kind.Audio || it.kind == CloudNode.Kind.Video }
@@ -187,7 +190,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
                 if (android.os.SystemClock.uptimeMillis() - started > 250) { opening[node.id] = true; kotlinx.coroutines.delay(420) }
                 use(file)
             } catch (e: Exception) {
-                if (e !is kotlinx.coroutines.CancellationException) toast.show(e.message ?: "Couldn't open ${node.name}.", error = true)
+                if (e !is kotlinx.coroutines.CancellationException) toast.show(e.message?.let(::told) ?: tr("Couldn't open {}.", node.name), error = true)
             } finally { opening.remove(node.id) }
         }
     }
@@ -267,13 +270,13 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
     LaunchedEffect(cloud) { cloud.stars.load() }
     val tools = when {
         folderId == null -> emptyList()
-        safe -> listOf(ExplorerTool(R.drawable.ic_cloud_upload, "Add here") { open(UPLOAD + folderId) },
-            ExplorerTool(R.drawable.ic_settings, "Safe settings") { safeSettings = true })
+        safe -> listOf(ExplorerTool(R.drawable.ic_cloud_upload, tr("Add here")) { open(UPLOAD + folderId) },
+            ExplorerTool(R.drawable.ic_settings, tr("Safe settings")) { safeSettings = true })
         // beta97: a folder can be starred where it is.
-        folderId == CloudIndex.ROOT -> listOf(ExplorerTool(R.drawable.ic_cloud_upload, "Upload here") { open(UPLOAD + folderId) })
-        else -> listOf(ExplorerTool(R.drawable.ic_cloud_upload, "Upload here") { open(UPLOAD + folderId) },
-            if (folderId in cloudStars) ExplorerTool(R.drawable.ic_star_filled, "Starred") { cloud.stars.set(folderId, false); toast.show("Star removed") }
-            else ExplorerTool(R.drawable.ic_star, "Star") { cloud.stars.set(folderId, true); toast.show("Starred: it's on the Cloud's home") })
+        folderId == CloudIndex.ROOT -> listOf(ExplorerTool(R.drawable.ic_cloud_upload, tr("Upload here")) { open(UPLOAD + folderId) })
+        else -> listOf(ExplorerTool(R.drawable.ic_cloud_upload, tr("Upload here")) { open(UPLOAD + folderId) },
+            if (folderId in cloudStars) ExplorerTool(R.drawable.ic_star_filled, tr("Starred")) { cloud.stars.set(folderId, false); toast.show(tr("Star removed")) }
+            else ExplorerTool(R.drawable.ic_star, tr("Star")) { cloud.stars.set(folderId, true); toast.show(tr("Starred: it's on the Cloud's home")) })
     }
     // rc37 (owner: "put albums inside photos section"): Albums beside Photos' title (the Safe has no albums).
     val titleEnd: (@Composable () -> Unit)? = if (kind == "photos" && !safe) ({ AlbumsTitleButton(title, { open(ALBUMS) }, chip) }) else chip
@@ -293,9 +296,9 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
                 }
             }
             if (entries.isEmpty()) item(key = "empty", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                if (album != null) EmptyState(albumIcon(album), "Nothing here yet",
-                    "Photos and videos sorted into this album appear here. To add one, hold it in another album, then More → Move to album.")
-                else EmptyState(R.drawable.ic_photo, "Nothing here", "Photos in your cloud appear here.", Modifier.animateItem())
+                if (album != null) EmptyState(albumIcon(album), tr("Nothing here yet"),
+                    tr("Photos and videos sorted into this album appear here. To add one, hold it in another album, then More → Move to album."))
+                else EmptyState(R.drawable.ic_photo, tr("Nothing here"), tr("Photos in your cloud appear here."), Modifier.animateItem())
             }
             else mediaTiles(pictures, selecting = selecting, selected = selected, touch = touch,
                 tap = { tile -> if (selecting) toggle(tile.key) else index?.get(tile.key)?.let(::openNode) },
@@ -309,7 +312,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
         if (!encrypted) item(key = "plain") {
             Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
                 QeftoIcon(R.drawable.ic_lock_open_rot, null, size = 16.dp, tint = QeftoColors.Caution)
-                WarningNote("Files here are uploaded as they are, not encrypted.")
+                WarningNote(tr("Files here are uploaded as they are, not encrypted."))
             }
         }
         item(key = "tools") {
@@ -329,7 +332,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
             }
         }
         if (videos && entries.size > 1 && shownGroup == null) item(key = "grouping") {
-            dev.nostafobic.qefto.design.GlassChoiceChip("Group series", grouping, {
+            dev.nostafobic.qefto.design.GlassChoiceChip(tr("Group series"), grouping, {
                 grouping = !grouping
                 groupPrefs.edit().putBoolean("group", grouping).apply()
             }, Modifier.partSlide(slide))
@@ -337,10 +340,10 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
         when {
             entries.isEmpty() -> item(key = "empty") {
                 when {
-                    kind != null -> EmptyState(R.drawable.ic_cloud, "Nothing here yet", "Files of this kind appear here once they're in your cloud.", Modifier.animateItem())
-                    folderId != CloudIndex.ROOT -> EmptyState(R.drawable.ic_folder, "Nothing here", "This folder has no files.", Modifier.animateItem())
-                    safe -> EmptyState(R.drawable.ic_lock, "The Safe is empty", "Tap the upload button above to move private files in.", Modifier.animateItem())
-                    else -> EmptyState(R.drawable.ic_folder, "Your cloud is empty", "Tap the upload button above to add files, or make a folder.", Modifier.animateItem())
+                    kind != null -> EmptyState(R.drawable.ic_cloud, tr("Nothing here yet"), tr("Files of this kind appear here once they're in your cloud."), Modifier.animateItem())
+                    folderId != CloudIndex.ROOT -> EmptyState(R.drawable.ic_folder, tr("Nothing here"), tr("This folder has no files."), Modifier.animateItem())
+                    safe -> EmptyState(R.drawable.ic_lock, tr("The Safe is empty"), tr("Tap the upload button above to move private files in."), Modifier.animateItem())
+                    else -> EmptyState(R.drawable.ic_folder, tr("Your cloud is empty"), tr("Tap the upload button above to add files, or make a folder."), Modifier.animateItem())
                 }
             }
             videos && shownGroup != null -> {
@@ -351,7 +354,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
                     Column(Modifier.partSlide(slide), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
                         dev.nostafobic.qefto.design.SeriesBack { openGroup = null }
                         QeftoText(group.title, style = Qefto.type.title, maxLines = 2)
-                        Note("${group.items.size} videos · ${Formatter.formatShortFileSize(context, group.items.sumOf { it.size })}")
+                        Note(tr("{} videos", group.items.size) + " · " + num(Formatter.formatShortFileSize(context, group.items.sumOf { it.size })))
                     }
                 }
                 videoRows(group.items, { it.id }) { node, modifier, index ->
@@ -393,7 +396,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
 
     if (newFolder && folderId != null) NewFolderDialog(encrypted, safe, { newFolder = false }, taken = { cloudNameTaken(index, folderId, it) }) { name, enc ->
         newFolder = false
-        cloud.makeFolder(folderId, name, enc, space) { error -> if (error != null) toast.show(error, error = true) }
+        cloud.makeFolder(folderId, name, enc, space) { error -> if (error != null) toast.show(told(error), error = true) }
     }
     // rc38 (N-312): the selection's bars and actions, shared with Search (CloudSelection.kt).
     CloudSelectionTools(cloud, prefs, space, selecting, selected, ::stop, shown = shownGroup?.items ?: entries, here = here,
@@ -401,33 +404,33 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
     if (safeSettings) SafeSettingsDialog(cloud) { safeSettings = false }
     asking?.let { node ->
         val here = onPhone
-        GlassDialog({ asking = null }, if (here != null) "It's on this phone" else "Download this file?", actions = {
-            GlassButton("Cancel", { asking = null }, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
-            if (here != null) GlassButton("Open", {
+        GlassDialog({ asking = null }, if (here != null) tr("It's on this phone") else tr("Download this file?"), actions = {
+            GlassButton(tr("Cancel"), { asking = null }, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
+            if (here != null) GlassButton(tr("Open"), {
                 asking = null
-                runCatching { openGrowing(view, here.uri, node.name, bounds[node.id]) }.onFailure { toast.show("No app here opens ${node.name}.", error = true) }
+                runCatching { openGrowing(view, here.uri, node.name, bounds[node.id]) }.onFailure { toast.show(tr("No app here opens {}.", node.name), error = true) }
             }, kind = ButtonKind.Primary)
-            else GlassButton("Download", {
+            else GlassButton(tr("Download"), {
                 asking = null
                 fly.fly(R.drawable.ic_download, "tab:cloud-backup")
-                toast.show("Downloading ${node.name}")
+                toast.show(tr("Downloading {}", node.name))
                 scope.launch {
                     runCatching { cloud.save(node, prefs.destination, space) }
                         .onSuccess { saved -> runCatching { openGrowing(view, saved.uri, node.name, bounds[node.id]) } }
-                        .onFailure { e -> if (e !is kotlinx.coroutines.CancellationException) toast.show(e.message ?: "Couldn't download ${node.name}.", error = true) }
+                        .onFailure { e -> if (e !is kotlinx.coroutines.CancellationException) toast.show(e.message?.let(::told) ?: tr("Couldn't download {}.", node.name), error = true) }
                 }
             }, kind = ButtonKind.Primary)
         }) {
             QeftoText(node.name, style = Qefto.type.headline, maxLines = 2)
-            if (here != null) Note("${Formatter.formatShortFileSize(context, node.size)} · already in ${prefs.destination.label} / Cloud, so it opens from there.")
-            else Note("${Formatter.formatShortFileSize(context, node.size)}. Qefto can't show this kind of file itself, so it's saved in ${prefs.destination.label} / Cloud and opens in another app when it's here. Its progress shows on Backup.")
+            if (here != null) Note(tr("{} · already in {} / Cloud, so it opens from there.", num(Formatter.formatShortFileSize(context, node.size)), prefs.destination.label))
+            else Note(tr("{}. Qefto can't show this kind of file itself, so it's saved in {} / Cloud and opens in another app when it's here. Its progress shows on Backup.", num(Formatter.formatShortFileSize(context, node.size)), prefs.destination.label))
         }
     }
     external?.let { node ->
-        GlassDialog({ external = null }, "Open in another app?", actions = {
-            GlassButton("Cancel", { external = null }, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
-            GlassButton("Open", { external = null; openExternally(node) }, kind = ButtonKind.Primary)
-        }) { Note("Qefto can't show this kind of file itself. Opening it gives the other app a decrypted copy, which stays on this phone until the Safe locks.") }
+        GlassDialog({ external = null }, tr("Open in another app?"), actions = {
+            GlassButton(tr("Cancel"), { external = null }, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
+            GlassButton(tr("Open"), { external = null; openExternally(node) }, kind = ButtonKind.Primary)
+        }) { Note(tr("Qefto can't show this kind of file itself. Opening it gives the other app a decrypted copy, which stays on this phone until the Safe locks.")) }
     }
 }
 

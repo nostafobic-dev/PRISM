@@ -582,7 +582,9 @@ private fun SideButton(side: Side, page: Destination, menu: SidesMenuState, quie
                     scaleX = s; scaleY = s
                 })
         }
-        Box(contentAlignment = Alignment.CenterStart) {
+        // 2.1.1: both names a little smaller where the running jobs' mark leaves them too little room (a narrow phone, larger text).
+        androidx.compose.foundation.layout.BoxWithConstraints(contentAlignment = Alignment.CenterStart) {
+            val named = dev.nostafobic.qefto.design.fitted(listOf(side.title, page.label), Qefto.type.headline, maxWidth, least = 0.45f)
             Column(Modifier.graphicsLayer {
                 val p = swap.value
                 alpha = (1f - p * 2f).coerceIn(0f, 1f); translationY = -8.dp.toPx() * p
@@ -594,10 +596,10 @@ private fun SideButton(side: Side, page: Destination, menu: SidesMenuState, quie
                 }, label = "Side name") { showing ->
                     if (showing) QeftoText(tr("Hold to switch"), style = Qefto.type.label, color = QeftoColors.White, maxLines = 1,
                         modifier = Modifier.padding(vertical = 2.dp))
-                    else QeftoText(side.title, style = Qefto.type.headline, maxLines = 1)
+                    else QeftoText(side.title, style = named, maxLines = 1)
                 }
             }
-            QeftoText(page.label, style = Qefto.type.headline, maxLines = 1, modifier = Modifier.graphicsLayer {
+            QeftoText(page.label, style = named, maxLines = 1, modifier = Modifier.graphicsLayer {
                 val p = swap.value
                 alpha = (p * 2f - 1f).coerceIn(0f, 1f); translationY = 8.dp.toPx() * (1f - p)
             })

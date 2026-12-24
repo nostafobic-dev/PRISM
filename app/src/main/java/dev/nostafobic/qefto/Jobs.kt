@@ -107,7 +107,7 @@ internal class JobRuns {
 }
 
 /** A plural for job titles: "1 file", "3 files". */
-private fun items(n: Int, one: String, many: String = one + "s") = "$n ${if (n == 1) one else many}"
+private fun files(n: Int) = if (n == 1) tr("1 file") else tr("{} files", n)
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The sources, as pure functions (tested without Android)
@@ -121,7 +121,7 @@ internal fun hubJobs(outgoing: List<Sharing.Outgoing>, incoming: List<Sharing.In
     if (sending.isNotEmpty()) {
         val to = sending.map { it.to.name }.distinct().singleOrNull()
         val now = sending.firstOrNull { it.phase == Sharing.Phase.Sending || it.phase == Sharing.Phase.Delivering } ?: sending.first()
-        out += WorkJob("hub-send", JobKind.Send, "Sending ${items(sendAll, "file")}" + (to?.let { " to $it" } ?: ""), now.name,
+        out += WorkJob("hub-send", JobKind.Send, files(sendAll).let { if (to == null) tr("Sending {}", it) else tr("Sending {} to {}", it, to) }, now.name,
             sent, sendAll, (sent + sending.sumOf { it.share.toDouble() }.toFloat()) / sendAll.coerceAtLeast(1),
             Destination.HubShare, announce = true, stop = JobStop.Sending)
     }
@@ -129,7 +129,7 @@ internal fun hubJobs(outgoing: List<Sharing.Outgoing>, incoming: List<Sharing.In
     val (got, getAll) = runs.count("hub-receive", receiving.map { "i${it.id}" })
     if (receiving.isNotEmpty()) {
         val from = receiving.map { it.fromName }.distinct().singleOrNull()
-        out += WorkJob("hub-receive", JobKind.Receive, "Receiving ${items(getAll, "file")}" + (from?.let { " from $it" } ?: ""),
+        out += WorkJob("hub-receive", JobKind.Receive, files(getAll).let { if (from == null) tr("Receiving {}", it) else tr("Receiving {} from {}", it, from) },
             receiving.first().name, got, getAll,
             (got + receiving.sumOf { (if (it.phase == Sharing.InPhase.Saving) 1f else it.progress).toDouble() }.toFloat()) / getAll.coerceAtLeast(1),
             Destination.HubShare, announce = false, stop = JobStop.Receiving(receiving.map { it.id }))
@@ -154,7 +154,7 @@ internal fun fileJob(running: FileJobs.Running?): WorkJob? {
         FileJobs.Kind.Delete -> JobKind.Delete
     }
     val notice = fileJobNotice(running, null)
-    val detail = listOfNotNull(running.name.ifBlank { null }, if (running.waiting > 0) "${running.waiting} more waiting" else null).joinToString(" · ")
+    val detail = listOfNotNull(running.name.ifBlank { null }, if (running.waiting > 0) tr("{} more waiting", running.waiting) else null).joinToString(" · ")
     val progress = if (running.bytes > 0) (running.done.toFloat() / running.bytes).coerceIn(0f, 1f)
         else running.finished.toFloat() / running.count.coerceAtLeast(1)
     return WorkJob("files", kind, notice.title, detail, running.finished, running.count, progress, Destination.Files, announce = true,
@@ -186,14 +186,14 @@ internal fun cloudJobs(rows: List<Pair<String, CloudTransfer>>, pass: CameraBack
     val backups = active.filter { it.second.backup }
     if (pass != null || backups.isNotEmpty()) {
         val row = backups.firstOrNull { it.second.state == CloudTransfer.State.Running }?.second
-        val title = if (pass == null || pass.count <= 1) "Backing up your folders" else "Backing up ${pass.count} files"
+        val title = if (pass == null || pass.count <= 1) tr("Backing up your folders") else tr("Backing up {} files", pass.count)
         val done = pass?.let { (it.before + (row?.done ?: 0L).coerceIn(0, it.size)).coerceAtMost(it.bytes) } ?: 0L
         val progress = when {
             pass == null -> null
             pass.bytes > 0 -> done.toFloat() / pass.bytes
             else -> pass.index.toFloat() / pass.count.coerceAtLeast(1)
         }
-        out += WorkJob("cloud-backup", JobKind.Backup, title, pass?.name ?: row?.name ?: "Looking for new files",
+        out += WorkJob("cloud-backup", JobKind.Backup, title, pass?.name ?: row?.name ?: tr("Looking for new files"),
             pass?.index ?: 0, pass?.count ?: 0, progress, Destination.CloudBackup, announce = false, stop = JobStop.Backup)
     }
     val groups = active.filterNot { it.second.backup }.groupBy { (account, t) ->
@@ -213,12 +213,16 @@ internal fun cloudJobs(rows: List<Pair<String, CloudTransfer>>, pass: CameraBack
             first.upload -> JobKind.Upload
             else -> JobKind.CloudDownload
         }
-        val n = items(all, "file")
+        val n = files(all)
         val where = handle(account)?.let { " · $it" }.orEmpty()
         val title = when (kind) {
-            JobKind.Move -> if (first.toAccount.isNotEmpty()) "Moving $n to another account" else "Moving $n to ${first.moveTo}"
-            JobKind.Upload -> "Uploading $n"
-            else -> "Downloading $n from the cloud"
+            JobKind.Move -> when {
+                first.toAccount.isNotEmpty() -> tr("Moving {} to another account", n)
+                first.moveTo == CloudTransfer.TO_SAFE -> tr("Moving {} to the Safe", n)
+                else -> tr("Moving {} to the cloud", n)
+            }
+            JobKind.Upload -> tr("Uploading {}", n)
+            else -> tr("Downloading {} from the cloud", n)
         }
         val progress = (finished + list.sumOf { (it.second.fraction ?: 0f).toDouble() }.toFloat()) / all.coerceAtLeast(1)
         out += WorkJob("cloud:$group", kind, title, now.name + where, finished, all, progress, Destination.CloudBackup,

@@ -281,8 +281,11 @@ fun GlassButton(
     ) {
         if (kind == ButtonKind.Link) {
             val marker = markerColour(palette)
-            if (icon != null) QeftoIcon(icon, null, size = 18.dp, tint = if (enabled) marker else QeftoColors.Faint)
-            MarkerText(text, marker, source, enabled)
+            // 2.1.1: as the other buttons' ([IconAndWord]): the icon goes before a word is cut, and a [ButtonRow] asks for all of it.
+            androidx.compose.ui.layout.Layout(content = {
+                if (icon != null) QeftoIcon(icon, null, size = 18.dp, tint = if (enabled) marker else QeftoColors.Faint)
+                MarkerText(text, marker, source, enabled)
+            }, measurePolicy = remember { IconAndWordPolicy(QeftoSpace.s) })
         } else if (sent != null) SentLabel(text, icon, sent, content, kind)
         else ButtonLabel(text, icon, content, kind)
     }
@@ -701,12 +704,7 @@ fun <T> GlassSegmented(
         val slot = maxWidth / options.size.coerceAtLeast(1)
         // 2.1.1: words wider than their share (five of them, a narrow phone, larger text) are all set a little smaller
         // together; the last one was cut ("Playl…").
-        val words = Qefto.type.label
-        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-        val density = androidx.compose.ui.platform.LocalDensity.current
-        val widest = remember(options.map { it.second }, words, density) { options.maxOfOrNull { measurer.measure(it.second, words.forText(it.second), maxLines = 1).size.width } ?: 0 }
-        val room = with(density) { (slot - if (dots.isEmpty()) SEGMENT_GAP else SEGMENT_DOT).toPx() }
-        val said = if (widest <= room) words else words.copy(fontSize = words.fontSize * (room / widest).coerceAtLeast(SEGMENT_LEAST))
+        val said = fitted(options.map { it.second }, Qefto.type.label, slot - if (dots.isEmpty()) SEGMENT_GAP else SEGMENT_DOT)
         Box(Modifier.offset { IntOffset((slot * l.at.value).roundToPx(), 0) }.width(slot).fillMaxHeight()
             .then(if (night) Modifier else Modifier.shadow(1.dp, lit, clip = false))
             .background(if (night) QeftoColors.Accent else QeftoColors.Surface, lit))
@@ -815,7 +813,28 @@ internal val SEGMENT_INSET = 4.dp
 /** 2.1.1: the least room between two words of a segmented switch, what a red dot takes beside one, and how small its words may get to fit. */
 private val SEGMENT_GAP = 2.dp
 private val SEGMENT_DOT = 12.dp
-private const val SEGMENT_LEAST = 0.7f
+
+/**
+ * 2.1.1: [style] for [words] that each stand on one line in a place [room] wide: as it is, or all of them a little smaller
+ * together where the widest wouldn't fit (Bangla's are longer; a narrow phone, larger text), down to [least] of the size.
+ */
+@Composable
+internal fun fitted(words: List<String>, style: androidx.compose.ui.text.TextStyle, room: Dp, least: Float = 0.7f): androidx.compose.ui.text.TextStyle {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val wide = with(density) { room.toPx() }
+    return remember(words, style, density, wide, least) {
+        var share = 1f
+        // Again after the first: with larger text Android enlarges small letters more than big ones.
+        for (again in 0..2) {
+            val said = style.copy(fontSize = style.fontSize * share)
+            val widest = words.maxOfOrNull { measurer.measure(it, said.forText(it), maxLines = 1).size.width } ?: 0
+            if (widest <= wide || share <= least) break
+            share = (share * wide / widest * 0.98f).coerceAtLeast(least)
+        }
+        if (share == 1f) style else style.copy(fontSize = style.fontSize * share)
+    }
+}
 
 /** rc11: an unchosen chip's outline on a pop-up's glass (owner's example, measured: about 1.5 dp, the ink at about 35 %). */
 internal val CHIP_OUTLINE = 1.5.dp

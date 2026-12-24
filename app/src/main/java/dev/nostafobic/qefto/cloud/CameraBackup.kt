@@ -16,6 +16,9 @@ import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
+import dev.nostafobic.qefto.design.msg
+import dev.nostafobic.qefto.design.told
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.sync.withLock
 import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
@@ -289,7 +292,7 @@ object CameraBackup {
             work.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE, periodic(settings, delayHours = EVERY_HOURS))
             armTrigger(context, settings)
         }
-        if (statusState.value.running) report(context, statusState.value.copy(running = false, message = "Stopped."))
+        if (statusState.value.running) report(context, statusState.value.copy(running = false, message = msg("Stopped.")))
     }
 
     /**
@@ -301,7 +304,7 @@ object CameraBackup {
         val settings = settings(context)
         runCatching { WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP, nowRequest(settings)) }
             .onFailure { dev.nostafobic.qefto.QeftoLog.w("backup", "Backing up now couldn't be scheduled: ${it.javaClass.simpleName}") }
-        statusState.value = statusState.value.copy(message = if (settings.wifiOnly) "Starting when Wi-Fi is available…" else "Starting…")
+        statusState.value = statusState.value.copy(message = if (settings.wifiOnly) msg("Starting when Wi-Fi is available…") else msg("Starting…"))
     }
 
     /**
@@ -413,7 +416,7 @@ object CameraBackup {
     private suspend fun runPass(context: Context, stopped: () -> Boolean, progress: (Pass) -> Unit): Int {
         val settings = settings(context)
         if (!settings.active) return 0
-        if (settings.on && !hasAccess(context)) { report(context, Status(System.currentTimeMillis(), 0, -1, "Qefto needs access to your photos and videos.")); return 0 }
+        if (settings.on && !hasAccess(context)) { report(context, Status(System.currentTimeMillis(), 0, -1, msg("Qefto needs access to your photos and videos."))); return 0 }
         // rc34 (N-308): each folder goes to its own account (the camera roll, from before beta25, to the first); the
         // accounts with something to back up wake together.
         val ids = CloudAccounts.all(context)
@@ -443,8 +446,9 @@ object CameraBackup {
         }
         if (stillWaking) retrySoon(context) else prefs(context).edit().putInt("retries", 0).apply()
         val waiting = targets.filter { it !in ready }.map { Cloud.of(context, it).named }
-        val waitingNote = if (waiting.isEmpty()) null else "Waiting for ${waiting.joinToString(" and ")} to be signed in and unlocked."
-        if (ready.isEmpty()) { report(context, statusState.value.copy(message = if (ids.size > 1) waitingNote!! else "Waiting for Qefto Cloud to be signed in and unlocked.", running = false)); return 0 }
+        val waitingNote = if (waiting.isEmpty()) null else if (waiting.size == 1) msg("Waiting for {} to be signed in and unlocked.", waiting[0])
+            else msg("Waiting for {} and {} to be signed in and unlocked.", waiting.dropLast(1).joinToString(", "), waiting.last())
+        if (ready.isEmpty()) { report(context, statusState.value.copy(message = if (ids.size > 1) waitingNote!! else msg("Waiting for Qefto Cloud to be signed in and unlocked."), running = false)); return 0 }
         for (id in ready) {
             val engine = Cloud.of(context, id).engine ?: continue
             runCatching { engine.sync() }
@@ -467,7 +471,7 @@ object CameraBackup {
             folderFiles.mapIndexed { i, f -> Queued(folderKey(f.folder, f.file), f.file.name, sizes[i], f.account) }, queueState, skipped)
         queue.at(-1)
         if (pending.isEmpty() && folderFiles.isNotEmpty()) return runFolders(context, settings, folderFiles, indexes, stopped, pass, waitingNote, queue, 0)
-        report(context, Status(System.currentTimeMillis(), 0, pending.size, if (pending.isEmpty()) waitingNote ?: "Everything is backed up." else "Backing up…", running = pending.isNotEmpty()))
+        report(context, Status(System.currentTimeMillis(), 0, pending.size, if (pending.isEmpty()) waitingNote ?: msg("Everything is backed up.") else msg("Backing up…"), running = pending.isNotEmpty()))
         if (pending.isEmpty()) return 0
         val cloud = Cloud.of(context, first)
         val engine = cloud.engine ?: return 0
@@ -485,16 +489,16 @@ object CameraBackup {
             var stoppedOne = false
             if (cloud.uploadSources(listOf(source), month, stopped = { stoppedOne = true }, elsewhere = others) == 1) uploaded++ else if (!stoppedOne) failed++
             pass.done(item.size)
-            report(context, Status(System.currentTimeMillis(), uploaded, queue.left, "Backing up…", running = true))
+            report(context, Status(System.currentTimeMillis(), uploaded, queue.left, msg("Backing up…"), running = true))
         }
         if (folderFiles.isNotEmpty() && !stopped()) uploaded += runFolders(context, settings, folderFiles, indexes, stopped, pass, waitingNote, queue, pending.size)
         // The last few photos' previews go out together now, not after the quiet wait (beta14).
         cloud.sendPreviews()
         val left = (pending.size + folderFiles.size - uploaded).coerceAtLeast(0)
         report(context, Status(System.currentTimeMillis(), uploaded, left, when {
-            left == 0 -> waitingNote ?: "Everything is backed up."
-            failed > 0 -> "$failed couldn't be uploaded. Qefto tries again later."
-            else -> "Paused. Qefto continues when the conditions allow."
+            left == 0 -> waitingNote ?: msg("Everything is backed up.")
+            failed > 0 -> msg("{} couldn't be uploaded. Qefto tries again later.", failed)
+            else -> msg("Paused. Qefto continues when the conditions allow.")
         }))
         return uploaded
     }
@@ -552,11 +556,11 @@ object CameraBackup {
             if (parent == null) { pass.done(size); continue }
             if (cloud.uploadSources(listOf(cloud.fileSource(file, folderKey(folder, file))), parent, elsewhere = indexes.filter { it.first !== cloud }) == 1) uploaded++
             pass.done(size)
-            report(context, Status(System.currentTimeMillis(), uploaded, queue.left, "Backing up folders…", running = true))
+            report(context, Status(System.currentTimeMillis(), uploaded, queue.left, msg("Backing up folders…"), running = true))
         }
         used.forEach { it.sendPreviews() }
         if (files.isNotEmpty()) report(context, Status(System.currentTimeMillis(), uploaded, (files.size - uploaded).coerceAtLeast(0),
-            if (uploaded == files.size) waitingNote ?: "Everything is backed up." else "Paused. Qefto continues when the conditions allow."))
+            if (uploaded == files.size) waitingNote ?: msg("Everything is backed up.") else msg("Paused. Qefto continues when the conditions allow.")))
         return uploaded
     }
 
@@ -568,7 +572,7 @@ object CameraBackup {
      */
     internal fun notification(context: Context, notice: BackupNotice): Notification {
         val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel("qefto_camera", "Folder backup", NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(NotificationChannel("qefto_camera", tr("Folder backup"), NotificationManager.IMPORTANCE_LOW))
         val flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
         val open = android.app.PendingIntent.getActivity(context, 795, android.content.Intent(context, dev.nostafobic.qefto.QeftoActivity::class.java)
             .putExtra("cloud", true).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP), flags)
@@ -580,11 +584,11 @@ object CameraBackup {
             .setProgress(100, notice.percent ?: 0, notice.percent == null)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(Notification.Builder(context, "qefto_camera").setSmallIcon(R.drawable.ic_cloud_upload)
-                .setContentTitle("Backing up to Qefto Cloud").build())
-            .addAction(Notification.Action.Builder(null, "Stop", stop).build())
+                .setContentTitle(tr("Backing up to Qefto Cloud")).build())
+            .addAction(Notification.Action.Builder(null, tr("Stop"), stop).build())
         notice.sub?.let { builder.setSubText(it) }
         // Only while files go up: the minute spent looking for new ones isn't worth a chip in the status bar.
-        if (notice.percent != null) dev.nostafobic.qefto.LiveUpdate.promote(builder, "${notice.percent}%")
+        if (notice.percent != null) dev.nostafobic.qefto.LiveUpdate.promote(builder, tr("{}%", notice.percent))
         return builder.build()
     }
 
@@ -597,13 +601,13 @@ object CameraBackup {
         val status = statusState.value
         if (uploaded <= 0 && status.waiting <= 0) return
         val left = status.waiting.coerceAtLeast(0)
-        val title = if (left == 0) "Backup complete" else "Backup paused"
+        val title = if (left == 0) tr("Backup complete") else tr("Backup paused")
         val text = when {
-            left == 0 -> "Backed up $uploaded file${if (uploaded == 1) "" else "s"}. Everything is in your cloud."
-            else -> "Backed up $uploaded, $left left. ${status.message}".trim()
+            left == 0 -> if (uploaded == 1) tr("Backed up 1 file. Everything is in your cloud.") else tr("Backed up {} files. Everything is in your cloud.", uploaded)
+            else -> (tr("Backed up {}, {} left.", uploaded, left) + " " + told(status.message)).trim()
         }
         val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel("qefto_camera", "Folder backup", NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(NotificationChannel("qefto_camera", tr("Folder backup"), NotificationManager.IMPORTANCE_LOW))
         val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
             android.app.PendingIntent.getActivity(context, 794, it, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
         }
@@ -637,8 +641,8 @@ internal data class BackupNotice(val title: String, val text: String, val sub: S
  * [rate] bytes a second over the whole pass.
  */
 internal fun backupNotice(pass: CameraBackup.Pass?, fileDone: Long, rate: Float?): BackupNotice {
-    if (pass == null) return BackupNotice("Folder backup", "Looking for new files in your folders", null, null)
-    val title = if (pass.count == 1) "Backing up a file" else "Backing up ${pass.index + 1} of ${pass.count} files"
+    if (pass == null) return BackupNotice(tr("Folder backup"), tr("Looking for new files in your folders"), null, null)
+    val title = if (pass.count == 1) tr("Backing up a file") else tr("Backing up {} of {} files", pass.index + 1, pass.count)
     val done = (pass.before + fileDone.coerceIn(0, pass.size)).coerceAtMost(pass.bytes)
     val percent = if (pass.bytes > 0) (done * 100 / pass.bytes).toInt().coerceIn(0, 100)
         else (pass.index * 100 / pass.count.coerceAtLeast(1)).coerceIn(0, 100)

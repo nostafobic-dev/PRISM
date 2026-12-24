@@ -10,6 +10,8 @@ import android.graphics.Canvas
 import dev.nostafobic.qefto.CrashLog
 import dev.nostafobic.qefto.QeftoLog
 import dev.nostafobic.qefto.R
+import dev.nostafobic.qefto.design.msg
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -40,12 +42,12 @@ internal suspend fun Cloud.prepare(client: Telegram) {
         // Root of "couldn't read your cloud's key" (beta15): right after it starts, Telegram's library is still
         // connecting and, keeping no messages on the phone, knows nothing about the channel yet, so early answers
         // are errors or empty. Wait until it's connected and caught up; offline, go on after 20 s.
-        phaseState.value = CloudPhase.Preparing("Connecting to Telegram")
+        phaseState.value = CloudPhase.Preparing(msg("Connecting to Telegram"))
         val connected = kotlinx.coroutines.withTimeoutOrNull(20_000) { client.connection.first { it is TdApi.ConnectionStateReady } } != null
         QeftoLog.i("cloud", if (connected) "Telegram is connected" else "Telegram isn't connected after 20 s (${client.connection.value?.javaClass?.simpleName}); going on")
-        phaseState.value = CloudPhase.Preparing("Finding your Qefto Cloud")
+        phaseState.value = CloudPhase.Preparing(msg("Finding your Qefto Cloud"))
         val me = client.send(TdApi.GetMe())
-        account = listOf(me.firstName, me.lastName).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "your account" }
+        account = listOf(me.firstName, me.lastName).filter { it.isNotBlank() }.joinToString(" ").ifBlank { tr("your account") }
         // rc33: the same Telegram account already here under an earlier account: this one is being signed out.
         if (!loadProfile(client, me)) return
         var createdNow = false
@@ -54,11 +56,11 @@ internal suspend fun Cloud.prepare(client: Telegram) {
         val chat = when (val choice = channelChoice(search, previousChannel, stored != null)) {
             is ChannelChoice.Use -> choice.chat
             ChannelChoice.CantReach -> {
-                phaseState.value = CloudPhase.Failed("Qefto couldn't reach your Qefto Cloud channel just now. Your files are safe. Check your connection and tap Try again.")
+                phaseState.value = CloudPhase.Failed(msg("Qefto couldn't reach your Qefto Cloud channel just now. Your files are safe. Check your connection and tap Try again."))
                 return
             }
             ChannelChoice.Create -> {
-                phaseState.value = CloudPhase.Preparing("Creating your private Qefto Cloud channel")
+                phaseState.value = CloudPhase.Preparing(msg("Creating your private Qefto Cloud channel"))
                 createdNow = true
                 createChannel(client).also { QeftoLog.i("cloud", "Created a new Qefto Cloud channel") }
             }
@@ -73,7 +75,7 @@ internal suspend fun Cloud.prepare(client: Telegram) {
         // until it's back); otherwise look a few times, as Telegram can answer slowly or partly right after it starts.
         val fallback = stored != null && previousChannel == chat
         for (attempt in 0 until if (createdNow || fallback) 1 else 4) {
-            if (attempt > 0) { phaseState.value = CloudPhase.Preparing("Reading your cloud's key"); delay(1500L * attempt) }
+            if (attempt > 0) { phaseState.value = CloudPhase.Preparing(msg("Reading your cloud's key")); delay(1500L * attempt) }
             found = try { readKeychain(backend!!, if (fallback) 12_000 else 30_000) }
                 catch (e: CancellationException) { throw e } catch (e: Exception) { problem = e; null }
             if (found != null) break
@@ -102,15 +104,15 @@ internal suspend fun Cloud.prepare(client: Telegram) {
                 problem?.let { CrashLog.record(context, it, fatal = false) }
                 val wait = (problem as? TelegramException)?.retryAfter
                 phaseState.value = CloudPhase.Failed(
-                    if (wait != null) "Telegram asked Qefto to wait ${wait}s before reading your cloud. Your files are safe. Tap Try again after that."
-                    else "Qefto couldn't read your cloud's key from Telegram just now. Your files are safe. Wait a minute and tap Try again." +
-                        if (problem != null) " (Details: You → Last error report.)" else "")
+                    if (wait != null) msg("Telegram asked Qefto to wait {}s before reading your cloud. Your files are safe. Tap Try again after that.", wait)
+                    else if (problem != null) msg("Qefto couldn't read your cloud's key from Telegram just now. Your files are safe. Wait a minute and tap Try again. (Details: You → Last error report.)")
+                    else msg("Qefto couldn't read your cloud's key from Telegram just now. Your files are safe. Wait a minute and tap Try again."))
             }
         }
     } catch (e: Exception) {
         if (e is CancellationException) throw e
         QeftoLog.e("cloud", "Opening the cloud failed", e)
-        phaseState.value = CloudPhase.Failed("Couldn't open your Qefto Cloud: ${authError(e)}")
+        phaseState.value = CloudPhase.Failed(msg("Couldn't open your Qefto Cloud: {}", authError(e)))
     }
 }
 
@@ -135,7 +137,7 @@ private fun Cloud.seenKeychain(): Keychain? = secrets.text(KEYCHAIN_SEEN)?.let {
 private suspend fun Cloud.readKeychain(backend: TelegramCloud, timeoutMs: Long): Keychain? {
     var answered = false
     val found = kotlinx.coroutines.withTimeoutOrNull(timeoutMs) { lookUpKeychain(backend).also { answered = true } }
-    if (!answered) throw java.io.IOException("Telegram didn't answer within ${timeoutMs / 1000} seconds.")
+    if (!answered) throw java.io.IOException(msg("Telegram didn't answer within {} seconds.", timeoutMs / 1000))
     return found
 }
 
@@ -191,7 +193,7 @@ private suspend fun Cloud.findChannel(client: Telegram, saved: Long?, connected:
         runCatching { titled += client.send(TdApi.SearchChatsOnServer(title, 20)).chatIds.toList() }.onFailure { unsure = true }
     }
     titled.firstOrNull { check(it) }?.let { return ChannelSearch.Found(it) }
-    phaseState.value = CloudPhase.Preparing("Looking through your channels")
+    phaseState.value = CloudPhase.Preparing(msg("Looking through your channels"))
     for (list in listOf(TdApi.ChatListArchive(), TdApi.ChatListMain())) {
         runCatching { client.send(TdApi.LoadChats(list, 100)) }
         val ids = runCatching { client.send(TdApi.GetChats(list, 300)).chatIds.toList() }.getOrElse { unsure = true; emptyList() }
@@ -357,8 +359,8 @@ internal fun channelPhoto(context: Context, size: Int = 640): ByteArray {
 /** Sets up a new cloud: the passphrase protects the master key; the recovery key is shown once. */
 fun Cloud.create(passphrase: CharArray) {
     val backend = backend ?: return
-    if (passphrase.size < 8) { phaseState.value = CloudPhase.NewPassphrase("Use at least 8 characters. A short sentence is easiest to remember."); return }
-    phaseState.value = CloudPhase.Preparing("Making your keys")
+    if (passphrase.size < 8) { phaseState.value = CloudPhase.NewPassphrase(msg("Use at least 8 characters. A short sentence is easiest to remember.")); return }
+    phaseState.value = CloudPhase.Preparing(msg("Making your keys"))
     scope.launch {
         try {
             val created = withContext(Dispatchers.Default) { Keychain.create(passphrase) }
@@ -383,21 +385,21 @@ fun Cloud.recoverySaved() {
 
 fun Cloud.unlock(passphrase: CharArray) {
     val keys = keychain ?: return
-    phaseState.value = CloudPhase.Preparing("Unlocking")
+    phaseState.value = CloudPhase.Preparing(msg("Unlocking"))
     scope.launch {
         val master = runCatching { withContext(Dispatchers.Default) { keys.unlock(passphrase) } }.getOrNull()
         passphrase.fill(' ')
-        if (master == null) phaseState.value = CloudPhase.Unlock("That passphrase doesn't open this cloud.")
+        if (master == null) phaseState.value = CloudPhase.Unlock(msg("That passphrase doesn't open this cloud."))
         else { secrets.putText(KEYCHAIN_SEEN, keys.json()); open(master) }
     }
 }
 
 fun Cloud.unlockWithRecovery(code: String) {
     val keys = keychain ?: return
-    val secret = RecoveryKey.parse(code) ?: run { phaseState.value = CloudPhase.Unlock("That recovery key has a typo. It's 32 letters and digits."); return }
+    val secret = RecoveryKey.parse(code) ?: run { phaseState.value = CloudPhase.Unlock(msg("That recovery key has a typo. It's 32 letters and digits.")); return }
     scope.launch {
         val master = runCatching { keys.unlockWithRecovery(secret) }.getOrNull()
-        if (master == null) phaseState.value = CloudPhase.Unlock("That recovery key doesn't open this cloud.")
+        if (master == null) phaseState.value = CloudPhase.Unlock(msg("That recovery key doesn't open this cloud."))
         else { secrets.putText(KEYCHAIN_SEEN, keys.json()); open(master) }
     }
 }

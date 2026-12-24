@@ -236,13 +236,19 @@ fun SecureKeyboard(
             CharKey('.', false, keyShape, letterColor) { onKey('.') }
             // The calmer night (N-362): Done is the main action, so it takes the main fill.
             Key(doneLabel, Modifier.weight(1.5f).height(KEY_HEIGHT), keyShape, if (doneEnabled) QeftoColors.PrimaryFill else sideColor, { if (doneEnabled) onDone() }) {
-                QeftoText(doneLabel, style = Qefto.type.callout, color = if (doneEnabled) QeftoColors.OnPrimaryFill else QeftoColors.Muted)
+                KeyWord(doneLabel, if (doneEnabled) QeftoColors.OnPrimaryFill else QeftoColors.Muted)
             }
         }
     }
 }
 
 private val KEY_HEIGHT: Dp = 46.dp
+
+/** A word on a key, whole: a little smaller where the key is too narrow for it (2.1.1). */
+@Composable
+private fun KeyWord(word: String, color: Color) = androidx.compose.foundation.layout.BoxWithConstraints(contentAlignment = Alignment.Center) {
+    QeftoText(word, style = fitted(listOf(word), Qefto.type.callout, maxWidth - 4.dp, least = 0.5f), color = color, maxLines = 1)
+}
 
 @Composable
 private fun KeyRow(content: @Composable RowScope.() -> Unit) =
@@ -258,7 +264,7 @@ private fun RowScope.CharKey(c: Char, capital: Boolean, shape: Shape, color: Col
 
 @Composable
 private fun SideKey(text: String, label: String, modifier: Modifier, shape: Shape, color: Color, onPress: () -> Unit) {
-    Key(label, modifier.height(KEY_HEIGHT), shape, color, onPress) { QeftoText(text, style = Qefto.type.callout) }
+    Key(label, modifier.height(KEY_HEIGHT), shape, color, onPress) { KeyWord(text, Color.Unspecified) }
 }
 
 // ---------------------------------------------------------------------------------------------

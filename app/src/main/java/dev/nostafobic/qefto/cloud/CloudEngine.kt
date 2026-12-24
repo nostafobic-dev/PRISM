@@ -1,5 +1,6 @@
 package dev.nostafobic.qefto.cloud
 
+import dev.nostafobic.qefto.design.msg
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -109,7 +110,7 @@ class CloudReader internal constructor(private val backend: CloudBackend, val no
     private suspend fun segment(index: Long): ByteArray = lock.withLock {
         cache[index]?.let { return@withLock it }
         val plain = if (node.encrypted) {
-            val key = node.key ?: throw CloudLockedException("This file has no key.")
+            val key = node.key ?: throw CloudLockedException(msg("This file has no key."))
             val start = CloudCrypto.HEADER_BYTES + index * (CloudCrypto.SEGMENT + CloudCrypto.TAG_BYTES)
             val end = minOf(start + CloudCrypto.SEGMENT + CloudCrypto.TAG_BYTES, stored)
             val known = header
@@ -146,13 +147,13 @@ class CloudReader internal constructor(private val backend: CloudBackend, val no
                 val local = at - base
                 val take = minOf(size - local, (count - filled).toLong()).toInt()
                 val got = backend.readRange(id, local, take, if (quick) 0 else ahead)
-                if (got.size < take) throw CloudTransferException("Telegram sent less of this file than asked.")
+                if (got.size < take) throw CloudTransferException(msg("Telegram sent less of this file than asked."))
                 System.arraycopy(got, 0, out, filled, take)
                 filled += take
             }
             base += size
         }
-        if (filled != count) throw CloudTransferException("A part of this file is missing from the channel.")
+        if (filled != count) throw CloudTransferException(msg("A part of this file is missing from the channel."))
         return out
     }
 }
@@ -195,7 +196,7 @@ interface UploadJournal {
 
 /** A message holding part of a file is no longer in the channel (deleted in Telegram, or an upload stopped long ago). */
 class CloudPartMissingException(val id: Long) :
-    CloudTransferException("Part of this file is no longer in your Qefto Cloud channel (it may have been deleted in Telegram), so it can't be downloaded. You can delete it from the list.")
+    CloudTransferException(msg("Part of this file is no longer in your Qefto Cloud channel (it may have been deleted in Telegram), so it can't be downloaded. You can delete it from the list."))
 
 /**
  * One space of the cloud (the main cloud, or the Safe) on top of a [CloudBackend]: its tree, and the operations
@@ -407,7 +408,7 @@ class CloudEngine(
     suspend fun makeFolder(parent: String, name: String, encrypted: Boolean = encrypts(parent)): CloudNode {
         val op = CloudOp.MakeFolder(CloudOp.newId(), parent, index.freeName(parent, CloudOp.cleanName(name)), safe || encrypted)
         commit(op)
-        return index.get(op.id) ?: throw CloudTransferException("The folder couldn't be created.")
+        return index.get(op.id) ?: throw CloudTransferException(msg("The folder couldn't be created."))
     }
 
     suspend fun rename(id: String, name: String) {
@@ -561,7 +562,7 @@ class CloudEngine(
                 // The last part is handed over only once the whole file was read, so its entry is complete: it rides
                 // in that part's caption instead of being a message of its own (beta14).
                 var caption = if (part.last && captions > 0) {
-                    if (source.size >= 0 && plainBytes != source.size) throw CloudTransferException("The file changed while it was being uploaded.")
+                    if (source.size >= 0 && plainBytes != source.size) throw CloudTransferException(msg("The file changed while it was being uploaded."))
                     entry(sent + 0L).let { op -> CloudMessages.op(masterKey, op, safe).takeIf { it.length <= captions }?.let { op to it } }
                 } else null
                 // Marked before sending: if the upload is stopped while this part goes out, the entry it may have carried is
@@ -605,10 +606,10 @@ class CloudEngine(
                 part.file.delete()
             }
             writer.await()
-            if (source.size >= 0 && plainBytes != source.size) throw CloudTransferException("The file changed while it was being uploaded.")
+            if (source.size >= 0 && plainBytes != source.size) throw CloudTransferException(msg("The file changed while it was being uploaded."))
             // An entry too long for a caption (a very long name), or a backend without captions: its own message, as before.
             if (recorded == null) { val op = entry(sent.toList()); recorded = op; commit(op) }
-            val node = index.get(id) ?: throw CloudTransferException("The upload couldn't be recorded.")
+            val node = index.get(id) ?: throw CloudTransferException(msg("The upload couldn't be recorded."))
             trace.done()
             journal?.let { j -> runCatching { j.clear() } }
             // The preview waits for the next pack, encrypted with the file's own key when the file is. A preview that
@@ -644,7 +645,7 @@ class CloudEngine(
                 journal?.let { j -> runCatching { j.clear() } }
             }
             if (failure is SourceChangedException) throw failure
-            throw if (e is CancellationException || e is CloudTransferException) e else CloudTransferException(e.message ?: "The upload failed.", e)
+            throw if (e is CancellationException || e is CloudTransferException) e else CloudTransferException(e.message ?: msg("The upload failed."), e)
         } finally {
             parts.cancel()
             // Let the writer notice and stop before its folder goes, so nothing is left behind.
@@ -675,12 +676,12 @@ class CloudEngine(
                 val digest = CloudCrypto.sha256()
                 val checked = DigestOutputStream(output, digest)
                 input.use {
-                    if (node.encrypted) CloudCrypto.decrypt(node.key ?: throw CloudLockedException("This file has no key."), it, checked)
+                    if (node.encrypted) CloudCrypto.decrypt(node.key ?: throw CloudLockedException(msg("This file has no key.")), it, checked)
                     else it.copyTo(checked, 1 shl 16)
                 }
                 checked.flush()
                 val sha = digest.digest().joinToString("") { b -> "%02x".format(b) }
-                if (node.sha256.isNotEmpty() && sha != node.sha256) throw CloudTransferException("The downloaded file doesn't match what was uploaded.")
+                if (node.sha256.isNotEmpty() && sha != node.sha256) throw CloudTransferException(msg("The downloaded file doesn't match what was uploaded."))
             }
         } finally {
             files.forEach { (id, _) -> runCatching { backend.release(id) } }

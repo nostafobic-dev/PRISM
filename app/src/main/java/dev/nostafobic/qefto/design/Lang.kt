@@ -127,6 +127,8 @@ fun told(text: String): String {
     if (AMOUNT.matches(text)) return num(text)
     for ((pattern, english) in QeftoLang.kept) {
         val parts = pattern.matchEntire(text)?.groupValues?.drop(1)?.toTypedArray<Any?>() ?: continue
+        // What stands after a colon is an error of its own: "Couldn't open your Qefto Cloud: That code expired."
+        if (english.endsWith(": $LAST")) parts[parts.lastIndex] = told(parts.last().toString())
         return filled(lines[english] ?: return text, parts) { it.toString().let { part -> if (AMOUNT.matches(part)) num(part) else part } }
             .also { QeftoLang.filled(it, text) }
     }
@@ -142,4 +144,9 @@ fun num(text: String): String = if (QeftoLang.current == Lang.Bangla) banglaDigi
 internal fun banglaDigits(text: String): String =
     if (text.none { it in '0'..'9' }) text else buildString(text.length) { text.forEach { append(if (it in '0'..'9') '০' + (it - '0') else it) } }
 
+/** The digits of a Bangla keyboard as 0-9: for what's typed and read as a number (a phone number, a sign-in code). */
+fun latinDigits(text: String): String =
+    if (text.none { it in '০'..'৯' }) text else buildString(text.length) { text.forEach { append(if (it in '০'..'৯') '0' + (it - '০') else it) } }
+
+private const val LAST = "{}"
 private val PLACE = Regex("\\{(=?)(\\d*)\\}")

@@ -51,6 +51,9 @@ import dev.nostafobic.qefto.design.QeftoTheme
 import dev.nostafobic.qefto.design.Unfold
 import dev.nostafobic.qefto.design.ViewSwitch
 import dev.nostafobic.qefto.design.glass
+import dev.nostafobic.qefto.design.msg
+import dev.nostafobic.qefto.design.num
+import dev.nostafobic.qefto.design.told
 import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -116,7 +119,7 @@ class CloudShareActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (PrivacyPolicy.askFirst(this)) return
         val files = OpenWith.shared(this, intent)
-        if (files.isEmpty()) { Toast.makeText(this, "Nothing to upload: Upload to Qefto Cloud takes files.", Toast.LENGTH_SHORT).show(); finish(); return }
+        if (files.isEmpty()) { Toast.makeText(this, tr("Nothing to upload: Upload to Qefto Cloud takes files."), Toast.LENGTH_SHORT).show(); finish(); return }
         window.setLayout((resources.displayMetrics.widthPixels * .94).toInt().coerceAtMost((480 * resources.displayMetrics.density).toInt()),
             WindowManager.LayoutParams.WRAP_CONTENT)
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
@@ -133,8 +136,8 @@ class CloudShareActivity : ComponentActivity() {
                     verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s + 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         QeftoLogo(Modifier.size(34.dp))
-                        QeftoText("Upload to Qefto Cloud", Modifier.weight(1f), style = Qefto.type.title)
-                        GlassIconButton(R.drawable.ic_close, "Dismiss", ::finish, tint = QeftoColors.Muted)
+                        QeftoText(tr("Upload to Qefto Cloud"), Modifier.weight(1f), style = Qefto.type.title)
+                        GlassIconButton(R.drawable.ic_close, tr("Dismiss"), ::finish, tint = QeftoColors.Muted)
                     }
                     UploadSheet(files)
                 }
@@ -157,18 +160,18 @@ class CloudShareActivity : ComponentActivity() {
         var copying by remember { mutableStateOf<Float?>(null) }
         var error by remember { mutableStateOf("") }
         LaunchedEffect(cloud) { cloud.resume(); cloud.awaitReady(20_000); opening = false }
-        QeftoText(if (files.size == 1) files.first().name else "${files.size} files", style = Qefto.type.callout, color = QeftoColors.Muted, maxLines = 3)
-        files.sumOf { it.size.coerceAtLeast(0) }.takeIf { it > 0 }?.let { Note(Formatter.formatShortFileSize(this, it)) }
+        QeftoText(if (files.size == 1) files.first().name else tr("{} files", files.size), style = Qefto.type.callout, color = QeftoColors.Muted, maxLines = 3)
+        files.sumOf { it.size.coerceAtLeast(0) }.takeIf { it > 0 }?.let { Note(num(Formatter.formatShortFileSize(this, it))) }
         ShareAccount(accountId) { accountId = it }
         val index = cloud.engine?.index
         // 373: opening, the cloud's folders and what to do without one fade into each other as the sheet glides to the new height.
         ViewSwitch(if (phase is CloudPhase.Ready && index != null) 2 else if (opening) 1 else 0, label = "Your cloud") { step ->
         Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
         if (step < 2 || index == null) {
-            if (step > 0) { Note("Opening your cloud…"); GlassProgress(null) }
+            if (step > 0) { Note(tr("Opening your cloud…")); GlassProgress(null) }
             else {
-                Note("Your cloud isn't open on this phone. Sign in or unlock it on Qefto's Cloud side, then share again.")
-                GlassButton("Open Qefto", {
+                Note(tr("Your cloud isn't open on this phone. Sign in or unlock it on Qefto's Cloud side, then share again."))
+                GlassButton(tr("Open Qefto"), {
                     startActivity(Intent(this@CloudShareActivity, QeftoActivity::class.java).putExtra("cloud", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish()
                 }, Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud, kind = ButtonKind.Primary)
             }
@@ -176,16 +179,16 @@ class CloudShareActivity : ComponentActivity() {
         }
         // Every folder by its path; the top of the cloud first. The last one used is chosen.
         val folders = remember(version, index) {
-            listOf(CloudIndex.ROOT to "Top of your cloud") + index.all().filter { it.folder }
+            listOf(CloudIndex.ROOT to tr("Top of your cloud")) + index.all().filter { it.folder }
                 .map { it.id to index.path(it.id).joinToString(" / ") { n -> n.name } }.sortedBy { it.second.lowercase() }
         }
         var folder by remember(accountId) { mutableStateOf(prefs.getString(folderKey, null)?.takeIf { id -> folders.any { it.first == id } } ?: CloudIndex.ROOT) }
         NoteUnder(error) {
             Unfold(copying != null, above = {
-                GlassSelect("Into", folder, folders, { folder = it; prefs.edit().putString(folderKey, it).apply() }, Modifier.fillMaxWidth())
-            }) { GlassProgress(copying ?: 1f); Note("Getting the files ready…") }
+                GlassSelect(tr("Into"), folder, folders, { folder = it; prefs.edit().putString(folderKey, it).apply() }, Modifier.fillMaxWidth())
+            }) { GlassProgress(copying ?: 1f); Note(tr("Getting the files ready…")) }
         }
-        GlassButton(if (files.size == 1) "Upload" else "Upload ${files.size} files", {
+        GlassButton(if (files.size == 1) tr("Upload") else tr("Upload {} files", files.size), {
             if (copying != null) return@GlassButton
             scope.launch {
                 copying = 0f
@@ -193,10 +196,10 @@ class CloudShareActivity : ComponentActivity() {
                 copying = null
                 ready.onSuccess { copies ->
                     cloud.uploadFiles(copies, folder) { f, _ -> f.delete() }
-                    val where = folders.firstOrNull { it.first == folder }?.second ?: "your cloud"
-                    Toast.makeText(this@CloudShareActivity, "Uploading to $where. Follow it in Qefto › Cloud › Backup.", Toast.LENGTH_SHORT).show()
+                    val where = folders.firstOrNull { it.first == folder && folder != CloudIndex.ROOT }?.second
+                    Toast.makeText(this@CloudShareActivity, if (where == null) tr("Uploading to your cloud. Follow it in Qefto › Cloud › Backup.") else tr("Uploading to {}. Follow it in Qefto › Cloud › Backup.", where), Toast.LENGTH_SHORT).show()
                     finish()
-                }.onFailure { e -> error = userError(e) }
+                }.onFailure { e -> error = told(userError(e)) }
             }
         }, Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud_upload, kind = ButtonKind.Primary, enabled = copying == null)
         }
@@ -216,13 +219,13 @@ internal fun ShareAccount(accountId: String, pick: (String) -> Unit) {
     val profile by remember(accountId) { Cloud.of(context, accountId) }.profile.collectAsState()
     var picking by remember { mutableStateOf(false) }
     Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
-        AccountChipOf(accountId, "Uploading to ${profile?.at() ?: "this account"}. Choose the account", { picking = true })
+        AccountChipOf(accountId, tr("Uploading to {}. Choose the account", profile?.at() ?: tr("this account")), { picking = true })
         Column(Modifier.weight(1f)) {
-            QeftoText(profile?.name?.ifBlank { null } ?: "Telegram account", style = Qefto.type.headline, maxLines = 1)
-            Note(profile?.at()?.let { "Uploads to $it's cloud" } ?: "Not signed in")
+            QeftoText(profile?.name?.ifBlank { null } ?: tr("Telegram account"), style = Qefto.type.headline, maxLines = 1)
+            Note(profile?.at()?.let { tr("Uploads to {}'s cloud", it) } ?: tr("Not signed in"))
         }
     }
-    if (picking) AccountPickSheet("Upload to", accountId, "Each account has its own cloud. The files go to the one you pick.", dismiss = { picking = false }, pick = pick)
+    if (picking) AccountPickSheet(tr("Upload to"), accountId, tr("Each account has its own cloud. The files go to the one you pick."), dismiss = { picking = false }, pick = pick)
 }
 
 /** What the two screens above share. */
@@ -278,7 +281,7 @@ internal object OpenWith {
             files.mapIndexed { index, f ->
                 // The cloud keeps the file's own name; the index only keeps two same-named files apart here.
                 val target = File(File(folder, "$index").apply { mkdirs() }, f.name)
-                val input = context.contentResolver.openInputStream(f.uri) ?: throw java.io.IOException("${f.name} can't be read.")
+                val input = context.contentResolver.openInputStream(f.uri) ?: throw java.io.IOException(msg("{} can't be read.", f.name))
                 input.use { inp ->
                     target.outputStream().use { out ->
                         val buffer = ByteArray(256 * 1024)

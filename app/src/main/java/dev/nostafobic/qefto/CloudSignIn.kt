@@ -76,6 +76,9 @@ import dev.nostafobic.qefto.cloud.resetPassword
 import dev.nostafobic.qefto.cloud.cancelForgot
 import dev.nostafobic.qefto.cloud.NO_RECOVERY
 import dev.nostafobic.qefto.cloud.PasswordReset
+import dev.nostafobic.qefto.cloud.shown
+import dev.nostafobic.qefto.design.latinDigits
+import dev.nostafobic.qefto.design.num
 import dev.nostafobic.qefto.design.softEdges
 import dev.nostafobic.qefto.design.ButtonRow
 import dev.nostafobic.qefto.design.ButtonKind
@@ -97,6 +100,9 @@ import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.SectionTitle
 import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.design.qeftoClickable
+import dev.nostafobic.qefto.design.told
+import dev.nostafobic.qefto.design.tr
+import dev.nostafobic.qefto.design.trAs
 import dev.nostafobic.qefto.ui.shell.LargeTitle
 import dev.nostafobic.qefto.ui.shell.PageIntro
 import dev.nostafobic.qefto.ui.shell.QeftoPage
@@ -106,8 +112,8 @@ import kotlinx.coroutines.flow.first
 internal fun CloudGate(title: String, connect: () -> Unit) {
     QeftoPage {
         LargeTitle(title)
-        EmptyState(R.drawable.ic_cloud, "Connect Qefto Cloud first", "Sign in with your Telegram and unlock your cloud on the Cloud tab.") {
-            GlassButton("Connect", connect, icon = R.drawable.ic_cloud, kind = ButtonKind.Primary)
+        EmptyState(R.drawable.ic_cloud, tr("Connect Qefto Cloud first"), tr("Sign in with your Telegram and unlock your cloud on the Cloud tab.")) {
+            GlassButton(tr("Connect"), connect, icon = R.drawable.ic_cloud, kind = ButtonKind.Primary)
         }
     }
 }
@@ -138,7 +144,7 @@ internal fun CloudSetup(cloud: Cloud, phase: CloudPhase) {
     var consent by remember { mutableStateOf(false) }
     QeftoPage {
         // rc33 (N-305 Part B): the account chip (another account while this one starts or signs in), and Cancel while adding one.
-        LargeTitle("Cloud", trailing = accountChip(), intro = PageIntro("cloud.signin", "Back up and organise files in your own Telegram, encrypted on this phone."))
+        LargeTitle(tr("Cloud"), trailing = accountChip(), intro = PageIntro("cloud.signin", tr("Back up and organise files in your own Telegram, encrypted on this phone.")))
         AddingPanel(cloud)
         // Steps slide in from the side they come from; errors on the same step update in place.
         AnimatedContent(
@@ -161,34 +167,34 @@ internal fun CloudSetup(cloud: Cloud, phase: CloudPhase) {
 private fun SetupStep(cloud: Cloud, phase: CloudPhase, askConsent: () -> Unit) {
         when (phase) {
             CloudPhase.Off -> Welcome(askConsent)
-            is CloudPhase.AppId -> AppIdStep(cloud, phase.error)
-            CloudPhase.Starting -> Working("Starting Telegram…")
-            is CloudPhase.Preparing -> Working(phase.step + "…")
-            is CloudPhase.Phone -> PhoneStep(cloud, phase.error)
+            is CloudPhase.AppId -> AppIdStep(cloud, told(phase.error))
+            CloudPhase.Starting -> Working(tr("Starting Telegram…"))
+            is CloudPhase.Preparing -> Working(stepText(phase.step))
+            is CloudPhase.Phone -> PhoneStep(cloud, told(phase.error))
             is CloudPhase.Code -> CodeStep(cloud, phase)
             is CloudPhase.Password -> PasswordStep(cloud, phase)
-            is CloudPhase.Email -> SingleField("Your email", "Telegram asks for an email address for this account.", "name@example.com",
-                "Continue", phase.error, KeyboardType.Email) { cloud.email(it) }
-            is CloudPhase.EmailCode -> SingleField("Check your email", "Telegram sent a code to ${phase.pattern}.", "Code",
-                "Continue", phase.error, KeyboardType.Number) { cloud.emailCode(it) }
+            is CloudPhase.Email -> SingleField(tr("Your email"), tr("Telegram asks for an email address for this account."), "name@example.com",
+                tr("Continue"), told(phase.error), KeyboardType.Email) { cloud.email(it) }
+            is CloudPhase.EmailCode -> SingleField(tr("Check your email"), tr("Telegram sent a code to {}.", phase.pattern), tr("Code"),
+                tr("Continue"), told(phase.error), KeyboardType.Number) { cloud.emailCode(latinDigits(it)) }
             is CloudPhase.Qr -> QrStep(cloud, phase.link)
             CloudPhase.NoAccount -> GlassPanel {
-                SectionTitle("No Telegram account")
-                Note("This number doesn't have a Telegram account yet. Create one in the Telegram app, then come back and connect.")
-                GlassButton("Start over", cloud::logout)
+                SectionTitle(tr("No Telegram account"))
+                Note(tr("This number doesn't have a Telegram account yet. Create one in the Telegram app, then come back and connect."))
+                GlassButton(trAs("Start over", tr("Try again")), cloud::logout)
             }
-            is CloudPhase.NewPassphrase -> NewPassphraseStep(cloud, phase.error)
+            is CloudPhase.NewPassphrase -> NewPassphraseStep(cloud, told(phase.error))
             is CloudPhase.Recovery -> RecoveryStep(phase.key, onDone = cloud::recoverySaved)
-            is CloudPhase.Unlock -> UnlockStep(cloud, phase.error)
+            is CloudPhase.Unlock -> UnlockStep(cloud, told(phase.error))
             is CloudPhase.Failed -> GlassPanel {
-                SectionTitle("Cloud is unavailable")
-                dev.nostafobic.qefto.design.ErrorNote(phase.message)
+                SectionTitle(tr("Cloud is unavailable"))
+                dev.nostafobic.qefto.design.ErrorNote(told(phase.message))
                 dev.nostafobic.qefto.design.ButtonRow {
-                    GlassButton("Try again", cloud::retry, Modifier.weight(1f), kind = ButtonKind.Primary)
-                    GlassButton("Sign out", cloud::logout, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Danger)
+                    GlassButton(tr("Try again"), cloud::retry, Modifier.weight(1f), kind = ButtonKind.Primary)
+                    GlassButton(tr("Sign out"), cloud::logout, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Danger)
                 }
             }
-            is CloudPhase.SignedOut -> SignedOutStep(phase.reason, cloud::connect)
+            is CloudPhase.SignedOut -> SignedOutStep(told(phase.reason), cloud::connect)
             is CloudPhase.Ready -> Unit
         }
 }
@@ -205,11 +211,11 @@ internal fun SignedOutStep(reason: String, logIn: () -> Unit) {
     GlassPanel {
         Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
             dev.nostafobic.qefto.design.CriticalBadge(size = 28.dp, ring = androidx.compose.ui.graphics.Color.Transparent)
-            QeftoText("Signed out of Telegram", style = Qefto.type.headline, modifier = Modifier.weight(1f))
+            QeftoText(tr("Signed out of Telegram"), style = Qefto.type.headline, modifier = Modifier.weight(1f))
         }
         Note(reason)
-        Note("Your files are still in your Telegram. Log in again to reach them; Qefto will ask for your cloud passphrase once more, since its keys left this phone with the session.")
-        dev.nostafobic.qefto.design.CountdownButton("Log in", SIGNED_OUT_WAIT_S, logIn, Modifier.fillMaxWidth())
+        Note(tr("Your files are still in your Telegram. Log in again to reach them; Qefto will ask for your cloud passphrase once more, since its keys left this phone with the session."))
+        dev.nostafobic.qefto.design.CountdownButton(tr("Log in"), SIGNED_OUT_WAIT_S, logIn, Modifier.fillMaxWidth())
     }
 }
 
@@ -229,27 +235,27 @@ internal fun Feature(@DrawableRes icon: Int, title: String, detail: String) {
 @Composable
 private fun Welcome(connect: () -> Unit) {
     GlassPanel(spacing = QeftoSpace.l) {
-        QeftoText("Your files, in your Telegram", style = Qefto.type.title)
-        Feature(R.drawable.ic_lock, "Encrypted on this phone", "Files are locked before they leave. Telegram, and anyone who gets into your account, sees only scrambled data.")
-        Feature(R.drawable.ic_folder_grid, "A real file manager", "Folders, uploads, previews, open and save, from any phone you sign in on.")
-        Feature(R.drawable.ic_cloud, "No Qefto server", "Everything lives in a private channel in your own Telegram account. Free, and nobody else in between.")
-        GlassButton("Connect Telegram", connect, Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud, kind = ButtonKind.Primary)
-        Note("Qefto isn't made by or affiliated with Telegram.")
+        QeftoText(tr("Your files, in your Telegram"), style = Qefto.type.title)
+        Feature(R.drawable.ic_lock, tr("Encrypted on this phone"), tr("Files are locked before they leave. Telegram, and anyone who gets into your account, sees only scrambled data."))
+        Feature(R.drawable.ic_folder_grid, tr("A real file manager"), tr("Folders, uploads, previews, open and save, from any phone you sign in on."))
+        Feature(R.drawable.ic_cloud, tr("No Qefto server"), tr("Everything lives in a private channel in your own Telegram account. Free, and nobody else in between."))
+        GlassButton(tr("Connect Telegram"), connect, Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud, kind = ButtonKind.Primary)
+        Note(tr("Qefto isn't made by or affiliated with Telegram."))
     }
 }
 
 @Composable
 private fun ConsentDialog(dismiss: () -> Unit, accept: () -> Unit) {
-    GlassDialog(dismiss, "Before you connect", actions = {
-        GlassButton("Not now", dismiss, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
-        GlassButton("I understand", accept, kind = ButtonKind.Primary)
+    GlassDialog(dismiss, tr("Before you connect"), actions = {
+        GlassButton(tr("Not now"), dismiss, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton(tr("I understand"), accept, kind = ButtonKind.Primary)
     }) {
-        Bullet("Qefto signs in to your Telegram account on this phone, like any Telegram app. It appears in Telegram → Settings → Devices, and you can end it there or here at any time.")
-        Bullet("Qefto creates one private channel, \"Qefto Cloud\", and only reads and writes there. It doesn't read your chats or contacts.")
-        Bullet("Encrypted folders: files are encrypted on this phone with a key made from your passphrase. Without your passphrase or recovery key nobody can open them: not Telegram, not the Qefto authors, and not you.")
-        Bullet("Unencrypted folders (your choice per folder): files are stored as they are, so anyone with access to your Telegram account can see them.")
-        Bullet("Your sign-in and keys are stored encrypted on this phone. Qefto sends nothing anywhere except to Telegram.")
-        Bullet("Telegram's limits apply: up to 2 GB per file (Qefto splits bigger files), and heavy use can trigger its rate limits.")
+        Bullet(tr("Qefto signs in to your Telegram account on this phone, like any Telegram app. It appears in Telegram → Settings → Devices, and you can end it there or here at any time."))
+        Bullet(tr("Qefto creates one private channel, \"Qefto Cloud\", and only reads and writes there. It doesn't read your chats or contacts."))
+        Bullet(tr("Encrypted folders: files are encrypted on this phone with a key made from your passphrase. Without your passphrase or recovery key nobody can open them: not Telegram, not the Qefto authors, and not you."))
+        Bullet(tr("Unencrypted folders (your choice per folder): files are stored as they are, so anyone with access to your Telegram account can see them."))
+        Bullet(tr("Your sign-in and keys are stored encrypted on this phone. Qefto sends nothing anywhere except to Telegram."))
+        Bullet(tr("Telegram's limits apply: up to 2 GB per file (Qefto splits bigger files), and heavy use can trigger its rate limits."))
     }
 }
 
@@ -260,6 +266,9 @@ private fun Bullet(text: String) {
         QeftoText(text, Modifier.weight(1f), style = Qefto.type.callout, color = QeftoColors.Silver)
     }
 }
+
+/** What the cloud or the Safe is doing, as [Working] says it: the engine's own English line, in the chosen language. */
+internal fun stepText(step: String) = if (step == "Unlocking") trAs("Unlocking…", tr("Opening…")) else told(step) + "…"
 
 @Composable
 internal fun Working(text: String) {
@@ -275,20 +284,20 @@ private fun AppIdStep(cloud: Cloud, error: String) {
     var id by rememberSaveable { mutableStateOf("") }
     var hash by rememberSaveable { mutableStateOf("") }
     GlassPanel {
-        SectionTitle("One-time setup: your Telegram app ID")
-        Note("Telegram gives every app its own ID. This build doesn't include one, so you make your own once. It's free, takes two minutes, and stays encrypted on this phone.")
-        Step(1, "Open my.telegram.org in a browser and sign in with your phone number. Telegram sends the code to your Telegram app.")
-        Step(2, "Tap API development tools. Fill in App title: Qefto, Short name: qefto, Platform: Android. Leave the rest empty and tap Create application.")
-        Step(3, "Copy api_id and api_hash into the fields below.")
-        GlassButton("Open my.telegram.org", { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://my.telegram.org")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+        SectionTitle(tr("One-time setup: your Telegram app ID"))
+        Note(tr("Telegram gives every app its own ID. This build doesn't include one, so you make your own once. It's free, takes two minutes, and stays encrypted on this phone."))
+        Step(1, tr("Open my.telegram.org in a browser and sign in with your phone number. Telegram sends the code to your Telegram app."))
+        Step(2, tr("Tap API development tools. Fill in App title: Qefto, Short name: qefto, Platform: Android. Leave the rest empty and tap Create application."))
+        Step(3, tr("Copy api_id and api_hash into the fields below."))
+        GlassButton(tr("Open my.telegram.org"), { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://my.telegram.org")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
             icon = R.drawable.ic_link, kind = ButtonKind.Link)
-        GlassField(id, { id = it.filter(Char::isDigit).take(12) }, Modifier.fillMaxWidth(), label = "api_id", placeholder = "1234567",
+        GlassField(id, { id = latinDigits(it).filter(Char::isDigit).take(12) }, Modifier.fillMaxWidth(), label = "api_id", placeholder = "1234567",
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
         NoteUnder(error) {
-            GlassField(hash, { hash = it.trim().take(40) }, Modifier.fillMaxWidth(), label = "api_hash", placeholder = "32 letters and digits",
+            GlassField(hash, { hash = latinDigits(it).trim().take(40) }, Modifier.fillMaxWidth(), label = "api_hash", placeholder = tr("32 letters and digits"),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
         }
-        GlassButton("Save and continue", { cloud.saveAppId(id, hash) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = id.isNotBlank() && hash.isNotBlank())
+        GlassButton(tr("Save and continue"), { cloud.saveAppId(id, hash) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = id.isNotBlank() && hash.isNotBlank())
     }
 }
 
@@ -296,7 +305,7 @@ private fun AppIdStep(cloud: Cloud, error: String) {
 private fun Step(number: Int, text: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.Top) {
         Box(Modifier.size(26.dp).glass(CircleShape, GlassStyle.Tinted), contentAlignment = Alignment.Center) {
-            QeftoText("$number", style = Qefto.type.label)
+            QeftoText(num("$number"), style = Qefto.type.label)
         }
         QeftoText(text, Modifier.weight(1f), style = Qefto.type.callout, color = QeftoColors.Silver)
     }
@@ -317,13 +326,13 @@ internal fun PhoneStep(cloud: Cloud, error: String) {
     // A trunk 0 typed before the number (01712… in Bangladesh, 07700… in the UK) isn't dialled from abroad.
     val national = number.filter(Char::isDigit).let { if (country.iso == "IT") it else it.removePrefix("0") }
     GlassPanel {
-        SectionTitle("Sign in to Telegram")
-        Note("Pick your country and type your phone number. Telegram sends a code to your Telegram app or by SMS.")
+        SectionTitle(tr("Sign in to Telegram"))
+        Note(tr("Pick your country and type your phone number. Telegram sends a code to your Telegram app or by SMS."))
         Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
             val shape = RoundedCornerShape(QeftoRadius.control)
             Row(
-                Modifier.heightIn(min = 52.dp).qeftoClickable(label = "Change the country", shape = shape) { picking = true }
-                    .semantics { contentDescription = "Country: ${country.name}, plus ${country.dial}" }
+                Modifier.heightIn(min = 52.dp).qeftoClickable(label = tr("Change the country"), shape = shape) { picking = true }
+                    .semantics { contentDescription = tr("Country: {}, plus {}", country.shown, country.dial) }
                     .clip(shape).background(QeftoColors.Surface).border(1.dp, QeftoColors.Line, shape).padding(horizontal = QeftoSpace.m),
                 horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -332,19 +341,20 @@ internal fun PhoneStep(cloud: Cloud, error: String) {
                 QeftoText("+${country.dial}", style = Qefto.type.body)
                 QeftoIcon(R.drawable.ic_expand, null, size = 18.dp, tint = QeftoColors.Muted)
             }
-            GlassField(number, { typed ->
+            GlassField(number, { text ->
+                val typed = latinDigits(text)
                 val split = dev.nostafobic.qefto.cloud.Countries.split(typed, country)
                 if (split != null) { iso = split.first.iso; number = split.second.take(15) }
                 else number = typed.filter { it.isDigit() || it == ' ' || it == '-' }.take(18)
-            }, Modifier.weight(1f), placeholder = "Phone number", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+            }, Modifier.weight(1f), placeholder = tr("Phone number"), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
         }
         NoteUnder(error) {
-            Note(country.name)
+            Note(country.shown)
         }
         val busy by cloud.busy.collectAsState()
-        GlassButton(if (busy) "Sending…" else "Next", { cloud.phone("+" + country.dial + national) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary,
+        GlassButton(if (busy) tr("Sending…") else tr("Next"), { cloud.phone("+" + country.dial + national) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary,
             enabled = !busy && national.length >= 4)
-        GlassButton("Sign in with a QR code instead", cloud::qr, Modifier.fillMaxWidth(), icon = R.drawable.ic_scan, kind = ButtonKind.Link)
+        GlassButton(tr("Sign in with a QR code instead"), cloud::qr, Modifier.fillMaxWidth(), icon = R.drawable.ic_scan, kind = ButtonKind.Link)
     }
     if (picking) CountryPicker(country, { picking = false }) { iso = it.iso; picking = false }
 }
@@ -354,11 +364,11 @@ internal fun PhoneStep(cloud: Cloud, error: String) {
 private fun CountryPicker(current: dev.nostafobic.qefto.cloud.Country, dismiss: () -> Unit, pick: (dev.nostafobic.qefto.cloud.Country) -> Unit) {
     var query by remember { mutableStateOf("") }
     val found = remember(query) { dev.nostafobic.qefto.cloud.Countries.search(query) }
-    GlassDialog(dismiss, "Your country", actions = { GlassButton("Cancel", dismiss, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet) }) {
-        GlassField(query, { query = it.take(40) }, Modifier.fillMaxWidth(), placeholder = "Search by name or code", leading = R.drawable.ic_search,
+    GlassDialog(dismiss, tr("Your country"), actions = { GlassButton(tr("Cancel"), dismiss, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet) }) {
+        GlassField(query, { query = it.take(40) }, Modifier.fillMaxWidth(), placeholder = tr("Search by name or code"), leading = R.drawable.ic_search,
             keyboardOptions = KeyboardOptions(autoCorrectEnabled = false))
         Box(Modifier.fillMaxWidth().height(380.dp)) {
-            if (found.isEmpty()) Note("No country matches \"$query\".")
+            if (found.isEmpty()) Note(tr("No country matches \"{}\".", query))
             val rows = androidx.compose.foundation.lazy.rememberLazyListState()
             androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().softEdges(rows), state = rows) {
                 items(found.size, key = { found[it].iso }) { i ->
@@ -368,13 +378,13 @@ private fun CountryPicker(current: dev.nostafobic.qefto.cloud.Country, dismiss: 
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape)
                             .then(if (selected) Modifier.background(QeftoColors.Well) else Modifier)
-                            .qeftoClickable(label = "${c.name}, plus ${c.dial}", shape = shape) { pick(c) }
+                            .qeftoClickable(label = tr("{}, plus {}", c.shown, c.dial), shape = shape) { pick(c) }
                             .padding(horizontal = QeftoSpace.s),
                         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         QeftoText(c.flag, style = Qefto.type.title)
-                        QeftoText(c.name, style = Qefto.type.body, maxLines = 1, modifier = Modifier.weight(1f))
+                        QeftoText(c.shown, style = Qefto.type.body, maxLines = 1, modifier = Modifier.weight(1f))
                         QeftoText("+${c.dial}", style = Qefto.type.callout, color = QeftoColors.Muted)
                     }
                 }
@@ -387,17 +397,17 @@ private fun CountryPicker(current: dev.nostafobic.qefto.cloud.Country, dismiss: 
 private fun CodeStep(cloud: Cloud, phase: CloudPhase.Code) {
     var code by rememberSaveable(phase.phone) { mutableStateOf("") }
     GlassPanel {
-        SectionTitle("Enter the code")
-        Note("Telegram sent a code ${phase.via} for ${phase.phone}.")
-        NoteUnder(phase.error) {
-            GlassField(code, { code = it.filter(Char::isLetterOrDigit).take(12) }, Modifier.fillMaxWidth(), placeholder = "Code",
+        SectionTitle(tr("Enter the code"))
+        Note(tr("Telegram sent a code {} for {}.", told(phase.via), phase.phone))
+        NoteUnder(told(phase.error)) {
+            GlassField(code, { code = latinDigits(it).filter(Char::isLetterOrDigit).take(12) }, Modifier.fillMaxWidth(), placeholder = tr("Code"),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 textStyle = Qefto.type.title.copy(letterSpacing = 6.sp))
         }
         val busy by cloud.busy.collectAsState()
-        GlassButton(if (busy) "Checking…" else "Sign in", { cloud.code(code) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary,
+        GlassButton(if (busy) tr("Checking…") else tr("Sign in"), { cloud.code(code) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary,
             enabled = !busy && code.length >= 4)
-        GlassButton("Change number", cloud::logout, icon = dev.nostafobic.qefto.R.drawable.ic_phone, kind = ButtonKind.Link)
+        GlassButton(tr("Change number"), cloud::logout, icon = dev.nostafobic.qefto.R.drawable.ic_phone, kind = ButtonKind.Link)
     }
 }
 
@@ -407,23 +417,23 @@ internal fun PasswordStep(cloud: Cloud, phase: CloudPhase.Password) {
     if (forgot != null) { ForgotPasswordStep(cloud, phase, forgot); return }
     var password by remember { mutableStateOf("") }
     GlassPanel {
-        SectionTitle("Two-step verification")
-        Note("This account has a Telegram password. Enter it to finish signing in.")
+        SectionTitle(tr("Two-step verification"))
+        Note(tr("This account has a Telegram password. Enter it to finish signing in."))
         // beta29: the hint on its own line, in green, so it's seen before typing (beta30: plain, no icon or panel).
         if (phase.hint.isNotBlank()) PasswordHint(phase.hint)
-        NoteUnder(phase.error) {
-            GlassField(password, { password = it }, Modifier.fillMaxWidth(), placeholder = "Telegram password",
+        NoteUnder(told(phase.error)) {
+            GlassField(password, { password = it }, Modifier.fillMaxWidth(), placeholder = tr("Telegram password"),
                 visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
         }
         val busy by cloud.busy.collectAsState()
-        GlassButton(if (busy) "Checking…" else "Continue", { cloud.password(password); password = "" }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary,
+        GlassButton(if (busy) tr("Checking…") else tr("Continue"), { cloud.password(password); password = "" }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary,
             enabled = !busy && password.isNotEmpty())
         // 2.0.1 (owner): Back appears once a password was wrong (not at first, so it isn't tapped by mistake); it
         // drops this half-done sign-in and asks for a phone number again, e.g. to use another account.
         ButtonRow {
-            GlassButton("Forgot password?", cloud::forgotPassword, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_key,
+            GlassButton(tr("Forgot password?"), cloud::forgotPassword, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_key,
                 kind = ButtonKind.Link, enabled = !busy)
-            if (phase.error.isNotBlank()) GlassButton("Back", cloud::backToPhone, Modifier.weight(1f),
+            if (phase.error.isNotBlank()) GlassButton(tr("Back"), cloud::backToPhone, Modifier.weight(1f),
                 icon = dev.nostafobic.qefto.R.drawable.ic_chevron_back, kind = ButtonKind.Link, enabled = !busy)
         }
     }
@@ -439,37 +449,37 @@ private fun ForgotPasswordStep(cloud: Cloud, phase: CloudPhase.Password, forgot:
     GlassPanel {
         when {
             !phase.hasRecovery -> {
-                SectionTitle("Forgot password")
-                Note(NO_RECOVERY)
+                SectionTitle(tr("Forgot password"))
+                Note(told(NO_RECOVERY))
             }
             !forgot.checked -> {
                 var code by rememberSaveable { mutableStateOf("") }
-                SectionTitle("Check your email")
-                Note("Telegram sent a recovery code to ${phase.recoveryEmail.ifBlank { "the account's recovery email" }}.")
-                NoteUnder(forgot.error) {
-                    GlassField(code, { code = it.filter(Char::isLetterOrDigit).take(12) }, Modifier.fillMaxWidth(), placeholder = "Code",
+                SectionTitle(tr("Check your email"))
+                Note(tr("Telegram sent a recovery code to {}.", phase.recoveryEmail.ifBlank { tr("the account's recovery email") }))
+                NoteUnder(told(forgot.error)) {
+                    GlassField(code, { code = latinDigits(it).filter(Char::isLetterOrDigit).take(12) }, Modifier.fillMaxWidth(), placeholder = tr("Code"),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         textStyle = Qefto.type.title.copy(letterSpacing = 6.sp))
                 }
-                GlassButton(if (busy) "Checking…" else "Continue", { cloud.recoveryCode(code) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary,
+                GlassButton(if (busy) tr("Checking…") else tr("Continue"), { cloud.recoveryCode(code) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary,
                     enabled = !busy && code.length >= 4)
             }
             else -> {
                 var password by remember { mutableStateOf("") }
                 var hint by rememberSaveable { mutableStateOf("") }
-                SectionTitle("New password")
-                Note("Choose a new Telegram password. Leave it empty to turn two-step verification off.")
-                GlassField(password, { password = it }, Modifier.fillMaxWidth(), placeholder = "New password",
+                SectionTitle(tr("New password"))
+                Note(tr("Choose a new Telegram password. Leave it empty to turn two-step verification off."))
+                GlassField(password, { password = it }, Modifier.fillMaxWidth(), placeholder = tr("New password"),
                     visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-                NoteUnder(forgot.error) {
-                    GlassField(hint, { hint = it.take(60) }, Modifier.fillMaxWidth(), placeholder = "Hint (optional)")
+                NoteUnder(told(forgot.error)) {
+                    GlassField(hint, { hint = it.take(60) }, Modifier.fillMaxWidth(), placeholder = tr("Hint (optional)"))
                 }
-                GlassButton(if (busy) "Saving…" else if (password.isEmpty()) "Sign in without a password" else "Save and sign in",
+                GlassButton(if (busy) tr("Saving…") else if (password.isEmpty()) tr("Sign in without a password") else tr("Save and sign in"),
                     { cloud.resetPassword(password, if (password.isEmpty()) "" else hint) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary,
                     enabled = !busy && (password.isEmpty() || hint.trim() != password))
             }
         }
-        GlassButton("Back", cloud::cancelForgot, icon = dev.nostafobic.qefto.R.drawable.ic_chevron_back, kind = ButtonKind.Link, enabled = !busy)
+        GlassButton(tr("Back"), cloud::cancelForgot, icon = dev.nostafobic.qefto.R.drawable.ic_chevron_back, kind = ButtonKind.Link, enabled = !busy)
     }
 }
 
@@ -477,7 +487,7 @@ private fun ForgotPasswordStep(cloud: Cloud, phase: CloudPhase.Password, forgot:
 @Composable
 internal fun PasswordHint(hint: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-        QeftoText("Hint:", style = Qefto.type.label, color = QeftoColors.Muted)
+        QeftoText(tr("Hint:"), style = Qefto.type.label, color = QeftoColors.Muted)
         QeftoText(hint, style = Qefto.type.label, color = QeftoColors.Success, modifier = Modifier.weight(1f))
     }
 }
@@ -503,9 +513,9 @@ private fun QrStep(cloud: Cloud, link: String) {
         Bitmap.createBitmap(pixels, code.width, code.height, Bitmap.Config.ARGB_8888).asImageBitmap()
     }
     GlassPanel {
-        SectionTitle("Scan with Telegram")
-        Note("On a phone or computer where you're signed in to Telegram: Settings → Devices → Link Desktop Device, then scan this code.")
-        Image(image, "Telegram sign-in QR code", Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(22.dp)).background(Color.White).padding(QeftoSpace.s))
-        GlassButton("Use my phone number instead", cloud::usePhoneInstead, Modifier.fillMaxWidth(), icon = dev.nostafobic.qefto.R.drawable.ic_phone, kind = ButtonKind.Link)
+        SectionTitle(tr("Scan with Telegram"))
+        Note(tr("On a phone or computer where you're signed in to Telegram: Settings → Devices → Link Desktop Device, then scan this code."))
+        Image(image, tr("Telegram sign-in QR code"), Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(22.dp)).background(Color.White).padding(QeftoSpace.s))
+        GlassButton(tr("Use my phone number instead"), cloud::usePhoneInstead, Modifier.fillMaxWidth(), icon = dev.nostafobic.qefto.R.drawable.ic_phone, kind = ButtonKind.Link)
     }
 }

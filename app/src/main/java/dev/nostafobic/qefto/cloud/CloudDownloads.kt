@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import dev.nostafobic.qefto.QeftoLog
+import dev.nostafobic.qefto.design.msg
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import dev.nostafobic.qefto.GrabFiles
@@ -45,7 +46,7 @@ suspend fun Cloud.fetchToCache(node: CloudNode, space: CloudSpace = CloudSpace.C
 }
 
 private suspend fun Cloud.fetchNow(asked: CloudNode, space: CloudSpace): File {
-    val engine = engineFor(space) ?: throw CloudTransferException(if (space == CloudSpace.Safe) "The Safe is locked." else "The cloud is locked.")
+    val engine = engineFor(space) ?: throw CloudTransferException(if (space == CloudSpace.Safe) msg("The Safe is locked.") else msg("The cloud is locked."))
     // A file listed with a temporary id (saved by beta14–16 while its message was still sending): read the list
     // again from Telegram, then download from where the file really is (beta17).
     val node = if (asked.parts.any(::unsentMessageId)) {
@@ -96,12 +97,12 @@ suspend fun Cloud.streamReader(space: CloudSpace, id: String): CloudReader {
     val key = "${space.name}:$id"
     synchronized(readers) { readers[key] }?.let { return it }
     val engine = engineFor(space) ?: run {
-        if (space == CloudSpace.Safe) throw CloudLockedException("The Safe is locked.")
+        if (space == CloudSpace.Safe) throw CloudLockedException(msg("The Safe is locked."))
         resume()
-        if (!awaitReady(20_000)) throw CloudLockedException("Open your cloud first.")
-        engineFor(space) ?: throw CloudLockedException("Open your cloud first.")
+        if (!awaitReady(20_000)) throw CloudLockedException(msg("Open your cloud first."))
+        engineFor(space) ?: throw CloudLockedException(msg("Open your cloud first."))
     }
-    val node = engine.index.get(id)?.takeIf { !it.folder } ?: throw CloudTransferException("This file isn't in your cloud any more.")
+    val node = engine.index.get(id)?.takeIf { !it.folder } ?: throw CloudTransferException(msg("This file isn't in your cloud any more."))
     // Videos need more coming ahead than songs (beta33): several MB a second at higher qualities.
     val reader = engine.reader(node, ahead = if (node.kind == CloudNode.Kind.Video) VIDEO_AHEAD else SONG_AHEAD)
     val dropped = synchronized(readers) {
@@ -201,7 +202,7 @@ fun Cloud.saveAll(files: List<Pair<CloudNode, List<String>>>, destination: dev.n
             try { if (save(node, destination, space, inside).existed) already++; saved++ }
             // Stopped (Stop all): this one and the ones after it aren't saved, and aren't failures.
             catch (e: CancellationException) { if (!isActive) throw e; break }
-            catch (e: Exception) { failed++; if (error == null) error = e.message ?: "Couldn't save ${node.name}." }
+            catch (e: Exception) { failed++; if (error == null) error = e.message ?: msg("Couldn't save {}.", node.name) }
         }
         val report = SaveReport(files.size, saved, already, files.size - saved - failed, error)
         withContext(Dispatchers.Main) { done(report) }

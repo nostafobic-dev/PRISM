@@ -77,3 +77,131 @@ tree\t{}
 media\t{}
 file\t{}
 {}.files
+Xiaomi
+HyperOS
+OPPO
+ColorOS
+realme UI
+OnePlus
+OxygenOS
+OriginOS
+Huawei
+EMUI
+Honor
+MagicOS
+Samsung
+One UI
+XOS / HiOS
+ASUS
+ZenUI
+Meizu
+Flyme
+MyOS
+Lenovo
+ZUI
+Android
+red magic
+BatteryLife
+Autostart
+Auto launch
+App launch
+Auto-start
+Background management
+DiscouragedPrivateApi
+PrivateApi
+SoonBlockedPrivateApi
+BlockedPrivateApi
+App backups
+From phone
+US
+PHONE_NUMBER_INVALID
+PHONE_CODE_INVALID
+PHONE_CODE_EXPIRED
+PASSWORD_HASH_INVALID
+CODE_INVALID
+PASSWORD_RECOVERY_CODE
+PASSWORD_RECOVERY_NA
+PASSWORD_RECOVERY_EXPIRED
+PHONE_NUMBER_BANNED
+HmacSHA256
+AES
+DCIM/Camera
+Pictures/Screenshots
+DCIM/Screenshots
+Pictures
+Movies
+Music
+Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images
+Pictures/Telegram
+StaticFieldLeak
+its saved message id
+the pinned message
+reading the channel
+stuck for {} s
+Reconnect pressed
+back in Qefto
+the phone let Qefto back online
+Qefto · {} {}
+Android {}
+Unknown key derivation.
+Unsupported key settings.
+File too large.
+A nonce prefix is 7 bytes.
+Unknown keychain.
+The checkpoint doesn't match its entry.
+The checkpoint is missing items.
+Only the main cloud can tell the Safe's messages apart.
+an earlier attempt can't be carried on: its {} part(s) were deleted
+Part {} is no longer what was sent.
+Upload stopped.
+The part being sent when the upload stopped is no longer the same.
+the {} part(s) already sent match the file: carrying on from part {}
+Folders can't be downloaded as one file.
+Folders can't be played.
+Bad id.
+Unknown operation.
+Not a saved list.
+More than the list.
+Too many parts.
+Damaged list.
+Qefto recovery key
+An old Qefto Cloud, replaced on {}. Qefto no longer opens it. Files from its normal folders can still be saved from here.
+XXXX-XXXX-XXXX-…
+dir:{}
+kind:{}
+cloud:{}
+day:{}
+uri:{}
+file:{}
+backup:{}
+backup-once:{}
+cam:{}:{}:{}
+dir:{}/{}:{}:{}
+Camera only
+Camera and screenshots
+All photos and videos
+/screen recordings/
+screen shot
+screen recording
+colour-{}
+qefto-index-file-v1:{}:end
+qefto-index-file-v1:{}:more
+from a newer Qefto
+from before part hashes
+in use
+not carried on for {} days
+unknown size
+encrypted, parts of {}
+not encrypted, parts of up to {}
+{}: start · {} · {} · {} part(s)
+ · carrying on after {} part(s) already sent
+{}: part {}/{} failed ({}) · sending it again in {} (try {} of {})
+speed-limit notices 0
+speed-limit notices {} (first at {}, last at {})
+ · during {}
+ part {}
+speed-limit notice {} from Telegram (upload speed limited)
+ · {} more since the last line
+stopped ({})
+Telegram {} {}
+? MB/s

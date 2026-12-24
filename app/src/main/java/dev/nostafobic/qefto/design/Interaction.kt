@@ -321,7 +321,7 @@ private const val RESTING = 0.38f
 /** A number that counts up to [value] the first time and glides between values after that. */
 @Composable
 fun CountUp(value: Long, modifier: Modifier = Modifier, style: androidx.compose.ui.text.TextStyle = Qefto.type.largeTitle,
-    color: Color = Color.Unspecified, format: (Long) -> String = { it.toString() }) {
+    color: Color = Color.Unspecified, format: (Long) -> String = { num(it.toString()) }) {
     val reduced = rememberReducedMotion()
     val shown = remember { Animatable(if (reduced) value.toFloat() else 0f) }
     // 2.0.1 (owner: the count replays on a tab change, but a pull to refresh didn't): a refresh counts up again.

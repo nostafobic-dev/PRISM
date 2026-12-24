@@ -4,7 +4,34 @@ Newest first.
 
 ## 2.1.1 · not built yet
 
-Qefto in Bangla, part by part. Inside Hub, Cloud and Files most words are still in English until their parts are done.
+Qefto in Bangla, part by part. Inside Hub and Files most words are still in English until their parts are done.
+
+**Swipe to seek is finer** (in English too)
+
+**Changed**
+- **A small swipe on a video moves it 3 to 7 seconds** (about 7 mm to 1.5 cm of finger), in a video of any length and however quick the finger is. It jumped 10 to 15 seconds and more, and further the longer the video. A longer swipe picks up from there: one across the whole screen still goes as far as before.
+
+**Test this**
+- Play a long video and swipe a little to the side, slowly and quickly, upright and in full screen: the time moves 3 to 7 seconds. Then swipe across the whole screen: it still goes minutes.
+
+**Part 4: Cloud and the Safe**
+
+**Added**
+- In Bangla now: signing in to Telegram, the passphrase and the recovery key, the Cloud's home, its files, photos and albums, everything you do with a selection, Upload, Search, Backup, the Cloud's settings, Free up space, the Safe with its setup, lock and settings, **Keep Qefto connected** for every phone maker, and **Upload to Qefto Cloud** in other apps' share sheet.
+- Also the notifications of the cloud, the folder backup and files going between devices, and what Telegram or Qefto says when something fails.
+- Countries are listed by their Bangla names, and found by either name.
+- A phone number, a sign-in code or a recovery key typed with a Bangla keyboard's digits works.
+- Stays as it is: names of files, folders and people, the channel's name (Qefto Cloud), Telegram's and Android's own menus (Settings → Devices), recovery keys, and DELETE where you type it to confirm.
+
+**Changed** (in English too)
+- **A narrow phone with larger text:** links, the words under a selection's buttons, "3 selected" and Qefto's own keyboard are never cut: a link drops its icon, or the words are a little smaller. Buttons that don't fit side by side go one under the other.
+
+**Test this**
+- In Bangla: open Cloud, a folder, hold a file and try **আরও**, then **বিস্তারিত**.
+- Open the Safe with a wrong PIN, then the right one, and look at its settings.
+- Cloud → Backup while something uploads, and the notification.
+- Cloud → Settings from top to bottom, with **জায়গা খালি করুন** and **Qefto সচল রাখুন**.
+- If you sign in again on some phone: the country list, and the code typed with a Bangla keyboard.
 
 **Part 3: Media and the player**
 

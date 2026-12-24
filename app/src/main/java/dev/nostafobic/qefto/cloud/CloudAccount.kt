@@ -6,6 +6,8 @@ package dev.nostafobic.qefto.cloud
 import android.content.Context
 import android.graphics.BitmapFactory
 import dev.nostafobic.qefto.QeftoLog
+import dev.nostafobic.qefto.design.msg
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -46,8 +48,8 @@ fun Cloud.loadTidy() { tidyState.update { it.copy(at = tidyPrefs.getLong("at", 0
  * whatever there is. [done] gets a line to show.
  */
 fun Cloud.tidyLog(manual: Boolean = false, done: (String) -> Unit = {}) {
-    val engine = engine ?: run { done("Open your cloud first."); return }
-    if (tidyState.value.running) { done("Already tidying."); return }
+    val engine = engine ?: run { done(msg("Open your cloud first.")); return }
+    if (tidyState.value.running) { done(msg("Already tidying.")); return }
     val now = System.currentTimeMillis()
     if (!manual && (now - tidyPrefs.getLong("tried", 0) < TIDY_EVERY_MS ||
             transferState.value.any { it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running })) return
@@ -61,7 +63,7 @@ fun Cloud.tidyLog(manual: Boolean = false, done: (String) -> Unit = {}) {
             val removed = (main?.removed ?: 0) + (safe?.removed ?: 0)
             QeftoLog.i("cloud", if (removed > 0) "Tidied the log: $removed old entries replaced by a checkpoint" else "Log tidy: nothing to do ($minimum needed)")
             if (removed > 0) tidyPrefs.edit().putLong("at", now).putInt("removed", removed).apply()
-            if (removed > 0) "Tidied: $removed old notes replaced by one summary" else "Nothing to tidy yet"
+            if (removed > 0) msg("Tidied: {} old notes replaced by one summary", removed) else msg("Nothing to tidy yet")
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             QeftoLog.w("cloud", "Log tidy failed: ${e.javaClass.simpleName}")
@@ -89,7 +91,7 @@ internal fun Cloud.savedProfile(): CloudProfile? {
 internal fun Cloud.loadProfile(client: Telegram, me: TdApi.User): Boolean {
     val username = me.usernames?.activeUsernames?.firstOrNull().orEmpty()
     val name = listOf(me.firstName, me.lastName).filter { it.isNotBlank() }.joinToString(" ")
-    if (!CloudAccounts.checkTwin(context, accountId, me.id, if (username.isNotBlank()) "@$username" else name.ifBlank { "This account" })) return false
+    if (!CloudAccounts.checkTwin(context, accountId, me.id, if (username.isNotBlank()) "@$username" else name.ifBlank { tr("This account") })) return false
     secrets.putPlain(PROFILE_ID, me.id.toString())
     secrets.putText(PROFILE_NAME, name)
     secrets.putText(PROFILE_USER, username)
@@ -122,7 +124,7 @@ internal fun Cloud.sessionEnded(client: Telegram) {
     QeftoLog.w("cloud", "Telegram ended this phone's session")
     val shown = profileState.value
     endedState.value = true
-    signOutHere(client, CloudPhase.SignedOut("Your Telegram session on this phone was ended, from another device or by Telegram."),
+    signOutHere(client, CloudPhase.SignedOut(msg("Your Telegram session on this phone was ended, from another device or by Telegram.")),
         sendLogOut = !client.loggedOut)
     profileState.value = shown
 }
@@ -188,9 +190,9 @@ private fun Cloud.signOutHere(client: Telegram?, phase: CloudPhase, sendLogOut: 
 fun Cloud.startOver(keepOld: Boolean, done: (String?) -> Unit) {
     val client = telegram
     val chat = backend?.chatId ?: secrets.plain(CHANNEL)?.toLongOrNull()
-    if (client == null || chat == null || phaseState.value !is CloudPhase.Unlock) { done("Open the cloud's unlock page first."); return }
+    if (client == null || chat == null || phaseState.value !is CloudPhase.Unlock) { done(msg("Open the cloud's unlock page first.")); return }
     prepareJob?.cancel(); prepareJob = null
-    phaseState.value = CloudPhase.Preparing(if (keepOld) "Putting the old cloud aside" else "Deleting the old cloud")
+    phaseState.value = CloudPhase.Preparing(if (keepOld) msg("Putting the old cloud aside") else msg("Deleting the old cloud"))
     scope.launch {
         try {
             if (keepOld) {

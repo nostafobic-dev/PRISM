@@ -1,5 +1,6 @@
 package dev.nostafobic.qefto.cloud
 
+import dev.nostafobic.qefto.design.msg
 import org.bouncycastle.crypto.generators.Argon2BytesGenerator
 import org.bouncycastle.crypto.params.Argon2Parameters
 import org.json.JSONObject
@@ -119,13 +120,13 @@ object CloudCrypto {
 
     /** Opens [seal]'s output; throws [CloudLockedException] when the key or the purpose is wrong or the data was changed. */
     fun open(key: ByteArray, sealed: ByteArray, purpose: String): ByteArray {
-        if (sealed.size < NONCE_BYTES + TAG_BYTES) throw CloudLockedException("Damaged record.")
+        if (sealed.size < NONCE_BYTES + TAG_BYTES) throw CloudLockedException(msg("Damaged record."))
         return try {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BYTES * 8, sealed, 0, NONCE_BYTES))
             cipher.updateAAD(purpose.toByteArray())
             cipher.doFinal(sealed, NONCE_BYTES, sealed.size - NONCE_BYTES)
-        } catch (e: GeneralSecurityException) { throw CloudLockedException("Wrong key, or the data was changed.") }
+        } catch (e: GeneralSecurityException) { throw CloudLockedException(msg("Wrong key, or the data was changed.")) }
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -203,8 +204,8 @@ object CloudCrypto {
      */
     fun decrypt(fileKey: ByteArray, input: InputStream, output: OutputStream): Long {
         val header = ByteArray(HEADER_BYTES)
-        if (readFully(input, header) != HEADER_BYTES || !header.copyOfRange(0, 4).contentEquals(MAGIC)) throw CloudLockedException("Not a Qefto Cloud file.")
-        if (header[4].toInt() != FORMAT || header[5].toInt() != SEGMENT_LOG2) throw CloudLockedException("Unsupported file format.")
+        if (readFully(input, header) != HEADER_BYTES || !header.copyOfRange(0, 4).contentEquals(MAGIC)) throw CloudLockedException(msg("Not a Qefto Cloud file."))
+        if (header[4].toInt() != FORMAT || header[5].toInt() != SEGMENT_LOG2) throw CloudLockedException(msg("Unsupported file format."))
         val prefix = header.copyOfRange(6, 13)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         val key = SecretKeySpec(fileKey, "AES")
@@ -214,14 +215,14 @@ object CloudCrypto {
         var index = 0L
         var total = 0L
         while (true) {
-            if (currentSize < TAG_BYTES) throw CloudLockedException("The file was cut short.")
+            if (currentSize < TAG_BYTES) throw CloudLockedException(msg("The file was cut short."))
             val nextSize = if (currentSize == SEGMENT + TAG_BYTES) readFully(input, next) else 0
             val last = nextSize == 0
             val plain = try {
                 cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BYTES * 8, nonce(prefix, index, last)))
                 cipher.updateAAD(header)
                 cipher.doFinal(current, 0, currentSize)
-            } catch (e: GeneralSecurityException) { throw CloudLockedException("Wrong key, or the file was changed or cut short.") }
+            } catch (e: GeneralSecurityException) { throw CloudLockedException(msg("Wrong key, or the file was changed or cut short.")) }
             output.write(plain)
             total += plain.size
             if (last) break
@@ -241,7 +242,7 @@ object CloudCrypto {
         cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(fileKey, "AES"), GCMParameterSpec(TAG_BYTES * 8, nonce(header.copyOfRange(6, 13), index, last)))
         cipher.updateAAD(header)
         cipher.doFinal(sealed)
-    } catch (e: GeneralSecurityException) { throw CloudLockedException("Wrong key, or the file was changed.") }
+    } catch (e: GeneralSecurityException) { throw CloudLockedException(msg("Wrong key, or the file was changed.")) }
 
     private fun readFully(input: InputStream, buffer: ByteArray): Int {
         var n = 0
@@ -355,7 +356,7 @@ data class Keychain(val kdf: CloudCrypto.Kdf, val byPassphrase: ByteArray, val b
 
         fun read(json: String): Keychain {
             val o = JSONObject(json)
-            require(o.getInt("v") == 1) { "This cloud was made by a newer Qefto. Update Qefto to open it." }
+            require(o.getInt("v") == 1) { msg("This cloud was made by a newer Qefto. Update Qefto to open it.") }
             val purpose = o.optString("purpose", PURPOSE)
             require(purpose == PURPOSE || purpose == SAFE_PURPOSE) { "Unknown keychain." }
             return Keychain(CloudCrypto.Kdf.read(o.getJSONObject("kdf")), CloudCrypto.unb64(o.getString("pass")),

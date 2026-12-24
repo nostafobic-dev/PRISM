@@ -90,17 +90,17 @@ internal object HubTransferNotices {
         val active = rows.filter { it.phase.active }
         if (active.isEmpty()) return null
         val files = active.map { it.batch }.distinct().size
-        val devices = active.map { it.to.name.ifBlank { "a device" } }.distinct()
-        val to = if (devices.size == 1) devices.first() else "${devices.size} devices"
-        val title = "Sending ${if (files == 1) "a file" else "$files files"} to $to"
+        val devices = active.map { it.to.name.ifBlank { tr("a device") } }.distinct()
+        val to = if (devices.size == 1) devices.first() else tr("{} devices", devices.size)
+        val title = if (files == 1) tr("Sending a file to {}", to) else tr("Sending {} files to {}", files, to)
         val moving = active.filter { it.phase == Sharing.Phase.Sending || it.phase == Sharing.Phase.Delivering }
         if (moving.isEmpty()) {
             val asking = active.firstOrNull { it.phase == Sharing.Phase.Asking }
             val ready = active.firstOrNull { it.phase == Sharing.Phase.Ready }
             return HubTransferNotice(title, when {
-                asking != null -> "Waiting for ${asking.to.name.ifBlank { "them" }} to accept"
-                ready != null -> "Waiting for ${ready.to.name.ifBlank { "them" }} to tap Save file"
-                else -> "Waiting to start"
+                asking != null -> asking.to.name.let { if (it.isBlank()) tr("Waiting for them to accept") else tr("Waiting for {} to accept", it) }
+                ready != null -> ready.to.name.let { if (it.isBlank()) tr("Waiting for them to tap Save file") else tr("Waiting for {} to tap Save file", it) }
+                else -> tr("Waiting to start")
             }, null, null, null)
         }
         val size = active.sumOf { it.size.coerceAtLeast(0) }
@@ -108,22 +108,22 @@ internal object HubTransferNotices {
         val now = moving.first()
         val percent = if (size > 0) (done * 100 / size).toInt().coerceIn(0, 100) else null
         return HubTransferNotice(title, listOfNotNull(now.name, bytesLine(done, size)).joinToString(" · "), paceLine(rate, done, size),
-            percent, percent?.let { "$it%" })
+            percent, percent?.let { tr("{}%", it) })
     }
 
     fun receiving(rows: List<Sharing.Incoming>, rate: Float?): HubTransferNotice? {
         val active = rows.filter { it.phase == Sharing.InPhase.Receiving || it.phase == Sharing.InPhase.Saving }
         if (active.isEmpty()) return null
         val senders = active.map { senderName(it.fromId, it.fromName) }.distinct()
-        val from = if (senders.size == 1) senders.first() else "${senders.size} devices"
-        val title = "Receiving ${if (active.size == 1) "a file" else "${active.size} files"} from $from"
+        val from = if (senders.size == 1) senders.first() else tr("{} devices", senders.size)
+        val title = if (active.size == 1) tr("Receiving a file from {}", from) else tr("Receiving {} files from {}", active.size, from)
         val totals = transferTotals(emptyList(), active)
         val size = totals?.size ?: 0L
         val done = totals?.done ?: 0L
         val now = active.firstOrNull { it.phase == Sharing.InPhase.Receiving } ?: active.first()
         val percent = if (size > 0) (done * 100 / size).toInt().coerceIn(0, 100) else null
         return HubTransferNotice(title, listOfNotNull(now.name, bytesLine(done, size)).joinToString(" · "), paceLine(rate, done, size),
-            percent, percent?.let { "$it%" })
+            percent, percent?.let { tr("{}%", it) })
     }
 
     /** What's left once a sending run ends: "Sent 3 files to Pixel" (and how many failed), or null to just go. */
@@ -132,14 +132,14 @@ internal object HubTransferNotices {
         val failed = rows.filter { it.phase == Sharing.Phase.Failed || it.phase == Sharing.Phase.Declined }
         if (sent.isEmpty() && failed.isEmpty()) return null
         val files = sent.map { it.batch }.distinct().size
-        val devices = sent.map { it.to.name.ifBlank { "a device" } }.distinct()
-        val to = if (devices.size == 1) devices.first() else "${devices.size} devices"
+        val devices = sent.map { it.to.name.ifBlank { tr("a device") } }.distinct()
+        val to = if (devices.size == 1) devices.first() else tr("{} devices", devices.size)
         val text = listOfNotNull(
             sent.map { it.name }.distinct().take(3).joinToString(", ").ifBlank { null },
-            failed.size.takeIf { it > 0 }?.let { "$it didn't go" },
+            failed.size.takeIf { it > 0 }?.let { tr("{} didn't go", it) },
         ).joinToString(" · ")
-        return if (sent.isEmpty()) "Couldn't send ${failed.map { it.batch }.distinct().size.let { if (it == 1) "a file" else "$it files" }}" to text
-        else "Sent ${if (files == 1) "a file" else "$files files"} to $to" to text
+        return if (sent.isEmpty()) failed.map { it.batch }.distinct().size.let { if (it == 1) tr("Couldn't send a file") else tr("Couldn't send {} files", it) } to text
+        else (if (files == 1) tr("Sent a file to {}", to) else tr("Sent {} files to {}", files, to)) to text
     }
 
     private val started = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -196,7 +196,7 @@ internal object HubTransferNotices {
     private fun channel(context: Context) {
         if (channelMade) return
         context.getSystemService(NotificationManager::class.java)
-            ?.createNotificationChannel(NotificationChannel(CHANNEL, "Sending and receiving files", NotificationManager.IMPORTANCE_LOW))
+            ?.createNotificationChannel(NotificationChannel(CHANNEL, tr("Sending and receiving files"), NotificationManager.IMPORTANCE_LOW))
         channelMade = true
     }
 
@@ -219,8 +219,8 @@ internal object HubTransferNotices {
             // The names stay off the lock screen.
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(Notification.Builder(context, CHANNEL).setSmallIcon(if (receive) R.drawable.ic_download else R.drawable.ic_share)
-                .setContentTitle(if (receive) "Receiving files" else "Sending files").build())
-            .addAction(Notification.Action.Builder(null, "Cancel", cancel).build())
+                .setContentTitle(if (receive) tr("Receiving files") else tr("Sending files")).build())
+            .addAction(Notification.Action.Builder(null, tr("Cancel"), cancel).build())
         if (notice.sub != null) builder.setSubText(notice.sub)
         LiveUpdate.promote(builder, notice.chip)
         return builder.build()
@@ -233,6 +233,6 @@ internal object HubTransferNotices {
             .setContentTitle(title).setContentText(text.ifBlank { null }).setContentIntent(open).setAutoCancel(true)
             .setCategory(Notification.CATEGORY_STATUS).setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_share).setContentTitle(title).build())
-            .addAction(Notification.Action.Builder(null, "Open", open).build()).build()
+            .addAction(Notification.Action.Builder(null, tr("Open"), open).build()).build()
     }
 }

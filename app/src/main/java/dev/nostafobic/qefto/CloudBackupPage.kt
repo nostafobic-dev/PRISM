@@ -5,8 +5,13 @@ package dev.nostafobic.qefto
 
 import android.content.Intent
 import android.net.Uri
-import android.text.format.DateUtils
 import android.text.format.Formatter
+import dev.nostafobic.qefto.design.agoText
+import dev.nostafobic.qefto.design.msg
+import dev.nostafobic.qefto.design.num
+import dev.nostafobic.qefto.design.told
+import dev.nostafobic.qefto.design.tr
+import dev.nostafobic.qefto.design.trAs
 import dev.nostafobic.qefto.files.PhoneFiles
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -117,11 +122,15 @@ internal fun TransfersSummary(list: List<CloudTransfer>, status: CameraBackup.St
                 QeftoIcon(R.drawable.ic_backup, null, size = 20.dp, tint = if (moving) QeftoColors.Success else QeftoColors.Silver)
             }
             Column(Modifier.weight(1f)) {
-                QeftoText(when { backingUp -> "Backing up"; active.isNotEmpty() -> "Transfers"; else -> "Automatic backup" }, style = Qefto.type.headline, maxLines = 1)
+                // 2.1.1: on two lines, a little smaller if a word needs it, where "Stop all" leaves it too little room.
+                val title = when { backingUp -> tr("Backing up"); active.isNotEmpty() -> tr("Transfers"); else -> tr("Automatic backup") }
+                androidx.compose.foundation.layout.BoxWithConstraints {
+                    QeftoText(title, style = dev.nostafobic.qefto.design.fitted(title.split(' '), Qefto.type.headline, maxWidth), maxLines = 2)
+                }
                 Note(when {
-                    backingUp -> "${status.uploaded} uploaded · ${queue.size} to go"
-                    active.isNotEmpty() -> "$finished of ${list.size} done"
-                    else -> status.message.ifBlank { "Folder backups report here. Set them up in You › Settings › Cloud." }
+                    backingUp -> tr("{} uploaded · {} to go", status.uploaded, queue.size)
+                    active.isNotEmpty() -> tr("{} of {} done", finished, list.size)
+                    else -> told(status.message).ifBlank { tr("Folder backups report here. Set them up in You › Settings › Cloud.") }
                 })
             }
             // rc34 (N-308): every account's; the folder backup's pass stops with them.
@@ -130,25 +139,25 @@ internal fun TransfersSummary(list: List<CloudTransfer>, status: CameraBackup.St
             androidx.compose.animation.AnimatedVisibility(moving, label = "Stop all",
                 enter = if (still) androidx.compose.animation.EnterTransition.None else fadeIn(tween(200, delayMillis = 60)) + expandHorizontally(tween(220), expandFrom = Alignment.End),
                 exit = if (still) androidx.compose.animation.ExitTransition.None else fadeOut(tween(120)) + shrinkHorizontally(tween(200), shrinkTowards = Alignment.End)) {
-                GlassButton("Stop all", {
+                GlassButton(tr("Stop all"), {
                     Cloud.live().forEach { it.stopTransfers() }
                     if (backingUp) CameraBackup.stop(context)
                 }, kind = ButtonKind.Danger)
             }
         }
         NoteUnder(if ((backingUp || active.any { it.upload }) && dev.nostafobic.qefto.cloud.TelegramLimits.slowedNow(now))
-            "Telegram is limiting this account's upload speed. It does this to accounts without Telegram Premium once they have uploaded a lot; Premium lifts it. Qefto keeps going at the speed Telegram allows." else "", StatusTone.Warning, QeftoSpace.s) {
+            tr("Telegram is limiting this account's upload speed. It does this to accounts without Telegram Premium once they have uploaded a lot; Premium lifts it. Qefto keeps going at the speed Telegram allows.") else "", StatusTone.Warning, QeftoSpace.s) {
             // Telegram's own limits: QEFTO waits them out and goes on by itself.
-            NoteUnder(if (until > now) "Telegram asked Qefto to slow down. Uploads continue in ${((until - now) / 1000).let { "%d:%02d".format(it / 60, it % 60) }}, by themselves." else "", StatusTone.Warning, QeftoSpace.s) {
+            NoteUnder(if (until > now) tr("Telegram asked Qefto to slow down. Uploads continue in {}, by themselves.", num(((until - now) / 1000).let { "%d:%02d".format(java.util.Locale.ROOT, it / 60, it % 60) })) else "", StatusTone.Warning, QeftoSpace.s) {
                 ViewSwitch(when { moving -> 0; status.lastRun > 0 -> 1; else -> 2 }, label = "Backup now") { stage -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
                 if (stage == 0) {
                     GlassProgress(if (size > 0) (done.toFloat() / size).coerceIn(0f, 1f) else null)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-                        Note(if (size > 0) "${Formatter.formatShortFileSize(context, done)} of ${Formatter.formatShortFileSize(context, size)}" else "",
+                        Note(if (size > 0) tr("{} of {}", num(Formatter.formatShortFileSize(context, done)), num(Formatter.formatShortFileSize(context, size))) else "",
                             modifier = Modifier.weight(1f))
                         dev.nostafobic.qefto.design.TransferRateNote("all", done, size)
                     }
-                } else if (stage == 1) Note("Last check ${DateUtils.getRelativeTimeSpanString(status.lastRun)} · ${status.uploaded} uploaded")
+                } else if (stage == 1) Note(tr("Last check {} · {} uploaded", agoText(status.lastRun), status.uploaded))
                 } }
             }
         }
@@ -178,8 +187,8 @@ internal fun QueuedLine(q: CameraBackup.Queued, modifier: Modifier = Modifier, s
         }
         QeftoIcon(R.drawable.ic_cloud_upload, null, size = 16.dp, tint = QeftoColors.Muted)
         QeftoText(q.name, Modifier.weight(1f), style = Qefto.type.body, maxLines = 1)
-        QeftoText(if (q.size > 0) Formatter.formatShortFileSize(context, q.size) else "Waiting", style = Qefto.type.caption, color = QeftoColors.Muted)
-        dev.nostafobic.qefto.design.PlainIconButton(R.drawable.ic_stop, "Stop ${q.name}", { CameraBackup.skip(q.key) }, tint = QeftoColors.Fault)
+        QeftoText(if (q.size > 0) num(Formatter.formatShortFileSize(context, q.size)) else tr("Waiting"), style = Qefto.type.caption, color = QeftoColors.Muted)
+        dev.nostafobic.qefto.design.PlainIconButton(R.drawable.ic_stop, tr("Stop {}", q.name), { CameraBackup.skip(q.key) }, tint = QeftoColors.Fault)
     }
 }
 
@@ -189,14 +198,14 @@ internal fun TransferCard(t: CloudTransfer, stop: (() -> Unit)? = null, owner: C
     // 2.1.0 (owner after rc13): slimmer, as the summary.
     GlassPanel(spacing = QeftoSpace.s, contentPadding = SLIM_CARD) {
         // 373: the bar folds away as the file is done, and why one failed unfolds.
-        NoteUnder(if (t.state == CloudTransfer.State.Failed) t.error else "", gap = QeftoSpace.s) {
+        NoteUnder(if (t.state == CloudTransfer.State.Failed) told(t.error) else "", gap = QeftoSpace.s) {
             dev.nostafobic.qefto.design.Unfold(t.state == CloudTransfer.State.Running, QeftoSpace.s, above = { TransferLine(t, stop = stop, owner = owner) }) {
                 GlassProgress(t.fraction)
                 dev.nostafobic.qefto.design.TransferRateNote(t.id, t.done, t.total)
             }
         }
-        if (t.error == Cloud.SKIPPED) Note("Already in this folder, so it wasn't uploaded again.")
-        else if (t.state == CloudTransfer.State.Done && t.error.isNotBlank()) Note(t.error)
+        if (t.error == Cloud.SKIPPED) Note(tr("Already in this folder, so it wasn't uploaded again."))
+        else if (t.state == CloudTransfer.State.Done && t.error.isNotBlank()) Note(told(t.error))
     }
 }
 
@@ -214,16 +223,16 @@ internal fun TransferLine(t: CloudTransfer, modifier: Modifier = Modifier, stop:
         QeftoIcon(if (t.upload) R.drawable.ic_cloud_upload else R.drawable.ic_download, null, size = 16.dp, tint = QeftoColors.Muted)
         QeftoText(t.name, Modifier.weight(1f), style = Qefto.type.body, maxLines = 1)
         QeftoText(when (t.state) {
-            CloudTransfer.State.Waiting -> if (t.total > 0) Formatter.formatShortFileSize(context, t.total) else "Waiting"
-            CloudTransfer.State.Running -> t.fraction?.let { "${(it * 100).toInt()}%" } ?: "…"
-            CloudTransfer.State.Done -> if (t.error == Cloud.SKIPPED || t.error.isNotBlank()) "Skipped" else "Done"
-            CloudTransfer.State.Failed -> "Failed"
+            CloudTransfer.State.Waiting -> if (t.total > 0) num(Formatter.formatShortFileSize(context, t.total)) else tr("Waiting")
+            CloudTransfer.State.Running -> t.fraction?.let { tr("{}%", (it * 100).toInt()) } ?: "…"
+            CloudTransfer.State.Done -> if (t.error == Cloud.SKIPPED || t.error.isNotBlank()) tr("Skipped") else BackupView.Done.shown
+            CloudTransfer.State.Failed -> tr("Failed")
         }, style = Qefto.type.caption, color = when (t.state) {
             CloudTransfer.State.Done -> QeftoColors.Success
             CloudTransfer.State.Failed -> QeftoColors.Fault
             else -> QeftoColors.Muted
         })
-        if (stop != null && active) dev.nostafobic.qefto.design.PlainIconButton(R.drawable.ic_stop, "Stop ${t.name}", stop, tint = QeftoColors.Fault)
+        if (stop != null && active) dev.nostafobic.qefto.design.PlainIconButton(R.drawable.ic_stop, tr("Stop {}", t.name), stop, tint = QeftoColors.Fault)
     }
 }
 
@@ -238,7 +247,7 @@ private fun TransferAccounts(owner: Cloud, t: CloudTransfer) {
     val from by owner.profile.collectAsState()
     val target = remember(t.toAccount, accounts) { t.toAccount.takeIf { it.isNotEmpty() && it in accounts }?.let { Cloud.of(context, it) } }
     val toProfile = target?.profile?.collectAsState()?.value
-    val words = (from?.at() ?: owner.named) + (target?.let { " to " + (toProfile?.at() ?: it.named) } ?: "")
+    val words = (from?.at() ?: owner.named).let { by -> if (target == null) by else tr("{} to {}", by, toProfile?.at() ?: target.named) }
     Row(Modifier.semantics(mergeDescendants = true) { contentDescription = words }, verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
         MiniAvatar(from, accountColour(owner.accountId))
@@ -267,7 +276,7 @@ private val TRANSFER_AVATAR = 24.dp
 internal fun TransferGroupTitle(title: String, count: Int, action: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(top = QeftoSpace.s), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
         QeftoText(title, style = Qefto.type.headline)
-        QeftoText("$count", Modifier.weight(1f), style = Qefto.type.label, color = QeftoColors.Muted)
+        QeftoText(num("$count"), Modifier.weight(1f), style = Qefto.type.label, color = QeftoColors.Muted)
         action?.invoke()
     }
 }
@@ -302,26 +311,26 @@ internal fun BackupPage(cloud: Cloud) {
     QeftoLazyPage {
         item(key = "title") {
             val quiet = transfers.isEmpty() && queue.isEmpty()
-            LargeTitle("Backup", if (quiet) null else "${running.size + waiting.size + queue.size} active · ${done.size} done · ${failed.size} failed",
-                trailing = accountChip(), intro = if (quiet) PageIntro("cloud.backup", "What's uploading and downloading right now.") else null)
+            LargeTitle(tr("Backup"), if (quiet) null else tr("{} active · {} done · {} failed", running.size + waiting.size + queue.size, done.size, failed.size),
+                trailing = accountChip(), intro = if (quiet) PageIntro("cloud.backup", tr("What's uploading and downloading right now.")) else null)
         }
         item(key = "views") {
             // 2.0.1 part 2 (item 11): no red dot on Active any more; the top bar's progress mark shows transfers.
-            dev.nostafobic.qefto.design.GlassSegmented(BackupView.entries.map { it to it.label }, view, { viewName = it.name }, Modifier.fillMaxWidth())
+            dev.nostafobic.qefto.design.GlassSegmented(BackupView.entries.map { it to it.shown }, view, { viewName = it.name }, Modifier.fillMaxWidth())
         }
         when (view) {
             BackupView.Active -> {
                 // 2.1.0 (owner after rc13): one card, Backing up (it was the automatic backup's card and the transfers' two).
                 item(key = "summary") { TransfersSummary(transfers, status, queue) }
                 if (running.isEmpty() && waiting.isEmpty() && queue.isEmpty()) item(key = "none") {
-                    EmptyState(R.drawable.ic_cloud_upload, "Nothing uploading", "Uploads and downloads show their progress here, and in a notification while Qefto is in the background.", Modifier.animateItem())
+                    EmptyState(R.drawable.ic_cloud_upload, tr("Nothing uploading"), tr("Uploads and downloads show their progress here, and in a notification while Qefto is in the background."), Modifier.animateItem())
                 } else {
                     if (running.isNotEmpty()) {
-                        item(key = "h-now") { Box(Modifier.animateItem()) { TransferGroupTitle("Now", running.size) } }
+                        item(key = "h-now") { Box(Modifier.animateItem()) { TransferGroupTitle(tr("Now"), running.size) } }
                         items(running, key = ::key) { t -> Box(Modifier.animateItem()) { TransferCard(t, stop = { ownerOf(t).stopOne(t.id) }, owner = shownOwner(t)) } }
                     }
                     if (waiting.isNotEmpty() || queue.isNotEmpty()) {
-                        item(key = "h-waiting") { Box(Modifier.animateItem()) { TransferGroupTitle("Waiting", waiting.size + queue.size) } }
+                        item(key = "h-waiting") { Box(Modifier.animateItem()) { TransferGroupTitle(tr("Waiting"), waiting.size + queue.size) } }
                         items(waiting, key = ::key) { t -> TransferLine(t, Modifier.animateItem().padding(horizontal = QeftoSpace.s), stop = { ownerOf(t).stopOne(t.id) }, owner = shownOwner(t)) }
                         // Every file the folder backup still has to send, each with its own Stop.
                         items(queue, key = { "q-" + it.account + "-" + it.key }) { q ->
@@ -332,11 +341,11 @@ internal fun BackupPage(cloud: Cloud) {
             }
             BackupView.Done -> {
                 if (done.isEmpty()) item(key = "none-done") {
-                    EmptyState(R.drawable.ic_cloud, "No finished transfers", "Files that went up to your cloud or came down to this phone are listed here.", Modifier.animateItem())
+                    EmptyState(R.drawable.ic_cloud, tr("No finished transfers"), tr("Files that went up to your cloud or came down to this phone are listed here."), Modifier.animateItem())
                 } else {
                     item(key = "h-done") {
-                        TransferGroupTitle("Done", done.size, action = {
-                            GlassButton("Clear", { Cloud.live().forEach { it.clearFinished(CloudTransfer.State.Done) } }, icon = R.drawable.ic_clean, kind = ButtonKind.Secondary)
+                        TransferGroupTitle(BackupView.Done.shown, done.size, action = {
+                            GlassButton(tr("Clear"), { Cloud.live().forEach { it.clearFinished(CloudTransfer.State.Done) } }, icon = R.drawable.ic_clean, kind = ButtonKind.Secondary)
                         })
                     }
                     items(done, key = ::key) { t -> TransferLine(t, Modifier.animateItem().padding(horizontal = QeftoSpace.s, vertical = QeftoSpace.xs), owner = shownOwner(t)) }
@@ -344,13 +353,13 @@ internal fun BackupPage(cloud: Cloud) {
             }
             BackupView.Failed -> {
                 if (failed.isEmpty()) item(key = "none-failed") {
-                    EmptyState(R.drawable.ic_check, "Nothing failed", "Uploads and downloads that stopped or failed show here, to retry or clear.", Modifier.animateItem())
+                    EmptyState(R.drawable.ic_check, tr("Nothing failed"), tr("Uploads and downloads that stopped or failed show here, to retry or clear."), Modifier.animateItem())
                 } else {
                     item(key = "h-failed") {
-                        TransferGroupTitle("Failed", failed.size, action = {
+                        TransferGroupTitle(tr("Failed"), failed.size, action = {
                             if (failed.any { ownerOf(it).canRetry(it.id) })
-                                GlassButton("Retry all", { failed.groupBy(::ownerOf).forEach { (c, rows) -> c.retry(rows.map { it.id }) } }, icon = R.drawable.ic_reset, kind = ButtonKind.Secondary)
-                            GlassButton("Clear", { Cloud.live().forEach { it.clearFinished(CloudTransfer.State.Failed) } }, icon = R.drawable.ic_clean, kind = ButtonKind.Quiet)
+                                GlassButton(tr("Retry all"), { failed.groupBy(::ownerOf).forEach { (c, rows) -> c.retry(rows.map { it.id }) } }, icon = R.drawable.ic_reset, kind = ButtonKind.Secondary)
+                            GlassButton(tr("Clear"), { Cloud.live().forEach { it.clearFinished(CloudTransfer.State.Failed) } }, icon = R.drawable.ic_clean, kind = ButtonKind.Quiet)
                         })
                     }
                     items(failed, key = ::key) { t -> Box(Modifier.animateItem()) { TransferCard(t, owner = shownOwner(t)) } }
@@ -362,7 +371,10 @@ internal fun BackupPage(cloud: Cloud) {
 
 /** Cloud → Backup's three views (rc3), as Media → Queue has them. A stopped transfer counts as failed (it can be retried). */
 internal enum class BackupView(val label: String) {
-    Active("Active"), Done("Done"), Failed("Failed");
+    Active(msg("Active")), Done(msg("Done")), Failed(msg("Failed"));
+
+    /** "Done" is a button's word in Bangla; a finished transfer is "Completed", as on Queue. */
+    val shown: String get() = if (this == Done) trAs("Done", tr("Completed")) else tr(label)
 
     fun matches(t: CloudTransfer) = when (this) {
         Active -> t.state == CloudTransfer.State.Running || t.state == CloudTransfer.State.Waiting
@@ -406,24 +418,24 @@ internal fun FolderBackupPanel(addFolder: () -> Unit) {
         // 2.0.1 part 5b: the first folder turned on gets the "Backup is on" tip, once (Tips.moments).
         if (on && !settings.active) Tips.say(context, "backupOn")
         update(if (on) settings.withFolder(path, onScreen.accountId) else settings.withoutFolder(path))
-        if (on) { CameraBackup.runNow(context); toast.show("${java.io.File(path).name} will be backed up" + if (accounts.size > 1) " to ${onScreen.named}" else "") }
+        if (on) { CameraBackup.runNow(context); java.io.File(path).name.let { toast.show(if (accounts.size > 1) tr("{} will be backed up to {}", it, onScreen.named) else tr("{} will be backed up", it)) } }
     }
-    SectionCard("Folder backup", Modifier.tipAnchor("cloud.backup", dev.nostafobic.qefto.design.sectionShape()), detail = if (settings.folders.isEmpty()) "Off" else "${settings.folders.size} folder${if (settings.folders.size == 1) "" else "s"}", icon = R.drawable.ic_backup) {
+    SectionCard(tr("Folder backup"), Modifier.tipAnchor("cloud.backup", dev.nostafobic.qefto.design.sectionShape()), detail = settings.folders.size.let { if (it == 0) tr("Off") else if (it == 1) tr("1 folder") else tr("{} folders", it) }, icon = R.drawable.ic_backup) {
         dev.nostafobic.qefto.design.Unfold(settings.folders.isNotEmpty(), above = {
-            Note(if (accounts.size > 1) "Pick folders on this phone and the account each goes to. Qefto keeps each one in that account's cloud as it is, with its subfolders, encrypted. New files go up by themselves, each only once, to one account."
-                else "Pick folders on this phone. Qefto keeps each one in your cloud as it is, with its subfolders, encrypted. New files go up by themselves, each only once.")
+            Note(if (accounts.size > 1) tr("Pick folders on this phone and the account each goes to. Qefto keeps each one in that account's cloud as it is, with its subfolders, encrypted. New files go up by themselves, each only once, to one account.")
+                else tr("Pick folders on this phone. Qefto keeps each one in your cloud as it is, with its subfolders, encrypted. New files go up by themselves, each only once."))
         }) {
             BackupStatus(status)
             if (!unrestricted) {
-                WarningNote("This phone limits Qefto in the background, so new files may wait until you open Qefto.")
-                GlassButton("Let Qefto run in the background", { guide = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_battery,
+                WarningNote(tr("This phone limits Qefto in the background, so new files may wait until you open Qefto."))
+                GlassButton(tr("Let Qefto run in the background"), { guide = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_battery,
                     kind = ButtonKind.Secondary)
             }
         }
         if (guide) BackgroundGuide { guide = false; unrestricted = BackgroundSteps.unrestricted(context) }
         if (!granted) {
-            WarningNote("Folder backup needs \"All files access\" for Qefto.")
-            GlassButton("Allow all files access", {
+            WarningNote(tr("Folder backup needs \"All files access\" for Qefto."))
+            GlassButton(tr("Allow all files access"), {
                 runCatching {
                     context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}"))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -442,44 +454,44 @@ internal fun FolderBackupPanel(addFolder: () -> Unit) {
                 val account = if (on && accounts.size > 1) settings.accountOf(path, accounts) else null
                 Column(Modifier.weight(1f)) {
                     QeftoText(file.name, style = Qefto.type.headline, maxLines = 1)
-                    Note(path.removePrefix(dev.nostafobic.qefto.files.PhoneFiles.root.path).trimStart('/').ifBlank { "Internal storage" })
+                    Note(path.removePrefix(dev.nostafobic.qefto.files.PhoneFiles.root.path).trimStart('/').ifBlank { tr("Internal storage") })
                     // rc34: turned on in another account: says which.
                     if (account != null && account != onScreen.accountId) {
                         val to = remember(account) { Cloud.of(context, account) }
                         val profile by to.profile.collectAsState()
-                        Note("Backed up to ${profile?.at() ?: to.named}", QeftoColors.Cyan)
+                        Note(tr("Backed up to {}", profile?.at() ?: to.named), QeftoColors.Cyan)
                     }
                 }
-                if (account != null) AccountChipOf(account, "${file.name} goes to ${Cloud.of(context, account).named}. Choose the account", { choosing = path })
+                if (account != null) AccountChipOf(account, tr("{} goes to {}. Choose the account", file.name, Cloud.of(context, account).named), { choosing = path })
                 // 2.1.0 (371): its place is kept while the folder is off, so turning it on makes the row no taller.
                 else if (accounts.size > 1) Spacer(Modifier.size(dev.nostafobic.qefto.design.MinTouch))
                 if (granted) dev.nostafobic.qefto.design.GlassToggle(on, { toggle(path, it) })
             }
         }
         choosing?.let { path ->
-            AccountPickSheet("Back up ${java.io.File(path).name} to", settings.accountOf(path, accounts),
-                "Files already backed up stay where they are. New files go to the account you pick, unless one of your accounts already has them.",
+            AccountPickSheet(tr("Back up {} to", java.io.File(path).name), settings.accountOf(path, accounts),
+                tr("Files already backed up stay where they are. New files go to the account you pick, unless one of your accounts already has them."),
                 dismiss = { choosing = null }) { id ->
                 if (id != settings.accountOf(path, accounts)) {
                     update(settings.withFolder(path, id)); CameraBackup.runNow(context)
-                    toast.show("${java.io.File(path).name} now goes to ${Cloud.of(context, id).named}")
+                    toast.show(tr("{} now goes to {}", java.io.File(path).name, Cloud.of(context, id).named))
                 }
             }
         }
         dev.nostafobic.qefto.design.Unfold(settings.folders.isNotEmpty(), above = {
-            GlassButton("Add another folder", addFolder, Modifier.fillMaxWidth(), icon = R.drawable.ic_folder_add, enabled = granted)
+            GlassButton(tr("Add another folder"), addFolder, Modifier.fillMaxWidth(), icon = R.drawable.ic_folder_add, enabled = granted)
         }) {
             GlassDivider()
-            ToggleRow("Wi-Fi only", "Don't use mobile data.", settings.wifiOnly, { update(settings.copy(wifiOnly = it)) })
-            ToggleRow("Only while charging", null, settings.charging, { update(settings.copy(charging = it)) })
+            ToggleRow(tr("Wi-Fi only"), tr("Don't use mobile data."), settings.wifiOnly, { update(settings.copy(wifiOnly = it)) })
+            ToggleRow(tr("Only while charging"), null, settings.charging, { update(settings.copy(charging = it)) })
             val fly = dev.nostafobic.qefto.design.LocalFlyFx.current
             val scope = rememberCoroutineScope()
             // beta91 (owner: it said "Backing up your folders" even with nothing to back up): it says it's checking, then
             // what the run found: how many new files are going up, or that there's nothing new.
-            GlassButton("Back up now", {
+            GlassButton(tr("Back up now"), {
                 val asked = System.currentTimeMillis()
                 CameraBackup.runNow(context)
-                toast.show(if (settings.wifiOnly) "Checking for new files (on Wi-Fi)…" else "Checking for new files…")
+                toast.show(if (settings.wifiOnly) tr("Checking for new files (on Wi-Fi)…") else tr("Checking for new files…"))
                 scope.launch {
                     val found = kotlinx.coroutines.withTimeoutOrNull(120_000) {
                         // The first report of the run that just started.
@@ -489,10 +501,10 @@ internal fun FolderBackupPanel(addFolder: () -> Unit) {
                         found.running && found.waiting + found.uploaded > 0 -> {
                             val n = found.waiting + found.uploaded
                             fly.fly(R.drawable.ic_cloud_upload, "tab:cloud-backup")
-                            toast.show(if (n == 1) "Backing up 1 new file" else "Backing up $n new files")
+                            toast.show(if (n == 1) tr("Backing up 1 new file") else tr("Backing up {} new files", n))
                         }
-                        found.uploaded == 0 && found.waiting <= 0 -> toast.show("Nothing new to back up. Everything is in your cloud.")
-                        else -> toast.show(found.message)
+                        found.uploaded == 0 && found.waiting <= 0 -> toast.show(tr("Nothing new to back up. Everything is in your cloud."))
+                        else -> toast.show(told(found.message))
                     }
                 }
             }, Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud_upload)
@@ -510,19 +522,19 @@ internal fun FolderBackupPanel(addFolder: () -> Unit) {
 internal fun BackupStatus(status: CameraBackup.Status) {
     // Not seen and not read out: they only hold the room.
     val room = Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics {}
-    val passes = listOf("Starting when Wi-Fi is available…", "Backing up · 9999 left", "Everything is backed up.")
+    val passes = listOf(tr("Starting when Wi-Fi is available…"), tr("Backing up · {} left", 9999), tr("Everything is backed up."))
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
         Box(Modifier.fillMaxWidth()) {
             passes.forEach { Note(it, modifier = room) }
             Note(when {
-                status.running -> "Backing up · ${status.waiting} left"
-                status.message.isNotBlank() -> status.message
-                status.lastRun > 0 -> "Folder backup is on."
-                else -> "Waiting for the first check."
+                status.running -> tr("Backing up · {} left", status.waiting)
+                status.message.isNotBlank() -> told(status.message)
+                status.lastRun > 0 -> tr("Folder backup is on.")
+                else -> tr("Waiting for the first check.")
             }, if (status.running) QeftoColors.Cyan else QeftoColors.Muted)
         }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-            val checked = if (status.lastRun > 0) "Checked ${DateUtils.getRelativeTimeSpanString(status.lastRun)}" else "Not checked yet"
+            val checked = if (status.lastRun > 0) tr("Checked {}", agoText(status.lastRun)) else tr("Not checked yet")
             Note(checked, modifier = if (status.running) room else Modifier)
             if (status.running) GlassProgress(null)
         }

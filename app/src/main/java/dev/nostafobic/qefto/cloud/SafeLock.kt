@@ -8,6 +8,8 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import androidx.core.content.ContextCompat
+import dev.nostafobic.qefto.design.msg
+import dev.nostafobic.qefto.design.tr
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -32,7 +34,7 @@ internal object SafeLock {
     }.getOrDefault(false)
 
     /** What to show when Android won't run a check at all (beta12: a missing permission closed QEFTO here). */
-    private const val REFUSED = "This phone wouldn't ask for your fingerprint or screen lock. Use your PIN or passphrase."
+    private val REFUSED = msg("This phone wouldn't ask for your fingerprint or screen lock. Use your PIN or password.")
 
     private fun key(alias: String, create: Boolean): SecretKey? {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -56,8 +58,8 @@ internal object SafeLock {
         val cipher = try {
             forget(place)
             Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key(alias(place), create = true)) }
-        } catch (e: Exception) { done(null, "This phone can't keep a fingerprint key (${e.javaClass.simpleName})."); return }
-        prompt(context, "Turn on fingerprint unlock", "Confirm it's you to unlock the Safe with your fingerprint", cipher) { ok, error ->
+        } catch (e: Exception) { done(null, msg("This phone can't keep a fingerprint key ({}).", e.javaClass.simpleName)); return }
+        prompt(context, tr("Turn on fingerprint unlock"), tr("Confirm it's you to unlock the Safe with your fingerprint"), cipher) { ok, error ->
             if (!ok) done(null, error) else done(runCatching { cipher.iv + cipher.doFinal(secret) }.getOrNull(), null)
         }
     }
@@ -65,12 +67,12 @@ internal object SafeLock {
     /** Asks for a fingerprint and decrypts what [seal] produced. */
     fun open(context: Context, place: AccountPlace, sealed: ByteArray, done: (ByteArray?, String?) -> Unit) {
         val cipher = try {
-            val key = key(alias(place), create = false) ?: run { done(null, "Fingerprint unlock was turned off. Use your passphrase."); return }
+            val key = key(alias(place), create = false) ?: run { done(null, msg("Fingerprint unlock was turned off. Use your passphrase.")); return }
             Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, sealed, 0, 12)) }
         } catch (e: KeyPermanentlyInvalidatedException) {
-            forget(place); done(null, "A fingerprint was added or removed on this phone, so fingerprint unlock was reset. Use your passphrase, then turn it on again."); return
-        } catch (e: Exception) { done(null, "Fingerprint unlock isn't available right now. Use your passphrase."); return }
-        prompt(context, "Unlock Safe", "Use your fingerprint", cipher) { ok, error ->
+            forget(place); done(null, msg("A fingerprint was added or removed on this phone, so fingerprint unlock was reset. Use your passphrase, then turn it on again.")); return
+        } catch (e: Exception) { done(null, msg("Fingerprint unlock isn't available right now. Use your passphrase.")); return }
+        prompt(context, tr("Unlock Safe"), tr("Use your fingerprint"), cipher) { ok, error ->
             if (!ok) done(null, error) else done(runCatching { cipher.doFinal(sealed, 12, sealed.size - 12) }.getOrNull(), null)
         }
     }
@@ -83,7 +85,7 @@ internal object SafeLock {
      * lock: the Safe's own PIN or password is the other way in, and [other] names it on the prompt's button (which
      * answers false with no message). Callers check [available] first.
      */
-    fun confirm(context: Context, title: String = "Open the Safe", fingerprintOnly: Boolean = false, other: String = "Cancel",
+    fun confirm(context: Context, title: String = tr("Open the Safe"), fingerprintOnly: Boolean = false, other: String = tr("Cancel"),
         done: (Boolean, String?) -> Unit) {
         val keyguard = context.getSystemService(android.app.KeyguardManager::class.java)
         if (!fingerprintOnly && keyguard?.isDeviceSecure != true) { done(true, null); return }
@@ -91,7 +93,7 @@ internal object SafeLock {
         try {
             BiometricPrompt.Builder(context)
                 .setTitle(title)
-                .setSubtitle(if (fingerprintOnly) "Use your fingerprint" else "Confirm it's you")
+                .setSubtitle(if (fingerprintOnly) tr("Use your fingerprint") else tr("Confirm it's you"))
                 .apply {
                     if (fingerprintOnly) {
                         setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
@@ -116,7 +118,7 @@ internal object SafeLock {
             val prompt = BiometricPrompt.Builder(context)
                 .setTitle(title).setSubtitle(subtitle)
                 .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-                .setNegativeButton("Use passphrase", executor) { _, _ -> done(false, null) }
+                .setNegativeButton(tr("Use passphrase"), executor) { _, _ -> done(false, null) }
                 .setConfirmationRequired(false)
                 .build()
             prompt.authenticate(BiometricPrompt.CryptoObject(cipher), CancellationSignal(), executor, object : BiometricPrompt.AuthenticationCallback() {

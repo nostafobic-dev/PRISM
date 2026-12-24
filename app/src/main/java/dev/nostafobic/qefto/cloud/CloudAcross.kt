@@ -5,6 +5,8 @@ package dev.nostafobic.qefto.cloud
 
 import android.content.Context
 import dev.nostafobic.qefto.QeftoLog
+import dev.nostafobic.qefto.design.msg
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -23,7 +25,7 @@ import java.io.InputStream
 
 /** How a note or a row names this account: "@username", or its name for an account without one. */
 val Cloud.named: String
-    get() = profile.value?.let { p -> if (p.username.isNotBlank()) "@${p.username}" else p.name.ifBlank { null } } ?: "another account"
+    get() = profile.value?.let { p -> if (p.username.isNotBlank()) "@${p.username}" else p.name.ifBlank { null } } ?: tr("another account")
 
 /**
  * This account's file list: the open one, or the one saved on this phone while the account sleeps or waits for its
@@ -103,12 +105,12 @@ fun Cloud.sendToAccount(ids: List<String>, to: Cloud, parent: String, copy: Bool
             val (node, path) = item
             set(transfer.id) { it.copy(state = CloudTransfer.State.Running) }
             val result = runCatching { stoppable(transfer.id) {
-                val engine = target ?: to.engine ?: throw CloudTransferException("$where isn't open on this phone. Open it, then try again.")
+                val engine = target ?: to.engine ?: throw CloudTransferException(msg("{} isn't open on this phone. Open it, then try again.", where))
                 val encrypted = engine.encrypts(parent)
                 if (node.folder) { to.ensureFolderIn(engine, path + node.name, encrypted, parent); return@stoppable }
                 // Room for one copy on the phone at a time (it's deleted before the next file).
                 if (cache.usableSpace < node.size + (64L shl 20)) throw CloudTransferException(
-                    "Not enough free space on this phone to send it (it needs ${android.text.format.Formatter.formatShortFileSize(context, node.size)} for a moment).")
+                    msg("Not enough free space on this phone to send it (it needs {} for a moment).", android.text.format.Formatter.formatShortFileSize(context, node.size)))
                 val into = to.ensureFolderIn(engine, path, encrypted, parent)
                 val dir = File(cache, transfer.id).apply { mkdirs() }
                 val file = File(dir, node.name)

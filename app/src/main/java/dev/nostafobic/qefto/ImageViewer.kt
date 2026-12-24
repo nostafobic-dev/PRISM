@@ -89,6 +89,8 @@ import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.qeftoClickable
 import androidx.compose.foundation.clickable
 import dev.nostafobic.qefto.design.rememberReducedMotion
+import dev.nostafobic.qefto.design.timeText
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -300,7 +302,7 @@ internal fun ImageViewer(state: ImageViewerState) {
             .background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent)))
             .windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = QeftoSpace.s, vertical = QeftoSpace.xs),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-            ViewerKey(R.drawable.ic_chevron_back, "Close", null) { close() }
+            ViewerKey(R.drawable.ic_chevron_back, tr("Close"), null) { close() }
             Column(Modifier.weight(1f)) {
                 QeftoText(current?.let { dateLine(it.date) }.orEmpty(), style = Qefto.type.headline, color = Color.White, maxLines = 1)
                 QeftoText(current?.name.orEmpty(), style = Qefto.type.caption, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
@@ -313,29 +315,29 @@ internal fun ImageViewer(state: ImageViewerState) {
             .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000))))
             .windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = QeftoSpace.l, vertical = QeftoSpace.s),
             horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            current.share?.let { ViewerKey(R.drawable.ic_share, "Share", "Share", it) }
-            current.openElsewhere?.let { ViewerKey(R.drawable.ic_link, "Open in another app", "Open in…", it) }
-            current.save?.let { ViewerKey(R.drawable.ic_download, "Save to phone", "Save", it) }
-            current.delete?.let { ViewerKey(R.drawable.ic_trash, "Delete", "Delete") { asking = current } }
+            current.share?.let { ViewerKey(R.drawable.ic_share, tr("Share"), tr("Share"), it) }
+            current.openElsewhere?.let { ViewerKey(R.drawable.ic_link, tr("Open in another app"), tr("Open in…"), it) }
+            current.save?.let { ViewerKey(R.drawable.ic_download, tr("Save to phone"), tr("Save"), it) }
+            current.delete?.let { ViewerKey(R.drawable.ic_trash, tr("Delete"), tr("Delete")) { asking = current } }
         }
     }
     asking?.let { item ->
-        GlassDialog({ asking = null }, "Delete this picture?", actions = {
-            GlassButton("Cancel", { asking = null }, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
-            GlassButton("Delete", {
+        GlassDialog({ asking = null }, tr("Delete this picture?"), actions = {
+            GlassButton(tr("Cancel"), { asking = null }, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
+            GlassButton(tr("Delete"), {
                 asking = null
                 scope.launch {
                     if (item.delete?.invoke() == true) { QeftoHaptics.confirm(view); state.drop(item.key) }
                 }
             }, kind = ButtonKind.Danger)
-        }) { Note("It's deleted for good.") }
+        }) { Note(tr("It's deleted for good.")) }
     }
 }
 
 private fun dateLine(time: Long): String {
     if (time <= 0) return ""
     val day = dayTitle(time)
-    val clock = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(time))
+    val clock = timeText(time)
     return "$day · $clock"
 }
 
@@ -525,7 +527,7 @@ internal fun ImageViewerState.showPhone(context: android.content.Context, files:
                 runCatching {
                     context.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND)
                         .putExtra(android.content.Intent.EXTRA_STREAM, uri).setType(GrabFiles.mimeType(file.name))
-                        .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                        .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION), tr("Share")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
             },
             openElsewhere = { openElsewhere(context, GrabFiles.uriFor(context, file), file.name) },
@@ -538,5 +540,5 @@ internal fun ImageViewerState.showPhone(context: android.content.Context, files:
 internal fun openElsewhere(context: android.content.Context, uri: android.net.Uri, name: String) {
     val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(uri, GrabFiles.mimeType(name))
         .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    runCatching { context.startActivity(android.content.Intent.createChooser(intent, "Open with").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    runCatching { context.startActivity(android.content.Intent.createChooser(intent, tr("Open with")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }

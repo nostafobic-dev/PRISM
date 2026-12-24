@@ -38,6 +38,8 @@ import dev.nostafobic.qefto.design.QeftoListSheet
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.TickRow
 import dev.nostafobic.qefto.design.TickRowIcon
+import dev.nostafobic.qefto.design.num
+import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.files.FileKind
 import dev.nostafobic.qefto.files.PhoneFile
 import dev.nostafobic.qefto.files.PhoneFiles
@@ -75,25 +77,26 @@ internal class FreeUp(found: List<Pair<String, PhoneSpace.Copy>>) {
 @Composable
 internal fun FreeUpSheet(free: FreeUp, many: Boolean, close: () -> Unit, delete: (List<Pair<String, PhoneSpace.Copy>>) -> Unit) {
     val context = LocalContext.current
-    fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
+    fun size(bytes: Long) = num(Formatter.formatShortFileSize(context, bytes))
     val list = rememberLazyListState()
     var whole by remember { mutableStateOf(false) }
     // Back to the top as it gets short again, or it would show its end.
     LaunchedEffect(whole) { if (!whole) list.scrollToItem(0) }
     val count = free.rows.size
     val going = free.going.size
-    QeftoListSheet(close, if (going == 0) "Nothing to free up" else "Free up ${size(free.bytes)}?", list, actions = {
-        GlassButton("Cancel", close, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
-        GlassButton(if (going == 0) "Delete" else "Delete ${files(going)}", { free.going.let { if (it.isNotEmpty()) delete(it) } }, kind = ButtonKind.Danger, enabled = going > 0)
+    QeftoListSheet(close, if (going == 0) tr("Nothing to free up") else tr("Free up {}?", size(free.bytes)), list, actions = {
+        GlassButton(tr("Cancel"), close, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton(if (going == 0) tr("Delete") else tr("Delete {}", files(going)), { free.going.let { if (it.isNotEmpty()) delete(it) } }, kind = ButtonKind.Danger, enabled = going > 0)
     }, under = if (count <= FREE_UP_FIRST) null else ({
-        GlassButton(if (whole) "Show fewer" else "Show all ${files(count)}", { whole = !whole }, Modifier.fillMaxWidth(), kind = ButtonKind.Secondary)
+        GlassButton(if (whole) tr("Show fewer") else tr("Show all {}", files(count)), { whole = !whole }, Modifier.fillMaxWidth(), kind = ButtonKind.Secondary)
     })) {
         item("words") {
-            Note((if (many) "Your accounts' clouds keep" else "Your cloud keeps") + " an exact copy of each file, and Bring back downloads it again. Untick what should stay on this phone.",
+            Note(if (many) tr("Your accounts' clouds keep an exact copy of each file, and Bring back downloads it again. Untick what should stay on this phone.")
+                else tr("Your cloud keeps an exact copy of each file, and Bring back downloads it again. Untick what should stay on this phone."),
                 modifier = Modifier.padding(bottom = QeftoSpace.s))
         }
         item("all") {
-            TickRow("All files", "$going of $count · ${size(free.bytes)}", free.all, free::toggleAll) { TickRowIcon(R.drawable.ic_file) }
+            TickRow(tr("All files"), tr("{} of {} · {}", going, count, size(free.bytes)), free.all, free::toggleAll) { TickRowIcon(R.drawable.ic_file) }
             GlassDivider(Modifier.padding(vertical = QeftoSpace.xs))
         }
         items(if (whole) free.rows else free.rows.take(FREE_UP_FIRST), key = { it.second.file.path }) { (_, copy) ->
@@ -103,10 +106,10 @@ internal fun FreeUpSheet(free: FreeUp, many: Boolean, close: () -> Unit, delete:
     }
 }
 
-private fun files(n: Int) = "$n file${if (n == 1) "" else "s"}"
+private fun files(n: Int) = if (n == 1) tr("1 file") else tr("{} files", n)
 
 /** The folder a file is in, by its own name. */
-private fun folder(copy: PhoneSpace.Copy) = copy.file.parentFile.let { if (it == null || it == PhoneFiles.root) "Internal storage" else it.name }
+private fun folder(copy: PhoneSpace.Copy) = copy.file.parentFile.let { if (it == null || it == PhoneFiles.root) tr("Internal storage") else it.name }
 
 /** A photo's or video's own small picture, an app's icon, or the icon of what it is, as in Files' lists. */
 @Composable

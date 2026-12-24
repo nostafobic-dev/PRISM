@@ -4,6 +4,7 @@
 package dev.nostafobic.qefto.cloud
 
 import dev.nostafobic.qefto.QeftoLog
+import dev.nostafobic.qefto.design.msg
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -12,12 +13,12 @@ import java.io.File
 import dev.nostafobic.qefto.cloud.Cloud.Companion.CONNECTED
 
 private fun Cloud.describe(type: TdApi.AuthenticationCodeType?) = when (type) {
-    is TdApi.AuthenticationCodeTypeTelegramMessage -> "in your Telegram app on another device"
-    is TdApi.AuthenticationCodeTypeSms, is TdApi.AuthenticationCodeTypeSmsWord, is TdApi.AuthenticationCodeTypeSmsPhrase -> "by SMS"
-    is TdApi.AuthenticationCodeTypeCall -> "by a phone call"
-    is TdApi.AuthenticationCodeTypeFlashCall, is TdApi.AuthenticationCodeTypeMissedCall -> "as the last digits of a missed call"
-    is TdApi.AuthenticationCodeTypeFragment -> "on Fragment"
-    else -> "by Telegram"
+    is TdApi.AuthenticationCodeTypeTelegramMessage -> msg("in your Telegram app on another device")
+    is TdApi.AuthenticationCodeTypeSms, is TdApi.AuthenticationCodeTypeSmsWord, is TdApi.AuthenticationCodeTypeSmsPhrase -> msg("by SMS")
+    is TdApi.AuthenticationCodeTypeCall -> msg("by a phone call")
+    is TdApi.AuthenticationCodeTypeFlashCall, is TdApi.AuthenticationCodeTypeMissedCall -> msg("as the last digits of a missed call")
+    is TdApi.AuthenticationCodeTypeFragment -> msg("on Fragment")
+    else -> msg("by Telegram")
 }
 
 internal suspend fun Cloud.onAuth(client: Telegram, state: TdApi.AuthorizationState) {
@@ -42,16 +43,16 @@ internal suspend fun Cloud.onAuth(client: Telegram, state: TdApi.AuthorizationSt
         // A new link every 30 s or so: only while the QR step is what the user chose (beta28).
         is TdApi.AuthorizationStateWaitOtherDeviceConfirmation -> if (!restarting) phaseState.value = CloudPhase.Qr(state.link)
         is TdApi.AuthorizationStateWaitRegistration -> phaseState.value = CloudPhase.NoAccount
-        is TdApi.AuthorizationStateWaitPremiumPurchase -> phaseState.value = CloudPhase.Failed("Telegram asks for Premium to sign in with this number from a new app. Sign in once in Telegram's own app, then try again.")
+        is TdApi.AuthorizationStateWaitPremiumPurchase -> phaseState.value = CloudPhase.Failed(msg("Telegram asks for Premium to sign in with this number from a new app. Sign in once in Telegram's own app, then try again."))
         is TdApi.AuthorizationStateReady -> { busyState.value = false; endedState.value = false; secrets.putPlain(CONNECTED, "1"); openCloud(client) }
         // QEFTO's own sign-outs let go of the client first, so a signed-in client logging out here means Telegram
         // ended the session: from another device's Devices list, or by itself (beta28).
         is TdApi.AuthorizationStateLoggingOut, is TdApi.AuthorizationStateClosing ->
-            if (client.loggedOut && secrets.plain(CONNECTED) == "1") sessionEnded(client) else phaseState.value = CloudPhase.Preparing("Signing out")
+            if (client.loggedOut && secrets.plain(CONNECTED) == "1") sessionEnded(client) else phaseState.value = CloudPhase.Preparing(msg("Signing out"))
         is TdApi.AuthorizationStateClosed -> if (telegram === client) when {
             client.loggedOut && secrets.plain(CONNECTED) == "1" -> sessionEnded(client)
             secrets.plain(CONNECTED) != "1" -> { telegram = null; phaseState.value = CloudPhase.Off }
-            else -> { telegram = null; prepareJob?.cancel(); phaseState.value = CloudPhase.Failed("Telegram's library stopped. Tap Try again.") }
+            else -> { telegram = null; prepareJob?.cancel(); phaseState.value = CloudPhase.Failed(msg("Telegram's library stopped. Tap Try again.")) }
         }
     }
 }
@@ -59,30 +60,30 @@ internal suspend fun Cloud.onAuth(client: Telegram, state: TdApi.AuthorizationSt
 internal fun Cloud.authError(e: Throwable): String {
     val message = (e as? TelegramException)?.message.orEmpty()
     return when {
-        "PHONE_NUMBER_INVALID" in message -> "That phone number isn't valid. Include the country code, like +880 1…"
-        "PHONE_CODE_INVALID" in message -> "That code isn't right. Check it and try again."
-        "PHONE_CODE_EXPIRED" in message -> "That code expired. Ask for a new one."
-        "PASSWORD_HASH_INVALID" in message -> "That password isn't right."
-        "CODE_INVALID" in message || "PASSWORD_RECOVERY_CODE" in message -> "That code isn't right. Check the email and try again."
+        "PHONE_NUMBER_INVALID" in message -> msg("That phone number isn't valid. Include the country code, like +880 1…")
+        "PHONE_CODE_INVALID" in message -> msg("That code isn't right. Check it and try again.")
+        "PHONE_CODE_EXPIRED" in message -> msg("That code expired. Ask for a new one.")
+        "PASSWORD_HASH_INVALID" in message -> msg("That password isn't right.")
+        "CODE_INVALID" in message || "PASSWORD_RECOVERY_CODE" in message -> msg("That code isn't right. Check the email and try again.")
         "PASSWORD_RECOVERY_NA" in message -> NO_RECOVERY
-        "PASSWORD_RECOVERY_EXPIRED" in message -> "That code expired. Go back and ask for a new one."
-        "PHONE_NUMBER_BANNED" in message -> "Telegram has banned this phone number."
-        (e as? TelegramException)?.retryAfter != null -> "Too many tries. Wait ${durationWords(e.retryAfter!!)} and try again."
-        message.isNotBlank() -> "Telegram says: ${message.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }}"
-        else -> e.message ?: "Something went wrong."
+        "PASSWORD_RECOVERY_EXPIRED" in message -> msg("That code expired. Go back and ask for a new one.")
+        "PHONE_NUMBER_BANNED" in message -> msg("Telegram has banned this phone number.")
+        (e as? TelegramException)?.retryAfter != null -> tooMany(e.retryAfter!!)
+        message.isNotBlank() -> msg("Telegram says: {}", message.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() })
+        else -> e.message ?: msg("Something went wrong.")
     }
 }
 
 /** Words for any failure, including running out of memory while deriving a key. */
 internal fun Cloud.friendly(e: Throwable): String = when (e) {
-    is OutOfMemoryError -> "This phone ran out of free memory while working on your keys. Close other apps and try again."
+    is OutOfMemoryError -> msg("This phone ran out of free memory while working on your keys. Close other apps and try again.")
     else -> authError(e)
 }
 
-private fun Cloud.durationWords(seconds: Int) = when {
-    seconds < 90 -> "$seconds seconds"
-    seconds < 5400 -> "${seconds / 60} minutes"
-    else -> "${seconds / 3600} hours"
+private fun tooMany(seconds: Int) = when {
+    seconds < 90 -> msg("Too many tries. Wait {} seconds and try again.", seconds)
+    seconds < 5400 -> msg("Too many tries. Wait {} minutes and try again.", seconds / 60)
+    else -> msg("Too many tries. Wait {} hours and try again.", seconds / 3600)
 }
 
 private fun Cloud.act(block: suspend (Telegram) -> Unit, onError: (String) -> CloudPhase) {
@@ -161,7 +162,7 @@ fun Cloud.cancelForgot() {
     phaseState.update { p -> (p as? CloudPhase.Password)?.copy(forgot = null, error = "") ?: p }
 }
 
-internal const val NO_RECOVERY = "This account has no recovery email. Telegram's own app can reset the password, or go back and sign in with another number."
+internal val NO_RECOVERY = msg("This account has no recovery email. Telegram's own app can reset the password, or go back and sign in with another number.")
 
 fun Cloud.email(address: String) = act({ it.send(TdApi.SetAuthenticationEmailAddress(address.trim())) }) { CloudPhase.Email(it) }
 fun Cloud.emailCode(code: String) {

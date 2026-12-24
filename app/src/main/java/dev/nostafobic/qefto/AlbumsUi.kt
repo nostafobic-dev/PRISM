@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.nostafobic.qefto.design.forText
 import dev.nostafobic.qefto.design.rememberLast
 import dev.nostafobic.qefto.design.Unfolding
 import dev.nostafobic.qefto.design.ViewSwitch
@@ -62,6 +63,8 @@ import dev.nostafobic.qefto.design.entrance
 import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.design.qeftoClickable
 import dev.nostafobic.qefto.design.qeftoCombinedClickable
+import dev.nostafobic.qefto.design.told
+import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.photos.Album
 import dev.nostafobic.qefto.photos.AlbumSet
 import dev.nostafobic.qefto.photos.PhotoAlbums
@@ -96,7 +99,7 @@ internal const val ALBUMS = "albums"
 /** One album on a home: [cover] loads its newest picture (keyed by [coverKey]). */
 internal class AlbumCard(val key: String, val title: String, val count: Int, val coverKey: Any?, val cover: (suspend () -> Bitmap?)?)
 
-internal fun itemsLabel(n: Int) = if (n == 1) "1 item" else "$n items"
+internal fun itemsLabel(n: Int) = if (n == 1) tr("1 item") else tr("{} items", n)
 
 /**
  * rc37 (owner: "put albums inside photos section, both for Cloud and files side. There will be albums option … next to
@@ -113,8 +116,9 @@ internal fun AlbumsTitleButton(title: String, onClick: () -> Unit, chip: (@Compo
     val wordStyle = Qefto.type.label
     androidx.compose.foundation.layout.BoxWithConstraints {
         val density = androidx.compose.ui.platform.LocalDensity.current
-        val titleWidth = remember(measurer, shown, titleStyle) { measurer.measure(shown, titleStyle, maxLines = 1).size.width }
-        val wordWidth = remember(measurer, wordStyle) { measurer.measure("Albums", wordStyle, maxLines = 1).size.width }
+        val titleWidth = remember(measurer, shown, titleStyle) { measurer.measure(shown, titleStyle.forText(shown), maxLines = 1).size.width }
+        val word = tr("Albums")
+        val wordWidth = remember(measurer, wordStyle, word) { measurer.measure(word, wordStyle.forText(word), maxLines = 1).size.width }
         // The pill: its padding, icon and gap around the word; the chip keeps its own room after it.
         val pill = wordWidth + with(density) { (QeftoSpace.m + 20.dp + QeftoSpace.s + QeftoSpace.l).roundToPx() }
         val besides = if (chip == null) 0 else with(density) { (dev.nostafobic.qefto.design.MinTouch + QeftoSpace.s).roundToPx() }
@@ -128,8 +132,8 @@ internal fun AlbumsTitleButton(title: String, onClick: () -> Unit, chip: (@Compo
             val open = { Tips.used(context, "albums"); onClick() }
             // 2.0.1 part 5b: the first time it shows, a floating tip points at it (Tips.pages).
             Box(Modifier.tipAnchor("images.albums", if (fits) dev.nostafobic.qefto.design.ButtonSize.Regular.shape() else RoundedCornerShape(QeftoRadius.iconButton))) {
-                if (fits) dev.nostafobic.qefto.design.GlassPillButton(R.drawable.ic_albums, "Albums", open)
-                else dev.nostafobic.qefto.design.GlassIconButton(R.drawable.ic_albums, "Albums", open)
+                if (fits) dev.nostafobic.qefto.design.GlassPillButton(R.drawable.ic_albums, tr("Albums"), open)
+                else dev.nostafobic.qefto.design.GlassIconButton(R.drawable.ic_albums, tr("Albums"), open)
             }
             chip?.invoke()
         }
@@ -139,16 +143,16 @@ internal fun AlbumsTitleButton(title: String, onClick: () -> Unit, chip: (@Compo
 /**
  * The Albums page (rc37; the homes' Albums section before). Off: what sorting does, and Sort photos. Sorting: real
  * progress (done of total) and Stop; albums fill in as it goes. Then the albums with something in them (and the user's
- * own), two to a row, and Edit albums beside the title. [where] finishes "QEFTO looks at each photo and video …".
+ * own), two to a row, and Edit albums beside the title. [where] says where QEFTO looks at the photos.
  */
 @Composable
 internal fun AlbumsPage(work: PhotoAlbums.Work, cards: List<AlbumCard>, where: String, onSort: () -> Unit, onStop: () -> Unit,
     onEdit: () -> Unit, open: (String) -> Unit, onBack: () -> Unit, chip: (@Composable () -> Unit)? = null, extra: @Composable () -> Unit = {}) {
     QeftoPage {
-        val summary = if (work is PhotoAlbums.Work.Ready && cards.isNotEmpty()) (if (cards.size == 1) "1 album" else "${cards.size} albums") else null
-        LargeTitle("Albums", summary, onBack = onBack, trailing = if (work == PhotoAlbums.Work.Off && chip == null) null else ({
+        val summary = if (work is PhotoAlbums.Work.Ready && cards.isNotEmpty()) (if (cards.size == 1) tr("1 album") else tr("{} albums", cards.size)) else null
+        LargeTitle(tr("Albums"), summary, onBack = onBack, trailing = if (work == PhotoAlbums.Work.Off && chip == null) null else ({
             Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
-                if (work != PhotoAlbums.Work.Off) dev.nostafobic.qefto.design.GlassIconButton(R.drawable.ic_edit, "Edit albums", onEdit)
+                if (work != PhotoAlbums.Work.Off) dev.nostafobic.qefto.design.GlassIconButton(R.drawable.ic_edit, tr("Edit albums"), onEdit)
                 chip?.invoke()
             }
         }))
@@ -170,35 +174,35 @@ private fun AlbumsBody(work: PhotoAlbums.Work, cards: List<AlbumCard>, where: St
                 Box(Modifier.size(40.dp).clip(CircleShape).background(QeftoColors.Well), contentAlignment = Alignment.Center) {
                     QeftoIcon(R.drawable.ic_albums, null, size = 20.dp, tint = QeftoColors.White)
                 }
-                SectionTitle("Sort into albums", "Selfies, people, pets, food, nature, places, things, documents and screenshots.", Modifier.weight(1f))
+                SectionTitle(tr("Sort into albums"), tr("Selfies, people, pets, food, nature, places, things, documents and screenshots."), Modifier.weight(1f))
             }
-            Note("Qefto looks at each photo $where. Nothing is sent anywhere to recognise them, and you can move, rename or hide albums.")
-            GlassButton("Sort photos", onSort, Modifier.fillMaxWidth(), icon = R.drawable.ic_albums, kind = ButtonKind.Primary)
+            Note(where + " " + tr("Nothing is sent anywhere to recognise them, and you can move, rename or hide albums."))
+            GlassButton(tr("Sort photos"), onSort, Modifier.fillMaxWidth(), icon = R.drawable.ic_albums, kind = ButtonKind.Primary)
         }
         is PhotoAlbums.Work.Sorting -> GlassPanel {
             Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
-                SectionTitle("Sorting photos")
+                SectionTitle(tr("Sorting photos"))
                 // beta78: the count rolls over as photos are sorted.
-                dev.nostafobic.qefto.design.RollingText("${work.done} of ${work.total}", style = Qefto.type.callout)
+                dev.nostafobic.qefto.design.RollingText(tr("{} of {}", work.done, work.total), style = Qefto.type.callout)
             }
             GlassProgress(if (work.total > 0) work.done.toFloat() / work.total else null, Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
-                Note("Albums fill in as it goes. You can keep using Qefto.", modifier = Modifier.weight(1f))
-                GlassButton("Stop", onStop, icon = dev.nostafobic.qefto.R.drawable.ic_stop, kind = ButtonKind.Danger)
+                Note(tr("Albums fill in as it goes. You can keep using Qefto."), modifier = Modifier.weight(1f))
+                GlassButton(tr("Stop"), onStop, icon = dev.nostafobic.qefto.R.drawable.ic_stop, kind = ButtonKind.Danger)
             }
         }
         is PhotoAlbums.Work.Failed -> GlassPanel {
-            SectionTitle("Albums couldn't be sorted", work.message)
-            GlassButton("Try again", onSort, icon = R.drawable.ic_albums, kind = ButtonKind.Secondary)
+            SectionTitle(tr("Albums couldn't be sorted"), told(work.message))
+            GlassButton(tr("Try again"), onSort, icon = R.drawable.ic_albums, kind = ButtonKind.Secondary)
         }
         is PhotoAlbums.Work.Ready -> Row(Modifier.fillMaxWidth().padding(horizontal = QeftoSpace.xs),
             horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
-            Note("${itemsLabel(work.left)} not in an album yet", modifier = Modifier.weight(1f))
-            GlassButton("Sort now", onSort, icon = dev.nostafobic.qefto.R.drawable.ic_albums, kind = ButtonKind.Secondary)
+            Note(tr("{} not in an album yet", itemsLabel(work.left)), modifier = Modifier.weight(1f))
+            GlassButton(tr("Sort now"), onSort, icon = dev.nostafobic.qefto.R.drawable.ic_albums, kind = ButtonKind.Secondary)
         }
     } } } } }
     if (work != PhotoAlbums.Work.Off) Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.l)) {
-        if (cards.isEmpty() && work is PhotoAlbums.Work.Ready) Note("No photos or videos here yet.", modifier = Modifier.padding(horizontal = QeftoSpace.xs))
+        if (cards.isEmpty() && work is PhotoAlbums.Work.Ready) Note(tr("No photos or videos here yet."), modifier = Modifier.padding(horizontal = QeftoSpace.xs))
         cards.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
                 pair.forEach { card -> AlbumTile(card, Modifier.weight(1f)) { open(ALBUM_PLACE + card.key) } }
@@ -219,7 +223,7 @@ private fun AlbumsBody(work: PhotoAlbums.Work, cards: List<AlbumCard>, where: St
 internal fun AlbumTile(card: AlbumCard, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(QeftoRadius.tile)
     Column(
-        modifier.entrance().qeftoClickable(label = "Open ${card.title}, ${itemsLabel(card.count)}", shape = shape, onClick = onClick)
+        modifier.entrance().qeftoClickable(label = tr("Open {}, {}", card.title, itemsLabel(card.count)), shape = shape, onClick = onClick)
             .glass(shape, Qefto.glass, button = true),
     ) {
         val cover by produceState<Bitmap?>(null, card.coverKey) { value = card.cover?.invoke() }
@@ -259,38 +263,39 @@ internal fun AlbumsEditPage(counts: Map<String, Int>, onBack: () -> Unit, side: 
     var removing by remember { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
     QeftoPage {
-        LargeTitle("Edit albums", onBack = onBack, intro = PageIntro("albums.edit", "Names, which albums show, and your own. The Files and Cloud sides share them."))
+        LargeTitle(tr("Edit albums"), onBack = onBack, intro = PageIntro("albums.edit", tr("Names, which albums show, and your own. The Files and Cloud sides share them.")))
         GlassPanel(spacing = QeftoSpace.xs, contentPadding = androidx.compose.foundation.layout.PaddingValues(QeftoSpace.s)) {
             set.all().forEach { key ->
                 // beta79: an album of your own shows the folders that fill it on this side.
-                val feeds = set.folders[key].orEmpty().filter { it.startsWith("$side:") }.map { it.removePrefix("$side:").substringAfterLast('/').ifBlank { "Internal storage" } }
+                val feeds = set.folders[key].orEmpty().filter { it.startsWith("$side:") }.map { it.removePrefix("$side:").substringAfterLast('/').ifBlank { tr("Internal storage") } }
                 AlbumEditRow(key, set.label(key), counts[key] ?: 0, key !in set.hidden, set.isCustom(key), feeds,
                     onShow = { on -> PhotoAlbums.edit(context) { it.show(key, on) } },
                     onRename = { renaming = key }, onRemove = { removing = key }, onFolders = onFolders?.let { f -> { f(key) } })
             }
         }
-        GlassButton("New album", { adding = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_add, kind = ButtonKind.Secondary)
+        GlassButton(tr("New album"), { adding = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_add, kind = ButtonKind.Secondary)
         // beta79 (owner: "there is no new sorting option"): sort every photo again with the current rules.
-        if (onSortAgain != null) GlassButton("Sort again", onSortAgain, Modifier.fillMaxWidth(), icon = R.drawable.ic_albums, kind = ButtonKind.Secondary)
-        Note("Hidden albums keep their photos. To put a photo in another album, hold it in an album, then More → Move to album. Your own albums can also fill themselves from folders (the folder button). Sort again sorts every photo afresh; photos you moved stay where you put them.")
+        if (onSortAgain != null) GlassButton(tr("Sort again"), onSortAgain, Modifier.fillMaxWidth(), icon = R.drawable.ic_albums, kind = ButtonKind.Secondary)
+        Note(tr("Hidden albums keep their photos. To put a photo in another album, hold it in an album, then More → Move to album. Your own albums can also fill themselves from folders (the folder button). Sort again sorts every photo afresh; photos you moved stay where you put them."))
     }
     renaming?.let { key ->
-        NameDialog("Rename album", set.label(key), "Rename", { renaming = null }) { name ->
+        NameDialog(tr("Rename album"), set.label(key), tr("Rename"), { renaming = null }) { name ->
             renaming = null
-            PhotoAlbums.edit(context) { it.rename(key, name) }
+            // Its own name again isn't a new one: it stays in the chosen language.
+            if (name.trim() != set.label(key)) PhotoAlbums.edit(context) { it.rename(key, name) }
         }
     }
-    if (adding) NameDialog("New album", "", "Create", { adding = false }) { name ->
+    if (adding) NameDialog(tr("New album"), "", tr("Create"), { adding = false }) { name ->
         adding = false
         val key = PhotoAlbums.add(context, name)
         // beta79: a new album goes straight on to the folders that can fill it (Back leaves it empty).
         onFolders?.invoke(key)
     }
     removing?.let { key ->
-        dev.nostafobic.qefto.design.GlassDialog({ removing = null }, "Remove ${set.label(key)}?", actions = {
-            GlassButton("Cancel", { removing = null }, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
-            GlassButton("Remove", { removing = null; PhotoAlbums.remove(context, key) }, icon = dev.nostafobic.qefto.R.drawable.ic_trash, kind = ButtonKind.Danger)
-        }) { Note("Its photos stay on the phone and in the cloud, back in the albums they were sorted into.") }
+        dev.nostafobic.qefto.design.GlassDialog({ removing = null }, tr("Remove {}?", set.label(key)), actions = {
+            GlassButton(tr("Cancel"), { removing = null }, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
+            GlassButton(tr("Remove"), { removing = null; PhotoAlbums.remove(context, key) }, icon = dev.nostafobic.qefto.R.drawable.ic_trash, kind = ButtonKind.Danger)
+        }) { Note(tr("Its photos stay on the phone and in the cloud, back in the albums they were sorted into.")) }
     }
 }
 
@@ -305,13 +310,13 @@ private fun AlbumEditRow(key: String, name: String, count: Int, shown: Boolean, 
         }
         Column(Modifier.weight(1f)) {
             QeftoText(name, style = Qefto.type.headline, maxLines = 1, color = if (shown) QeftoColors.White else QeftoColors.Muted)
-            Note(listOfNotNull(if (shown) null else "Hidden", itemsLabel(count),
-                feeds.takeIf { it.isNotEmpty() }?.let { "from " + it.joinToString(", ") }).joinToString(" · "))
+            Note(listOfNotNull(if (shown) null else tr("Hidden"), itemsLabel(count),
+                feeds.takeIf { it.isNotEmpty() }?.let { tr("from {}", it.joinToString(", ")) }).joinToString(" · "))
         }
-        if (custom && onFolders != null) PlainIconButton(R.drawable.ic_folder, "Folders for $name", onFolders)
-        PlainIconButton(R.drawable.ic_edit, "Rename $name", onRename)
-        if (custom) PlainIconButton(R.drawable.ic_trash, "Remove $name", onRemove)
-        GlassToggle(shown, onShow, Modifier.semantics { contentDescription = "Show $name" })
+        if (custom && onFolders != null) PlainIconButton(R.drawable.ic_folder, tr("Folders for {}", name), onFolders)
+        PlainIconButton(R.drawable.ic_edit, tr("Rename {}", name), onRename)
+        if (custom) PlainIconButton(R.drawable.ic_trash, tr("Remove {}", name), onRemove)
+        GlassToggle(shown, onShow, Modifier.semantics { contentDescription = tr("Show {}", name) })
     }
 }
 
@@ -324,10 +329,10 @@ internal fun MoveToAlbumMenu(current: String?, dismiss: () -> Unit, move: (Strin
     // The menu closes itself before it runs the item's action: whether to close here is decided after both.
     var closing by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(closing, naming) { if (closing && !naming) dismiss() }
-    if (naming) NameDialog("New album", "", "Create", dismiss) { name -> move(PhotoAlbums.add(context, name)); dismiss() }
+    if (naming) NameDialog(tr("New album"), "", tr("Create"), dismiss) { name -> move(PhotoAlbums.add(context, name)); dismiss() }
     else dev.nostafobic.qefto.design.GlassMenu(
         set.shown().filter { it != current }.map { key -> MenuItem(albumIcon(key), set.label(key)) { move(key) } } +
-            MenuItem(R.drawable.ic_add, "New album…") { naming = true },
+            MenuItem(R.drawable.ic_add, tr("New album…")) { naming = true },
         onDismiss = { closing = true })
 }
 
@@ -345,25 +350,25 @@ internal fun PhotoAlbumsSettings(side: PhotoAlbums.Side, sortAgain: (() -> Unit)
     val version by shelf.version.collectAsState()
     var forgetting by remember { mutableStateOf(false) }
     val sorted = remember(version) { shelf.sortedCount() }
-    dev.nostafobic.qefto.design.SectionCard("Photo albums", detail = if (work == PhotoAlbums.Work.Off) "Off" else "On · ${itemsLabel(sorted)} sorted",
+    dev.nostafobic.qefto.design.SectionCard(tr("Photo albums"), detail = if (work == PhotoAlbums.Work.Off) tr("Off") else tr("On · {} sorted", itemsLabel(sorted)),
         icon = R.drawable.ic_albums) {
         // 373: the two buttons unfold once albums are on.
         dev.nostafobic.qefto.design.Unfold(work != PhotoAlbums.Work.Off, above = {
-            Note(if (side == PhotoAlbums.Side.Phone) "Photos are recognised on this phone; what Qefto saw is kept in its private storage here. New photos are sorted as they arrive, even while Qefto is closed."
-                else "Photos are recognised on this phone from their small previews; what Qefto saw is kept here, encrypted. The Safe is never sorted.")
+            Note(if (side == PhotoAlbums.Side.Phone) tr("Photos are recognised on this phone; what Qefto saw is kept in its private storage here. New photos are sorted as they arrive, even while Qefto is closed.")
+                else tr("Photos are recognised on this phone from their small previews; what Qefto saw is kept here, encrypted. The Safe is never sorted."))
         }) {
             dev.nostafobic.qefto.design.ButtonRow {
-                if (sortAgain != null) GlassButton("Sort again", sortAgain, Modifier.weight(1f), icon = R.drawable.ic_albums, kind = ButtonKind.Secondary)
-                GlassButton("Forget albums", { forgetting = true }, Modifier.weight(1f), icon = R.drawable.ic_trash, kind = ButtonKind.Danger)
+                if (sortAgain != null) GlassButton(tr("Sort again"), sortAgain, Modifier.weight(1f), icon = R.drawable.ic_albums, kind = ButtonKind.Secondary)
+                GlassButton(tr("Forget albums"), { forgetting = true }, Modifier.weight(1f), icon = R.drawable.ic_trash, kind = ButtonKind.Danger)
             }
         }
     }
-    if (forgetting) dev.nostafobic.qefto.design.GlassDialog({ forgetting = false }, "Forget albums?", actions = {
-        GlassButton("Cancel", { forgetting = false }, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
-        GlassButton("Forget", {
+    if (forgetting) dev.nostafobic.qefto.design.GlassDialog({ forgetting = false }, tr("Forget albums?"), actions = {
+        GlassButton(tr("Cancel"), { forgetting = false }, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton(tr("Forget"), {
             forgetting = false
             PhotoAlbums.forget(context, side)
-            toast.show("Albums are off. Your photos weren't touched.")
+            toast.show(tr("Albums are off. Your photos weren't touched."))
         }, kind = ButtonKind.Danger)
-    }) { Note("Albums turn off and what Qefto sorted here is deleted, with your moves. Your photos stay where they are. Sort photos turns them on again.") }
+    }) { Note(tr("Albums turn off and what Qefto sorted here is deleted, with your moves. Your photos stay where they are. Sort photos turns them on again.")) }
 }

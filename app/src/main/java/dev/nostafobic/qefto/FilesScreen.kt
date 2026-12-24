@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import dev.nostafobic.qefto.design.num
 import dev.nostafobic.qefto.design.softEdges
 import dev.nostafobic.qefto.design.TipKind
 import dev.nostafobic.qefto.design.tipAnchor
@@ -98,6 +99,7 @@ import dev.nostafobic.qefto.design.ToggleRow
 import dev.nostafobic.qefto.design.entrance
 import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.design.qeftoClickable
+import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.files.AppBackup
 import dev.nostafobic.qefto.files.Category
 import dev.nostafobic.qefto.files.FileKind
@@ -206,9 +208,9 @@ internal fun AccessGate(title: String, onBack: (() -> Unit)? = null, extra: @Com
     val context = LocalContext.current
     QeftoPage {
         LargeTitle(title, onBack = onBack)
-        EmptyState(R.drawable.ic_folder, "Allow access to your files",
-            "To show, sort and clean every file on this phone, Android asks you to allow Qefto \"All files access\". Nothing leaves the phone.") {
-            GlassButton("Allow in Android settings", {
+        EmptyState(R.drawable.ic_folder, tr("Allow access to your files"),
+            tr("To show, sort and clean every file on this phone, Android asks you to allow Qefto \"All files access\". Nothing leaves the phone.")) {
+            GlassButton(tr("Allow in Android settings"), {
                 runCatching {
                     context.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}"))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -886,18 +888,21 @@ private fun PhoneSelectionTools(selecting: Boolean, selected: SnapshotStateList<
 internal fun SelectionTop(count: Int, bytes: Long?, all: Boolean, close: () -> Unit, toggleAll: () -> Unit) {
     val context = LocalContext.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-        GlassIconButton(R.drawable.ic_close, "Stop selecting", close)
+        GlassIconButton(R.drawable.ic_close, tr("Stop selecting"), close)
         Column(Modifier.weight(1f)) {
             androidx.compose.animation.AnimatedContent(count, transitionSpec = {
                 val up = targetState > initialState
                 (androidx.compose.animation.slideInVertically { if (up) it else -it } + androidx.compose.animation.fadeIn()) togetherWith
                     (androidx.compose.animation.slideOutVertically { if (up) -it else it } + androidx.compose.animation.fadeOut())
             }, label = "Count") { n ->
-                QeftoText(if (n == 0) "Select files" else "$n selected", style = Qefto.type.headline, maxLines = 1)
+                val said = if (n == 0) tr("Select files") else tr("{} selected", n)
+                androidx.compose.foundation.layout.BoxWithConstraints {
+                    QeftoText(said, style = dev.nostafobic.qefto.design.fitted(listOf(said), Qefto.type.headline, maxWidth, least = 0.6f), maxLines = 2)
+                }
             }
-            Note(bytes?.let { Formatter.formatShortFileSize(context, it) } ?: "Tap files and folders")
+            Note(bytes?.let { num(Formatter.formatShortFileSize(context, it)) } ?: tr("Tap files and folders"))
         }
-        GlassChoiceChip(if (all) "Select none" else "Select all", all, toggleAll)
+        GlassChoiceChip(if (all) tr("Select none") else tr("Select all"), all, toggleAll)
     }
 }
 
@@ -1341,7 +1346,7 @@ private fun PhoneAlbums(hidden: Boolean, open: (String) -> Unit, onBack: () -> U
             newest?.path to newest?.let { f -> suspend { PhoneFiles.thumbnail(context, f, PreviewSize.Half) } }
         }
     }
-    AlbumsPage(work, cards, "on this phone, on the phone itself", onSort = { albums.sort(context, dev.nostafobic.qefto.photos.PhotoAlbums.Side.Phone, items) },
+    AlbumsPage(work, cards, tr("Qefto looks at each photo on this phone, on the phone itself."), onSort = { albums.sort(context, dev.nostafobic.qefto.photos.PhotoAlbums.Side.Phone, items) },
         onStop = { albums.stop(dev.nostafobic.qefto.photos.PhotoAlbums.Side.Phone) }, onEdit = { open(ALBUMS_EDIT) }, open = open, onBack = onBack)
 }
 
@@ -1429,7 +1434,7 @@ private fun AppsPage(prefs: Preferences) {
         }
         val list = apps
         if (list == null) items(8, key = { "busy-$it" }) { SkeletonRow(it) }
-        else if (shown.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_apps, "No apps", if (text.isBlank()) "No apps to show." else "No app matches \"$text\".", Modifier.animateItem()) }
+        else if (shown.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_apps, "No apps", if (text.isBlank()) "No apps to show." else tr("No app matches \"{}\".", text), Modifier.animateItem()) }
         else items(shown, key = { it.pkg }) { app ->
             // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
             Box(Modifier.animateItem()) {
@@ -1445,7 +1450,7 @@ private fun AppsPage(prefs: Preferences) {
  * picker is for ([target] in [space]). The same list as Files → Apps.
  */
 @Composable
-internal fun CloudAppsPicker(target: String, space: dev.nostafobic.qefto.cloud.CloudSpace, where: String, title: String = "Installed apps", close: () -> Unit) {
+internal fun CloudAppsPicker(target: String, space: dev.nostafobic.qefto.cloud.CloudSpace, where: String, title: String = tr("Installed apps"), close: () -> Unit) {
     val context = LocalContext.current
     val toast = LocalToast.current
     val scope = rememberCoroutineScope()
@@ -1462,34 +1467,34 @@ internal fun CloudAppsPicker(target: String, space: dev.nostafobic.qefto.cloud.C
             val cloud = Cloud.get(context)
             var sent = 0
             for ((i, app) in targets.withIndex()) {
-                working = "Preparing ${app.label} (${i + 1} of ${targets.size})…"
+                working = tr("Preparing {} ({} of {})…", app.label, i + 1, targets.size)
                 val file = runCatching { AppBackup.export(context, app) }.getOrNull() ?: continue
                 cloud.uploadFiles(listOf(file), target, space) { f, _ -> f.delete() }
                 sent++
             }
             working = null
-            if (sent == 0) { toast.show("Couldn't read ${if (targets.size == 1) targets[0].label else "those apps"}.", error = true); return@launch }
+            if (sent == 0) { toast.show(if (targets.size == 1) tr("Couldn't read {}.", targets[0].label) else tr("Couldn't read those apps."), error = true); return@launch }
             fly.fly(R.drawable.ic_cloud_upload, "tab:cloud-backup")
-            toast.show("Uploading $sent app${if (sent == 1) "" else "s"} to $where")
+            toast.show(if (sent == 1) tr("Uploading 1 app to {}", where) else tr("Uploading {} apps to {}", sent, where))
             close()
         }
     }
     QeftoLazyPage {
-        item(key = "title") { LargeTitle(title, "Their install files go to $where.", onBack = close, intro = PageIntro("files.apps.pick", "Tap apps to pick them.")) }
+        item(key = "title") { LargeTitle(title, tr("Their install files go to {}.", where), onBack = close, intro = PageIntro("files.apps.pick", tr("Tap apps to pick them."))) }
         item(key = "tools") {
             GlassPanel {
-                GlassField(text, { text = it.take(60) }, Modifier.fillMaxWidth(), placeholder = "Find an app", leading = R.drawable.ic_search)
+                GlassField(text, { text = it.take(60) }, Modifier.fillMaxWidth(), placeholder = tr("Find an app"), leading = R.drawable.ic_search)
                 val w = working
                 if (w != null) { Note(w); GlassProgress(null, Modifier.fillMaxWidth()) }
                 else if (selected.isNotEmpty()) {
                     val targets = apps.orEmpty().filter { it.pkg in selected.asSet() }
-                    GlassButton("Upload ${targets.size}", { upload(targets) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud_upload, kind = ButtonKind.Primary)
-                } else Note("Apps from the Play Store that come in parts go up as one .apks file.")
+                    GlassButton(tr("Upload {}", targets.size), { upload(targets) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud_upload, kind = ButtonKind.Primary)
+                } else Note(tr("Apps from the Play Store that come in parts go up as one .apks file."))
             }
         }
         val list = apps
         if (list == null) items(8, key = { "busy-$it" }) { SkeletonRow(it) }
-        else if (shown.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_apps, "No apps", if (text.isBlank()) "No apps to show." else "No app matches \"$text\".", Modifier.animateItem()) }
+        else if (shown.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_apps, tr("No apps"), if (text.isBlank()) tr("No apps to show.") else tr("No app matches \"{}\".", text), Modifier.animateItem()) }
         else items(shown, key = { it.pkg }) { app ->
             Box(Modifier.animateItem()) {
                 AppRow(app, app.pkg in selected) { if (app.pkg in selected) selected.remove(app.pkg) else selected.add(app.pkg) }
@@ -1504,7 +1509,7 @@ private fun AppRow(app: InstalledApp, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(QeftoRadius.tile)
     val icon by produceState<Bitmap?>(null, app.pkg) { value = AppBackup.icon(context, app) }
     Row(
-        Modifier.entrance().fillMaxWidth().qeftoClickable(label = "${app.label}, ${if (selected) "picked" else "not picked"}", shape = shape, onClick = onClick)
+        Modifier.entrance().fillMaxWidth().qeftoClickable(label = if (selected) tr("{}, picked", app.label) else tr("{}, not picked", app.label), shape = shape, onClick = onClick)
             .clip(shape).background(Qefto.palette.let { if (selected) it.well else it.surface }, shape).padding(QeftoSpace.s),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1515,8 +1520,8 @@ private fun AppRow(app: InstalledApp, selected: Boolean, onClick: () -> Unit) {
         }
         Column(Modifier.weight(1f)) {
             QeftoText(app.label, style = Qefto.type.headline, maxLines = 1)
-            Note(listOf(app.version.takeIf { it.isNotBlank() }?.let { "v$it" }, Formatter.formatShortFileSize(context, app.size),
-                if (app.split) "in parts" else null, if (app.system) "system" else null).filterNotNull().joinToString(" · "))
+            Note(listOf(app.version.takeIf { it.isNotBlank() }?.let { "v$it" }, num(Formatter.formatShortFileSize(context, app.size)),
+                if (app.split) tr("in parts") else null, if (app.system) tr("system") else null).filterNotNull().joinToString(" · "))
         }
         Box(Modifier.size(26.dp).clip(CircleShape).background(if (selected) QeftoColors.Accent else QeftoColors.Well), contentAlignment = Alignment.Center) {
             if (selected) QeftoIcon(R.drawable.ic_check, null, size = 16.dp, tint = QeftoColors.OnAccent)

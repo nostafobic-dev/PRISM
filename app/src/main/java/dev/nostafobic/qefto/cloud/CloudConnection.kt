@@ -6,6 +6,7 @@ package dev.nostafobic.qefto.cloud
 import android.os.Build
 import dev.nostafobic.qefto.BuildConfig
 import dev.nostafobic.qefto.QeftoLog
+import dev.nostafobic.qefto.design.msg
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -173,8 +174,8 @@ internal fun Cloud.openCloud(client: Telegram) {
 fun Cloud.saveAppId(id: String, hash: String) {
     val number = id.trim().toIntOrNull()
     val clean = hash.trim().lowercase()
-    if (number == null || number <= 0) { phaseState.value = CloudPhase.AppId("The api_id is a number, like 1234567."); return }
-    if (!Regex("[0-9a-f]{32}").matches(clean)) { phaseState.value = CloudPhase.AppId("The api_hash is 32 letters and digits (0–9, a–f)."); return }
+    if (number == null || number <= 0) { phaseState.value = CloudPhase.AppId(msg("The api_id is a number, like 1234567.")); return }
+    if (!Regex("[0-9a-f]{32}").matches(clean)) { phaseState.value = CloudPhase.AppId(msg("The api_hash is 32 letters and digits (0–9, a–f).")); return }
     appSecrets.putPlain(API_ID, number.toString())
     appSecrets.putText(API_HASH, clean)
     start()
@@ -214,7 +215,7 @@ internal fun Cloud.start() {
         cleanup?.join()
         val heapBefore = android.os.Debug.getNativeHeapAllocatedSize()
         runCatching { client.start() }.onFailure {
-            phaseState.value = CloudPhase.Failed("Telegram's library couldn't start on this phone (${it.javaClass.simpleName}).")
+            phaseState.value = CloudPhase.Failed(msg("Telegram's library couldn't start on this phone ({}).", it.javaClass.simpleName))
             if (telegram === client) telegram = null
             return@launch
         }

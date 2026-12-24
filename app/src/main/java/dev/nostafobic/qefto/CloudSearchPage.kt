@@ -40,6 +40,8 @@ import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.LocalToast
 import dev.nostafobic.qefto.design.MenuItem
 import dev.nostafobic.qefto.design.Note
+import dev.nostafobic.qefto.design.told
+import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.ui.shell.LargeTitle
 import dev.nostafobic.qefto.ui.shell.PageIntro
 import dev.nostafobic.qefto.ui.shell.QeftoLazyPage
@@ -102,7 +104,7 @@ internal fun CloudSearchPage(cloud: Cloud, prefs: Preferences, openFolder: (acco
     /** Picks or drops [node] of [from]'s cloud; a selection stays in one account. */
     fun pick(from: Cloud, node: CloudNode) {
         if (selected.isNotEmpty() && from.accountId != selCloud.accountId) {
-            toast.show("Pick from one account at a time: your picks are in ${selCloud.profile.value?.at() ?: "another account"}'s cloud.")
+            toast.show(tr("Pick from one account at a time: your picks are in {}'s cloud.", selCloud.profile.value?.at() ?: tr("another account")))
             return
         }
         account = from.accountId
@@ -122,25 +124,25 @@ internal fun CloudSearchPage(cloud: Cloud, prefs: Preferences, openFolder: (acco
 
     QeftoLazyPage(Modifier.dragSelect(drag, listState), state = listState) {
         item(key = "title") {
-            LargeTitle("Search", trailing = accountChip(), intro = PageIntro("cloud.search", if (all) "Find anything in all your accounts' clouds by its name. The Safes aren't searched."
-                else "Find anything in your cloud by its name. The Safe isn't searched."))
+            LargeTitle(tr("Search"), trailing = accountChip(), intro = PageIntro("cloud.search", if (all) tr("Find anything in all your accounts' clouds by its name. The Safes aren't searched.")
+                else tr("Find anything in your cloud by its name. The Safe isn't searched.")))
         }
         item(key = "field") {
-            GlassField(text, { text = it.take(80) }, Modifier.fillMaxWidth(), placeholder = "File or folder name", leading = R.drawable.ic_search,
-                trailing = if (text.isNotEmpty()) ({ dev.nostafobic.qefto.design.PlainIconButton(R.drawable.ic_close, "Clear", { text = "" }) }) else null)
+            GlassField(text, { text = it.take(80) }, Modifier.fillMaxWidth(), placeholder = tr("File or folder name"), leading = R.drawable.ic_search,
+                trailing = if (text.isNotEmpty()) ({ dev.nostafobic.qefto.design.PlainIconButton(R.drawable.ic_close, tr("Clear"), { text = "" }) }) else null)
         }
         if (accounts.size > 1) item(key = "where") {
             Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-                GlassChoiceChip("This account", !all, { SearchWhere.all.value = false })
-                GlassChoiceChip("All accounts", all, { SearchWhere.all.value = true })
+                GlassChoiceChip(tr("This account"), !all, { SearchWhere.all.value = false })
+                GlassChoiceChip(tr("All accounts"), all, { SearchWhere.all.value = true })
             }
         }
-        if (all && waking > 0 && text.isNotBlank()) item(key = "waking") { Note("Opening $waking more account${if (waking == 1) "" else "s"}…", modifier = Modifier.animateItem()) }
+        if (all && waking > 0 && text.isNotBlank()) item(key = "waking") { Note(if (waking == 1) tr("Opening 1 more account…") else tr("Opening {} more accounts…", waking), modifier = Modifier.animateItem()) }
         when {
-            text.isBlank() -> item(key = "hint") { EmptyState(R.drawable.ic_search, if (all) "Search all your clouds" else "Search your cloud", "Names are searched on this phone; nothing is sent to Telegram.", Modifier.animateItem()) }
-            results.isEmpty() -> item(key = "none") { EmptyState(R.drawable.ic_search, "No matches", "Nothing in your cloud${if (all) "s" else ""} is called anything like \"$text\".", Modifier.animateItem()) }
+            text.isBlank() -> item(key = "hint") { EmptyState(R.drawable.ic_search, if (all) tr("Search all your clouds") else tr("Search your cloud"), tr("Names are searched on this phone; nothing is sent to Telegram."), Modifier.animateItem()) }
+            results.isEmpty() -> item(key = "none") { EmptyState(R.drawable.ic_search, tr("No matches"), (if (all) tr("Nothing in your clouds is called anything like \"{}\".", text) else tr("Nothing in your cloud is called anything like \"{}\".", text)), Modifier.animateItem()) }
             else -> {
-            item(key = "count") { Note("${results.size} match${if (results.size == 1) "" else "es"}", modifier = Modifier.animateItem()) }
+            item(key = "count") { Note(if (results.size == 1) tr("1 match") else tr("{} matches", results.size), modifier = Modifier.animateItem()) }
             // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
             cardItems(results, key = { it.first.accountId + ":" + it.second.id }) { (owner, node) ->
                 Box(Modifier.dragSelectable(drag, owner.accountId + ":" + node.id)) {
@@ -148,7 +150,7 @@ internal fun CloudSearchPage(cloud: Cloud, prefs: Preferences, openFolder: (acco
                 // rc33: from all accounts, the account first. rc38: holding a result picks it (it opened its folder).
                 val where = owner.location(CloudSpace.Cloud, node)
                 CloudEntryRow(node, 0, CloudSpace.Cloud, selecting = selecting, selected = owner.accountId == account && node.id in selected.asSet(),
-                    detail = if (all) (owner.profile.value?.at() ?: "Account") + " · " + where else where,
+                    detail = if (all) (owner.profile.value?.at() ?: tr("Account")) + " · " + where else where,
                     thumb = if (node.thumb != null || node.kind == CloudNode.Kind.Audio) ({ owner.cover(node, CloudSpace.Cloud) }) else null, onClick = {
                         if (selecting) pick(owner, node)
                         else if (node.folder) openFolder(owner.accountId, node.id)
@@ -162,7 +164,7 @@ internal fun CloudSearchPage(cloud: Cloud, prefs: Preferences, openFolder: (acco
                                 else if (node.kind == CloudNode.Kind.Video || node.kind == CloudNode.Kind.Audio)
                                     PlayerActivity.open(context, listOf(GrabFiles.uriFor(context, file)), listOf(node.name))
                                 else GrabFiles.open(context, GrabFiles.uriFor(context, file), node.name)
-                            }.onFailure { if (it !is kotlinx.coroutines.CancellationException) toast.show(it.message ?: "Couldn't open ${node.name}.", error = true) }
+                            }.onFailure { if (it !is kotlinx.coroutines.CancellationException) toast.show(it.message?.let(::told) ?: tr("Couldn't open {}.", node.name), error = true) }
                         }
                     }, onLongClick = { hold(owner, node) })
                 }
@@ -175,11 +177,11 @@ internal fun CloudSearchPage(cloud: Cloud, prefs: Preferences, openFolder: (acco
         openElsewhere = { node ->
             scope.launch {
                 runCatching { openGrowing(view, GrabFiles.uriFor(context, selCloud.fetchToCache(node)), node.name, null) }
-                    .onFailure { if (it !is kotlinx.coroutines.CancellationException) toast.show(it.message ?: "Couldn't open ${node.name}.", error = true) }
+                    .onFailure { if (it !is kotlinx.coroutines.CancellationException) toast.show(it.message?.let(::told) ?: tr("Couldn't open {}.", node.name), error = true) }
             }
         },
         extra = listOfNotNull(one?.let { node ->
-            MenuItem(R.drawable.ic_folder, "Show in folder") { val from = selCloud.accountId; stop(); openFolder(from, node.parent) }
+            MenuItem(R.drawable.ic_folder, tr("Show in folder")) { val from = selCloud.accountId; stop(); openFolder(from, node.parent) }
         }))
 }
 

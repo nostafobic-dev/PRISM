@@ -1088,15 +1088,16 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 // beta43 (owner): a sideways swipe moves through the video like VLC and MX Player; the time shows while
                 // dragging and the player jumps there when the finger lifts (one jump, which also suits videos
                 // streamed from the cloud). 2.0.1 part 5 (owner): how far a width goes follows the video's length and
-                // the finger's speed, within limits (SwipeSeek in SwipeZones.kt).
+                // the finger's speed, within limits (SwipeSeek in SwipeZones.kt). 2.1.1: a small swipe is a small step.
                 val pace = SwipePace()
                 var exact = 0.0
+                var moved = 0f
                 detectHorizontalDragGestures(
                     onDragStart = {
                         // rc23: nor does a sideways one from those edges (a shade pulled down at a slant).
                         val system = systemSwipe(size.height)
                         seekFrom.longValue = clock.position; seekTo.longValue = clock.position
-                        exact = clock.position.toDouble(); pace.start()
+                        exact = clock.position.toDouble(); moved = 0f; pace.start()
                         seeking = !system && clock.duration > 0 && !view.unseekable
                         if (seeking) { QeftoHaptics.tick(haptics); Tips.used(tipContext, "seek") } else if (!system && view.unseekable) { chrome = true; poke++ }
                     },
@@ -1106,7 +1107,10 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                     if (!seeking) return@detectHorizontalDragGestures
                     change.consume()
                     val speed = pace.step(dx / density, change.uptimeMillis - change.previousUptimeMillis)
-                    exact = (exact + dx / size.width * SwipeSeek.width(clock.duration, speed)).coerceIn(0.0, clock.duration.toDouble())
+                    fun place(dp: Float) = SwipeSeek.place(dp, clock.duration, speed, size.width / density)
+                    val now = moved + dx / density
+                    exact = (exact + place(now) - place(moved)).coerceIn(0.0, clock.duration.toDouble())
+                    moved = now
                     seekTo.longValue = exact.toLong()
                 }
             }),

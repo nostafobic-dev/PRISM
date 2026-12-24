@@ -5,6 +5,7 @@ package dev.nostafobic.qefto
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
+import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.files.PhoneFiles
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,8 +44,8 @@ import kotlinx.coroutines.flow.first
 internal fun BackupFolderPage(close: () -> Unit, pick: (java.io.File) -> Unit) {
     val context = LocalContext.current
     val chosen = remember { CameraBackup.settings(context).folders.toSet() }
-    PhoneFolderPage("Choose a folder", PageIntro("cloud.backup.folder", "Pick the folder to keep in your cloud, with its subfolders."), chosen, "Backed up", "This folder is already backed up.",
-        { folder, top -> if (top) "Back up all of Internal storage" else "Back up ${folder.name}" }, R.drawable.ic_cloud_upload, close, pick)
+    PhoneFolderPage(tr("Choose a folder"), PageIntro("cloud.backup.folder", tr("Pick the folder to keep in your cloud, with its subfolders.")), chosen, tr("Backed up"), tr("This folder is already backed up."),
+        { folder, top -> if (top) tr("Back up all of Internal storage") else tr("Back up {}", folder.name) }, R.drawable.ic_cloud_upload, close, pick)
 }
 
 /**
@@ -55,7 +56,7 @@ internal fun BackupFolderPage(close: () -> Unit, pick: (java.io.File) -> Unit) {
 @Composable
 internal fun PhoneFolderPage(title: String, intro: PageIntro, chosen: Set<String>, chosenLabel: String, chosenNote: String,
     action: (java.io.File, Boolean) -> String, @DrawableRes icon: Int, close: () -> Unit, pick: (java.io.File) -> Unit, toggles: Boolean = false,
-    removeAction: (java.io.File) -> String = { "Stop using ${it.name}" }) {
+    removeAction: (java.io.File) -> String = { tr("Stop using {}", it.name) }) {
     val root = dev.nostafobic.qefto.files.PhoneFiles.root
     var at by rememberSaveable { mutableStateOf(root.path) }
     fun depth(path: String) = path.removePrefix(root.path).count { it == '/' }
@@ -84,7 +85,7 @@ internal fun PhoneFolderPage(title: String, intro: PageIntro, chosen: Set<String
             when {
                 // beta89 (owner): rows shaped like folders stand in while they load.
                 list == null -> cardSkeleton(6)
-                list.isEmpty() -> item(key = "none") { EmptyState(R.drawable.ic_folder, "No folders inside", "Choose this folder, or go back up.") }
+                list.isEmpty() -> item(key = "none") { EmptyState(R.drawable.ic_folder, tr("No folders inside"), tr("Choose this folder, or go back up.")) }
                 else -> cardItems(list, key = { it.path }) { folder ->
                     Box {
                         ExplorerRow(folder.name, if (folder.path in chosen) chosenLabel else "", R.drawable.ic_folder, folder = true,
@@ -121,16 +122,16 @@ internal fun CloudFolderPage(cloud: Cloud, title: String, intro: PageIntro, chos
                     intro = intro.takeIf { top })
             }
             if (!top) item(key = "pick") {
-                if (isChosen) GlassButton("Stop using ${index?.get(id)?.name.orEmpty()}", { pick(path) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_close, kind = ButtonKind.Danger)
-                else GlassButton("Use ${index?.get(id)?.name.orEmpty()}", { pick(path) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_albums, kind = ButtonKind.Primary)
+                if (isChosen) GlassButton(tr("Stop using {}", index?.get(id)?.name.orEmpty()), { pick(path) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_close, kind = ButtonKind.Danger)
+                else GlassButton(tr("Use {}", index?.get(id)?.name.orEmpty()), { pick(path) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_albums, kind = ButtonKind.Primary)
             }
-            if (folders.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_folder, "No folders inside", if (top) "Make folders in your cloud first." else "Choose this folder, or go back up.") }
+            if (folders.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_folder, tr("No folders inside"), if (top) tr("Make folders in your cloud first.") else tr("Choose this folder, or go back up.")) }
             else cardItems(folders, key = { it.id }) { folder ->
                 Box {
                     val inUse = pathOf(folder.id) in chosen
-                    ExplorerRow(folder.name, if (inUse) "Fills this album" else "", R.drawable.ic_folder, folder = true,
+                    ExplorerRow(folder.name, if (inUse) tr("Fills this album") else "", R.drawable.ic_folder, folder = true,
                         selecting = false, selected = false, onClick = { at = folder.id }) {
-                        if (inUse) QeftoIcon(R.drawable.ic_check, "Fills this album", size = 14.dp, tint = QeftoColors.Success)
+                        if (inUse) QeftoIcon(R.drawable.ic_check, tr("Fills this album"), size = 14.dp, tint = QeftoColors.Success)
                     }
                 }
             }

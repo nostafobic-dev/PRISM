@@ -45,6 +45,8 @@ import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.Unfold
 import dev.nostafobic.qefto.design.ViewSwitch
 import dev.nostafobic.qefto.design.glass
+import dev.nostafobic.qefto.design.num
+import dev.nostafobic.qefto.design.tr
 
 /*
  * beta51 (owner): QEFTO Cloud dropped its Telegram connection while QEFTO sat in recent apps on HyperOS. The phone's
@@ -58,7 +60,7 @@ internal fun CloudProblem.reconnectable() = this == CloudProblem.NoConnection ||
 /** Presses Reconnect on [cloud] and says what happened. Returns whether a reconnect started. */
 internal fun reconnectNow(cloud: Cloud, toast: dev.nostafobic.qefto.design.ToastState): Boolean {
     val started = cloud.reconnect()
-    toast.show(if (started) "Reconnecting to Telegram…" else "Qefto is connected to Telegram")
+    toast.show(if (started) tr("Reconnecting to Telegram…") else tr("Qefto is connected to Telegram"))
     return started
 }
 
@@ -77,24 +79,24 @@ internal fun ConnectionCard(problem: CloudProblem?, maker: PhoneMaker, reconnect
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
                 QeftoText(when (problem) {
-                    null -> "Keep Qefto Cloud connected"
-                    CloudProblem.Paused -> "Your phone paused Qefto"
-                    CloudProblem.Error -> "Qefto Cloud ran into a problem"
-                    else -> "Can't reach Telegram"
+                    null -> tr("Keep Qefto Cloud connected")
+                    CloudProblem.Paused -> tr("Your phone paused Qefto")
+                    CloudProblem.Error -> tr("Qefto Cloud ran into a problem")
+                    else -> tr("Can't reach Telegram")
                 }, style = Qefto.type.headline)
                 Note(when (problem) {
-                    null -> "${maker.system} can stop Qefto while it waits in recent apps, which cuts the cloud's connection. A few switches keep it running."
+                    null -> tr("{} can stop Qefto while it waits in recent apps, which cuts the cloud's connection. A few switches keep it running.", maker.system)
                     else -> problem.detail()
                 })
             }
         }
         dev.nostafobic.qefto.design.Unfold(reconnecting, above = {
             dev.nostafobic.qefto.design.ButtonRow {
-                if (problem != null) GlassButton(if (reconnecting) "Reconnecting…" else "Reconnect", onReconnect, Modifier.weight(1f), icon = R.drawable.ic_history,
+                if (problem != null) GlassButton(if (reconnecting) tr("Reconnecting…") else tr("Reconnect"), onReconnect, Modifier.weight(1f), icon = R.drawable.ic_history,
                     kind = ButtonKind.Primary, enabled = !reconnecting)
-                GlassButton(if (problem == null) "Set up" else "Background", onGuide, Modifier.weight(1f), icon = R.drawable.ic_battery,
+                GlassButton(if (problem == null) tr("Set up") else tr("Background"), onGuide, Modifier.weight(1f), icon = R.drawable.ic_battery,
                     kind = if (problem == null) ButtonKind.Primary else ButtonKind.Secondary)
-                if (onLater != null) GlassButton("Later", onLater, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_schedule, kind = ButtonKind.Quiet)
+                if (onLater != null) GlassButton(tr("Later"), onLater, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_schedule, kind = ButtonKind.Quiet)
             }
         }) { dev.nostafobic.qefto.design.GlassProgress(null) }
     }
@@ -152,8 +154,8 @@ internal fun BackgroundGuide(dismiss: () -> Unit) {
         onPauseOrDispose {}
     }
     // 2.1.0 part 3 (N5, N-330): one filled button: Allow while Android may still pause QEFTO, then Done.
-    GlassDialog(dismiss, "Keep Qefto connected", actions = {
-        GlassButton("Done", dismiss, kind = if (unrestricted) ButtonKind.Primary else ButtonKind.Secondary)
+    GlassDialog(dismiss, tr("Keep Qefto connected"), actions = {
+        GlassButton(tr("Done"), dismiss, kind = if (unrestricted) ButtonKind.Primary else ButtonKind.Secondary)
     }) {
         GuideSteps(maker, steps, done, unrestricted,
             open = { step ->
@@ -182,10 +184,10 @@ internal fun BackgroundGuide(dismiss: () -> Unit) {
 internal fun GuideSteps(maker: PhoneMaker, steps: List<BackgroundStep>, done: Set<String>, unrestricted: Boolean, open: (BackgroundStep) -> Unit,
     markDone: (String) -> Unit, openBattery: () -> Unit, switches: Map<String, SwitchState> = emptyMap(), closed: Set<String> = emptySet()) {
     Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
-        Note(if (maker == PhoneMaker.Other) "Android can pause apps in the background to save battery. This keeps Qefto Cloud connected while Qefto waits in recent apps."
+        Note(if (maker == PhoneMaker.Other) tr("Android can pause apps in the background to save battery. This keeps Qefto Cloud connected while Qefto waits in recent apps.")
             // 373 (the owner: "it only mentions Xiaomi, but every Chinese variant has the same problem"): the makers first, then this phone.
-            else "Many phone makers (Xiaomi, OPPO, realme, OnePlus, vivo, Huawei, Honor, Samsung and more) stop apps in the background, on top of Android's own rules. " +
-                "This phone is from ${maker.label} (${maker.system}): with these on, Qefto Cloud stays connected while Qefto waits in recent apps.")
+            else tr("Many phone makers (Xiaomi, OPPO, realme, OnePlus, vivo, Huawei, Honor, Samsung and more) stop apps in the background, on top of Android's own rules. " +
+                "This phone is from {} ({}): with these on, Qefto Cloud stays connected while Qefto waits in recent apps.", tr(maker.label), maker.system))
         steps.forEachIndexed { i, step ->
             val says = switches[step.key] ?: SwitchState.Unknown
             // What the phone says counts; opened or marked is all there is where it says nothing.
@@ -194,20 +196,20 @@ internal fun GuideSteps(maker: PhoneMaker, steps: List<BackgroundStep>, done: Se
         }
         GlassDivider()
         Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
-            QeftoText("Android battery optimization", style = Qefto.type.label)
+            QeftoText(tr("Android battery optimization"), style = Qefto.type.label)
             // 373: once it's allowed, the button and its words fade into the new line.
             ViewSwitch(unrestricted, label = "Battery") { free ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
-                    Note(if (free) "Off for Qefto. Android won't pause it to save battery." else "On for Qefto. Tap Allow, then Allow in Android's question.",
+                    Note(if (free) tr("Off for Qefto. Android won't pause it to save battery.") else tr("On for Qefto. Tap Allow, then Allow in Android's question."),
                         if (free) QeftoColors.Success else QeftoColors.Muted, Modifier.weight(1f))
-                    if (!free) GlassButton("Allow", openBattery, icon = R.drawable.ic_battery, kind = ButtonKind.Primary)
+                    if (!free) GlassButton(tr("Allow"), openBattery, icon = R.drawable.ic_battery, kind = ButtonKind.Primary)
                 }
             }
         }
-        Note((if (switches.values.any { it != SwitchState.Unknown }) "Qefto reads your phone's maker name and whether these switches are on for Qefto; it stays on this phone. "
-            else if (maker.strict) "Only your phone's maker name is read, and it stays on this phone. Your phone doesn't show Qefto its own switches, so a step is ticked once you open or mark it. "
-            else "Only your phone's maker name is read, and it stays on this phone. ") +
-            "Allow asks Android's own question, which you can change back in Android's battery settings.")
+        Note((if (switches.values.any { it != SwitchState.Unknown }) tr("Qefto reads your phone's maker name and whether these switches are on for Qefto; it stays on this phone.")
+            else if (maker.strict) tr("Only your phone's maker name is read, and it stays on this phone. Your phone doesn't show Qefto its own switches, so a step is ticked once you open or mark it.")
+            else tr("Only your phone's maker name is read, and it stays on this phone.")) + " " +
+            tr("Allow asks Android's own question, which you can change back in Android's battery settings."))
     }
 }
 
@@ -220,7 +222,7 @@ private fun GuideStep(number: Int, step: BackgroundStep, checked: Boolean, says:
     Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.Top) {
         Box(Modifier.padding(top = 2.dp).size(26.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.size(26.dp).background(QeftoColors.Well, CircleShape), contentAlignment = Alignment.Center) {
-                QeftoText("$number", style = Qefto.type.caption, color = QeftoColors.Muted)
+                QeftoText(num("$number"), style = Qefto.type.caption, color = QeftoColors.Muted)
             }
             // beta53: the circle is drawn round and the tick written in, instead of popping up.
             dev.nostafobic.qefto.design.DrawnCheck(checked, Modifier.size(26.dp))
@@ -232,15 +234,15 @@ private fun GuideStep(number: Int, step: BackgroundStep, checked: Boolean, says:
             if (says != SwitchState.Unknown) said.value = says
             Unfold(closed, gap = QeftoSpace.xs, above = {
                 Unfold(says != SwitchState.Unknown, gap = QeftoSpace.xs, above = { Note(step.how) }) {
-                    Note(if (said.value == SwitchState.On) "Your phone says it's on." else "Your phone says it's off.",
+                    Note(if (said.value == SwitchState.On) tr("Your phone says it's on.") else tr("Your phone says it's off."),
                         if (said.value == SwitchState.On) QeftoColors.Success else QeftoColors.Caution)
                 }
             }) {
-                Note("Your phone didn't open this list for Qefto. In its settings, search for ${step.list ?: step.title}, then turn Qefto on.", QeftoColors.Caution)
+                Note(tr("Your phone didn't open this list for Qefto. In its settings, search for {}, then turn Qefto on.", step.list ?: step.title), QeftoColors.Caution)
             }
             dev.nostafobic.qefto.design.ButtonRow {
-                if (onOpen != null) GlassButton(if (closed) "Open settings" else "Open", onOpen, Modifier.weight(1f), icon = R.drawable.ic_settings)
-                if (!checked && says == SwitchState.Unknown) GlassButton(if (onOpen == null) "Done" else "Already on", onDone, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_check, kind = ButtonKind.Secondary)
+                if (onOpen != null) GlassButton(if (closed) tr("Open settings") else tr("Open"), onOpen, Modifier.weight(1f), icon = R.drawable.ic_settings)
+                if (!checked && says == SwitchState.Unknown) GlassButton(if (onOpen == null) tr("Done") else tr("Already on"), onDone, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_check, kind = ButtonKind.Secondary)
             }
         }
     }

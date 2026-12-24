@@ -30,6 +30,14 @@ fun momentText(at: Long): String = if (bangla) written("d MMMM", at) + ", " + ti
 fun dateTimeText(context: Context, at: Long): String = if (bangla) written("d MMMM yyyy", at) + ", " + timeText(at)
     else DateUtils.formatDateTime(context, at, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_SHOW_TIME)
 
+/** A day: "Dec 4, 2026"; "৪ ডিসেম্বর ২০২৬". */
+fun dayText(at: Long): String = if (bangla) written("d MMMM yyyy", at) else DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(at))
+
+/** A day by its name, with its year if [year]: "Thu, Dec 4"; "বৃহস্পতি, ৪ ডিসেম্বর". */
+fun namedDayText(at: Long, year: Boolean): String =
+    if (bangla) written(if (year) "EEE, d MMMM yyyy" else "EEE, d MMMM", at)
+    else SimpleDateFormat(if (year) "EEE, MMM d, yyyy" else "EEE, MMM d", Locale.getDefault()).format(Date(at))
+
 /** How long ago [at] was, a week back at most, then its date: "5 minutes ago", "Yesterday", "Dec 12". */
 fun agoText(at: Long, now: Long = System.currentTimeMillis()): String {
     if (!bangla) return DateUtils.getRelativeTimeSpanString(at, now, DateUtils.MINUTE_IN_MILLIS).toString()

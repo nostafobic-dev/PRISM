@@ -115,6 +115,10 @@ internal fun SwipeZones(active: VideoZone?, modifier: Modifier = Modifier, intro
  *   Faster than [FAST_DP_S] adds nothing more (the speed limit).
  * Whatever the speed, one screen width never moves more than [MAX_SPAN_MS] or the whole video (the sensitivity limit),
  * so one swipe can't race through a film.
+ *
+ * 2.1.1 (owner: "a small swipe seeks almost 10-15 sec. It should be 3-7 sec"; N-389): a width's worth isn't spread evenly
+ * over it any more ([place]). The first [NEAR_DP] go at [START_MS] a dp in any video and at any speed (about 3 s for 7 mm,
+ * 7 s for 1.5 cm); from there to [FAR_DP] it picks up, so a whole width still goes as far as it did.
  */
 internal object SwipeSeek {
     /** A normal swipe across the whole width moves this much video per √minute of its length. */
@@ -128,6 +132,10 @@ internal object SwipeSeek {
     /** The gain at the slowest and fastest speeds. */
     const val FINE = 0.5f
     const val QUICK = 1.8f
+    /** A small swipe: how much video a dp moves, and how far it reaches before the swipe picks up, then runs at its full rate. */
+    const val START_MS = 72.0
+    const val NEAR_DP = 96f
+    const val FAR_DP = 224f
 
     /** Milliseconds of video for one screen width at a normal swipe, for a video [durationMs] long. */
     fun span(durationMs: Long): Double {
@@ -147,6 +155,25 @@ internal object SwipeSeek {
     /** Milliseconds of video for one screen width at [dpPerSecond]: [span] × [gain], within the limits. */
     fun width(durationMs: Long, dpPerSecond: Float): Double =
         minOf(span(durationMs) * gain(dpPerSecond), MAX_SPAN_MS.toDouble(), durationMs.toDouble().coerceAtLeast(0.0))
+
+    /**
+     * Where a finger [dp] from its start (either way) has got to, in milliseconds of video, on a screen [screenDp] wide. Back
+     * at its start it's back at 0; a clip so short that a dp moves less than [START_MS] goes evenly all the way.
+     */
+    fun place(dp: Float, durationMs: Long, dpPerSecond: Float, screenDp: Float): Double {
+        val whole = width(durationMs, dpPerSecond)
+        if (screenDp <= 0f || whole <= 0.0) return 0.0
+        val near = minOf(NEAR_DP, screenDp * 0.25f).toDouble()
+        val far = minOf(FAR_DP, screenDp * 0.55f).toDouble()
+        /** How much of [x] dp is at the full rate: none up to [near], all of it past [far]. */
+        fun picked(x: Double): Double {
+            val t = ((x - near) / (far - near)).coerceIn(0.0, 1.0)
+            return (far - near) * (t * t * t - t * t * t * t / 2) + (x - far).coerceAtLeast(0.0)
+        }
+        val start = minOf(START_MS, whole / screenDp)
+        val x = kotlin.math.abs(dp).toDouble()
+        return kotlin.math.sign(dp) * (start * x + (whole - start * screenDp) / picked(screenDp.toDouble()) * picked(x))
+    }
 
     private fun smooth(t: Float) = t * t * (3f - 2f * t)
 }

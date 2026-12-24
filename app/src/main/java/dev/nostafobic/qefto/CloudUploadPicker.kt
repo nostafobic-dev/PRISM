@@ -6,6 +6,7 @@ package dev.nostafobic.qefto
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.files.PhoneFiles
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -66,30 +67,32 @@ internal fun FolderTwinsGate(request: FolderUpload?, dismiss: () -> Unit) {
     // rc33: the account on screen's cloud.
     val cloud = rememberShownCloud()
     var twins by remember(request) { mutableStateOf<List<Cloud.Twin>?>(null) }
+    val these = request.folders.size != 1
     val left = remember(request) { androidx.compose.runtime.mutableStateListOf<String>() }
     LaunchedEffect(request) {
         val found = runCatching { cloud.folderTwins(request.folders, request.space) }.getOrDefault(emptyList())
         if (found.isEmpty()) { request.go(emptyMap()); dismiss() } else twins = found
     }
     // 373: one pop-up, whose answer slides in where it was checking (it was two, the first cut off).
-    QeftoStepSheet(dismiss, twins, title = { if (it == null) "Checking your cloud…" else "${it.size} already in your cloud" }, key = { it == null }, actions = { list ->
-        GlassButton("Cancel", dismiss, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
+    QeftoStepSheet(dismiss, twins, title = { if (it == null) tr("Checking your cloud…") else tr("{} already in your cloud", it.size) }, key = { it == null }, actions = { list ->
+        GlassButton(tr("Cancel"), dismiss, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
         val moving = list?.count { it.file.path !in left } ?: 0
-        if (list != null) GlassButton(if (moving > 0) "Move $moving in, upload" else "Upload", {
+        if (list != null) GlassButton(if (moving > 0) tr("Move {} in, upload", moving) else tr("Upload"), {
             request.go(list.filter { it.file.path !in left }.associate { it.file.path to it.node.id }); dismiss()
         }, kind = ButtonKind.Primary)
     }) { list ->
         if (list == null) {
-            Note("Looking for files of ${request.into} that are already in your cloud, so none goes up twice.")
+            Note(if (these) tr("Looking for files of these folders that are already in your cloud, so none goes up twice.") else tr("Looking for files of {} that are already in your cloud, so none goes up twice.", request.into))
             GlassProgress(null)
             return@QeftoStepSheet
         }
-        Note("These files of ${request.into} are already in your cloud. Instead of being uploaded again, the ticked ones move into ${request.into}. Untick one to leave it where it is; it isn't uploaded twice either way.")
+        Note(if (these) tr("These files of the folders are already in your cloud. Instead of being uploaded again, the ticked ones move into them. Untick one to leave it where it is; it isn't uploaded twice either way.")
+            else tr("These files of {} are already in your cloud. Instead of being uploaded again, the ticked ones move into {}. Untick one to leave it where it is; it isn't uploaded twice either way.", request.into, request.into))
         val rows = androidx.compose.foundation.lazy.rememberLazyListState()
         androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp).softEdges(rows), state = rows,
             verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
             items(list, key = { it.file.path }) { t ->
-                ExplorerRow(t.file.name, "Now in ${t.where}", R.drawable.ic_doc, folder = false, selecting = true, selected = t.file.path !in left,
+                ExplorerRow(t.file.name, tr("Now in {}", t.where), R.drawable.ic_doc, folder = false, selecting = true, selected = t.file.path !in left,
                     onClick = { if (t.file.path in left) left.remove(t.file.path) else left.add(t.file.path) })
             }
         }
@@ -103,8 +106,8 @@ internal fun CloudUploadPicker(cloud: Cloud, prefs: Preferences, target: String,
     val fly = dev.nostafobic.qefto.design.LocalFlyFx.current
     val granted = dev.nostafobic.qefto.rememberFilesAccess()
     val safe = space == CloudSpace.Safe
-    val where = if (target == CloudIndex.ROOT) (if (safe) "the top of the Safe" else "the top of your cloud")
-        else cloud.engineFor(space)?.index?.get(target)?.name ?: "this folder"
+    val where = if (target == CloudIndex.ROOT) (if (safe) tr("the top of the Safe") else tr("the top of your cloud"))
+        else cloud.engineFor(space)?.index?.get(target)?.name ?: tr("this folder")
     var pickedUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var pickedFiles by remember { mutableStateOf<Pair<List<java.io.File>, List<java.io.File>>?>(null) }
     val other = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -112,7 +115,7 @@ internal fun CloudUploadPicker(cloud: Cloud, prefs: Preferences, target: String,
         if (safe) { pickedUris = uris; return@rememberLauncherForActivityResult }
         cloud.upload(uris, target)
         fly.fly(R.drawable.ic_cloud_upload, "tab:cloud-backup")
-        toast.show(if (uris.size == 1) "Uploading 1 file" else "Uploading ${uris.size} files")
+        toast.show(if (uris.size == 1) tr("Uploading 1 file") else tr("Uploading {} files", uris.size))
         close()
     }
     // beta96: Installed apps, beside the phone's files and another app's. rc3 (owner: "you placed installed apk upload
@@ -122,48 +125,53 @@ internal fun CloudUploadPicker(cloud: Cloud, prefs: Preferences, target: String,
     var asking by remember { mutableStateOf<FolderUpload?>(null) }
     val fromApps: @Composable () -> Unit = {
         dev.nostafobic.qefto.design.ButtonRow {
-            GlassButton("Installed apps", { installed = true }, Modifier.weight(1f), icon = R.drawable.ic_apps, kind = ButtonKind.Secondary)
-            GlassButton("From another app", { other.launch(arrayOf("*/*")) }, Modifier.weight(1f), icon = R.drawable.ic_link, kind = ButtonKind.Secondary)
+            GlassButton(tr("Installed apps"), { installed = true }, Modifier.weight(1f), icon = R.drawable.ic_apps, kind = ButtonKind.Secondary)
+            GlassButton(tr("From another app"), { other.launch(arrayOf("*/*")) }, Modifier.weight(1f), icon = R.drawable.ic_link, kind = ButtonKind.Secondary)
         }
     }
     val fromOther: @Composable () -> Unit = {
-        GlassButton("From another app", { other.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_link, kind = ButtonKind.Secondary)
+        GlassButton(tr("From another app"), { other.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_link, kind = ButtonKind.Secondary)
     }
-    val title = if (safe) "Add to the Safe" else "Upload"
+    val to = when {
+        target != CloudIndex.ROOT -> tr("To {}.", where)
+        safe -> tr("To the top of the Safe.")
+        else -> tr("To the top of your cloud.")
+    }
+    val title = if (safe) tr("Add to the Safe") else tr("Upload")
     // rc6 (owner's item 10, N-251): Installed apps comes in from the right, the picker back from the left (its own
     // Back closes it).
     dev.nostafobic.qefto.design.PageSwitch(installed, label = "Upload installed apps", forward = { _, to -> to }) { apps ->
     if (apps) dev.nostafobic.qefto.CloudAppsPicker(target, space, where) { installed = false }
     else if (!granted) dev.nostafobic.qefto.AccessGate(title, onBack = close, extra = fromApps)
-    else dev.nostafobic.qefto.PhoneBrowser(prefs, title, "To $where.",
-        intro = if (safe) dev.nostafobic.qefto.ui.shell.PageIntro("safe.add", "Tap files to pick them, or hold a folder to add all of it, with its folders inside.")
-        else dev.nostafobic.qefto.ui.shell.PageIntro("cloud.upload", "Tap files to pick them, or hold a folder to send all of it."),
+    else dev.nostafobic.qefto.PhoneBrowser(prefs, title, to,
+        intro = if (safe) dev.nostafobic.qefto.ui.shell.PageIntro("safe.add", tr("Tap files to pick them, or hold a folder to add all of it, with its folders inside."))
+        else dev.nostafobic.qefto.ui.shell.PageIntro("cloud.upload", tr("Tap files to pick them, or hold a folder to send all of it.")),
         upload = { files, folders ->
             if (safe) pickedFiles = files to folders
             else if (folders.isEmpty()) { if (files.isNotEmpty()) cloud.uploadFiles(files, target); close() }
             // beta97: files of the folders already in the cloud are asked about first (FolderTwinsGate).
-            else asking = FolderUpload(folders, space, if (folders.size == 1) folders[0].name else "these folders") { moves ->
+            else asking = FolderUpload(folders, space, folders[0].name) { moves ->
                 if (files.isNotEmpty()) cloud.uploadFiles(files, target)
                 folders.forEach { cloud.uploadFolderInto(it, target, moves = moves) }
                 close()
             }
-        }, uploadLabel = if (safe) "Add" else "Upload", onBack = close, homeExtra = fromOther,
-        installedApps = { back -> dev.nostafobic.qefto.CloudAppsPicker(target, space, where, title = "APKs", close = back) })
+        }, uploadLabel = if (safe) tr("Add") else tr("Upload"), onBack = close, homeExtra = fromOther,
+        installedApps = { back -> dev.nostafobic.qefto.CloudAppsPicker(target, space, where, title = tr("APKs"), close = back) })
     }
     FolderTwinsGate(asking) { asking = null }
 
-    if (pickedUris.isNotEmpty()) SafeCopyOrMove(if (pickedUris.size == 1) "1 file" else "${pickedUris.size} files", { pickedUris = emptyList() },
+    if (pickedUris.isNotEmpty()) SafeCopyOrMove(if (pickedUris.size == 1) tr("1 file") else tr("{} files", pickedUris.size), { pickedUris = emptyList() },
         copy = { cloud.upload(pickedUris, target, space) },
         move = {
             cloud.upload(pickedUris, target, space, removeOriginals = true) { kept ->
-                if (kept > 0) toast.show("Added. $kept original${if (kept == 1) "" else "s"} couldn't be removed from the phone; delete ${if (kept == 1) "it" else "them"} yourself.")
+                if (kept > 0) toast.show(if (kept == 1) tr("Added. 1 original couldn't be removed from the phone; delete it yourself.") else tr("Added. {} originals couldn't be removed from the phone; delete them yourself.", kept))
             }
         }, done = { pickedUris = emptyList(); fly.fly(R.drawable.ic_lock, "tab:cloud-backup"); close() })
     pickedFiles?.let { (files, folders) ->
         val what = listOfNotNull(
-            files.size.takeIf { it > 0 }?.let { "$it file${if (it == 1) "" else "s"}" },
-            folders.size.takeIf { it > 0 }?.let { "$it folder${if (it == 1) "" else "s"}" },
-        ).joinToString(" and ")
+            files.size.takeIf { it > 0 }?.let { if (it == 1) tr("1 file") else tr("{} files", it) },
+            folders.size.takeIf { it > 0 }?.let { if (it == 1) tr("1 folder") else tr("{} folders", it) },
+        ).reduceOrNull { a, b -> tr("{} and {}", a, b) }.orEmpty()
         SafeCopyOrMove(what, { pickedFiles = null },
             copy = {
                 if (files.isNotEmpty()) cloud.uploadFiles(files, target, space)
@@ -176,7 +184,7 @@ internal fun CloudUploadPicker(cloud: Cloud, prefs: Preferences, target: String,
             done = {
                 pickedFiles = null
                 fly.fly(R.drawable.ic_lock, "tab:cloud-backup")
-                toast.show("Adding $what to the Safe")
+                toast.show(tr("Adding {} to the Safe", what))
                 close()
             })
     }

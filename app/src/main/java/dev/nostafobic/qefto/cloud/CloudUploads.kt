@@ -5,6 +5,7 @@ package dev.nostafobic.qefto.cloud
 
 import android.net.Uri
 import dev.nostafobic.qefto.QeftoLog
+import dev.nostafobic.qefto.design.msg
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -50,7 +51,7 @@ fun Cloud.upload(uris: List<Uri>, parent: String, space: CloudSpace = CloudSpace
                 if (skipStopped(transfer.id)) return@withLock
                 set(transfer.id) { it.copy(state = CloudTransfer.State.Running) }
                 // The same file (by content) anywhere in this space isn't uploaded again (beta18); the phone copy stays.
-                alreadyThere(engine, space, transfer.total) { requireNotNull(context.contentResolver.openInputStream(uri)) { "File is unavailable." } }?.let { note ->
+                alreadyThere(engine, space, transfer.total) { requireNotNull(context.contentResolver.openInputStream(uri)) { msg("File is unavailable.") } }?.let { note ->
                     set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total, error = note) }
                     if (removeOriginals) kept++
                     return@withLock
@@ -115,7 +116,7 @@ private fun Cloud.uploadFilesIn(engine: CloudEngine, files: List<File>, parent: 
             moves[file.path]?.let { id -> engine.index.get(id) }?.let { twin ->
                 val from = location(space, twin)
                 if (runCatching { engine.move(twin.id, parent) }.isSuccess) {
-                    set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total, error = "Moved here from $from (it was in your cloud already)") }
+                    set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total, error = msg("Moved here from {} (it was in your cloud already)", from)) }
                     changed(space)
                     after(file, true)
                     return@withLock
@@ -164,7 +165,7 @@ suspend fun Cloud.uploadFolder(folder: File, under: List<String>, from: String =
     }
     // beta72: new folders inside a cloud folder follow it (encrypted or not); at the top they're encrypted, as before.
     // beta88: also into the Safe, where everything is encrypted with the Safe's key (kept to the end if it locks).
-    val engine = engineFor(space) ?: throw CloudTransferException(if (space == CloudSpace.Safe) "The Safe is locked." else "The cloud is locked.")
+    val engine = engineFor(space) ?: throw CloudTransferException(if (space == CloudSpace.Safe) msg("The Safe is locked.") else msg("The cloud is locked."))
     val encrypted = engine.encrypts(from)
     if (files.isEmpty()) { ensureFolderIn(engine, under + folder.name, encrypted, from); return 0 }
     val byFolder = files.groupBy { it.parentFile!!.relativeTo(folder).path }.toSortedMap()
@@ -243,7 +244,7 @@ suspend fun Cloud.uploadSources(sources: List<CloudSource>, parent: String, onEa
                 QeftoLog.i("backup", "Skipped a file already in another account (${source.size} bytes)")
                 ok++
                 source.source?.let(::rememberSameContent)
-                set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total, error = "Same file already in ${other.named}'s cloud (${twin.name}), skipped") }
+                set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total, error = msg("Same file already in {}'s cloud ({}), skipped", other.named, twin.name)) }
                 onEach(source, true)
                 return@withLock
             }

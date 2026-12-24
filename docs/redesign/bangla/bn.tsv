@@ -1234,3 +1234,753 @@ Jump\nswipe sideways	এগিয়ে-পিছিয়ে দেখুন\n�
 Brightness\nswipe up or down	ব্রাইটনেস\nওপরে বা নিচে টানুন
 Volume\nswipe up or down	ভলিউম\nওপরে বা নিচে টানুন
 Qefto can't open this kind of file.	Qefto এই ধরনের ফাইল খুলতে পারে না।
+
+# part 4 · Cloud: signing in
+Connect Qefto Cloud first	আগে Qefto ক্লাউড যুক্ত করুন
+Sign in with your Telegram and unlock your cloud on the Cloud tab.	ক্লাউড ট্যাবে গিয়ে নিজের টেলিগ্রাম দিয়ে সাইন ইন করুন, তারপর ক্লাউড খুলুন।
+Starting Telegram…	টেলিগ্রাম চালু হচ্ছে…
+Your email	আপনার ইমেইল
+Telegram asks for an email address for this account.	এই অ্যাকাউন্টের জন্য টেলিগ্রাম একটি ইমেইল ঠিকানা চাইছে।
+Continue	এগিয়ে যান
+Check your email	ইমেইল দেখুন
+Telegram sent a code to {}.	টেলিগ্রাম {} ঠিকানায় একটি কোড পাঠিয়েছে।
+Code	কোড
+No Telegram account	টেলিগ্রাম অ্যাকাউন্ট নেই
+This number doesn't have a Telegram account yet. Create one in the Telegram app, then come back and connect.	এই নম্বরে এখনো কোনো টেলিগ্রাম অ্যাকাউন্ট নেই। টেলিগ্রাম অ্যাপে একটি খুলুন, তারপর এখানে ফিরে এসে যুক্ত করুন।
+Cloud is unavailable	ক্লাউড এখন পাওয়া যাচ্ছে না
+Signed out of Telegram	টেলিগ্রাম থেকে সাইন আউট হয়ে গেছে
+Your files are still in your Telegram. Log in again to reach them; Qefto will ask for your cloud passphrase once more, since its keys left this phone with the session.	আপনার ফাইল টেলিগ্রামেই আছে। আবার সাইন ইন করলেই পেয়ে যাবেন। সাইন আউটের সঙ্গে চাবিও এই ফোন থেকে মুছে গেছে, তাই ক্লাউডের পাসফ্রেজ আরেকবার দিতে হবে।
+Before you connect	যুক্ত করার আগে
+I understand	বুঝেছি
+Qefto signs in to your Telegram account on this phone, like any Telegram app. It appears in Telegram → Settings → Devices, and you can end it there or here at any time.	যেকোনো টেলিগ্রাম অ্যাপের মতোই Qefto এই ফোনে আপনার অ্যাকাউন্টে সাইন ইন করে। Telegram → Settings → Devices-এ এটি দেখতে পাবেন। সেখান থেকে বা এখান থেকে যখন খুশি বন্ধ করতে পারবেন।
+Qefto creates one private channel, "Qefto Cloud", and only reads and writes there. It doesn't read your chats or contacts.	Qefto “Qefto Cloud” নামে একটি ব্যক্তিগত চ্যানেল বানায়, পড়া-লেখা শুধু সেখানেই করে। আপনার চ্যাট বা কন্ট্যাক্ট পড়ে না।
+Encrypted folders: files are encrypted on this phone with a key made from your passphrase. Without your passphrase or recovery key nobody can open them: not Telegram, not the Qefto authors, and not you.	এনক্রিপ্ট করা ফোল্ডার: আপনার পাসফ্রেজ থেকে বানানো চাবি দিয়ে ফাইল এই ফোনেই এনক্রিপ্ট হয়। পাসফ্রেজ বা রিকভারি কী ছাড়া কেউ খুলতে পারবে না: টেলিগ্রাম নয়, Qefto-র নির্মাতা নয়, আপনি নিজেও নন।
+Unencrypted folders (your choice per folder): files are stored as they are, so anyone with access to your Telegram account can see them.	এনক্রিপ্ট না করা ফোল্ডার (প্রতিটি ফোল্ডারে আপনি ঠিক করবেন): ফাইল যেমন আছে তেমনই থাকে। তাই আপনার টেলিগ্রাম অ্যাকাউন্টে যে ঢুকতে পারবে, সে-ই দেখতে পাবে।
+Your sign-in and keys are stored encrypted on this phone. Qefto sends nothing anywhere except to Telegram.	আপনার সাইন ইন আর চাবি এই ফোনেই এনক্রিপ্ট হয়ে থাকে। টেলিগ্রাম ছাড়া আর কোথাও Qefto কিছু পাঠায় না।
+Telegram's limits apply: up to 2 GB per file (Qefto splits bigger files), and heavy use can trigger its rate limits.	টেলিগ্রামের সীমা এখানেও চলে: প্রতি ফাইল সর্বোচ্চ ২ GB (বড় ফাইল Qefto ভাগ করে নেয়), আর খুব বেশি ব্যবহার করলে টেলিগ্রাম গতি কমিয়ে দিতে পারে।
+Unlocking…	খুলছে…
+One-time setup: your Telegram app ID	একবারের সেটআপ: আপনার টেলিগ্রাম অ্যাপ আইডি
+Telegram gives every app its own ID. This build doesn't include one, so you make your own once. It's free, takes two minutes, and stays encrypted on this phone.	টেলিগ্রাম প্রতিটি অ্যাপকে একটি আলাদা আইডি দেয়। এই সংস্করণে সেটি নেই, তাই একবার নিজেরটি বানিয়ে নিতে হবে। খরচ নেই, লাগবে দুই মিনিট, আর থাকবে এই ফোনেই এনক্রিপ্ট হয়ে।
+Open my.telegram.org in a browser and sign in with your phone number. Telegram sends the code to your Telegram app.	ব্রাউজারে my.telegram.org খুলে ফোন নম্বর দিয়ে সাইন ইন করুন। কোড আসবে আপনার টেলিগ্রাম অ্যাপে।
+Tap API development tools. Fill in App title: Qefto, Short name: qefto, Platform: Android. Leave the rest empty and tap Create application.	“API development tools”-এ ট্যাপ করুন। লিখুন App title: Qefto, Short name: qefto, Platform: Android। বাকিটা খালি রেখে “Create application”-এ ট্যাপ করুন।
+Copy api_id and api_hash into the fields below.	api_id আর api_hash কপি করে নিচের ঘরে বসান।
+Open my.telegram.org	my.telegram.org খুলুন
+32 letters and digits	৩২টি অক্ষর ও সংখ্যা
+Save and continue	সেভ করে এগিয়ে যান
+Sign in to Telegram	টেলিগ্রামে সাইন ইন করুন
+Pick your country and type your phone number. Telegram sends a code to your Telegram app or by SMS.	দেশ নির্বাচন করে ফোন নম্বর লিখুন। টেলিগ্রাম অ্যাপে বা এসএমএসে একটি কোড আসবে।
+Change the country	দেশ বদলান
+Country: {}, plus {}	দেশ: {}, প্লাস {}
+Phone number	ফোন নম্বর
+Sending…	পাঠানো হচ্ছে…
+Sign in with a QR code instead	QR কোড দিয়ে সাইন ইন করুন
+Your country	আপনার দেশ
+Search by name or code	নাম বা কোড দিয়ে খুঁজুন
+No country matches "{}".	“{}” নামে কোনো দেশ পাওয়া গেল না।
+{}, plus {}	{}, প্লাস {}
+Enter the code	কোডটি লিখুন
+Telegram sent a code {} for {}.	টেলিগ্রাম {2} নম্বরের জন্য {1} একটি কোড পাঠিয়েছে।
+Checking…	মিলিয়ে দেখা হচ্ছে…
+Change number	নম্বর বদলান
+Two-step verification	দুই ধাপের যাচাই
+This account has a Telegram password. Enter it to finish signing in.	এই অ্যাকাউন্টে একটি টেলিগ্রাম পাসওয়ার্ড দেওয়া আছে। সাইন ইন শেষ করতে সেটি লিখুন।
+Telegram password	টেলিগ্রামের পাসওয়ার্ড
+Forgot password?	পাসওয়ার্ড ভুলে গেছেন?
+Forgot password	পাসওয়ার্ড ভুলে গেছেন
+Telegram sent a recovery code to {}.	টেলিগ্রাম {} ঠিকানায় একটি রিকভারি কোড পাঠিয়েছে।
+the account's recovery email	অ্যাকাউন্টের রিকভারি ইমেইল
+New password	নতুন পাসওয়ার্ড
+Choose a new Telegram password. Leave it empty to turn two-step verification off.	টেলিগ্রামের জন্য নতুন একটি পাসওয়ার্ড দিন। দুই ধাপের যাচাই বন্ধ করতে চাইলে খালি রাখুন।
+Hint (optional)	সূত্র (ঐচ্ছিক)
+Saving…	সেভ হচ্ছে…
+Sign in without a password	পাসওয়ার্ড ছাড়াই সাইন ইন
+Save and sign in	সেভ করে সাইন ইন করুন
+Hint:	সূত্র:
+Scan with Telegram	টেলিগ্রাম দিয়ে স্ক্যান করুন
+On a phone or computer where you're signed in to Telegram: Settings → Devices → Link Desktop Device, then scan this code.	যে ফোন বা কম্পিউটারে টেলিগ্রাম সাইন ইন করা আছে, সেখানে Settings → Devices → Link Desktop Device খুলে এই কোড স্ক্যান করুন।
+Telegram sign-in QR code	টেলিগ্রামে সাইন ইনের QR কোড
+Use my phone number instead	ফোন নম্বর দিয়ে সাইন ইন করুন
+in your Telegram app on another device	অন্য ডিভাইসে আপনার টেলিগ্রাম অ্যাপে
+by SMS	এসএমএসে
+by a phone call	ফোন কলে
+as the last digits of a missed call	মিসড কলের শেষ কয়েকটি সংখ্যা হিসেবে
+on Fragment	Fragment-এ
+by Telegram	সরাসরি
+Telegram asks for Premium to sign in with this number from a new app. Sign in once in Telegram's own app, then try again.	এই নম্বর দিয়ে নতুন অ্যাপে সাইন ইন করতে টেলিগ্রাম প্রিমিয়াম চাইছে। একবার টেলিগ্রামের নিজের অ্যাপে সাইন ইন করুন, তারপর আবার চেষ্টা করুন।
+Signing out	সাইন আউট হচ্ছে
+Telegram's library stopped. Tap Try again.	টেলিগ্রামের লাইব্রেরি থেমে গেছে। “আবার চেষ্টা করুন”-এ ট্যাপ করুন।
+That phone number isn't valid. Include the country code, like +880 1…	ফোন নম্বরটি ঠিক নেই। দেশের কোডসহ লিখুন, যেমন +880 1…
+That code isn't right. Check it and try again.	কোডটি মিলছে না। আরেকবার দেখে লিখুন।
+That code expired. Ask for a new one.	কোডটির মেয়াদ শেষ। নতুন একটি কোড নিন।
+That password isn't right.	পাসওয়ার্ডটি মিলছে না।
+That code isn't right. Check the email and try again.	কোডটি মিলছে না। ইমেইল দেখে আবার লিখুন।
+That code expired. Go back and ask for a new one.	কোডটির মেয়াদ শেষ। ফিরে গিয়ে নতুন একটি নিন।
+Telegram has banned this phone number.	টেলিগ্রাম এই ফোন নম্বরটি নিষিদ্ধ করেছে।
+Telegram says: {}	টেলিগ্রামের উত্তর: {}
+Something went wrong.	কোনো একটা সমস্যা হয়েছে।
+This phone ran out of free memory while working on your keys. Close other apps and try again.	চাবি তৈরির সময় ফোনের মেমোরি ফুরিয়ে গেছে। অন্য অ্যাপ বন্ধ করে আবার চেষ্টা করুন।
+Too many tries. Wait {} seconds and try again.	অনেকবার চেষ্টা হয়েছে। {} সেকেন্ড পর আবার চেষ্টা করুন।
+Too many tries. Wait {} minutes and try again.	অনেকবার চেষ্টা হয়েছে। {} মিনিট পর আবার চেষ্টা করুন।
+Too many tries. Wait {} hours and try again.	অনেকবার চেষ্টা হয়েছে। {} ঘণ্টা পর আবার চেষ্টা করুন।
+This account has no recovery email. Telegram's own app can reset the password, or go back and sign in with another number.	এই অ্যাকাউন্টে রিকভারি ইমেইল নেই। টেলিগ্রামের নিজের অ্যাপে পাসওয়ার্ড রিসেট করা যায়, অথবা ফিরে গিয়ে অন্য নম্বর দিয়ে সাইন ইন করুন।
+The api_id is a number, like 1234567.	api_id একটি সংখ্যা, যেমন 1234567।
+The api_hash is 32 letters and digits (0–9, a–f).	api_hash হলো ৩২টি অক্ষর ও সংখ্যা (0–9, a–f)।
+Telegram's library couldn't start on this phone ({}).	টেলিগ্রামের লাইব্রেরি এই ফোনে চালু করা গেল না ({})।
+Your Telegram session on this phone was ended, from another device or by Telegram.	এই ফোনে আপনার টেলিগ্রাম সেশন বন্ধ করা হয়েছে, অন্য কোনো ডিভাইস থেকে অথবা টেলিগ্রাম নিজেই করেছে।
+
+# part 4 · Cloud: opening it, passphrase, recovery key
+Connecting to Telegram	টেলিগ্রামে যুক্ত হচ্ছে
+Finding your Qefto Cloud	আপনার Qefto ক্লাউড খোঁজা হচ্ছে
+your account	আপনার অ্যাকাউন্ট
+Qefto couldn't reach your Qefto Cloud channel just now. Your files are safe. Check your connection and tap Try again.	এই মুহূর্তে আপনার Qefto Cloud চ্যানেলে যুক্ত হওয়া গেল না। ফাইল নিরাপদেই আছে। ইন্টারনেট সংযোগ দেখে “আবার চেষ্টা করুন”-এ ট্যাপ করুন।
+Creating your private Qefto Cloud channel	আপনার ব্যক্তিগত Qefto Cloud চ্যানেল তৈরি হচ্ছে
+Reading your cloud's key	ক্লাউডের চাবি পড়া হচ্ছে
+Telegram asked Qefto to wait {}s before reading your cloud. Your files are safe. Tap Try again after that.	ক্লাউড পড়ার আগে টেলিগ্রাম Qefto-কে {} সেকেন্ড অপেক্ষা করতে বলেছে। ফাইল নিরাপদেই আছে। এরপর “আবার চেষ্টা করুন”-এ ট্যাপ করুন।
+Qefto couldn't read your cloud's key from Telegram just now. Your files are safe. Wait a minute and tap Try again. (Details: You → Last error report.)	এই মুহূর্তে টেলিগ্রাম থেকে ক্লাউডের চাবি পড়া গেল না। ফাইল নিরাপদেই আছে। এক মিনিট পর “আবার চেষ্টা করুন”-এ ট্যাপ করুন। (বিস্তারিত: “প্রোফাইল › সর্বশেষ সমস্যার রিপোর্ট”।)
+Qefto couldn't read your cloud's key from Telegram just now. Your files are safe. Wait a minute and tap Try again.	এই মুহূর্তে টেলিগ্রাম থেকে ক্লাউডের চাবি পড়া গেল না। ফাইল নিরাপদেই আছে। এক মিনিট পর “আবার চেষ্টা করুন”-এ ট্যাপ করুন।
+Couldn't open your Qefto Cloud: {}	Qefto ক্লাউড খোলা গেল না: {}
+Telegram didn't answer within {} seconds.	{} সেকেন্ডেও টেলিগ্রামের সাড়া মেলেনি।
+Looking through your channels	আপনার চ্যানেলগুলো দেখা হচ্ছে
+Use at least 8 characters. A short sentence is easiest to remember.	অন্তত ৮টি অক্ষর দিন। ছোট একটি বাক্য মনে রাখা সবচেয়ে সহজ।
+Making your keys	চাবি তৈরি হচ্ছে
+That passphrase doesn't open this cloud.	এই পাসফ্রেজে ক্লাউড খুলছে না।
+That recovery key has a typo. It's 32 letters and digits.	রিকভারি কী লিখতে ভুল হয়েছে। এতে ৩২টি অক্ষর ও সংখ্যা থাকে।
+That recovery key doesn't open this cloud.	এই রিকভারি কী দিয়ে ক্লাউড খুলছে না।
+Too short	খুব ছোট
+OK. Longer is stronger	চলবে। যত লম্বা, তত মজবুত
+Good	ভালো
+Strong	মজবুত
+Protect your cloud	ক্লাউড সুরক্ষিত করুন
+Choose a passphrase. It encrypts your files and folder names on this phone before anything is uploaded. Nobody can reset it, which is what keeps your files private. A short sentence is easy to remember and hard to guess.	একটি পাসফ্রেজ ঠিক করুন। আপলোডের আগে এটি দিয়েই ফাইল আর ফোল্ডারের নাম এই ফোনে এনক্রিপ্ট হয়। কেউ এটি রিসেট করতে পারে না, তাই আপনার ফাইল শুধু আপনারই থাকে। ছোট একটি বাক্য মনে রাখা সহজ, অনুমান করা কঠিন।
+At least 8 characters. A short sentence works well.	অন্তত ৮টি অক্ষর। ছোট একটি বাক্য হলে ভালো হয়।
+The two don't match.	দুটি এক হয়নি।
+Type it again	আবার লিখুন
+Create my cloud	আমার ক্লাউড তৈরি করুন
+Your recovery key	আপনার রিকভারি কী
+If you forget your passphrase, this key is the only way back in.	পাসফ্রেজ ভুলে গেলে ফেরার একমাত্র পথ এই রিকভারি কী।
+Write it down or store it somewhere safe, away from this phone. It's shown only this once.	লিখে রাখুন, বা এই ফোনের বাইরে নিরাপদ কোথাও রেখে দিন। এটি শুধু এই একবারই দেখানো হচ্ছে।
+Copied. Paste it somewhere safe, then clear your clipboard.	কপি হয়েছে। নিরাপদ কোথাও পেস্ট করে ক্লিপবোর্ড খালি করে ফেলুন।
+Save as text	লেখা হিসেবে সেভ
+Save recovery key	রিকভারি কী সেভ করুন
+I saved my recovery key	রিকভারি কী রেখে দিয়েছি
+You can't see it again later.	পরে আর দেখতে পাবেন না।
+Unlock your cloud	আপনার ক্লাউড খুলুন
+This Telegram account already has a Qefto Cloud. Enter its passphrase to open it on this phone.	এই টেলিগ্রাম অ্যাকাউন্টে আগে থেকেই একটি Qefto ক্লাউড আছে। এই ফোনে খুলতে এর পাসফ্রেজ দিন।
+Use my recovery key	রিকভারি কী দিয়ে খুলুন
+Unlock with recovery key	রিকভারি কী দিয়ে খুলুন
+Use my passphrase	পাসফ্রেজ দিয়ে খুলুন
+Forgot the passphrase?	পাসফ্রেজ ভুলে গেছেন?
+Start over…	নতুন করে শুরু…
+The recovery key you got when you set up the cloud opens it too.	ক্লাউড সেট করার সময় পাওয়া রিকভারি কী দিয়েও এটি খোলে।
+Lost both? Then nobody can open this cloud, not even Qefto. You can start over with a new, empty cloud.	দুটিই হারিয়েছেন? তাহলে এই ক্লাউড আর কেউ খুলতে পারবে না, Qefto-ও না। চাইলে নতুন, খালি একটি ক্লাউড দিয়ে শুরু করতে পারেন।
+Start over {}'s cloud?	{}-এর ক্লাউড নতুন করে শুরু করবেন?
+Start over with a new cloud?	নতুন ক্লাউড দিয়ে শুরু করবেন?
+Start over with a new cloud	নতুন ক্লাউড দিয়ে শুরু করুন
+Old cloud kept in Telegram as "Qefto Cloud (old)". Choose a passphrase for the new one.	পুরোনো ক্লাউড টেলিগ্রামে “Qefto Cloud (old)” নামে রেখে দেওয়া হয়েছে। নতুনটির জন্য একটি পাসফ্রেজ ঠিক করুন।
+Old cloud deleted. Choose a passphrase for the new one.	পুরোনো ক্লাউড মুছে ফেলা হয়েছে। নতুনটির জন্য একটি পাসফ্রেজ ঠিক করুন।
+This can't be undone. Qefto loses every file in this cloud and in its Safe, on every phone. Encrypted files can't be opened by anyone without the passphrase or the recovery key.	এটি আর ফেরানো যাবে না। এই ক্লাউড আর এর সেফ-এর সব ফাইল প্রতিটি ফোনেই Qefto থেকে হারিয়ে যাবে। পাসফ্রেজ বা রিকভারি কী ছাড়া এনক্রিপ্ট করা ফাইল কেউ খুলতে পারবে না।
+Only {}'s cloud starts over. Your other accounts and their clouds aren't touched.	শুধু {}-এর ক্লাউড নতুন করে শুরু হবে। অন্য অ্যাকাউন্ট ও তাদের ক্লাউডে হাত পড়বে না।
+Keep the old channel in Telegram	পুরোনো চ্যানেল টেলিগ্রামে রেখে দিন
+It's renamed "Qefto Cloud (old)" and Qefto stops opening it. Files from normal folders can still be saved from it in Telegram.	এর নাম হবে “Qefto Cloud (old)”, Qefto আর এটি খুলবে না। সাধারণ ফোল্ডারের ফাইল টেলিগ্রাম থেকে তখনও সেভ করা যাবে।
+Off: the Qefto Cloud channel and everything in it is deleted from your Telegram.	বন্ধ: Qefto Cloud চ্যানেল আর ভেতরের সবকিছু আপনার টেলিগ্রাম থেকে মুছে যাবে।
+Type DELETE to confirm	নিশ্চিত করতে DELETE লিখুন
+Open the cloud's unlock page first.	আগে ক্লাউড খোলার পাতায় যান।
+Putting the old cloud aside	পুরোনো ক্লাউড সরিয়ে রাখা হচ্ছে
+Deleting the old cloud	পুরোনো ক্লাউড মোছা হচ্ছে
+Damaged record.	তথ্যটি নষ্ট হয়ে গেছে।
+Wrong key, or the data was changed.	চাবি মিলছে না, অথবা তথ্য বদলে গেছে।
+Not a Qefto Cloud file.	এটি Qefto ক্লাউডের ফাইল নয়।
+Unsupported file format.	এই ফরম্যাটের ফাইল খোলা যায় না।
+The file was cut short.	ফাইলটি অসম্পূর্ণ।
+Wrong key, or the file was changed or cut short.	চাবি মিলছে না, অথবা ফাইলটি বদলে গেছে বা অসম্পূর্ণ।
+Wrong key, or the file was changed.	চাবি মিলছে না, অথবা ফাইলটি বদলে গেছে।
+This cloud was made by a newer Qefto. Update Qefto to open it.	এই ক্লাউড Qefto-র নতুন সংস্করণে তৈরি। খুলতে Qefto আপডেট করুন।
+
+# part 4 · Cloud: home and files
+Your cloud	আপনার ক্লাউড
+in 1 folder · {} · safe in your account	১টি ফোল্ডারে · {} · আপনার অ্যাকাউন্টে নিরাপদ
+Its own passphrase and fingerprint. Only you can open it.	আলাদা পাসফ্রেজ ও আঙুলের ছাপ। খুলতে পারবেন শুধু আপনি।
+Checking for changes	কিছু বদলেছে কি না দেখা হচ্ছে
+Folders backed up from the phone	ফোন থেকে ব্যাকআপ রাখা ফোল্ডার
+The old camera-roll backup	ক্যামেরার ছবির পুরোনো ব্যাকআপ
+Apps saved from the phone	ফোন থেকে রাখা অ্যাপ
+Files sent from the phone	ফোন থেকে পাঠানো ফাইল
+Sorting your cloud's photos again	ক্লাউডের ছবি আবার সাজানো হচ্ছে
+Fill {}	{} অ্যালবামে ছবি আনুন
+Photos in the folders you choose, now and later, go into this album.	যেসব ফোল্ডার নির্বাচন করবেন, সেগুলোর এখনকার ও পরের সব ছবি এই অ্যালবামে আসবে।
+Open the Safe	সেফ খুলুন
+Empty	খালি
+1 item · {}	১টি · {}
+Add here	এখানে যোগ করুন
+Safe settings	সেফ-এর সেটিংস
+Upload here	এখানে আপলোড করুন
+Star removed	স্টার সরানো হয়েছে
+Star	স্টার দিন
+Starred: it's on the Cloud's home	স্টার দেওয়া হয়েছে: ক্লাউডের প্রথম পাতায় পাবেন
+Nothing here yet	এখানে এখনো কিছু নেই
+Photos and videos sorted into this album appear here. To add one, hold it in another album, then More → Move to album.	এই অ্যালবামে সাজানো ছবি ও ভিডিও এখানে দেখা যাবে। নিজে যোগ করতে অন্য অ্যালবামে ছবি চেপে ধরুন, তারপর “আরও → অ্যালবামে মুভ করুন”।
+Nothing here	এখানে কিছু নেই
+Photos in your cloud appear here.	আপনার ক্লাউডের ছবি এখানে দেখা যাবে।
+Files here are uploaded as they are, not encrypted.	এখানকার ফাইল যেমন আছে তেমনই আপলোড হয়, এনক্রিপ্ট হয় না।
+Files of this kind appear here once they're in your cloud.	এ ধরনের ফাইল ক্লাউডে এলেই এখানে দেখা যাবে।
+This folder has no files.	এই ফোল্ডারে কোনো ফাইল নেই।
+The Safe is empty	সেফ খালি
+Tap the upload button above to move private files in.	ব্যক্তিগত ফাইল এখানে আনতে ওপরের আপলোড বোতামে ট্যাপ করুন।
+Your cloud is empty	আপনার ক্লাউড খালি
+Tap the upload button above to add files, or make a folder.	ফাইল যোগ করতে ওপরের আপলোড বোতামে ট্যাপ করুন, বা একটি ফোল্ডার তৈরি করুন।
+It's on this phone	এটি এই ফোনেই আছে
+Download this file?	ফাইলটি ডাউনলোড করবেন?
+No app here opens {}.	এই ফোনের কোনো অ্যাপে {} খোলে না।
+Couldn't open {}.	{} খোলা গেল না।
+Couldn't download {}.	{} ডাউনলোড করা গেল না।
+Downloading {}	{} ডাউনলোড হচ্ছে
+{} · already in {} / Cloud, so it opens from there.	{} · আগে থেকেই {} / Cloud ফোল্ডারে আছে, তাই সেখান থেকেই খুলবে।
+{}. Qefto can't show this kind of file itself, so it's saved in {} / Cloud and opens in another app when it's here. Its progress shows on Backup.	{}। এ ধরনের ফাইল Qefto নিজে দেখাতে পারে না। তাই এটি {} / Cloud ফোল্ডারে সেভ হবে, শেষ হলে অন্য অ্যাপে খুলবে। কত দূর হলো, ব্যাকআপে দেখতে পাবেন।
+Open in another app?	অন্য অ্যাপে খুলবেন?
+Qefto can't show this kind of file itself. Opening it gives the other app a decrypted copy, which stays on this phone until the Safe locks.	এ ধরনের ফাইল Qefto নিজে দেখাতে পারে না। খুললে অন্য অ্যাপটি এনক্রিপশন খোলা একটি কপি পাবে, সেফ লক না হওয়া পর্যন্ত সেটি এই ফোনে থাকবে।
+Not encrypted	এনক্রিপ্ট করা নয়
+Here	এখানে
+Move here	এখানে মুভ করুন
+Up	ওপরে যান
+Top	মূল ফোল্ডার
+New folder	নতুন ফোল্ডার
+Files here are stored as they are, not encrypted.	এখানকার ফাইল যেমন আছে তেমনই থাকে, এনক্রিপ্ট করা নয়।
+Files keep how they were uploaded: encrypted ones stay encrypted, others stay as they are. Upload again to change that.	ফাইল যেভাবে আপলোড হয়েছিল, সেভাবেই থাকবে: এনক্রিপ্ট করাগুলো এনক্রিপ্ট করাই, বাকিগুলো যেমন আছে তেমন। বদলাতে চাইলে আবার আপলোড করুন।
+No folders inside. Tap Here to put them here.	ভেতরে কোনো ফোল্ডার নেই। এখানেই রাখতে “এখানে”-তে ট্যাপ করুন।
+No folders inside. Tap Move here to put them here.	ভেতরে কোনো ফোল্ডার নেই। এখানেই রাখতে “এখানে মুভ করুন”-এ ট্যাপ করুন।
+Create	তৈরি করুন
+Folder name	ফোল্ডারের নাম
+Files in this folder are uploaded as they are. Anyone who gets into your Telegram account, and Telegram itself, can see them, and you can open them in Telegram's own apps. The folder's name stays private.	এই ফোল্ডারের ফাইল যেমন আছে তেমনই আপলোড হবে। আপনার টেলিগ্রাম অ্যাকাউন্টে কেউ ঢুকলে সে, আর টেলিগ্রাম নিজেও, সেগুলো দেখতে পাবে। আপনিও টেলিগ্রামের অ্যাপে খুলতে পারবেন। ফোল্ডারের নাম গোপনই থাকবে।
+Encrypt files in this folder	এই ফোল্ডারের ফাইল এনক্রিপ্ট করুন
+Recommended. Can't be changed later.	এটিই ভালো। পরে আর বদলানো যাবে না।
+A folder called “{}” is already here. Choose another name.	এখানে “{}” নামে একটি ফোল্ডার আগে থেকেই আছে। অন্য নাম দিন।
+A file called “{}” is already here. Choose another name.	এখানে “{}” নামে একটি ফাইল আগে থেকেই আছে। অন্য নাম দিন।
+Couldn't save it.	সেভ করা গেল না।
+Saved {} of {}	{2}টির মধ্যে {1}টি সেভ হয়েছে
+Saved {} to {} / Cloud; you stopped {}	{}টি সেভ হয়েছে {} / Cloud ফোল্ডারে; {}টি আপনি থামিয়েছেন
+Already on your phone, in {} / Cloud	ফোনে আগে থেকেই আছে, {} / Cloud ফোল্ডারে
+Saved to {} / Cloud ({} were already there)	সেভ হয়েছে {} / Cloud ফোল্ডারে ({}টি আগে থেকেই ছিল)
+Saved to {} / Cloud	সেভ হয়েছে {} / Cloud ফোল্ডারে
+
+# part 4 · Cloud: a selection
+Nothing to save: the folders are empty.	সেভ করার কিছু নেই: ফোল্ডারগুলো খালি।
+Saving {}	{} সেভ হচ্ছে
+Saving {} files	{}টি ফাইল সেভ হচ্ছে
+Nothing to share: the folders are empty.	শেয়ার করার কিছু নেই: ফোল্ডারগুলো খালি।
+That's {} files: share up to {} at once, or Save them.	এখানে {}টি ফাইল: একবারে সর্বোচ্চ {}টি শেয়ার করা যায়, অথবা সেভ করুন।
+Getting {} ready…	{} তৈরি হচ্ছে…
+Getting {} files ready…	{}টি ফাইল তৈরি হচ্ছে…
+Couldn't download them to share.	শেয়ারের জন্য ডাউনলোড করা গেল না।
+Save copy	কপি সেভ
+Pick files or folders to save.	কোন ফাইল বা ফোল্ডার সেভ করবেন, নির্বাচন করুন।
+Pick files or folders to share.	কোন ফাইল বা ফোল্ডার শেয়ার করবেন, নির্বাচন করুন।
+More	আরও
+They're removed from the Safe for good. Folders are deleted with everything in them.	সেফ থেকে চিরতরে মুছে যাবে। ফোল্ডার মুছলে ভেতরের সবকিছুও মুছে যাবে।
+They're deleted from your Telegram for good, not only from this album. To keep them, use More → Remove from album.	শুধু এই অ্যালবাম থেকে নয়, আপনার টেলিগ্রাম থেকেই চিরতরে মুছে যাবে। রেখে দিতে চাইলে “আরও → অ্যালবাম থেকে সরান” ব্যবহার করুন।
+They're deleted from your Telegram for good. Folders are deleted with everything in them.	আপনার টেলিগ্রাম থেকে চিরতরে মুছে যাবে। ফোল্ডার মুছলে ভেতরের সবকিছুও মুছে যাবে।
+Deleting stopped	মোছা থামানো হয়েছে
+Deleting stopped · {} deleted	মোছা থামানো হয়েছে · {}টি মুছে গেছে
+Rename	নাম বদলান
+Remove from album	অ্যালবাম থেকে সরান
+Removed from {}; it's still in your cloud	{} অ্যালবাম থেকে সরানো হয়েছে, ক্লাউডে এখনো আছে
+Removed {} from {}; they're still in your cloud	{}টি ছবি {} অ্যালবাম থেকে সরানো হয়েছে, ক্লাউডে এখনো আছে
+Move to album	অ্যালবামে মুভ করুন
+Move to the cloud	ক্লাউডে মুভ করুন
+Move to the Safe	সেফ-এ মুভ করুন
+Set up the Safe first; then pick where they go.	আগে সেফ সেট করুন, তারপর কোথায় রাখবেন নির্বাচন করুন।
+Unlock the Safe; then pick where they go.	সেফ খুলুন, তারপর কোথায় রাখবেন নির্বাচন করুন।
+Remove star	স্টার সরান
+Stars removed	স্টার সরানো হয়েছে
+Starred: on the Cloud's home	স্টার দেওয়া হয়েছে: ক্লাউডের প্রথম পাতায় পাবেন
+Invert selection	নির্বাচন উল্টে দিন
+Moved to {}	মুভ হয়েছে: {}
+Already there	আগে থেকেই সেখানে আছে
+Changed {}	বদলেছে {}
+Uploaded {}	আপলোড হয়েছে {}
+In {} places	{}টি জায়গায়
+Unknown type	অজানা ধরন
+Encrypted on this phone before upload	আপলোডের আগে এই ফোনেই এনক্রিপ্ট করা
+Not encrypted: stored as it is	এনক্রিপ্ট করা নয়: যেমন আছে তেমনই রাখা
+Save copies to the phone?	ফোনে কপি সেভ করবেন?
+Save copies	কপি সেভ করুন
+The copies are decrypted and saved in {} / Cloud, where other apps can see them. The files stay in the Safe too.	কপিগুলো এনক্রিপশন খুলে {} / Cloud ফোল্ডারে সেভ হবে, সেখানে অন্য অ্যাপও দেখতে পাবে। ফাইলগুলো সেফ-এও থাকবে।
+Deleting an item from the Safe	সেফ থেকে ১টি মোছা হচ্ছে
+Deleting {} items from the Safe	সেফ থেকে {}টি মোছা হচ্ছে
+Deleting an item from the cloud	ক্লাউড থেকে ১টি মোছা হচ্ছে
+Deleting {} items from the cloud	ক্লাউড থেকে {}টি মোছা হচ্ছে
+
+# part 4 · Cloud: choosing folders, uploading, searching
+Choose a folder	ফোল্ডার নির্বাচন করুন
+Pick the folder to keep in your cloud, with its subfolders.	কোন ফোল্ডার ভেতরের সব ফোল্ডারসহ ক্লাউডে রাখবেন, নির্বাচন করুন।
+This folder is already backed up.	এই ফোল্ডারের ব্যাকআপ আগে থেকেই চালু আছে।
+Back up all of Internal storage	ফোনের পুরো মেমোরির ব্যাকআপ নিন
+Back up {}	{} ফোল্ডারের ব্যাকআপ নিন
+Stop using {}	{} আর ব্যবহার করবেন না
+No folders inside	ভেতরে কোনো ফোল্ডার নেই
+Choose this folder, or go back up.	এই ফোল্ডারটিই নির্বাচন করুন, বা ওপরে ফিরে যান।
+Make folders in your cloud first.	আগে ক্লাউডে ফোল্ডার তৈরি করুন।
+Fills this album	এই অ্যালবামে ছবি আসে
+Checking your cloud…	ক্লাউড দেখা হচ্ছে…
+{} already in your cloud	{}টি আগে থেকেই ক্লাউডে আছে
+Move {} in, upload	{}টি মুভ করে আপলোড
+Looking for files of {} that are already in your cloud, so none goes up twice.	{} ফোল্ডারের যেসব ফাইল আগে থেকেই ক্লাউডে আছে, সেগুলো খোঁজা হচ্ছে, যাতে কোনোটি দুবার আপলোড না হয়।
+Looking for files of these folders that are already in your cloud, so none goes up twice.	এসব ফোল্ডারের যেসব ফাইল আগে থেকেই ক্লাউডে আছে, সেগুলো খোঁজা হচ্ছে, যাতে কোনোটি দুবার আপলোড না হয়।
+These files of {} are already in your cloud. Instead of being uploaded again, the ticked ones move into {}. Untick one to leave it where it is; it isn't uploaded twice either way.	{} ফোল্ডারের এই ফাইলগুলো আগে থেকেই ক্লাউডে আছে। আবার আপলোড না হয়ে টিক দেওয়াগুলো {} ফোল্ডারে মুভ হবে। কোনোটি আগের জায়গায় রাখতে চাইলে টিক তুলে দিন। যা-ই করুন, দুবার আপলোড হবে না।
+These files of the folders are already in your cloud. Instead of being uploaded again, the ticked ones move into them. Untick one to leave it where it is; it isn't uploaded twice either way.	এসব ফোল্ডারের এই ফাইলগুলো আগে থেকেই ক্লাউডে আছে। আবার আপলোড না হয়ে টিক দেওয়াগুলো ফোল্ডারগুলোর ভেতরে মুভ হবে। কোনোটি আগের জায়গায় রাখতে চাইলে টিক তুলে দিন। যা-ই করুন, দুবার আপলোড হবে না।
+Now in {}	এখন আছে {}
+To {}.	যাবে {} ফোল্ডারে।
+To the top of the Safe.	যাবে সেফ-এর মূল ফোল্ডারে।
+To the top of your cloud.	যাবে ক্লাউডের মূল ফোল্ডারে।
+the top of the Safe	সেফ
+the top of your cloud	ক্লাউড
+this folder	এই ফোল্ডার
+Uploading 1 file	১টি ফাইল আপলোড হচ্ছে
+Uploading {} files	{}টি ফাইল আপলোড হচ্ছে
+From another app	অন্য অ্যাপ থেকে
+Add to the Safe	সেফ-এ যোগ করুন
+Tap files to pick them, or hold a folder to add all of it, with its folders inside.	ফাইল নির্বাচন করতে ট্যাপ করুন। পুরো ফোল্ডার যোগ করতে সেটি চেপে ধরুন, ভেতরের ফোল্ডারও যাবে।
+Tap files to pick them, or hold a folder to send all of it.	ফাইল নির্বাচন করতে ট্যাপ করুন। পুরো ফোল্ডার পাঠাতে সেটি চেপে ধরুন।
+Add	যোগ করুন
+Adding {} to the Safe	{} সেফ-এ যোগ হচ্ছে
+Added. 1 original couldn't be removed from the phone; delete it yourself.	যোগ হয়েছে। ১টি মূল ফাইল ফোন থেকে সরানো যায়নি, নিজে মুছে ফেলুন।
+Added. {} originals couldn't be removed from the phone; delete them yourself.	যোগ হয়েছে। {}টি মূল ফাইল ফোন থেকে সরানো যায়নি, নিজে মুছে ফেলুন।
+{} and {}	{} ও {}
+another account	অন্য অ্যাকাউন্ট
+Pick from one account at a time: your picks are in {}'s cloud.	একবারে একটি অ্যাকাউন্ট থেকেই নির্বাচন করুন: এখন নির্বাচন করা আছে {}-এর ক্লাউডে।
+Find anything in all your accounts' clouds by its name. The Safes aren't searched.	নাম লিখে সব অ্যাকাউন্টের ক্লাউডে যেকোনো কিছু খুঁজুন। কোনো সেফ-এর ভেতরে খোঁজা হয় না।
+This account	এই অ্যাকাউন্ট
+All accounts	সব অ্যাকাউন্ট
+Account	অ্যাকাউন্ট
+Opening 1 more account…	আরও ১টি অ্যাকাউন্ট খুলছে…
+Opening {} more accounts…	আরও {}টি অ্যাকাউন্ট খুলছে…
+Search all your clouds	সব ক্লাউডে খুঁজুন
+Nothing in your clouds is called anything like "{}".	আপনার কোনো ক্লাউডে “{}” নামের কিছু নেই।
+Nothing in your cloud is called anything like "{}".	আপনার ক্লাউডে “{}” নামের কিছু নেই।
+1 match	১টি পাওয়া গেছে
+{} matches	{}টি পাওয়া গেছে
+Show in folder	ফোল্ডারে দেখান
+
+# part 4 · the Safe
+Looking for your Safe…	আপনার সেফ খোঁজা হচ্ছে…
+The Safe's recovery key	সেফ-এর রিকভারি কী
+If you forget the Safe's passphrase, this key is the only way back in.	সেফ-এর পিন বা পাসওয়ার্ড ভুলে গেলে ফেরার একমাত্র পথ এই রিকভারি কী।
+The Safe couldn't be set up	সেফ সেট করা গেল না
+6-digit PIN	৬ সংখ্যার পিন
+Password	পাসওয়ার্ড
+password	পাসওয়ার্ড
+PIN	পিন
+recovery key	রিকভারি কী
+passphrase	পাসফ্রেজ
+Choose a 6-digit PIN	৬ সংখ্যার একটি পিন দিন
+Type the same PIN again	একই পিন আবার দিন
+Set up	সেট করুন
+At least 8 characters.	অন্তত ৮টি অক্ষর।
+You'll get a recovery key next.	এরপর একটি রিকভারি কী পাবেন।
+Unlock with fingerprint	আঙুলের ছাপ দিয়ে খুলুন
+Enter the Safe's {}	সেফ-এর {} দিন
+Then confirm with your fingerprint.	তারপর আঙুলের ছাপ দিন।
+Use the {}	{} দিয়ে খুলুন
+Forgot the {}?	{} ভুলে গেছেন?
+Delete the Safe	সেফ মুছুন
+The recovery key you got when you set up the Safe opens it too: tap Recovery key.	সেফ সেট করার সময় পাওয়া রিকভারি কী দিয়েও এটি খোলে: “রিকভারি কী”-তে ট্যাপ করুন।
+Lost both? Then nobody can open the Safe, not even Qefto. You can delete it and set up a new one.	দুটিই হারিয়েছেন? তাহলে সেফ আর কেউ খুলতে পারবে না, Qefto-ও না। এটি মুছে নতুন একটি সেট করতে পারেন।
+Delete the Safe?	সেফ মুছবেন?
+The Safe was deleted. You can set up a new one.	সেফ মুছে ফেলা হয়েছে। চাইলে নতুন একটি সেট করুন।
+Every file in the Safe is deleted from your Telegram for good. Nobody can bring them back: not with the PIN, the password or the recovery key.	সেফ-এর সব ফাইল আপনার টেলিগ্রাম থেকে চিরতরে মুছে যাবে। পিন, পাসওয়ার্ড বা রিকভারি কী দিয়েও কেউ আর ফিরিয়ে আনতে পারবে না।
+Your main cloud isn't touched. Afterwards you can set up a new Safe.	আপনার মূল ক্লাউডে হাত পড়বে না। এরপর নতুন একটি সেফ সেট করতে পারবেন।
+On this phone only. The {} always works too.	শুধু এই ফোনে। {} দিয়েও সব সময় খোলা যাবে।
+The Safe opens with your fingerprint on this phone	এই ফোনে এখন আঙুলের ছাপেই সেফ খুলবে
+The Safe asks for the {} every time	সেফ খুলতে প্রতিবার {} লাগবে
+Ask for both	দুটোই লাগবে
+The {} and then your fingerprint, every time, for extra caution.	বাড়তি সতর্কতার জন্য প্রতিবার আগে {}, তারপর আঙুলের ছাপ।
+The Safe's key is kept sealed by Android's Keystore and opens only with a fingerprint, never the phone's screen lock. A new phone, or Qefto after reinstalling, asks for the {} once.	সেফ-এর চাবি অ্যান্ড্রয়েডের Keystore-এ আটকানো থাকে, খোলে শুধু আঙুলের ছাপে, ফোনের স্ক্রিন লকে কখনোই নয়। নতুন ফোনে, বা Qefto আবার ইনস্টল করলে, একবার {} দিতে হবে।
+Fingerprint unlock needs a fingerprint set up in Android's settings. Until then the Safe asks for its {}.	আঙুলের ছাপে খুলতে আগে অ্যান্ড্রয়েডের সেটিংসে আঙুলের ছাপ যোগ করুন। ততক্ষণ সেফ খুলতে {} লাগবে।
+Opens with a 6-digit PIN	৬ সংখ্যার পিনে খোলে
+Opens with a password	পাসওয়ার্ডে খোলে
+Switch to a password	পাসওয়ার্ডে বদলান
+Switch to a 6-digit PIN	৬ সংখ্যার পিনে বদলান
+Lock now	এখনই লক করুন
+Add {} to the Safe	{} সেফ-এ যোগ করুন
+Move removes each original from the phone once it's safely stored in the Safe. Copy leaves the originals where they are.	“মুভ করুন” দিলে সেফ-এ ঠিকমতো রাখা হলেই মূল ফাইল ফোন থেকে মুছে যাবে। “কপি করুন” দিলে মূল ফাইল আগের জায়গাতেই থাকবে।
+Folders keep their folders inside. Hidden files are left out.	ফোল্ডারের ভেতরের ফোল্ডারও থাকবে। লুকানো ফাইল বাদ যাবে।
+Move {} to the Safe?	{} সেফ-এ মুভ করবেন?
+Move {} to your cloud?	{} ক্লাউডে মুভ করবেন?
+Moving {} to the Safe. Backup shows how far it's got.	{} সেফ-এ মুভ হচ্ছে। কত দূর হলো, ব্যাকআপে দেখতে পাবেন।
+Moving {} to your cloud. Backup shows how far it's got.	{} ক্লাউডে মুভ হচ্ছে। কত দূর হলো, ব্যাকআপে দেখতে পাবেন।
+Moved {} to the Safe	{} সেফ-এ মুভ হয়েছে
+Moved {} to your cloud	{} ক্লাউডে মুভ হয়েছে
+Moved {}. {} couldn't move and stayed where it was; Backup says why.	{}টি মুভ হয়েছে। {}টি যেতে পারেনি, আগের জায়গাতেই আছে। কারণ ব্যাকআপে দেখতে পাবেন।
+Moved {}. {} couldn't move and stayed where they were; Backup says why.	{}টি মুভ হয়েছে। {}টি যেতে পারেনি, আগের জায়গাতেই আছে। কারণ ব্যাকআপে দেখতে পাবেন।
+Telegram can't change how a file is locked where it is. So Qefto downloads each file to this phone, uploads it again encrypted with the Safe's key, and only then deletes it from your cloud.	টেলিগ্রামে রাখা ফাইলের তালা সেখানেই বদলানো যায় না। তাই Qefto প্রতিটি ফাইল এই ফোনে ডাউনলোড করে, সেফ-এর চাবিতে এনক্রিপ্ট করে আবার আপলোড করে, তারপরই ক্লাউড থেকে মোছে।
+Qefto downloads each file from the Safe to this phone, uploads it again into your cloud, and only then deletes it from the Safe.	Qefto প্রতিটি ফাইল সেফ থেকে এই ফোনে ডাউনলোড করে, আবার ক্লাউডে আপলোড করে, তারপরই সেফ থেকে মোছে।
+The folder you picked keeps files as they are: they won't be encrypted in your cloud.	আপনার নির্বাচিত ফোল্ডারে ফাইল যেমন আছে তেমনই থাকে: ক্লাউডে সেগুলো এনক্রিপ্ট হবে না।
+1 file, {}: it takes about as long as downloading and uploading it. It carries on if you leave this screen or Qefto.	১টি ফাইল, {}: ডাউনলোড আর আপলোড মিলিয়ে যত সময় লাগে, প্রায় ততটাই লাগবে। এই পাতা বা Qefto থেকে বেরিয়ে গেলেও চলতে থাকবে।
+{} files, {}: it takes about as long as downloading and uploading them. It carries on if you leave this screen or Qefto.	{}টি ফাইল, {}: ডাউনলোড আর আপলোড মিলিয়ে যত সময় লাগে, প্রায় ততটাই লাগবে। এই পাতা বা Qefto থেকে বেরিয়ে গেলেও চলতে থাকবে।
+A file that can't move stays where it was. Folders come along with what's inside.	যে ফাইল মুভ হতে পারবে না, সেটি আগের জায়গাতেই থাকবে। ফোল্ডার যাবে ভেতরের সবকিছুসহ।
+New 6-digit PIN	নতুন ৬ সংখ্যার পিন
+The Safe now opens with the new password	সেফ এখন থেকে নতুন পাসওয়ার্ডে খুলবে
+The Safe now opens with the new PIN	সেফ এখন থেকে নতুন পিনে খুলবে
+The Safe's files stay as they are, and your recovery key keeps working.	সেফ-এর ফাইল যেমন আছে তেমনই থাকবে, রিকভারি কী-ও আগের মতোই কাজ করবে।
+Use PIN	পিন দিয়ে খুলুন
+Use password	পাসওয়ার্ড দিয়ে খুলুন
+Making the Safe's keys	সেফ-এর চাবি তৈরি হচ্ছে
+The Safe asks for your fingerprint too.	সেফ খুলতে আঙুলের ছাপও লাগবে।
+That PIN doesn't open the Safe.	এই পিনে সেফ খুলছে না।
+That password doesn't open the Safe.	এই পাসওয়ার্ডে সেফ খুলছে না।
+That recovery key doesn't open the Safe.	এই রিকভারি কী দিয়ে সেফ খুলছে না।
+Unlock the Safe first.	আগে সেফ খুলুন।
+Fingerprint unlock wasn't turned on.	আঙুলের ছাপে খোলা চালু হয়নি।
+The cloud isn't open.	ক্লাউড খোলা নেই।
+The Safe isn't set up.	সেফ সেট করা নেই।
+The Safe couldn't open: {}	সেফ খোলা গেল না: {}
+Deleting the Safe	সেফ মোছা হচ্ছে
+This phone wouldn't ask for your fingerprint or screen lock. Use your PIN or password.	এই ফোন আঙুলের ছাপ বা স্ক্রিন লক চাইতে পারেনি। পিন বা পাসওয়ার্ড দিন।
+This phone can't keep a fingerprint key ({}).	এই ফোনে আঙুলের ছাপের চাবি রাখা যায় না ({})।
+Turn on fingerprint unlock	আঙুলের ছাপে খোলা চালু করুন
+Confirm it's you to unlock the Safe with your fingerprint	আঙুলের ছাপে সেফ খুলতে নিশ্চিত করুন, আপনিই এটি করছেন
+Fingerprint unlock was turned off. Use your passphrase.	আঙুলের ছাপে খোলা বন্ধ করা হয়েছে। পাসফ্রেজ দিন।
+A fingerprint was added or removed on this phone, so fingerprint unlock was reset. Use your passphrase, then turn it on again.	এই ফোনে আঙুলের ছাপ যোগ করা বা মোছা হয়েছে, তাই আঙুলের ছাপে খোলা রিসেট হয়ে গেছে। পাসফ্রেজ দিয়ে খুলে আবার চালু করুন।
+Fingerprint unlock isn't available right now. Use your passphrase.	এই মুহূর্তে আঙুলের ছাপে খোলা যাচ্ছে না। পাসফ্রেজ দিন।
+Unlock Safe	সেফ খুলুন
+Use your fingerprint	আঙুলের ছাপ দিন
+Confirm it's you	নিশ্চিত করুন, আপনিই
+Use passphrase	পিন বা পাসওয়ার্ড দিন
+The Safe is locked.	সেফ লক করা আছে।
+
+# part 4 · Cloud: Backup and folder backup
+Transfers	ফাইল আসা-যাওয়া
+{} uploaded · {} to go	{}টি আপলোড হয়েছে · বাকি {}টি
+{} of {} done	{2}টির মধ্যে {1}টি শেষ
+{} to {}	{} থেকে {}
+Stop all	সব থামান
+Telegram is limiting this account's upload speed. It does this to accounts without Telegram Premium once they have uploaded a lot; Premium lifts it. Qefto keeps going at the speed Telegram allows.	টেলিগ্রাম এই অ্যাকাউন্টের আপলোডের গতি কমিয়ে দিয়েছে। প্রিমিয়াম ছাড়া অ্যাকাউন্টে অনেক আপলোড হলে টেলিগ্রাম এমন করে, প্রিমিয়াম থাকলে করে না। টেলিগ্রাম যতটা দেয়, সেই গতিতেই Qefto চালিয়ে যাচ্ছে।
+Telegram asked Qefto to slow down. Uploads continue in {}, by themselves.	টেলিগ্রাম একটু ধীরে চলতে বলেছে। {} পর আপলোড নিজে থেকেই আবার চলবে।
+Last check {} · {} uploaded	সর্বশেষ দেখা {} · {}টি আপলোড হয়েছে
+Stop {}	{} থামান
+Already in this folder, so it wasn't uploaded again.	এই ফোল্ডারে আগে থেকেই আছে, তাই আবার আপলোড হয়নি।
+Skipped	বাদ গেছে
+No finished transfers	এখনো কিছু শেষ হয়নি
+Files that went up to your cloud or came down to this phone are listed here.	যেসব ফাইল ক্লাউডে আপলোড হয়েছে বা এই ফোনে ডাউনলোড হয়েছে, তাদের তালিকা এখানে পাবেন।
+Nothing failed	কিছুই ব্যর্থ হয়নি
+Uploads and downloads that stopped or failed show here, to retry or clear.	থেমে যাওয়া বা ব্যর্থ আপলোড ও ডাউনলোড এখানে দেখা যাবে, চাইলে আবার চেষ্টা করুন বা মুছে ফেলুন।
+Retry all	সব আবার চেষ্টা করুন
+Pick folders on this phone and the account each goes to. Qefto keeps each one in that account's cloud as it is, with its subfolders, encrypted. New files go up by themselves, each only once, to one account.	এই ফোনের ফোল্ডার আর কোনটি কোন অ্যাকাউন্টে যাবে, নির্বাচন করুন। ভেতরের সব ফোল্ডারসহ হুবহু সেই অ্যাকাউন্টের ক্লাউডে থাকবে, এনক্রিপ্ট হয়ে। নতুন ফাইল নিজে থেকেই আপলোড হবে, প্রতিটি একবারই, একটি অ্যাকাউন্টে।
+This phone limits Qefto in the background, so new files may wait until you open Qefto.	এই ফোন ব্যাকগ্রাউন্ডে Qefto-কে আটকে রাখে, তাই Qefto না খোলা পর্যন্ত নতুন ফাইল অপেক্ষায় থাকতে পারে।
+Let Qefto run in the background	ব্যাকগ্রাউন্ডে চলতে দিন
+Folder backup needs "All files access" for Qefto.	ফোল্ডার ব্যাকআপের জন্য Qefto-কে সব ফাইল দেখার অনুমতি দিতে হবে।
+Allow all files access	সব ফাইল দেখার অনুমতি দিন
+{} will be backed up	এখন থেকে {} ফোল্ডারের ব্যাকআপ হবে
+{} will be backed up to {}	এখন থেকে {} ফোল্ডারের ব্যাকআপ হবে {}-এ
+Backed up to {}	ব্যাকআপ হয় {}-এ
+{} goes to {}. Choose the account	{} যায় {}-এ। অ্যাকাউন্ট নির্বাচন করুন
+Back up {} to	{} ফোল্ডারের ব্যাকআপ কোথায় যাবে
+Files already backed up stay where they are. New files go to the account you pick, unless one of your accounts already has them.	যেসব ফাইলের ব্যাকআপ হয়ে গেছে, সেগুলো আগের জায়গাতেই থাকবে। নতুন ফাইল যাবে আপনার নির্বাচিত অ্যাকাউন্টে, যদি কোনো অ্যাকাউন্টে আগে থেকে না থাকে।
+{} now goes to {}	{} এখন থেকে যাবে {}-এ
+Checking for new files (on Wi-Fi)…	নতুন ফাইল খোঁজা হচ্ছে (ওয়াই-ফাইয়ে)…
+Checking for new files…	নতুন ফাইল খোঁজা হচ্ছে…
+Backing up 1 new file	১টি নতুন ফাইলের ব্যাকআপ হচ্ছে
+Backing up {} new files	{}টি নতুন ফাইলের ব্যাকআপ হচ্ছে
+Nothing new to back up. Everything is in your cloud.	ব্যাকআপের জন্য নতুন কিছু নেই। সবকিছু আপনার ক্লাউডেই আছে।
+Folder backup is on.	ফোল্ডার ব্যাকআপ চালু আছে।
+Checked {}	দেখা হয়েছে {}
+Stopped.	থামানো হয়েছে।
+Qefto needs access to your photos and videos.	Qefto-কে ছবি ও ভিডিও দেখার অনুমতি দিতে হবে।
+Waiting for {} to be signed in and unlocked.	অপেক্ষায়: {}-এ সাইন ইন করে ক্লাউড খুলতে হবে।
+Waiting for {} and {} to be signed in and unlocked.	অপেক্ষায়: {} ও {}-এ সাইন ইন করে ক্লাউড খুলতে হবে।
+Waiting for Qefto Cloud to be signed in and unlocked.	অপেক্ষায়: Qefto ক্লাউডে সাইন ইন করে খুলতে হবে।
+Backing up…	ব্যাকআপ হচ্ছে…
+Backing up folders…	ফোল্ডারের ব্যাকআপ হচ্ছে…
+{} couldn't be uploaded. Qefto tries again later.	{}টি আপলোড করা যায়নি। Qefto পরে আবার চেষ্টা করবে।
+Paused. Qefto continues when the conditions allow.	থেমে আছে। সুযোগ পেলেই Qefto আবার শুরু করবে।
+Backing up to Qefto Cloud	Qefto ক্লাউডে ব্যাকআপ হচ্ছে
+Backup complete	ব্যাকআপ শেষ
+Backup paused	ব্যাকআপ থেমে আছে
+Backed up 1 file. Everything is in your cloud.	১টি ফাইলের ব্যাকআপ হয়েছে। সবকিছু এখন আপনার ক্লাউডে।
+Backed up {} files. Everything is in your cloud.	{}টি ফাইলের ব্যাকআপ হয়েছে। সবকিছু এখন আপনার ক্লাউডে।
+Backed up {}, {} left.	{}টির ব্যাকআপ হয়েছে, বাকি {}টি।
+Looking for new files in your folders	আপনার ফোল্ডারগুলোতে নতুন ফাইল খোঁজা হচ্ছে
+Looking for new files	নতুন ফাইল খোঁজা হচ্ছে
+Backing up a file	১টি ফাইলের ব্যাকআপ হচ্ছে
+Backing up {} files	{}টি ফাইলের ব্যাকআপ হচ্ছে
+Backing up {} of {} files	{2}টির মধ্যে {1} নম্বর ফাইলের ব্যাকআপ হচ্ছে
+Backing up your folders	আপনার ফোল্ডারের ব্যাকআপ হচ্ছে
+
+# part 4 · Cloud: its settings
+Free up space deletes files on this phone that have an exact copy in any of your accounts' clouds (checked by their content, not their name). The clouds keep them, and Bring back downloads them to where they were.	যেসব ফাইলের হুবহু কপি আপনার কোনো একটি অ্যাকাউন্টের ক্লাউডে আছে (নাম নয়, ভেতরের তথ্য মিলিয়ে দেখা), “জায়গা খালি করুন” শুধু সেগুলোই এই ফোন থেকে মোছে। ক্লাউডে থেকেই যায়, “ফিরিয়ে আনুন” চাপলে আগের জায়গায় ফিরে আসে।
+It needs All files access: open the Files side once to allow it.	এর জন্য সব ফাইল দেখার অনুমতি লাগবে: একবার ফাইল অংশে গিয়ে অনুমতি দিন।
+Looking through this phone…	এই ফোনে খোঁজা হচ্ছে…
+Checking {} of {} files…	{2}টির মধ্যে {1} নম্বর ফাইল মিলিয়ে দেখা হচ্ছে…
+Nothing to free: no file on this phone has a copy in your accounts' clouds	খালি করার কিছু নেই: এই ফোনের কোনো ফাইলের কপি আপনার কোনো অ্যাকাউন্টের ক্লাউডে নেই
+Nothing to free: no file on this phone has a copy in your cloud	খালি করার কিছু নেই: এই ফোনের কোনো ফাইলের কপি আপনার ক্লাউডে নেই
+No backups from this phone in your cloud	আপনার ক্লাউডে এই ফোনের কোনো ব্যাকআপ নেই
+1 file freed · {}	১টি ফাইল সরানো · {}
+{} files freed · {}	{}টি ফাইল সরানো · {}
+Freed {}	{} খালি হয়েছে
+Bring back {}?	{} ফিরিয়ে আনবেন?
+1 file is back on this phone	১টি ফাইল ফোনে ফিরে এসেছে
+{} files are back on this phone	{}টি ফাইল ফোনে ফিরে এসেছে
+. {} couldn't be opened; open it to bring the rest back	। {} খোলা যায়নি, বাকিগুলো ফেরাতে সেটি খুলুন
+The file Free up space removed is downloaded from your accounts' clouds to where it was. Its progress shows on Backup.	“জায়গা খালি করুন” যে ফাইল সরিয়েছিল, সেটি আপনার অ্যাকাউন্টের ক্লাউড থেকে আগের জায়গায় ডাউনলোড হবে। কত দূর হলো, ব্যাকআপে দেখতে পাবেন।
+The file Free up space removed is downloaded from your cloud to where it was. Its progress shows on Backup.	“জায়গা খালি করুন” যে ফাইল সরিয়েছিল, সেটি ক্লাউড থেকে আগের জায়গায় ডাউনলোড হবে। কত দূর হলো, ব্যাকআপে দেখতে পাবেন।
+{} files Free up space removed are downloaded from your accounts' clouds to where they were. Their progress shows on Backup.	“জায়গা খালি করুন” যে {}টি ফাইল সরিয়েছিল, সেগুলো আপনার অ্যাকাউন্টগুলোর ক্লাউড থেকে আগের জায়গায় ডাউনলোড হবে। কত দূর হলো, ব্যাকআপে দেখতে পাবেন।
+{} files Free up space removed are downloaded from your cloud to where they were. Their progress shows on Backup.	“জায়গা খালি করুন” যে {}টি ফাইল সরিয়েছিল, সেগুলো ক্লাউড থেকে আগের জায়গায় ডাউনলোড হবে। কত দূর হলো, ব্যাকআপে দেখতে পাবেন।
+Delete this phone's backups?	এই ফোনের ব্যাকআপ মুছবেন?
+Delete {}	{} মুছুন
+Deleted 1 backup from your cloud	ক্লাউড থেকে ১টি ব্যাকআপ মুছে গেছে
+Deleted {} backups from your cloud	ক্লাউড থেকে {}টি ব্যাকআপ মুছে গেছে
+Its folders' backup is off	এর ফোল্ডারগুলোর ব্যাকআপ বন্ধ
+Folder backup is off	ফোল্ডার ব্যাকআপ বন্ধ
+1 file ({}) that this phone's folder backup put in your cloud is deleted from your Telegram for good. The files on this phone stay.	এই ফোনের ফোল্ডার ব্যাকআপ ক্লাউডে যে ১টি ফাইল ({}) রেখেছে, সেটি আপনার টেলিগ্রাম থেকে চিরতরে মুছে যাবে। এই ফোনের ফাইল থেকে যাবে।
+{} files ({}) that this phone's folder backup put in your cloud are deleted from your Telegram for good. The files on this phone stay.	এই ফোনের ফোল্ডার ব্যাকআপ ক্লাউডে যে {}টি ফাইল ({}) রেখেছে, সেগুলো আপনার টেলিগ্রাম থেকে চিরতরে মুছে যাবে। এই ফোনের ফাইল থেকে যাবে।
+The folders backed up to this account stop, so they aren't uploaded again.	যেসব ফোল্ডারের ব্যাকআপ এই অ্যাকাউন্টে যায়, সেগুলো বন্ধ হবে, তাই আবার আপলোড হবে না।
+Folder backup turns off, so they aren't uploaded again.	ফোল্ডার ব্যাকআপ বন্ধ হবে, তাই আবার আপলোড হবে না।
+Other phones' backups and files you uploaded yourself aren't touched.	অন্য ফোনের ব্যাকআপ আর আপনার নিজের আপলোড করা ফাইলে হাত পড়বে না।
+Switch account	অ্যাকাউন্ট বদলান
+Qefto is signed in to {} Telegram accounts, each as one of its devices (Telegram → Settings → Devices). Each account's files live in its own private "Qefto Cloud" channel.	Qefto {}টি টেলিগ্রাম অ্যাকাউন্টে সাইন ইন করা আছে, প্রতিটিতে একটি ডিভাইস হিসেবে (Telegram → Settings → Devices)। প্রতিটি অ্যাকাউন্টের ফাইল থাকে তার নিজের “Qefto Cloud” নামের ব্যক্তিগত চ্যানেলে।
+This phone remembers each account's key	এই ফোন প্রতিটি অ্যাকাউন্টের চাবি মনে রেখেছে
+Each account has its own passphrase and key.	প্রতিটি অ্যাকাউন্টের পাসফ্রেজ ও চাবি আলাদা।
+Forget {}'s key on this phone	এই ফোন থেকে {}-এর চাবি মুছুন
+Last tidied {} · {} notes	সর্বশেষ গোছানো {} · {}টি নোট
+Tidying…	গোছানো হচ্ছে…
+Open your cloud first.	আগে আপনার ক্লাউড খুলুন।
+Already tidying.	গোছানো চলছে।
+Tidied: {} old notes replaced by one summary	গোছানো হয়েছে: {}টি পুরোনো নোটের বদলে একটি সারাংশ
+Nothing to tidy yet	এখনো গোছানোর কিছু নেই
+Copies of opened files were removed. Telegram's cache is cleared once nothing is uploading or playing.	খোলা ফাইলের কপি মুছে ফেলা হয়েছে। আপলোড বা প্লে শেষ হলে টেলিগ্রামের ক্যাশও মুছে যাবে।
+Copies of opened cloud files and Telegram's cache were removed from this phone	খোলা ফাইলের কপি আর টেলিগ্রামের ক্যাশ এই ফোন থেকে মুছে ফেলা হয়েছে
+Downloaded copies will be cleared 10 minutes after you leave Qefto	Qefto থেকে বেরোনোর ১০ মিনিট পর ডাউনলোড করা কপি মুছে যাবে
+Qefto keeps up to 512 MB of downloaded copies	Qefto সর্বোচ্চ ৫১২ MB ডাউনলোড করা কপি রাখবে
+Qefto keeps up to {} accounts. Sign out of one to add another.	Qefto-তে সর্বোচ্চ {}টি অ্যাকাউন্ট রাখা যায়। আরেকটি যোগ করতে একটি থেকে সাইন আউট করুন।
+Sign out of {}	{} থেকে সাইন আউট
+Forget {}'s key?	{}-এর চাবি মুছবেন?
+Forget the key?	চাবি মুছবেন?
+Forget	মুছুন
+Qefto asks for {}'s passphrase next time it starts	পরের বার চালু হলে Qefto {}-এর পাসফ্রেজ চাইবে
+Qefto asks for the passphrase next time it starts	পরের বার চালু হলে Qefto পাসফ্রেজ চাইবে
+The cloud stays open until Qefto closes. Next time, you'll need the passphrase or recovery key. Make sure you have one of them.	Qefto বন্ধ না হওয়া পর্যন্ত ক্লাউড খোলাই থাকবে। পরের বার পাসফ্রেজ বা রিকভারি কী লাগবে। দুটির একটি আছে কি না, আগে দেখে নিন।
+Only {}'s key is forgotten. Your other accounts stay unlocked on this phone.	শুধু {}-এর চাবি মুছে যাবে। অন্য অ্যাকাউন্টগুলো এই ফোনে খোলাই থাকবে।
+Sign out of {}?	{} থেকে সাইন আউট করবেন?
+Sign out?	সাইন আউট করবেন?
+This phone forgets {}'s Telegram session and its cloud's keys, and the account leaves Qefto. Its files stay in Telegram. Your other accounts stay signed in.	এই ফোন থেকে {}-এর টেলিগ্রাম সেশন ও ক্লাউডের চাবি মুছে যাবে, অ্যাকাউন্টটিও Qefto থেকে সরে যাবে। এর ফাইল টেলিগ্রামেই থাকবে। অন্য অ্যাকাউন্টগুলো সাইন ইন করাই থাকবে।
+This phone forgets your Telegram session and the cloud's keys. Your files stay in Telegram; sign in and unlock again to see them.	এই ফোন থেকে টেলিগ্রাম সেশন ও ক্লাউডের চাবি মুছে যাবে। আপনার ফাইল টেলিগ্রামেই থাকবে, দেখতে আবার সাইন ইন করে ক্লাউড খুলুন।
+Nothing to free up	খালি করার কিছু নেই
+Show fewer	কম দেখান
+Show all {}	সব দেখান ({})
+Your accounts' clouds keep an exact copy of each file, and Bring back downloads it again. Untick what should stay on this phone.	প্রতিটি ফাইলের হুবহু কপি আপনার অ্যাকাউন্টগুলোর ক্লাউডে থাকবে, “ফিরিয়ে আনুন” চাপলেই আবার ফিরে আসবে। যা ফোনে রাখতে চান, সেটি বাদ দিন।
+
+# part 4 · Cloud: what can go wrong with a file
+The cloud is locked.	ক্লাউড লক করা আছে।
+This file isn't in your cloud any more.	ফাইলটি আর আপনার ক্লাউডে নেই।
+Couldn't save {}.	{} সেভ করা গেল না।
+This file has no key.	এই ফাইলের চাবি নেই।
+Telegram sent less of this file than asked.	টেলিগ্রাম ফাইলটির পুরোটা পাঠায়নি।
+A part of this file is missing from the channel.	চ্যানেলে এই ফাইলের একটি অংশ নেই।
+Part of this file is no longer in your Qefto Cloud channel (it may have been deleted in Telegram), so it can't be downloaded. You can delete it from the list.	এই ফাইলের একটি অংশ আর আপনার Qefto Cloud চ্যানেলে নেই (হয়তো টেলিগ্রামে মুছে গেছে), তাই ডাউনলোড করা যাচ্ছে না। তালিকা থেকে এটি মুছে ফেলতে পারেন।
+The folder couldn't be created.	ফোল্ডারটি তৈরি করা গেল না।
+The file changed while it was being uploaded.	আপলোডের সময় ফাইলটি বদলে গেছে।
+The upload couldn't be recorded.	আপলোডের তথ্য লেখা গেল না।
+The upload failed.	আপলোড ব্যর্থ হয়েছে।
+The downloaded file doesn't match what was uploaded.	ডাউনলোড করা ফাইল আপলোড করা ফাইলের সঙ্গে মিলছে না।
+The download stopped before it finished.	শেষ হওয়ার আগেই ডাউনলোড থেমে গেছে।
+Telegram didn't send this part of the file in time.	টেলিগ্রাম সময়মতো ফাইলের এই অংশ পাঠায়নি।
+Not enough free space on this phone to move it (it needs {} for a moment).	মুভ করার মতো জায়গা ফোনে নেই (কিছুক্ষণের জন্য {} লাগবে)।
+Not enough free space on this phone to send it (it needs {} for a moment).	পাঠানোর মতো জায়গা ফোনে নেই (কিছুক্ষণের জন্য {} লাগবে)।
+{} isn't open on this phone. Open it, then try again.	{} এই ফোনে খোলা নেই। খুলে আবার চেষ্টা করুন।
+Qefto can't read {}.	Qefto {} পড়তে পারছে না।
+File is unavailable.	ফাইলটি পাওয়া যাচ্ছে না।
+Same file already in {} ({}), skipped	একই ফাইল আগে থেকেই আছে {}-এ ({}), তাই বাদ গেছে
+Same file already in {}'s cloud ({}), skipped	একই ফাইল আগে থেকেই আছে {}-এর ক্লাউডে ({}), তাই বাদ গেছে
+Moved here from {} (it was in your cloud already)	{} থেকে এখানে মুভ হয়েছে (আগে থেকেই ক্লাউডে ছিল)
+Cloud transfers	ক্লাউডের আপলোড ও ডাউনলোড
+Uploading to Qefto Cloud	Qefto ক্লাউডে আপলোড হচ্ছে
+Downloading from Qefto Cloud	Qefto ক্লাউড থেকে ডাউনলোড হচ্ছে
+{} more	আরও {}টি
+Telegram is slowing uploads	টেলিগ্রাম আপলোডের গতি কমিয়ে দিয়েছে
+
+# part 4 · what's moving: the jobs and the hub's notifications
+Sending {}	{} পাঠানো হচ্ছে
+Sending {} to {}	{} পাঠানো হচ্ছে {}-এ
+Receiving {}	{} আসছে
+Receiving {} from {}	{} আসছে {} থেকে
+{} more waiting	আরও {}টি অপেক্ষায়
+Uploading {}	{} আপলোড হচ্ছে
+Downloading {} from the cloud	{} ক্লাউড থেকে ডাউনলোড হচ্ছে
+Moving {} to another account	{} অন্য অ্যাকাউন্টে মুভ হচ্ছে
+Moving {} to the Safe	{} সেফ-এ মুভ হচ্ছে
+Moving {} to the cloud	{} ক্লাউডে মুভ হচ্ছে
+a device	একটি ডিভাইস
+Sending a file to {}	১টি ফাইল পাঠানো হচ্ছে {}-এ
+Sending {} files to {}	{}টি ফাইল পাঠানো হচ্ছে {}-এ
+Waiting for them to accept	ওপাশের সম্মতির অপেক্ষায়
+Waiting for them to tap Save file	ওপাশে “ফাইল সেভ করুন” চাপার অপেক্ষায়
+Waiting for {} to tap Save file	অপেক্ষায়: {}-এ “ফাইল সেভ করুন” চাপতে হবে
+Waiting to start	শুরুর অপেক্ষায়
+Receiving a file from {}	১টি ফাইল আসছে {} থেকে
+Receiving {} files from {}	{}টি ফাইল আসছে {} থেকে
+{} didn't go	{}টি যায়নি
+Couldn't send a file	১টি ফাইল পাঠানো গেল না
+Couldn't send {} files	{}টি ফাইল পাঠানো গেল না
+Sent a file to {}	১টি ফাইল পাঠানো হয়েছে {}-এ
+Sent {} files to {}	{}টি ফাইল পাঠানো হয়েছে {}-এ
+Sending and receiving files	ফাইল পাঠানো ও নেওয়া
+Receiving files	ফাইল আসছে
+Sending files	ফাইল পাঠানো হচ্ছে
+
+# part 4 · keeping Qefto connected in the background
+Reconnecting to Telegram…	টেলিগ্রামে আবার যুক্ত হচ্ছে…
+Qefto is connected to Telegram	Qefto টেলিগ্রামের সঙ্গে যুক্ত আছে
+Keep Qefto Cloud connected	Qefto ক্লাউড যুক্ত রাখুন
+Your phone paused Qefto	আপনার ফোন Qefto-কে থামিয়ে দিয়েছে
+Qefto Cloud ran into a problem	Qefto ক্লাউডে একটি সমস্যা হয়েছে
+Can't reach Telegram	টেলিগ্রামে যুক্ত হওয়া যাচ্ছে না
+{} can stop Qefto while it waits in recent apps, which cuts the cloud's connection. A few switches keep it running.	Qefto সাম্প্রতিক অ্যাপে থাকলে {} এটি বন্ধ করে দিতে পারে, তখন ক্লাউডের সংযোগ কেটে যায়। কয়েকটি সেটিং বদলালেই এটি চলতে থাকবে।
+Android can pause apps in the background to save battery. This keeps Qefto Cloud connected while Qefto waits in recent apps.	ব্যাটারি বাঁচাতে অ্যান্ড্রয়েড ব্যাকগ্রাউন্ডের অ্যাপ থামিয়ে দিতে পারে। এগুলো করে নিলে Qefto সাম্প্রতিক অ্যাপে থাকলেও ক্লাউড যুক্ত থাকবে।
+Many phone makers (Xiaomi, OPPO, realme, OnePlus, vivo, Huawei, Honor, Samsung and more) stop apps in the background, on top of Android's own rules. This phone is from {} ({}): with these on, Qefto Cloud stays connected while Qefto waits in recent apps.	অনেক কোম্পানির ফোন (Xiaomi, OPPO, realme, OnePlus, vivo, Huawei, Honor, Samsung ইত্যাদি) অ্যান্ড্রয়েডের নিয়মের ওপর আরও কড়াকড়ি করে ব্যাকগ্রাউন্ডের অ্যাপ বন্ধ করে দেয়। আপনার ফোনটি {} ({}): এগুলো চালু থাকলে Qefto সাম্প্রতিক অ্যাপে থাকলেও ক্লাউড যুক্ত থাকবে।
+Android battery optimization	অ্যান্ড্রয়েডের ব্যাটারি অপ্টিমাইজেশন
+Off for Qefto. Android won't pause it to save battery.	Qefto-র জন্য বন্ধ। ব্যাটারি বাঁচাতে অ্যান্ড্রয়েড এটি থামাবে না।
+On for Qefto. Tap Allow, then Allow in Android's question.	Qefto-র জন্য চালু। “অনুমতি দিন”-এ ট্যাপ করুন, অ্যান্ড্রয়েড জিজ্ঞেস করলে আবার অনুমতি দিন।
+Qefto reads your phone's maker name and whether these switches are on for Qefto; it stays on this phone.	Qefto শুধু ফোনের কোম্পানির নাম আর এই সেটিংগুলো Qefto-র জন্য চালু কি না দেখে। তথ্য এই ফোনেই থাকে।
+Only your phone's maker name is read, and it stays on this phone. Your phone doesn't show Qefto its own switches, so a step is ticked once you open or mark it.	শুধু ফোনের কোম্পানির নাম দেখা হয়, তা এই ফোনেই থাকে। আপনার ফোন নিজের সেটিং Qefto-কে দেখায় না, তাই কোনো ধাপ খুললে বা টিক দিলে সেটি হয়ে গেছে ধরা হয়।
+Only your phone's maker name is read, and it stays on this phone.	শুধু ফোনের কোম্পানির নাম দেখা হয়, তা এই ফোনেই থাকে।
+Allow asks Android's own question, which you can change back in Android's battery settings.	“অনুমতি দিন” চাপলে অ্যান্ড্রয়েড নিজেই জিজ্ঞেস করবে। পরে অ্যান্ড্রয়েডের ব্যাটারি সেটিংসে বদলে নিতে পারবেন।
+Your phone says it's on.	ফোন বলছে, এটি চালু আছে।
+Your phone says it's off.	ফোন বলছে, এটি বন্ধ আছে।
+Your phone didn't open this list for Qefto. In its settings, search for {}, then turn Qefto on.	আপনার ফোন এই তালিকা খুলল না। ফোনের সেটিংসে “{}” লিখে খুঁজুন, তারপর Qefto চালু করে দিন।
+Open settings	সেটিংস খুলুন
+Already on	চালু আছে
+Lock Qefto in recent apps	সাম্প্রতিক অ্যাপে Qefto লক করুন
+Open recent apps, press and hold Qefto's card, then tap the lock.	সাম্প্রতিক অ্যাপ খুলুন, Qefto-র কার্ড চেপে ধরুন, তারপর তালায় ট্যাপ করুন।
+Open recent apps, tap ⋮ above Qefto's card (or hold it), then tap Lock.	সাম্প্রতিক অ্যাপ খুলুন, Qefto-র কার্ডের ওপরের ⋮-এ ট্যাপ করুন (বা চেপে ধরুন), তারপর “Lock”-এ ট্যাপ করুন।
+Open recent apps and pull Qefto's card down until it shows a lock.	সাম্প্রতিক অ্যাপ খুলে Qefto-র কার্ড নিচের দিকে টানুন, তালা দেখা যাওয়া পর্যন্ত।
+Open recent apps, tap Qefto's icon above its card, then Keep open.	সাম্প্রতিক অ্যাপ খুলুন, Qefto-র কার্ডের ওপরের আইকনে ট্যাপ করুন, তারপর “Keep open”-এ।
+Open recent apps, press and hold Qefto's card and lock it, if your phone offers that.	সাম্প্রতিক অ্যাপ খুলুন, Qefto-র কার্ড চেপে ধরে লক করুন, যদি আপনার ফোনে সেই সুবিধা থাকে।
+Turn on Autostart	“Autostart” চালু করুন
+Find Qefto in the list and turn it on, so it can start again and keep the cloud connected.	তালিকায় Qefto খুঁজে চালু করে দিন। তাহলে এটি আবার চালু হয়ে ক্লাউড যুক্ত রাখতে পারবে।
+Battery saver: No restrictions	ব্যাটারি সেভার: “No restrictions”
+On Qefto's battery page, choose No restrictions.	Qefto-র ব্যাটারি পাতায় “No restrictions” নির্বাচন করুন।
+Allow auto launch	“Auto launch” চালু করুন
+Turn Qefto on in the list of apps allowed to start on their own.	যেসব অ্যাপ নিজে থেকে চালু হতে পারে, সেই তালিকায় Qefto চালু করে দিন।
+Battery: allow background activity	ব্যাটারি: ব্যাকগ্রাউন্ডে চলার অনুমতি
+In Qefto's App info, open Battery usage and turn on Allow background activity (and Allow auto launch if shown).	Qefto-র “App info”-তে “Battery usage” খুলে “Allow background activity” চালু করুন (থাকলে “Allow auto launch”-ও)।
+Allow background start	ব্যাকগ্রাউন্ডে চালু হওয়ার অনুমতি দিন
+Turn Qefto on under Autostart or Background startup.	“Autostart” বা “Background startup”-এ Qefto চালু করে দিন।
+Battery: high background power use	ব্যাটারি: ব্যাকগ্রাউন্ডে বেশি ব্যবহারের অনুমতি
+In Qefto's App info, open Battery and allow high background power use (or Don't restrict).	Qefto-র “App info”-তে “Battery” খুলে “High background power use” (বা “Don't restrict”) চালু করুন।
+App launch: manage manually	“App launch”: নিজে ঠিক করুন
+Find Qefto, turn off Manage automatically, then keep Auto-launch, Secondary launch and Run in background on.	Qefto খুঁজে “Manage automatically” বন্ধ করুন, তারপর “Auto-launch”, “Secondary launch” ও “Run in background” চালু রাখুন।
+Battery: don't optimize	ব্যাটারি: অপ্টিমাইজ করবেন না
+In Qefto's App info, open Battery and choose not to optimize or restrict it.	Qefto-র “App info”-তে “Battery” খুলে এমনটি নির্বাচন করুন, যাতে অপ্টিমাইজ বা সীমিত না হয়।
+Battery: Unrestricted	ব্যাটারি: “Unrestricted”
+In Qefto's App info, open Battery and choose Unrestricted.	Qefto-র “App info”-তে “Battery” খুলে “Unrestricted” নির্বাচন করুন।
+Not in sleeping apps	ঘুমন্ত অ্যাপের তালিকায় রাখবেন না
+Settings → Battery → Background usage limits: take Qefto out of Sleeping and Deep sleeping apps, or add it to Never sleeping apps.	Settings → Battery → Background usage limits: “Sleeping apps” ও “Deep sleeping apps” থেকে Qefto সরান, অথবা “Never sleeping apps”-এ যোগ করুন।
+Allow auto-start	“Auto-start” চালু করুন
+Turn Qefto on in Phone Master's auto-start list.	Phone Master-এর “Auto-start” তালিকায় Qefto চালু করে দিন।
+Battery: don't restrict	ব্যাটারি: সীমিত করবেন না
+In Qefto's App info, open Battery and choose not to restrict it.	Qefto-র “App info”-তে “Battery” খুলে এমনটি নির্বাচন করুন, যাতে সীমিত না হয়।
+Turn Qefto on in the Auto-start manager.	“Auto-start manager”-এ Qefto চালু করে দিন।
+Let it run in the background	ব্যাকগ্রাউন্ডে চলতে দিন
+In Qefto's permissions, open Background management and allow it.	Qefto-র অনুমতিতে গিয়ে “Background management” খুলে অনুমতি দিন।
+Allow autostart	“Autostart” চালু করুন
+In Qefto's App info, open Battery and choose Unrestricted (or turn off optimization).	Qefto-র “App info”-তে “Battery” খুলে “Unrestricted” নির্বাচন করুন (বা অপ্টিমাইজেশন বন্ধ করুন)।
+Tecno, Infinix or itel	Tecno, Infinix বা itel
+ZTE or nubia	ZTE বা nubia
+
+# part 4 · opening a cloud file, and Upload to Qefto Cloud in other apps
+Waiting for the transfer before it…	আগেরটি শেষ হওয়ার অপেক্ষায়…
+Getting it from your cloud…	ক্লাউড থেকে আনা হচ্ছে…
+Downloading to open · {}%	খুলতে ডাউনলোড হচ্ছে · {}%
+Nothing to upload: Upload to Qefto Cloud takes files.	আপলোড করার কিছু নেই: এখানে শুধু ফাইল পাঠানো যায়।
+Upload to Qefto Cloud	Qefto ক্লাউডে আপলোড
+Opening your cloud…	আপনার ক্লাউড খুলছে…
+Your cloud isn't open on this phone. Sign in or unlock it on Qefto's Cloud side, then share again.	এই ফোনে আপনার ক্লাউড খোলা নেই। Qefto-র ক্লাউডে গিয়ে সাইন ইন করুন বা খুলুন, তারপর আবার শেয়ার করুন।
+Open Qefto	Qefto খুলুন
+Top of your cloud	ক্লাউডের মূল ফোল্ডার
+Into	কোথায়
+Getting the files ready…	ফাইল তৈরি হচ্ছে…
+Upload {} files	{}টি ফাইল আপলোড করুন
+Uploading to your cloud. Follow it in Qefto › Cloud › Backup.	আপনার ক্লাউডে আপলোড হচ্ছে। দেখতে যান “Qefto › ক্লাউড › ব্যাকআপ”-এ।
+Uploading to {}. Follow it in Qefto › Cloud › Backup.	আপলোড হচ্ছে {} ফোল্ডারে। দেখতে যান “Qefto › ক্লাউড › ব্যাকআপ”-এ।
+Uploading to {}. Choose the account	আপলোড হচ্ছে {}-এ। অ্যাকাউন্ট নির্বাচন করুন
+Uploads to {}'s cloud	আপলোড হবে {}-এর ক্লাউডে
+Upload to	কোথায় আপলোড করবেন
+Each account has its own cloud. The files go to the one you pick.	প্রতিটি অ্যাকাউন্টের আলাদা ক্লাউড। যেটি নির্বাচন করবেন, ফাইল সেখানেই যাবে।
+{} can't be read.	{} পড়া যাচ্ছে না।
+
+# part 4 · lists, the picture grid and the viewer (Cloud and Files share them)
+{}, selected	{}, নির্বাচিত
+{}, not selected	{}, নির্বাচিত নয়
+Open folder {}	{} ফোল্ডার খুলুন
+Name A–Z	নাম A–Z
+Name Z–A	নাম Z–A
+Oldest first	পুরোনোগুলো আগে
+Largest first	বড়গুলো আগে
+Smallest first	ছোটগুলো আগে
+Type	ধরন
+Date	তারিখ
+Sorted by {}, {}. Change	{} অনুযায়ী সাজানো, {}। বদলান
+They're removed from the phone for good. Folders are deleted with everything in them.	ফোন থেকে চিরতরে মুছে যাবে। ফোল্ডার মুছলে ভেতরের সবকিছুও মুছে যাবে।
+Delete this?	এটি মুছবেন?
+Delete {} items?	{}টি মুছবেন?
+Undated	তারিখ নেই
+backed up	ব্যাকআপ আছে
+selected	নির্বাচিত
+not selected	নির্বাচিত নয়
+Unselect this day	এই দিনের নির্বাচন বাতিল করুন
+Select this day	এই দিনের সব নির্বাচন করুন
+Save to phone	ফোনে সেভ করুন
+Delete this picture?	ছবিটি মুছবেন?
+It's deleted for good.	এটি চিরতরে মুছে যাবে।
+Open with	কোন অ্যাপে খুলবেন
+Select files	ফাইল নির্বাচন করুন
+Tap files and folders	ফাইল ও ফোল্ডারে ট্যাপ করুন
+Select none	কোনোটি নয়
+Stop selecting	নির্বাচন বন্ধ করুন
+To show, sort and clean every file on this phone, Android asks you to allow Qefto "All files access". Nothing leaves the phone.	এই ফোনের সব ফাইল দেখাতে, সাজাতে ও ক্লিন করতে অ্যান্ড্রয়েডে Qefto-কে সব ফাইল দেখার অনুমতি (“All files access”) দিতে হবে। কিছুই ফোনের বাইরে যায় না।
+Allow in Android settings	অ্যান্ড্রয়েড সেটিংসে অনুমতি দিন
+Preparing {} ({} of {})…	{1} তৈরি হচ্ছে ({3}টির মধ্যে {2} নম্বর)…
+Couldn't read {}.	{} পড়া গেল না।
+Couldn't read those apps.	অ্যাপগুলো পড়া গেল না।
+Uploading 1 app to {}	১টি অ্যাপ আপলোড হচ্ছে {}-এ
+Uploading {} apps to {}	{}টি অ্যাপ আপলোড হচ্ছে {}-এ
+Their install files go to {}.	এদের ইনস্টল ফাইল যাবে {}-এ।
+Tap apps to pick them.	অ্যাপ নির্বাচন করতে ট্যাপ করুন।
+Upload {}	{}টি আপলোড করুন
+Apps from the Play Store that come in parts go up as one .apks file.	প্লে স্টোরের যেসব অ্যাপ কয়েক ভাগে আসে, সেগুলো একটি .apks ফাইল হয়ে আপলোড হয়।
+{}, picked	{}, নির্বাচিত
+{}, not picked	{}, নির্বাচিত নয়
+in parts	কয়েক ভাগে
+system	সিস্টেম
+No app matches "{}".	“{}” নামে কোনো অ্যাপ নেই।
+
+# part 4 · photo albums (Cloud and Files share them)
+1 album	১টি অ্যালবাম
+Edit albums	অ্যালবাম বদলান
+Qefto looks at each photo in your cloud from its small preview, here on the phone (never the Safe's).	Qefto আপনার ক্লাউডের প্রতিটি ছবির ছোট প্রিভিউ এই ফোনেই দেখে নেয় (সেফ-এর ছবি কখনোই নয়)।
+Qefto looks at each photo on this phone, on the phone itself.	Qefto এই ফোনের প্রতিটি ছবি ফোনেই দেখে নেয়।
+Nothing is sent anywhere to recognise them, and you can move, rename or hide albums.	চেনার জন্য কিছুই কোথাও পাঠানো হয় না। অ্যালবাম সরাতে, নাম বদলাতে বা লুকাতে পারবেন।
+Albums couldn't be sorted	অ্যালবাম সাজানো গেল না
+{} not in an album yet	{} এখনো কোনো অ্যালবামে নেই
+Sort now	এখন সাজান
+Open {}, {}	{} খুলুন, {}
+from {}	আসে {} থেকে
+Names, which albums show, and your own. The Files and Cloud sides share them.	নাম, কোন অ্যালবাম দেখাবে, আর আপনার নিজের অ্যালবাম। ফাইল ও ক্লাউড দুই জায়গাতেই এগুলো এক।
+New album	নতুন অ্যালবাম
+Sort again	আবার সাজান
+Hidden albums keep their photos. To put a photo in another album, hold it in an album, then More → Move to album. Your own albums can also fill themselves from folders (the folder button). Sort again sorts every photo afresh; photos you moved stay where you put them.	লুকানো অ্যালবামের ছবি থেকেই যায়। ছবি অন্য অ্যালবামে নিতে সেটি চেপে ধরুন, তারপর “আরও → অ্যালবামে মুভ করুন”। আপনার নিজের অ্যালবামে ফোল্ডার থেকেও ছবি আসতে পারে (ফোল্ডার বোতাম)। “আবার সাজান” সব ছবি নতুন করে সাজায়, আপনি যেগুলো মুভ করেছেন সেগুলো সেখানেই থাকে।
+Rename album	অ্যালবামের নাম বদলান
+Remove {}?	{} সরাবেন?
+Its photos stay on the phone and in the cloud, back in the albums they were sorted into.	এর ছবি ফোনে আর ক্লাউডে থেকে যাবে, আগে যে অ্যালবামে সাজানো হয়েছিল সেখানে ফিরে যাবে।
+Hidden	লুকানো
+Folders for {}	{} অ্যালবামের ফোল্ডার
+Rename {}	{}-এর নাম বদলান
+Remove {}	{} সরান
+Show {}	{} দেখান
+New album…	নতুন অ্যালবাম…
+On · {} sorted	চালু · {} সাজানো
+Forget albums?	অ্যালবাম মুছে ফেলবেন?
+Albums are off. Your photos weren't touched.	অ্যালবাম বন্ধ করা হয়েছে। আপনার ছবিতে হাত পড়েনি।
+Albums turn off and what Qefto sorted here is deleted, with your moves. Your photos stay where they are. Sort photos turns them on again.	অ্যালবাম বন্ধ হবে, Qefto যা সাজিয়েছে আর আপনি যা মুভ করেছেন সেই তথ্য মুছে যাবে। আপনার ছবি যেখানে আছে সেখানেই থাকবে। “ছবি সাজান” দিয়ে আবার চালু করতে পারবেন।
+Qefto couldn't sort these photos on this phone.	এই ফোনে ছবিগুলো সাজানো গেল না।
+This phone can't run Qefto's image model.	Qefto-র ছবি চেনার মডেল এই ফোনে চলে না।
+Album	অ্যালবাম

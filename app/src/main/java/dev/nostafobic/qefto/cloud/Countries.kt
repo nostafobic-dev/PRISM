@@ -2,6 +2,9 @@ package dev.nostafobic.qefto.cloud
 
 import android.content.Context
 import android.telephony.TelephonyManager
+import dev.nostafobic.qefto.design.Lang
+import dev.nostafobic.qefto.design.QeftoLang
+import dev.nostafobic.qefto.design.latinDigits
 import java.util.Locale
 
 /**
@@ -11,6 +14,9 @@ import java.util.Locale
 data class Country(val iso: String, val name: String, val dial: String) {
     val flag: String get() = iso.uppercase(Locale.ROOT).map { String(Character.toChars(0x1F1E6 + (it - 'A'))) }.joinToString("")
 }
+
+/** The country's name in Qefto's language, as Android knows it (2.1.1). */
+val Country.shown: String get() = if (QeftoLang.current == Lang.English) name else Locale("", iso).getDisplayCountry(Locale(QeftoLang.current.tag)).ifBlank { name }
 
 object Countries {
     private const val DATA = "AF|Afghanistan|93;AL|Albania|355;DZ|Algeria|213;AS|American Samoa|1684;AD|Andorra|376;AO|Angola|244;" +
@@ -63,11 +69,18 @@ object Countries {
             .firstNotNullOfOrNull { byIso(it?.takeIf(String::isNotBlank)) } ?: byIso("US")!!
     }
 
-    /** Names and codes matching [query] ("ban", "+880", "880" or "BD"). */
+    /** Every country in the order of its name in Bangla (2.1.1, N-387). */
+    private val inBangla by lazy {
+        val order = java.text.Collator.getInstance(Locale(Lang.Bangla.tag))
+        all.sortedWith { a, b -> order.compare(a.shown, b.shown) }
+    }
+
+    /** Names and codes matching [query] ("ban", "+880", "880", "BD" or, with Qefto in Bangla, "বাং" and "৮৮০" too). */
     fun search(query: String): List<Country> {
-        val q = query.trim().removePrefix("+")
+        val q = latinDigits(query.trim().removePrefix("+"))
+        val all = if (QeftoLang.current == Lang.Bangla) inBangla else all
         if (q.isEmpty()) return all
-        return all.filter { it.name.contains(q, ignoreCase = true) || it.dial.startsWith(q) || it.iso.equals(q, ignoreCase = true) }
+        return all.filter { it.name.contains(q, ignoreCase = true) || it.shown.contains(q, ignoreCase = true) || it.dial.startsWith(q) || it.iso.equals(q, ignoreCase = true) }
     }
 
     /**

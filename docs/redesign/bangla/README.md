@@ -2,7 +2,7 @@
 
 The owner, 2026-12-23: *"Before fdroid fixes, I wan't to add multiple language support for qefto, starting with Bangla, and we'll add other's later on. For, 2.1.1, we'll add the EN/BN language switch option in "You" section … the github repo, app, and privacy policy. Make a demo of every page and show me, I'll decide what word to select. And use modern bangla free fonts that matches qefto's licence … humanized … Make a EN/BN translate comparison … by making an artifact … Don't try to make everything at one. I'm here to help, I'll help you decide. (I meant everything, even the images too …)"*
 
-**Parts 2 (M487) and 3 (M489) are in the app; parts 4 to 6 are next, then one APK.** The owner chooses the words and the font on the comparison page (an artifact on claude.ai, private to them; its link is in the session's chat, not here). A Claude session reads the choices from that page's database (collections `picks`, `fixes`, `notes`), or the owner pastes "Copy my choices" into the chat.
+**Parts 2 (M487), 3 (M489) and 4 (M491) are in the app; parts 5 and 6 are next, then one APK.** The owner chooses the words and the font on the comparison page (an artifact on claude.ai, private to them; its link is in the session's chat, not here). A Claude session reads the choices from that page's database (collections `picks`, `fixes`, `notes`), or the owner pastes "Copy my choices" into the chat.
 
 | File | What it is |
 |---|---|
@@ -34,8 +34,8 @@ To draw the pages again: a worktree at commit `a28d44d`, `git apply test-version
 1. **This one:** the test version, words, fonts, the first drafts, the comparison page.
 2. **Done (M487, N-387).** **The language system and the switch** in You under Settings (English · বাংলা, the whole app at once), the font, digits, `tr` and its test, the frame (sides, tabs, top bar), You and the first start. The owner's picks are in (`choices.md`).
 3. **Done (M489, N-388).** **Media and the player**, download notifications, Media's settings.
-4. **Cloud and the Safe**, their notifications, `OpeningProgress`, the upload sheet in `OpenWith`.
-5. **Files**, albums, Clean, Apps, the picture viewer (`ImageViewer`), `MediaGrid`.
+4. **Done (M491).** **Cloud and the Safe**, their notifications, `OpeningProgress`, the upload sheet in `OpenWith`, and what Cloud and Files share: the lists and selection (`Explorer`), `MediaGrid`, the picture viewer, the albums, the pick-apps page.
+5. **Files**: `FilesScreen.kt` (its browser, Search, Clean, Apps, settings) and `files/`.
 6. **Hub**, Share, Broadcast, Watch, and the pages a browser opens. Also the names Android shows for Qefto's own windows (`android:label` in the manifest: "Qefto quick download", "Upload to Qefto Cloud"…): `strings.xml` and `values-bn`.
 7. **Documents and pictures:** `README.bn.md`, `INSTALL.bn.md`, `GUIDE.bn.md`, `PRIVACY.bn.md` (in the app too: a new `PrivacyScreen.VERSION` only if the owner agrees), `fastlane/metadata/android/bn-BD`, a Bangla edition of every picture.
 8. **2.1.1:** the full suite, one APK for the owner to read through, then the release. The F-Droid work (N-386) follows.
@@ -44,7 +44,7 @@ Each part: the pages in both languages on the comparison page first, then the ow
 
 **Answered (2026-12-24, `choices.md`):** every question so far. The owner has seen every page of parts 3 to 6 on the comparison page and said to finish them all before the APK, so there's no need to show each part first; tell them what's new in it afterwards.
 
-## How to do parts 4 to 6 (one per new session)
+## How to do parts 5 and 6 (one per new session)
 
 1. Read the comparison page's database for anything newer than `choices.md` (its link is in Claude Code's memory for this repo).
 2. `python3 docs/redesign/bangla/tools/tl.py list <files>` prints the part's texts without Bangla (names as in `AppChrome 'design/*'`; `count` instead of `list` for the size). Write them into `bn.tsv` in the owner's words. What isn't for people to read goes into `tools/ignore.txt`.
@@ -53,6 +53,8 @@ Each part: the pages in both languages on the comparison page first, then the ow
 5. `python3 docs/redesign/bangla/tools/lang.py` writes `res/raw/lang_bn.tsv` and names what's missing. `LangTest` checks the same.
 6. Pictures in a class of their own on `BanglaPages` (`BanglaMediaScreensTest.kt`): Bangla by day and night, and a narrow phone with larger text (320 dp, 1.3). `shoot` fails on a word left in English, cut or broken in two. Then the full suite, CHANGELOG under 2.1.1, push. No APK.
 
-**Saved, thrown and logged texts (N-388):** `msg("… {}", part)` where they're written, `told(…)` where they're shown, `told(userError(e))` for an error. `tl.py` leaves `error(…)`, `IOException(…)`, `check(…) { … }` and log lines to you: a `tr` there would put Bangla into the log. Media's own (`MediaEngine`, `Storage`, `OutboundPolicy`) are done, so another side only needs `told` where it shows them. Times and dates: `timeText`, `momentText`, `dateTimeText`, `agoText`, `languageName` (`design/Dates.kt`), not Android's.
+**Saved, thrown and logged texts (N-388):** `msg("… {}", part)` where they're written, `told(…)` where they're shown, `told(userError(e))` for an error. `tl.py` leaves `error(…)`, `IOException(…)`, `check(…) { … }` and log lines to you: a `tr` there would put Bangla into the log. After `apply`, look for a folder's or section's name it wrapped (`section = tr("Cloud")`, `"Documents"`): those are data. A typed number or code goes through `latinDigits`. Media's own (`MediaEngine`, `Storage`, `OutboundPolicy`) are done, so another side only needs `told` where it shows them. Times and dates: `timeText`, `momentText`, `dateTimeText`, `agoText`, `languageName` (`design/Dates.kt`), not Android's.
 
-Size left at M489: about 1,250 texts (8,400 words) in the app's main folder, 218 in `cloud/`, 29 in `files/`, 7 in `photos/`, 30 in `watch/`. `BackgroundGuide` and `TransferNotices` go with part 4.
+Words too long for a narrow phone: `fitted(words, style, room)` (`design/Controls.kt`) sets them a little smaller together; two buttons side by side stand in a `ButtonRow` or a `FlowRow`. A test that looks a button up in the source by its English words reads it with `File.inEnglish()` (`LangTest.kt`).
+
+Size left at M491: about 600 texts (3,500 words) in the app's main folder (`FilesScreen` 78; the rest is Hub, Share and Broadcast, part 6), 28 in `files/`, 30 in `watch/`.

@@ -1,5 +1,6 @@
 package dev.nostafobic.qefto.cloud
 
+import dev.nostafobic.qefto.design.msg
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
@@ -316,12 +317,12 @@ internal class TelegramCloud(private val telegram: Telegram, val chatId: Long, p
             telegram.send(TdApi.GetChatHistory(chatId, id, -1, 3, false)).messages.firstOrNull { it.id == id }
                 ?: throw CloudPartMissingException(id).also { dev.nostafobic.qefto.QeftoLog.w("cloud", "Message $id isn't in the channel any more") }
         }
-        val document = (message.content as? TdApi.MessageDocument)?.document?.document ?: throw CloudTransferException("A part of this file is missing from the channel.")
+        val document = (message.content as? TdApi.MessageDocument)?.document?.document ?: throw CloudTransferException(msg("A part of this file is missing from the channel."))
         fetched[id] = document.id
         val stop = telegram.listen { if (it is TdApi.UpdateFile && it.file.id == document.id) progress(it.file.local.downloadedSize) }
         try {
             val file = telegram.send(TdApi.DownloadFile(document.id, 16, 0, 0, true))
-            if (!file.local.isDownloadingCompleted) throw CloudTransferException("The download stopped before it finished.")
+            if (!file.local.isDownloadingCompleted) throw CloudTransferException(msg("The download stopped before it finished."))
             return File(file.local.path)
         } catch (e: CancellationException) {
             withContext(NonCancellable) { runCatching { telegram.send(TdApi.CancelDownloadFile(document.id, false)) } }
@@ -345,7 +346,7 @@ internal class TelegramCloud(private val telegram: Telegram, val chatId: Long, p
             telegram.send(TdApi.GetChatHistory(chatId, id, -1, 3, false)).messages.firstOrNull { it.id == id }
                 ?: throw CloudPartMissingException(id)
         }
-        val file = (message.content as? TdApi.MessageDocument)?.document?.document ?: throw CloudTransferException("A part of this file is missing from the channel.")
+        val file = (message.content as? TdApi.MessageDocument)?.document?.document ?: throw CloudTransferException(msg("A part of this file is missing from the channel."))
         documents[id] = file
         fetched[id] = file.id
         file
@@ -408,7 +409,7 @@ internal class TelegramCloud(private val telegram: Telegram, val chatId: Long, p
                     if (now > got) moved = time
                     got = now
                     if (got >= length) break
-                    if (time - started > 120_000) throw CloudTransferException("Telegram didn't send this part of the file in time.")
+                    if (time - started > 120_000) throw CloudTransferException(msg("Telegram didn't send this part of the file in time."))
                     // Stalled (another range took over, or the connection dropped): ask again.
                     if (time - moved > 4_000) { moved = time; runCatching { telegram.send(TdApi.DownloadFile(file.id, 32, offset, length.toLong(), false)) } }
                 }

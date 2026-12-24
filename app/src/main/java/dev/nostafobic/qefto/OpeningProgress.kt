@@ -44,6 +44,7 @@ import dev.nostafobic.qefto.cloud.CloudTransfer
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoIcon
 import dev.nostafobic.qefto.design.rememberReducedMotion
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -72,10 +73,10 @@ internal fun openingState(cloud: Cloud, space: CloudSpace, id: String, done: Boo
 
 /** What a row says while its file opens. */
 internal fun Opening.label(): String = when {
-    done -> "Opening…"
-    waiting -> "Waiting for the transfer before it…"
-    fraction == null -> "Getting it from your cloud…"
-    else -> "Downloading to open · ${(fraction * 100).toInt()}%"
+    done -> tr("Opening…")
+    waiting -> tr("Waiting for the transfer before it…")
+    fraction == null -> tr("Getting it from your cloud…")
+    else -> tr("Downloading to open · {}%", (fraction * 100).toInt())
 }
 
 /**

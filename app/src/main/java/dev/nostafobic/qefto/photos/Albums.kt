@@ -1,5 +1,7 @@
 package dev.nostafobic.qefto.photos
 
+import dev.nostafobic.qefto.design.msg
+import dev.nostafobic.qefto.design.tr
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
@@ -15,16 +17,16 @@ import java.util.concurrent.ConcurrentHashMap
 
 /** The albums QEFTO sorts photos into. [key] is stored; the label can be renamed (AlbumSet). */
 enum class Album(val key: String, val label: String) {
-    Selfies("selfies", "Selfies & portraits"),
-    People("people", "People"),
-    Pets("pets", "Pets & animals"),
-    Food("food", "Food & drinks"),
-    Nature("nature", "Nature & travel"),
-    City("city", "City & places"),
-    Things("things", "Home & things"),
-    Screenshots("screenshots", "Screenshots"),
+    Selfies("selfies", msg("Selfies & portraits")),
+    People("people", msg("People")),
+    Pets("pets", msg("Pets & animals")),
+    Food("food", msg("Food & drinks")),
+    Nature("nature", msg("Nature & travel")),
+    City("city", msg("City & places")),
+    Things("things", msg("Home & things")),
+    Screenshots("screenshots", msg("Screenshots")),
     /** beta79 (owner: an admit card went into Food): printed and written pages, cards, receipts, notes. */
-    Documents("documents", "Documents & cards"),
+    Documents("documents", msg("Documents & cards")),
     ;
 
     companion object {
@@ -214,7 +216,7 @@ data class AlbumSet(val names: Map<String, String> = emptyMap(), val hidden: Set
      * absolute path, or "cloud:" and a folder path in the cloud ("Holiday/Day 1").
      */
     val folders: Map<String, List<String>> = emptyMap()) {
-    fun label(key: String): String = names[key]?.takeIf { it.isNotBlank() } ?: Album.of(key)?.label ?: "Album"
+    fun label(key: String): String = names[key]?.takeIf { it.isNotBlank() } ?: tr(Album.of(key)?.label ?: "Album")
 
     /** Every album, sorted ones first, then the user's own. */
     fun all(): List<String> = Album.entries.map { it.key } + custom

@@ -7,6 +7,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Box
+import dev.nostafobic.qefto.design.msg
+import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.ui.shell.Destination
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.MutableState
@@ -121,8 +123,8 @@ private fun CloudHome(cloud: Cloud, prefs: Preferences, account: String, toSearc
     var info by remember { mutableStateOf(false) }
     // beta21: the Safe's setup and unlock pages keep the title short, so the pad fits; the (i) explains the Safe.
     val lockedTop: @Composable () -> Unit = {
-        LargeTitle("Safe", onBack = { space = CloudSpace.Cloud },
-            trailing = { GlassIconButton(R.drawable.ic_info, "About the Safe", { info = true }, tint = QeftoColors.Muted) })
+        LargeTitle(tr("Safe"), onBack = { space = CloudSpace.Cloud },
+            trailing = { GlassIconButton(R.drawable.ic_info, tr("About the Safe"), { info = true }, tint = QeftoColors.Muted) })
     }
     if (info) SafeInfoDialog { info = false }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
@@ -219,7 +221,7 @@ internal const val UPLOAD = "upload:"
  * (downloads first) and the Safe, which is the same explorer behind its lock.
  */
 @Composable
-private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, account: String, placeState: MutableState<String>, trail: PlaceTrail,
+internal fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, account: String, placeState: MutableState<String>, trail: PlaceTrail,
     openSafe: () -> Unit = {}, leave: () -> Unit = {}, moveToSafe: (List<String>) -> Unit = {}, toSearch: () -> Unit = {}) {
     var place by placeState
     val safe = space == CloudSpace.Safe
@@ -278,7 +280,7 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, acco
 
 /** The Files tab's shortcuts across the whole cloud (beta11). */
 // beta50 (owner): photos and videos apart, no Backups tile (backed-up folders are under Places).
-internal val CLOUD_KINDS = listOf("photos" to "Photos", "videos" to "Videos", "audio" to "Audio", "docs" to "Documents")
+internal val CLOUD_KINDS = listOf("photos" to msg("Photos"), "videos" to msg("Videos"), "audio" to msg("Audio"), "docs" to msg("Documents"))
 internal val BACKUP_FOLDERS = setOf(CameraBackup.FOLDER, CameraBackup.FOLDERS, "App backups", "From phone")
 
 internal fun kindOf(node: CloudNode) = when (node.kind) {

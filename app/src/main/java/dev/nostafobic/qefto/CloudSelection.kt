@@ -36,6 +36,11 @@ import dev.nostafobic.qefto.design.MenuItem
 import dev.nostafobic.qefto.design.Note
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoText
+import dev.nostafobic.qefto.design.dateTimeText
+import dev.nostafobic.qefto.design.num
+import dev.nostafobic.qefto.design.told
+import dev.nostafobic.qefto.design.tr
+import dev.nostafobic.qefto.design.trAs
 import dev.nostafobic.qefto.files.PhoneFiles
 import kotlinx.coroutines.launch
 
@@ -93,10 +98,10 @@ internal fun CloudSelectionTools(
     fun save(picks: List<CloudNode>) {
         // rc2: chosen folders are saved with everything in them, as folders under Cloud.
         val files = cloudFilesOf(index, picks)
-        if (files.isEmpty()) { toast.show("Nothing to save: the folders are empty."); return }
+        if (files.isEmpty()) { toast.show(tr("Nothing to save: the folders are empty.")); return }
         stop()
         fly.fly(R.drawable.ic_download, "tab:cloud-backup")
-        toast.show(if (files.size == 1) "Saving ${files[0].first.name}" else "Saving ${files.size} files")
+        toast.show(if (files.size == 1) tr("Saving {}", files[0].first.name) else tr("Saving {} files", files.size))
         // rc7: the cloud runs the saves (leaving this screen doesn't end them as "Saved 0 of 1"); a stop isn't an error.
         val where = prefs.destination.label
         cloud.saveAll(files, prefs.destination, space) { r -> savedNote(r, where)?.let { (text, error) ->
@@ -108,18 +113,18 @@ internal fun CloudSelectionTools(
     fun share(picks: List<CloudNode>) {
         // rc2: chosen folders share what's in them; each file is downloaded first, so not too many at once.
         val files = cloudFilesOf(index, picks).map { it.first }
-        if (files.isEmpty()) { toast.show("Nothing to share: the folders are empty."); return }
-        if (files.size > SHARE_LIMIT) { toast.show("That's ${files.size} files: share up to $SHARE_LIMIT at once, or Save them.", error = true); return }
+        if (files.isEmpty()) { toast.show(tr("Nothing to share: the folders are empty.")); return }
+        if (files.size > SHARE_LIMIT) { toast.show(tr("That's {} files: share up to {} at once, or Save them.", files.size, SHARE_LIMIT), error = true); return }
         stop()
-        toast.show(if (files.size == 1) "Getting ${files[0].name} ready…" else "Getting ${files.size} files ready…")
+        toast.show(if (files.size == 1) tr("Getting {} ready…", files[0].name) else tr("Getting {} files ready…", files.size))
         scope.launch {
             val ready = files.mapNotNull { node -> runCatching { cloud.fetchToCache(node, space) }.getOrNull()?.let { it to node.name } }
-            if (ready.isEmpty()) { toast.show("Couldn't download them to share.", error = true); return@launch }
+            if (ready.isEmpty()) { toast.show(tr("Couldn't download them to share."), error = true); return@launch }
             val uris = ArrayList(ready.map { GrabFiles.uriFor(context, it.first) })
             val intent = if (uris.size == 1) android.content.Intent(android.content.Intent.ACTION_SEND).putExtra(android.content.Intent.EXTRA_STREAM, uris[0]).setType(GrabFiles.mimeType(ready[0].second))
                 else android.content.Intent(android.content.Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(android.content.Intent.EXTRA_STREAM, uris).setType("*/*")
             runCatching {
-                context.startActivity(android.content.Intent.createChooser(intent.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share")
+                context.startActivity(android.content.Intent.createChooser(intent.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION), tr("Share"))
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
             }
         }
@@ -138,21 +143,21 @@ internal fun CloudSelectionTools(
             }
             bars.bottom = {
                 SelectionBar(selected.isNotEmpty(), listOfNotNull(
-                    SelectionKey(R.drawable.ic_download, if (safe) "Save copy" else "Save") {
+                    SelectionKey(R.drawable.ic_download, if (safe) tr("Save copy") else tr("Save")) {
                         val list = nodes()
                         when {
-                            list.isEmpty() -> toast.show("Pick files or folders to save.")
+                            list.isEmpty() -> toast.show(tr("Pick files or folders to save."))
                             safe -> exporting = list
                             else -> save(list)
                         }
                     },
-                    SelectionKey(R.drawable.ic_move, "Move") { moving = true },
-                    if (safe) null else SelectionKey(R.drawable.ic_share, "Share") {
+                    SelectionKey(R.drawable.ic_move, tr("Move")) { moving = true },
+                    if (safe) null else SelectionKey(R.drawable.ic_share, tr("Share")) {
                         val list = nodes()
-                        if (list.isEmpty()) toast.show("Pick files or folders to share.") else share(list)
+                        if (list.isEmpty()) toast.show(tr("Pick files or folders to share.")) else share(list)
                     },
-                    SelectionKey(R.drawable.ic_trash, "Delete", danger = true) { deleting = selected.toList() },
-                    SelectionKey(R.drawable.ic_more, "More") { more = true },
+                    SelectionKey(R.drawable.ic_trash, tr("Delete"), danger = true) { deleting = selected.toList() },
+                    SelectionKey(R.drawable.ic_more, tr("More")) { more = true },
                 ))
             }
         }
@@ -164,18 +169,18 @@ internal fun CloudSelectionTools(
         val list = deleting.mapNotNull { index?.get(it) }
         ConfirmDelete(list.size, { deleting = emptyList() },
             note = when {
-                safe -> "They're removed from the Safe for good. Folders are deleted with everything in them."
-                album != null -> "They're deleted from your Telegram for good, not only from this album. To keep them, use More → Remove from album."
-                else -> "They're deleted from your Telegram for good. Folders are deleted with everything in them."
+                safe -> tr("They're removed from the Safe for good. Folders are deleted with everything in them.")
+                album != null -> tr("They're deleted from your Telegram for good, not only from this album. To keep them, use More → Remove from album.")
+                else -> tr("They're deleted from your Telegram for good. Folders are deleted with everything in them.")
             }) {
             // 2.0.1 part 2 (owner, item 3): one job, shown with its progress and Cancel (deleting many is slow on purpose).
             val ids = list.map { it.id }
             cloud.deleteMany(ids, space) { gone, stopped ->
                 if (!stopped && gone == ids.size) dev.nostafobic.qefto.design.QeftoHaptics.confirm(view)
                 toast.show(when {
-                    stopped -> if (gone == 0) "Deleting stopped" else "Deleting stopped · $gone deleted"
-                    gone == ids.size -> "Deleted"
-                    else -> "Deleted $gone of ${ids.size}"
+                    stopped -> if (gone == 0) tr("Deleting stopped") else tr("Deleting stopped · {} deleted", gone)
+                    gone == ids.size -> tr("Deleted")
+                    else -> tr("Deleted {} of {}", gone, ids.size)
                 }, error = !stopped && gone < ids.size)
             }
             deleting = emptyList(); stop()
@@ -184,26 +189,26 @@ internal fun CloudSelectionTools(
     if (more) {
         val one = selected.singleOrNull()?.let { index?.get(it) }
         dev.nostafobic.qefto.design.GlassMenu(listOfNotNull(
-            one?.takeIf { !it.folder }?.let { node -> MenuItem(R.drawable.ic_eye, "Open in another app") { stop(); openElsewhere(node) } },
-            one?.let { node -> MenuItem(R.drawable.ic_edit, "Rename") { renaming = node } },
+            one?.takeIf { !it.folder }?.let { node -> MenuItem(R.drawable.ic_eye, tr("Open in another app")) { stop(); openElsewhere(node) } },
+            one?.let { node -> MenuItem(R.drawable.ic_edit, tr("Rename")) { renaming = node } },
             // rc2 (owner's item-1 loophole B): in an album, pictures can leave it without being deleted.
-            if (album != null) MenuItem(R.drawable.ic_close, "Remove from album") {
+            if (album != null) MenuItem(R.drawable.ic_close, tr("Remove from album")) {
                 val ids = selected.toList()
                 dev.nostafobic.qefto.photos.PhotoAlbums.remove(context, dev.nostafobic.qefto.photos.PhotoAlbums.Side.Cloud, ids)
                 stop(); dev.nostafobic.qefto.design.QeftoHaptics.confirm(view)
-                toast.show(if (ids.size == 1) "Removed from ${albumSet.label(album)}; it's still in your cloud" else "Removed ${ids.size} from ${albumSet.label(album)}; they're still in your cloud")
+                toast.show(if (ids.size == 1) tr("Removed from {}; it's still in your cloud", albumSet.label(album)) else tr("Removed {} from {}; they're still in your cloud", ids.size, albumSet.label(album)))
             } else null,
             // beta77: with the cloud's albums on, photos and videos can be put in another album (or a new one).
             if (!safe && albumsWork != dev.nostafobic.qefto.photos.PhotoAlbums.Work.Off && nodes().any { it.kind == CloudNode.Kind.Image })
-                MenuItem(R.drawable.ic_albums, "Move to album") { movingTo = true } else null,
+                MenuItem(R.drawable.ic_albums, tr("Move to album")) { movingTo = true } else null,
             // beta88 (owner): files and folders move between the cloud and the Safe (down to this phone, up with the other key).
-            MenuItem(if (safe) R.drawable.ic_cloud_upload else R.drawable.ic_lock_folder, if (safe) "Move to the cloud" else "Move to the Safe") {
+            MenuItem(if (safe) R.drawable.ic_cloud_upload else R.drawable.ic_lock_folder, if (safe) tr("Move to the cloud") else tr("Move to the Safe")) {
                 val ids = selected.toList()
                 when {
                     safe || cloud.engineFor(CloudSpace.Safe) != null -> across = ids
                     else -> {
                         stop()
-                        toast.show(if (cloud.safe.value == SafePhase.NotSetUp) "Set up the Safe first; then pick where they go." else "Unlock the Safe; then pick where they go.")
+                        toast.show(if (cloud.safe.value == SafePhase.NotSetUp) tr("Set up the Safe first; then pick where they go.") else tr("Unlock the Safe; then pick where they go."))
                         moveToSafe(ids)
                     }
                 }
@@ -219,14 +224,14 @@ internal fun CloudSelectionTools(
             // beta97: star the folders picked (not in the Safe).
             nodes().filter { it.folder }.takeIf { it.isNotEmpty() && !safe }?.let { folders ->
                 val all = folders.all { it.id in cloudStars }
-                MenuItem(if (all) R.drawable.ic_star_filled else R.drawable.ic_star, if (all) "Remove star" else "Star") {
+                MenuItem(if (all) R.drawable.ic_star_filled else R.drawable.ic_star, if (all) tr("Remove star") else tr("Star")) {
                     folders.forEach { cloud.stars.set(it.id, !all) }
-                    stop(); toast.show(if (all) "Stars removed" else "Starred: on the Cloud's home")
+                    stop(); toast.show(if (all) tr("Stars removed") else tr("Starred: on the Cloud's home"))
                 }
             },
         ) + extra + listOf(
-            MenuItem(R.drawable.ic_info, "Details") { details = true },
-            MenuItem(R.drawable.ic_invert, "Invert selection") {
+            MenuItem(R.drawable.ic_info, tr("Details")) { details = true },
+            MenuItem(R.drawable.ic_invert, tr("Invert selection")) {
                 val now = shownEntries.map { it.id }.filter { it !in selected.asSet() }
                 selected.clear(); selected.addAll(now); dev.nostafobic.qefto.design.QeftoHaptics.select(view)
             },
@@ -240,7 +245,7 @@ internal fun CloudSelectionTools(
         dev.nostafobic.qefto.photos.PhotoAlbums.move(context, dev.nostafobic.qefto.photos.PhotoAlbums.Side.Cloud, media, key)
         stop()
         dev.nostafobic.qefto.design.QeftoHaptics.confirm(view)
-        toast.show(if (media.size == 1) "Moved to ${albumSet.label(key)}" else "Moved ${media.size} to ${albumSet.label(key)}")
+        toast.show(if (media.size == 1) tr("Moved to {}", albumSet.label(key)) else tr("Moved {} to {}", media.size, albumSet.label(key)))
     }
     if (moving) {
         val ids = selected.toList()
@@ -250,37 +255,36 @@ internal fun CloudSelectionTools(
             stop()
             list.forEach { cloud.move(it.id, target, space) }
             dev.nostafobic.qefto.design.QeftoHaptics.confirm(view)
-            val name = if (target == CloudIndex.ROOT) (if (safe) "Safe" else "Cloud Explorer") else index?.get(target)?.name.orEmpty()
-            toast.show(if (list.isEmpty()) "Already there" else "Moved to $name")
+            val name = if (target == CloudIndex.ROOT) (if (safe) tr("Safe") else tr("Cloud Explorer")) else index?.get(target)?.name.orEmpty()
+            toast.show(if (list.isEmpty()) tr("Already there") else tr("Moved to {}", name))
         }
     }
     renaming?.let { node ->
-        NameDialog("Rename", node.name, "Rename", { renaming = null }, taken = { cloudNameTaken(index, node.parent, it, except = node.id) }) { name ->
+        NameDialog(tr("Rename"), node.name, tr("Rename"), { renaming = null }, taken = { cloudNameTaken(index, node.parent, it, except = node.id) }) { name ->
             renaming = null
-            cloud.rename(node.id, name.trim(), space) { error -> if (error != null) toast.show(error, error = true) }; stop()
+            cloud.rename(node.id, name.trim(), space) { error -> if (error != null) toast.show(told(error), error = true) }; stop()
         }
     }
     if (details) {
         val list = nodes()
-        GlassDialog({ details = false }, if (list.size == 1) "Details" else "${list.size} items", actions = { GlassButton("Done", { details = false }, kind = ButtonKind.Primary) }) {
+        GlassDialog({ details = false }, if (list.size == 1) tr("Details") else tr("{} items", list.size), actions = { GlassButton(tr("Done"), { details = false }, kind = ButtonKind.Primary) }) {
             val folders = list.count { it.folder }
             QeftoText(listOfNotNull(
-                (list.size - folders).takeIf { it > 0 }?.let { "$it file${if (it == 1) "" else "s"}" },
-                folders.takeIf { it > 0 }?.let { "$it folder${if (it == 1) "" else "s"}" },
-                bytes?.let { Formatter.formatFileSize(context, it) },
+                (list.size - folders).takeIf { it > 0 }?.let { if (it == 1) tr("1 file") else tr("{} files", it) },
+                folders.takeIf { it > 0 }?.let { if (it == 1) tr("1 folder") else tr("{} folders", it) },
+                bytes?.let { num(Formatter.formatFileSize(context, it)) },
             ).joinToString(" · "))
-            val stamp = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
             list.singleOrNull()?.let { one ->
-                Note("In " + cloud.location(space, one))
-                if (one.modified > 0) Note("Changed " + stamp.format(java.util.Date(one.modified)))
-                if (one.at > 0) Note("Uploaded " + stamp.format(java.util.Date(one.at)))
-                if (!one.folder) Note(one.mime.ifBlank { PhoneFiles.mimeOf(one.name) }.ifBlank { "Unknown type" })
-                if (!safe) Note(if (one.encrypted) "Encrypted on this phone before upload" else "Not encrypted: stored as it is", if (one.encrypted) QeftoColors.Muted else QeftoColors.Caution)
-            } ?: list.map { it.parent }.distinct().let { places -> Note(if (places.size == 1) "In " + cloud.location(space, list[0]) else "In ${places.size} places") }
+                Note(cloud.location(space, one).let { trAs("In $it", tr("Now in {}", it)) })
+                if (one.modified > 0) Note(tr("Changed {}", dateTimeText(context, one.modified)))
+                if (one.at > 0) Note(tr("Uploaded {}", dateTimeText(context, one.at)))
+                if (!one.folder) Note(one.mime.ifBlank { PhoneFiles.mimeOf(one.name) }.ifBlank { tr("Unknown type") })
+                if (!safe) Note(if (one.encrypted) tr("Encrypted on this phone before upload") else tr("Not encrypted: stored as it is"), if (one.encrypted) QeftoColors.Muted else QeftoColors.Caution)
+            } ?: list.map { it.parent }.distinct().let { places -> Note(if (places.size == 1) cloud.location(space, list[0]).let { trAs("In $it", tr("Now in {}", it)) } else tr("In {} places", places.size)) }
         }
     }
-    if (exporting.isNotEmpty()) GlassDialog({ exporting = emptyList() }, "Save copies to the phone?", actions = {
-        GlassButton("Cancel", { exporting = emptyList() }, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
-        GlassButton("Save copies", { val files = exporting; exporting = emptyList(); save(files) }, kind = ButtonKind.Primary)
-    }) { Note("The copies are decrypted and saved in ${prefs.destination.label} / Cloud, where other apps can see them. The files stay in the Safe too.") }
+    if (exporting.isNotEmpty()) GlassDialog({ exporting = emptyList() }, tr("Save copies to the phone?"), actions = {
+        GlassButton(tr("Cancel"), { exporting = emptyList() }, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton(tr("Save copies"), { val files = exporting; exporting = emptyList(); save(files) }, kind = ButtonKind.Primary)
+    }) { Note(tr("The copies are decrypted and saved in {} / Cloud, where other apps can see them. The files stay in the Safe too.", prefs.destination.label)) }
 }

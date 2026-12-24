@@ -86,8 +86,9 @@ class Beta43Test {
         compose.onRoot().performTouchInput { up() }
         compose.mainClock.advanceTimeBy(100)
         val seek = calls.single { it.startsWith("seekTo") }.removePrefix("seekTo ").toLong()
-        // A brisk half width on this 51-minute lecture: well past 45 s, and under half of the 8-minute cap.
-        assertTrue("jumped to $seek", seek in 83_000 + 90_000..83_000 + SwipeSeek.MAX_SPAN_MS / 2)
+        // A brisk half width on this 51-minute lecture: past 45 s, and under half of the 8-minute cap. 2.1.1: a swipe starts
+        // in small steps, so half a width is less than half of what a whole one moves.
+        assertTrue("jumped to $seek", seek in 83_000 + 45_000..83_000 + SwipeSeek.MAX_SPAN_MS / 2)
         assertTrue("a swipe no longer changes videos: $calls", calls.none { it == "next" || it == "previousItem" })
     }
 
