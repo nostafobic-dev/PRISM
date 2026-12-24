@@ -8,9 +8,9 @@ The owner, 2026-12-23: *"Before fdroid fixes, I wan't to add multiple language s
 |---|---|
 | **`choices.md`** | **What the owner chose and rewrote (2026-12-24): all 40 choices, 51 lines, a note. Comes before every draft here** |
 | `words.js` | The 39 key words with their options; the first of each is Claude's pick |
-| `bn.tsv` | The first draft of the app's text: English, a tab, Bangla. `{n}` is a number, `{}` any part, `{=}` a part that keeps its English digits, `{2}` the second part |
+| `bn.tsv` | The app's text so far, in the owner's words since 2026-12-24: English, a tab, Bangla. `{n}` is a number, `{}` any part, `{=}` a part that keeps its English digits, `{2}` the second part |
 | `README.bn.md`, `PRIVACY-start.bn.md` | Drafts of the GitHub page and the beginning of the privacy policy. Links to other `.bn.md` files don't work yet |
-| `test-version.patch` | The throwaway test version (never merge it): `Bn.kt` looks each text up where it's drawn, and `LangKit.kt`, `Lang*Test.kt` and `Shots*Test.kt` draw every page in either language |
+| `test-version.patch` | The throwaway test version (never merge it): `Bn.kt` looks each text up where it's drawn, and `LangKit.kt`, `Lang*Test.kt` and `Shots*Test.kt` draw every page in either language. The pictures' words in it (`pages-bn.mjs`, `store-bn.mjs`) are still the first draft: the slogan, and লক for তালা, change in part 7 |
 | `tools/` | `mk_tests.py` (writes the `Lang*Test.kt` classes), `hub_bn.json` (the hub's page in a browser), `cut_fonts.py` and `metrics.py` (the Bangla font, cut to Bangla letters, its lines as high as Host Grotesk's), `run.sh`, `build.py` and `template.html` (the comparison page) |
 
 To draw the pages again: a worktree at commit `a28d44d`, `git apply test-version.patch`, delete the other test classes there except `PhotoTestKit.kt` (they are only slow to build), then `run.sh bn anek '*Lang*'` (about 2 min). The scripts hold the scratchpad paths of the session that made them: change those first.
@@ -22,7 +22,7 @@ To draw the pages again: a worktree at commit `a28d44d`, `git apply test-version
 - **Letter spacing must be 0 in Bangla:** the letters hang from one line, and tracking breaks it.
 - **One English word can need two in Bangla:** "Done" is a button (ঠিক আছে) and a finished download (শেষ). The table needs a context for those.
 - **Sentences put together from pieces** ("in $folders folder" + "s") don't translate: each needs to be one whole sentence with places for the numbers.
-- **Digits:** codes, PIN codes to type elsewhere, ports, addresses, wallet and account IDs stay 0–9 always. A looked-up text must never be a file's, folder's or person's name, so the lookup can't stay where text is drawn; it goes where each text is written.
+- **Digits:** codes, PIN codes to type elsewhere, ports, addresses, wallet and account IDs stay 0–9 always. Units stay in English letters (৩.২ GB; the owner), so check what Android's own `Formatter` and `DateUtils` write once the app's language is Bangla. A looked-up text must never be a file's, folder's or person's name, so the lookup can't stay where text is drawn; it goes where each text is written.
 
 ## How to build it (proposed)
 
@@ -41,4 +41,13 @@ To draw the pages again: a worktree at commit `a28d44d`, `git apply test-version
 
 Each part: the pages in both languages on the comparison page first, then the owner's word, then the code.
 
-**Answered (2026-12-24, `choices.md`):** the words, the font (Anek Bangla), Bangla digits with Bangla units (৩.২ জিবি), "Qefto" in English letters. **Still open:** whether the privacy policy says that the English text counts if the two differ (a privacy and legal matter, so theirs to decide), and the small points at the end of `choices.md`.
+**Answered (2026-12-24, `choices.md`):** every question so far. Nothing waits for the owner before part 2 starts.
+
+## Part 2, step by step
+
+1. **Show first, build after.** Draw the pages again with today's `bn.tsv` and update the comparison page (its link is in Claude Code's memory for this repo, not here). The owner's choices are kept under each English text, so keep the page's database and the texts' keys. Point out the words Claude carried further (end of `choices.md`), the switch in You, and the first start.
+2. **Ask the owner one thing:** which language Qefto starts in after a fresh install. Suggested: Bangla if the phone is in Bangla, otherwise English, with the choice on the first page of the welcome tour too. People who update keep English until they switch.
+3. **The language system:** `tr`, one file per language, a context for words like "Done", whole sentences with places for numbers, Bangla digits, and the test that finds a missing or unused line. File, folder and people's names never go through it.
+4. **The font:** Anek Bangla at 400, 500, 600 and 800 (`tools/cut_fonts.py`, then `metrics.py`; about 160 KB each), as the fallback behind every theme's own face, with no letter spacing for Bangla. Its copyright line goes into `licenses/ThemeFonts-OFL.txt` and the README's credits.
+5. **The switch** in You under Settings (English · বাংলা), then the texts of the frame, You, the welcome tour and the first privacy page.
+6. **Checks:** every page in both languages, larger text, a narrow phone, TalkBack reading Bangla, English exactly as before. Full suite, `SKELETON.md`, CHANGELOG with **Test this**, no APK (CLAUDE.md › Long lists).

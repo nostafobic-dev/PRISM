@@ -112,10 +112,15 @@ The first three are lines of `README.bn.md`. The last one means: carry the chose
 | Qefto is free. A tip keeps it growing. | Qefto একদম ফ্রি। আপনার ছোট্ট একটি উপহার একে এগিয়ে নেয় এবং নতুন নতুন প্রোজেক্টে কাজ করতে উৎসাহিত করে। |
 | Confirm it's you with your fingerprint, face or screen lock. | আঙুলের ছাপ, মুখ বা স্ক্রিন লক দিয়ে নিশ্চিত করুন যে এটি আপনি। |
 
-## For part 2, before using them
+## Their answers (2026-12-24)
 
-**Old words left in rewritten lines** (replace, as their note asks): সিন্দুক → সেফ (the albums line); রিকভারি চাবি → রিকভারি কী (two lines); মূল পাসওয়ার্ড → পাসফ্রেজ (the line that says both); একই ফাইল → ডুপ্লিকেট (the tour's last page); MB → এমবি, as GB is জিবি (the 512 MB line).
+To the three questions left open they said: *"yes, go with your suggestions for all three. And don't replace MB or GB with এমবি, জিবি। They look good in Bangla too."*
 
-**Small slips to show them, not to change silently:** ঢুকে পরলে → ঢুকে পড়লে (spelling); প্রজেক্ট and প্রোজেক্ট both used; "সাপোর্ট Qefto" and "Qefto-লক করুন" would read better as "Qefto সাপোর্ট করুন" and "Qefto লক করুন".
+1. **Corrections to their lines, approved:** ঢুকে পরলে → ঢুকে পড়লে; প্রোজেক্টে → প্রজেক্টে; "সাপোর্ট Qefto" → "Qefto সাপোর্ট করুন"; "Qefto-লক করুন" → "Qefto লক করুন".
+2. **"Pick the quality" is ভিডিওর কোয়ালিটি নির্বাচন করুন.** নির্বাচন করুন is the word for "choose" everywhere; the rest keeps the everyday tone.
+3. **The privacy policy says the English text counts** if the two differ.
+4. **Units stay in English letters (KB, MB, GB, MB/s), digits in Bangla:** ৪২টি ফাইল · ৩.২ GB. This replaces the জিবি in the table above.
 
-**To ask them:** "Pick the quality" went to নির্বাচন করুন, the formal wording, but their own lines keep the everyday tone (বেছেছেন, টেনে নিয়ে ছেড়ে দিন). Taken for now as: the word for "choose" is নির্বাচন করুন, the rest stays everyday. Also still open: does the privacy policy say the English text counts if the two differ? And মান or কোয়ালিটি: they chose কোয়ালিটি as the word, while the chosen sentence says ভিডিওর মান.
+**All of it is in the drafts now:** `bn.tsv`, `README.bn.md`, `PRIVACY-start.bn.md`, `tools/hub_bn.json`. The tables above stay as they wrote them.
+
+**Carried further by Claude, from what they changed elsewhere; show them these in part 2:** tap is ট্যাপ করুন (they wrote it once); locked is লক, not তালা; star is স্টার; "Play" is প্লে করুন and "Download, queue and play" is ডাউনলোড, সারি ও প্লে (their README line says প্লে); "Send files" is ফাইল সেন্ড করুন, while sentences keep পাঠান as theirs do; "Remote" is দূরবর্তী; "Cleaning" is ক্লিন. A plain key (not the recovery key) stays চাবি, as in their line.
