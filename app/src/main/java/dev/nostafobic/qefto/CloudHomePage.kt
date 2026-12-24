@@ -48,6 +48,7 @@ import dev.nostafobic.qefto.cloud.CloudIndex
 import dev.nostafobic.qefto.cloud.CloudNode
 import dev.nostafobic.qefto.cloud.refresh
 import dev.nostafobic.qefto.cloud.safeFingerprint
+import dev.nostafobic.qefto.cloud.safeScreenLock
 import dev.nostafobic.qefto.cloud.thumbnail
 import dev.nostafobic.qefto.design.GlassPanel
 import dev.nostafobic.qefto.design.QeftoColors
@@ -90,7 +91,7 @@ internal fun CloudHomePage(cloud: Cloud, account: String, openSafe: () -> Unit, 
     }
     dev.nostafobic.qefto.design.PullToRefresh({ cloud.refresh(); kotlinx.coroutines.delay(900) }) {
         CloudHomeContent(account, usage.second.toLong(), all.count { it.folder }, num(Formatter.formatShortFileSize(context, usage.first)), stats, special,
-            starred = starred, safeFingerprint = cloud.safeFingerprint,
+            starred = starred, safeFingerprint = cloud.safeFingerprint, safeScreenLock = cloud.safeScreenLock,
             onUpload = { open(UPLOAD + CloudIndex.ROOT) },
             onSync = { cloud.refresh(); toast.show(tr("Checking for changes")) }, openSafe = openSafe, open = open,
             banner = { CloudConnectionCard(cloud, problem) })
@@ -103,7 +104,7 @@ internal fun CloudHomePage(cloud: Cloud, account: String, openSafe: () -> Unit, 
 @Composable
 internal fun CloudHomeContent(account: String, files: Long, folders: Int, size: String, stats: Map<String, Pair<Int, Long>>, special: List<CloudNode>,
     onUpload: () -> Unit, onSync: () -> Unit, openSafe: () -> Unit, open: (String) -> Unit, banner: @Composable () -> Unit = {},
-    starred: List<Pair<CloudNode, String>> = emptyList(), safeFingerprint: Boolean = false) {
+    starred: List<Pair<CloudNode, String>> = emptyList(), safeFingerprint: Boolean = false, safeScreenLock: Boolean = false) {
     val context = LocalContext.current
     QeftoPage {
         // rc33 (N-305 Part B): the account chip, with two or more accounts.
@@ -111,7 +112,7 @@ internal fun CloudHomeContent(account: String, files: Long, folders: Int, size: 
         // beta51: a connection problem (with Reconnect) or the one-time background tip, above everything else.
         banner()
         HeroCard(files, folders, size, onUpload, onSync)
-        SafeCard(safeFingerprint, openSafe)
+        SafeCard(safeFingerprint, safeScreenLock, openSafe)
         GroupLabel(tr("Kinds"))
         KindGrid(CLOUD_KINDS.map { (key, label) ->
             val (count, bytes) = stats[key] ?: (0 to 0L)
@@ -293,7 +294,7 @@ private fun HeroAction(@DrawableRes icon: Int, label: String, modifier: Modifier
  * the colour only on the lock ([safeKey]: the accent, or violet where Light's and Dark's accent is black or white).
  */
 @Composable
-internal fun SafeCard(fingerprint: Boolean = false, open: () -> Unit) {
+internal fun SafeCard(fingerprint: Boolean = false, screenLock: Boolean = false, open: () -> Unit) {
     val p = Qefto.palette
     val shape = RoundedCornerShape(QeftoRadius.card)
     Row(
@@ -307,7 +308,11 @@ internal fun SafeCard(fingerprint: Boolean = false, open: () -> Unit) {
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
             QeftoText(tr("Safe"), style = Qefto.type.title)
-            QeftoText(if (fingerprint) tr("Its own passphrase and fingerprint. Only you can open it.") else tr("Its own passphrase. Only you can open it."), style = Qefto.type.callout, color = QeftoColors.Silver)
+            QeftoText(when {
+                screenLock -> tr("Opens with its own passphrase or your phone's screen lock.")
+                fingerprint -> tr("Its own passphrase and fingerprint. Only you can open it.")
+                else -> tr("Its own passphrase. Only you can open it.")
+            }, style = Qefto.type.callout, color = QeftoColors.Silver)
         }
         QeftoIcon(R.drawable.ic_chevron, null, size = 20.dp, tint = QeftoColors.Muted)
     }

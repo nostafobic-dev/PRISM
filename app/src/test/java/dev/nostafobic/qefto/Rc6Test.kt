@@ -190,7 +190,7 @@ class Rc6Test {
     /** Lets the room's background work run for real while the screen's clock steps along. */
     private fun settle(ms: Long) {
         val end = System.currentTimeMillis() + ms
-        while (System.currentTimeMillis() < end) { Thread.sleep(100); compose.mainClock.advanceTimeBy(100) }
+        while (System.currentTimeMillis() < end) { devicesAnswer(); Thread.sleep(100); compose.mainClock.advanceTimeBy(100) }
         compose.waitForIdle()
     }
 

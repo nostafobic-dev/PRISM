@@ -63,7 +63,7 @@ class Final373CastTest {
 
     private fun settle(ms: Long) {
         val end = System.currentTimeMillis() + ms
-        while (System.currentTimeMillis() < end) { Thread.sleep(50); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50)); compose.mainClock.advanceTimeBy(50) }
+        while (System.currentTimeMillis() < end) { devicesAnswer(); Thread.sleep(50); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50)); compose.mainClock.advanceTimeBy(50) }
         compose.waitForIdle()
     }
 

@@ -65,7 +65,7 @@ class Final373ClipboardTest {
         val end = System.currentTimeMillis() + ms
         // 376: all of [ms] on the page's own clock too; on a busy computer a page was still leaving when the test went on.
         var played = 0L
-        while (played < ms || System.currentTimeMillis() < end) { Thread.sleep(50); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50)); compose.mainClock.advanceTimeBy(50); played += 50 }
+        while (played < ms || System.currentTimeMillis() < end) { devicesAnswer(); Thread.sleep(50); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50)); compose.mainClock.advanceTimeBy(50); played += 50 }
         compose.waitForIdle()
     }
 

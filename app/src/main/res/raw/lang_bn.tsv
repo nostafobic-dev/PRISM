@@ -552,6 +552,7 @@ in {} folders · {} · safe in your account	{}টি ফোল্ডারে ·
 Upload	আপলোড
 Sync	সিঙ্ক
 Open the Safe	সেফ খুলুন
+Opens with its own passphrase or your phone's screen lock.	আলাদা পাসফ্রেজ বা আপনার ফোনের স্ক্রিন লকে খোলে।
 Its own passphrase and fingerprint. Only you can open it.	আলাদা পাসফ্রেজ ও আঙুলের ছাপ। খুলতে পারবেন শুধু আপনি।
 Its own passphrase. Only you can open it.	আলাদা পাসফ্রেজ। খুলতে পারবেন শুধু আপনি।
 # CloudPassphrase
@@ -622,6 +623,8 @@ You'll get a recovery key next.	এরপর একটি রিকভারি 
 PIN	পিন
 password	পাসওয়ার্ড
 Unlock with fingerprint	আঙুলের ছাপ দিয়ে খুলুন
+Unlock with fingerprint or screen lock	আঙুলের ছাপ বা স্ক্রিন লক দিয়ে খুলুন
+Unlock with the phone's screen lock	ফোনের স্ক্রিন লক দিয়ে খুলুন
 Enter the Safe's {}	সেফ-এর {} দিন
 Then confirm with your fingerprint.	তারপর আঙুলের ছাপ দিন।
 passphrase	পাসফ্রেজ
@@ -639,12 +642,16 @@ The Safe was deleted. You can set up a new one.	সেফ মুছে ফেল
 Every file in the Safe is deleted from your Telegram for good. Nobody can bring them back: not with the PIN, the password or the recovery key.	সেফ-এর সব ফাইল আপনার টেলিগ্রাম থেকে চিরতরে মুছে যাবে। পিন, পাসওয়ার্ড বা রিকভারি কী দিয়েও কেউ আর ফিরিয়ে আনতে পারবে না।
 Your main cloud isn't touched. Afterwards you can set up a new Safe.	আপনার মূল ক্লাউডে হাত পড়বে না। এরপর নতুন একটি সেফ সেট করতে পারবেন।
 Unlocking	আনলকিং
+Your phone's PIN, pattern or password. Anyone who knows it can open the Safe.	আপনার ফোনের পিন, প্যাটার্ন বা পাসওয়ার্ড। এটি যে জানে, সে-ই সেফ খুলতে পারবে।
+The phone's screen lock opens the Safe too	ফোনের স্ক্রিন লকেও এখন সেফ খুলবে
+The phone's screen lock no longer opens the Safe	ফোনের স্ক্রিন লকে আর সেফ খুলবে না
+The Safe asks for the {} every time	সেফ খুলতে প্রতিবার {} লাগবে
 On this phone only. The {} always works too.	শুধু এই ফোনে। {} দিয়েও সব সময় খোলা যাবে।
 The Safe opens with your fingerprint on this phone	এই ফোনে এখন আঙুলের ছাপেই সেফ খুলবে
-The Safe asks for the {} every time	সেফ খুলতে প্রতিবার {} লাগবে
+The Safe asks for the {} or the phone's screen lock	সেফ খুলতে {} বা ফোনের স্ক্রিন লক লাগবে
 Ask for both	দুটোই লাগবে
 The {} and then your fingerprint, every time, for extra caution.	বাড়তি সতর্কতার জন্য প্রতিবার আগে {}, তারপর আঙুলের ছাপ।
-The Safe's key is kept sealed by Android's Keystore and opens only with a fingerprint, never the phone's screen lock. A new phone, or Qefto after reinstalling, asks for the {} once.	সেফ-এর চাবি অ্যান্ড্রয়েডের Keystore-এ আটকানো থাকে, খোলে শুধু আঙুলের ছাপে, ফোনের স্ক্রিন লকে কখনোই নয়। নতুন ফোনে, বা Qefto আবার ইনস্টল করলে, একবার {} দিতে হবে।
+The Safe's key is kept sealed by Android's Keystore and opens only in the ways turned on here. A new phone, or Qefto after reinstalling, asks for the {} once.	সেফ-এর চাবি অ্যান্ড্রয়েডের Keystore-এ আটকানো থাকে, খোলে শুধু এখানে চালু করা উপায়ে। নতুন ফোনে, বা Qefto আবার ইনস্টল করলে, একবার {} দিতে হবে।
 Fingerprint unlock needs a fingerprint set up in Android's settings. Until then the Safe asks for its {}.	আঙুলের ছাপে খুলতে আগে অ্যান্ড্রয়েডের সেটিংসে আঙুলের ছাপ যোগ করুন। ততক্ষণ সেফ খুলতে {} লাগবে।
 The Safe	সেফ
 Opens with a 6-digit PIN	৬ সংখ্যার পিনে খোলে
@@ -2346,6 +2353,8 @@ Fingerprint unlock isn't available right now. Use your passphrase.	এই মু
 Unlock Safe	সেফ খুলুন
 Use your fingerprint	আঙুলের ছাপ দিন
 Confirm it's you	নিশ্চিত করুন, আপনিই
+Use your fingerprint or the phone's screen lock	আঙুলের ছাপ বা ফোনের স্ক্রিন লক দিন
+Use the phone's screen lock	ফোনের স্ক্রিন লক দিন
 Use passphrase	পিন বা পাসওয়ার্ড দিন
 # cloud/Telegram
 The download stopped before it finished.	শেষ হওয়ার আগেই ডাউনলোড থেমে গেছে।

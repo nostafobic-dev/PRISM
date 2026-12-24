@@ -11,6 +11,7 @@ What comes after the test build below.
 Parts 2 (every device can broadcast, with an optional password) and 3 (a new look for the sending, receiving and backup lists) follow. Not tried on a phone yet.
 
 **Added**
+- **The phone's PIN, pattern or password can open the Safe.** A new switch in the Safe's settings, "Unlock with the phone's screen lock", off until you turn it on: anyone who knows your phone's PIN can then open the Safe. It works with the fingerprint or without one. "Ask for both" turns it off, and a phone without a screen lock always asks for the Safe's own PIN or password. The privacy policy's sentence about this says the same now; nobody is asked to agree again.
 - **Search and sorting in Share › Send**, in every place: by name, date or size, up or down. Each place keeps its own order.
 - **Take one file out of a broadcast.** The Broadcast page has a new list, On now, with a button beside each file: that one stops for whoever watches it, the others keep playing. Before, the whole broadcast had to be started again. The last file asks whether to stop the broadcast.
 - **The language changes along a soft line** that runs down the screen in half a second, the new words above it, on the page and on the pop-up over it. With Android's animations off it changes at once.
@@ -32,6 +33,7 @@ Parts 2 (every device can broadcast, with an optional password) and 3 (a new loo
 - **Broadcast three videos,** watch one on another phone and one in a browser, then take out the one the phone plays. The phone should say that the host took it out; the browser should keep playing.
 - **Player:** open wide and upright videos from Files, the Cloud, Continue watching and a broadcast, with the phone held upright. Each should open in its own shape. The very first time with a broadcast file, Qefto may still have to turn.
 - **You:** change the language there and back. Look at Done in a few themes.
+- **The Safe:** open it, then its settings: turn on "Unlock with the phone's screen lock", tap Lock now and open it again with your phone's PIN, pattern or password. Try it with the fingerprint switch on and off, and cancel once: the Safe's own PIN should still work. Turn the switch off: the Safe should no longer take the phone's PIN.
 
 **Part 7: the documents and pictures in Bangla**
 

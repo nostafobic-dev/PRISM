@@ -368,6 +368,8 @@ class Cloud private constructor(internal val context: Context, val accountId: St
         internal const val SAFE_FINGER_OFF = "safeFingerOff"
         /** 2.1.0 (the owner after rc10): "1" once fingerprint unlock is turned on, "0" once off; unset, it's off. */
         internal const val SAFE_FINGER_ON = "safeFingerOn"
+        /** 2.1.1 (N-401): "1" once the phone's screen lock may open the Safe too; unset, it may not. */
+        internal const val SAFE_SCREEN_LOCK = "safeScreenLock"
         internal const val PROFILE_NAME = "profileName"
         internal const val PROFILE_USER = "profileUser"
         /** rc33: the Telegram user id, to find the same account signed in twice. */

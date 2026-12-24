@@ -15,6 +15,12 @@ import java.io.IOException
 import java.io.RandomAccessFile
 
 /**
+ * Real devices ask the hub every second or two, and one that's silent for 12 seconds goes from the list (N-399). A page
+ * test's made-up devices ask nothing, so its wait calls this at every turn: on a busy machine it can take longer than that.
+ */
+internal fun devicesAnswer() { HubService.current.value?.access?.let { hub -> hub.peers().forEach { hub.saw(it.id) } } }
+
+/**
  * 2.1.1, the owner's list after rc1, over a real hub server. 5: "It doesn't check if a device got disconnected. Once
  * connected, shows live forever." 6: "There's no option to stop broadcasting selected video files. I need to restart
  * the whole broadcast just to remove a video file."

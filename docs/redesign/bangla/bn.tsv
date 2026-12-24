@@ -1397,6 +1397,7 @@ This cloud was made by a newer Qefto. Update Qefto to open it.	এই ক্ল�
 Your cloud	আপনার ক্লাউড
 in 1 folder · {} · safe in your account	১টি ফোল্ডারে · {} · আপনার অ্যাকাউন্টে নিরাপদ
 Its own passphrase and fingerprint. Only you can open it.	আলাদা পাসফ্রেজ ও আঙুলের ছাপ। খুলতে পারবেন শুধু আপনি।
+Opens with its own passphrase or your phone's screen lock.	আলাদা পাসফ্রেজ বা আপনার ফোনের স্ক্রিন লকে খোলে।
 Checking for changes	কিছু বদলেছে কি না দেখা হচ্ছে
 Folders backed up from the phone	ফোন থেকে ব্যাকআপ রাখা ফোল্ডার
 The old camera-roll backup	ক্যামেরার ছবির পুরোনো ব্যাকআপ
@@ -1590,7 +1591,15 @@ The Safe opens with your fingerprint on this phone	এই ফোনে এখন
 The Safe asks for the {} every time	সেফ খুলতে প্রতিবার {} লাগবে
 Ask for both	দুটোই লাগবে
 The {} and then your fingerprint, every time, for extra caution.	বাড়তি সতর্কতার জন্য প্রতিবার আগে {}, তারপর আঙুলের ছাপ।
-The Safe's key is kept sealed by Android's Keystore and opens only with a fingerprint, never the phone's screen lock. A new phone, or Qefto after reinstalling, asks for the {} once.	সেফ-এর চাবি অ্যান্ড্রয়েডের Keystore-এ আটকানো থাকে, খোলে শুধু আঙুলের ছাপে, ফোনের স্ক্রিন লকে কখনোই নয়। নতুন ফোনে, বা Qefto আবার ইনস্টল করলে, একবার {} দিতে হবে।
+The Safe's key is kept sealed by Android's Keystore and opens only in the ways turned on here. A new phone, or Qefto after reinstalling, asks for the {} once.	সেফ-এর চাবি অ্যান্ড্রয়েডের Keystore-এ আটকানো থাকে, খোলে শুধু এখানে চালু করা উপায়ে। নতুন ফোনে, বা Qefto আবার ইনস্টল করলে, একবার {} দিতে হবে।
+Unlock with the phone's screen lock	ফোনের স্ক্রিন লক দিয়ে খুলুন
+Your phone's PIN, pattern or password. Anyone who knows it can open the Safe.	আপনার ফোনের পিন, প্যাটার্ন বা পাসওয়ার্ড। এটি যে জানে, সে-ই সেফ খুলতে পারবে।
+The phone's screen lock opens the Safe too	ফোনের স্ক্রিন লকেও এখন সেফ খুলবে
+The phone's screen lock no longer opens the Safe	ফোনের স্ক্রিন লকে আর সেফ খুলবে না
+The Safe asks for the {} or the phone's screen lock	সেফ খুলতে {} বা ফোনের স্ক্রিন লক লাগবে
+Unlock with fingerprint or screen lock	আঙুলের ছাপ বা স্ক্রিন লক দিয়ে খুলুন
+Use your fingerprint or the phone's screen lock	আঙুলের ছাপ বা ফোনের স্ক্রিন লক দিন
+Use the phone's screen lock	ফোনের স্ক্রিন লক দিন
 Fingerprint unlock needs a fingerprint set up in Android's settings. Until then the Safe asks for its {}.	আঙুলের ছাপে খুলতে আগে অ্যান্ড্রয়েডের সেটিংসে আঙুলের ছাপ যোগ করুন। ততক্ষণ সেফ খুলতে {} লাগবে।
 Opens with a 6-digit PIN	৬ সংখ্যার পিনে খোলে
 Opens with a password	পাসওয়ার্ডে খোলে

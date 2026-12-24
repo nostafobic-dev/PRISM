@@ -33,6 +33,11 @@ internal object SafeLock {
         context.getSystemService(BiometricManager::class.java)?.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
     }.getOrDefault(false)
 
+    /** Whether this phone has a screen lock (a PIN, pattern or password) to ask for. Never throws: no answer is "no". */
+    fun screenLock(context: Context): Boolean = runCatching {
+        context.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure == true
+    }.getOrDefault(false)
+
     /** What to show when Android won't run a check at all (beta12: a missing permission closed QEFTO here). */
     private val REFUSED = msg("This phone wouldn't ask for your fingerprint or screen lock. Use your PIN or password.")
 
@@ -81,26 +86,45 @@ internal object SafeLock {
      * "Is it you?" with the fingerprint, face or the phone's screen lock (N-40): the app lock, and deleting a Safe whose
      * code is lost. A phone without a screen lock has nothing to ask, so it simply opens.
      *
-     * With [fingerprintOnly] (beta21, opening the Safe) only a strong fingerprint or face counts, never the screen
-     * lock: the Safe's own PIN or password is the other way in, and [other] names it on the prompt's button (which
-     * answers false with no message). Callers check [available] first.
+     * Not for opening the Safe: that's [openSafe], which never opens by itself.
      */
-    fun confirm(context: Context, title: String = tr("Open the Safe"), fingerprintOnly: Boolean = false, other: String = tr("Cancel"),
-        done: (Boolean, String?) -> Unit) {
-        val keyguard = context.getSystemService(android.app.KeyguardManager::class.java)
-        if (!fingerprintOnly && keyguard?.isDeviceSecure != true) { done(true, null); return }
+    fun confirm(context: Context, title: String = tr("Open the Safe"), done: (Boolean, String?) -> Unit) {
+        if (!screenLock(context)) { done(true, null); return }
+        ask(context, title, tr("Confirm it's you"), BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL, done = done)
+    }
+
+    /**
+     * Opens the Safe with what the person turned on in its settings: [finger], a strong fingerprint or face (beta21), and
+     * [screenLock], the phone's PIN, pattern or password (2.1.1, N-401; off until turned on). Where this phone has neither
+     * to ask for, the answer is no: the Safe's own PIN or password is the other way in, and [other] names it on the
+     * prompt's button (which answers false with no message; Android puts its own button there when the screen lock counts).
+     */
+    fun openSafe(context: Context, finger: Boolean, screenLock: Boolean, other: String, done: (Boolean, String?) -> Unit) {
+        val ways = waysIn(context, finger, screenLock)
+        if (ways == 0) { done(false, null); return }
+        val byLock = ways and BiometricManager.Authenticators.DEVICE_CREDENTIAL != 0
+        val how = when { !byLock -> tr("Use your fingerprint"); ways != BiometricManager.Authenticators.DEVICE_CREDENTIAL -> tr("Use your fingerprint or the phone's screen lock"); else -> tr("Use the phone's screen lock") }
+        ask(context, tr("Open the Safe"), how, ways, other.takeIf { !byLock }, quick = true, done)
+    }
+
+    /** What Android may accept for the Safe: of what's turned on, what this phone has. 0 is nothing, never "anything". */
+    internal fun waysIn(context: Context, finger: Boolean, screenLock: Boolean): Int =
+        (if (finger && available(context)) BiometricManager.Authenticators.BIOMETRIC_STRONG else 0) or
+            (if (screenLock && screenLock(context)) BiometricManager.Authenticators.DEVICE_CREDENTIAL else 0)
+
+    /**
+     * Android's prompt for any of [ways]. [other] is the button beside it, which Android allows only without the screen
+     * lock; with [quick] a face that matches needs no extra tap.
+     */
+    private fun ask(context: Context, title: String, subtitle: String, ways: Int, other: String? = null, quick: Boolean = false, done: (Boolean, String?) -> Unit) {
         val executor = context.mainExecutor
         try {
             BiometricPrompt.Builder(context)
                 .setTitle(title)
-                .setSubtitle(if (fingerprintOnly) tr("Use your fingerprint") else tr("Confirm it's you"))
-                .apply {
-                    if (fingerprintOnly) {
-                        setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-                        setNegativeButton(other, executor) { _, _ -> done(false, null) }
-                        setConfirmationRequired(false)
-                    } else setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
-                }
+                .setSubtitle(subtitle)
+                .setAllowedAuthenticators(ways)
+                .setConfirmationRequired(!quick)
+                .apply { if (other != null) setNegativeButton(other, executor) { _, _ -> done(false, null) } }
                 .build()
                 .authenticate(CancellationSignal(), executor, object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = done(true, null)

@@ -43,7 +43,7 @@ class Final374ShareTest {
 
     private fun settle(ms: Long) {
         val end = System.currentTimeMillis() + ms
-        while (System.currentTimeMillis() < end) { Thread.sleep(30); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(40)); compose.mainClock.advanceTimeBy(40) }
+        while (System.currentTimeMillis() < end) { devicesAnswer(); Thread.sleep(30); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(40)); compose.mainClock.advanceTimeBy(40) }
     }
 
     private fun page(tab: Destination, look: String) {

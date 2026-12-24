@@ -44,9 +44,11 @@ import dev.nostafobic.qefto.cloud.openRememberedSafe
 import dev.nostafobic.qefto.cloud.refresh
 import dev.nostafobic.qefto.cloud.safeFingerprint
 import dev.nostafobic.qefto.cloud.safeRemembered
+import dev.nostafobic.qefto.cloud.safeScreenLock
 import dev.nostafobic.qefto.cloud.safeUsesPin
 import dev.nostafobic.qefto.cloud.setFingerprint
 import dev.nostafobic.qefto.cloud.setSafeFingerprint
+import dev.nostafobic.qefto.cloud.setSafeScreenLock
 import dev.nostafobic.qefto.cloud.setStrict
 import dev.nostafobic.qefto.cloud.setupSafe
 import dev.nostafobic.qefto.cloud.strict
@@ -185,13 +187,15 @@ private fun SafeLocked(cloud: Cloud, error: String, usePin: Boolean, shut: Boole
     var secret by remember { mutableStateOf("") }
     var recovery by rememberSaveable { mutableStateOf(false) }
     var code by remember { mutableStateOf("") }
-    val canFinger = remember { SafeLock.available(context) }
-    // beta21: only a fingerprint (never the phone's screen lock) opens the Safe, or its own PIN or password. In
-    // "ask for both" mode the fingerprint comes after the PIN instead.
+    val canFinger = remember { SafeLock.available(context) } && cloud.safeFingerprint
+    // N-401: the phone's screen lock too, once the person turned that on.
+    val canLock = remember { SafeLock.screenLock(context) } && cloud.safeScreenLock
+    // beta21: a fingerprint opens the Safe, or its own PIN or password. In "ask for both" mode the fingerprint comes
+    // after the PIN instead.
     val finger: (() -> Unit)? = when {
-        !canFinger || cloud.strict -> null
+        !(canFinger || canLock) || cloud.strict -> null
         cloud.safeRemembered -> ({ cloud.openRememberedSafe(context) })
-        cloud.safeFingerprint && cloud.fingerprintOn -> ({ cloud.unlockSafeWithFingerprint(context) })
+        canFinger && cloud.fingerprintOn -> ({ cloud.unlockSafeWithFingerprint(context) })
         else -> null
     }
     // Ask for the fingerprint straight away, once, like a phone's lock screen. 376: just locked, once that has been seen
@@ -209,8 +213,9 @@ private fun SafeLocked(cloud: Cloud, error: String, usePin: Boolean, shut: Boole
     // beta22: the fingerprint as on a Pixel's lock screen: thin ridges on the pad, no button around them.
     val fingerKey: @Composable () -> Unit = {
         // 2.1.0 buttons (N-340): a press tints the circle round it, as the pad's keys.
-        Box(Modifier.size(56.dp).buttonClickable(RoundedCornerShape(QeftoRadius.fab), label = tr("Unlock with fingerprint")) { finger?.invoke() },
-            contentAlignment = Alignment.Center) { QeftoIcon(R.drawable.ic_fingerprint, null, size = 38.dp, tint = QeftoColors.White) }
+        val label = when { !canLock -> tr("Unlock with fingerprint"); canFinger -> tr("Unlock with fingerprint or screen lock"); else -> tr("Unlock with the phone's screen lock") }
+        Box(Modifier.size(56.dp).buttonClickable(RoundedCornerShape(QeftoRadius.fab), label = label) { finger?.invoke() },
+            contentAlignment = Alignment.Center) { QeftoIcon(if (canFinger) R.drawable.ic_fingerprint else R.drawable.ic_phone, null, size = if (canFinger) 38.dp else 32.dp, tint = QeftoColors.White) }
     }
     // 373: the PIN, the password and the recovery key slide into each other's place, and the card glides to the new height.
     val way = when { recovery -> SafeWay.Recovery; usePin -> SafeWay.Pin; else -> SafeWay.Password }
@@ -301,29 +306,49 @@ internal fun SafeSettingsDialog(cloud: Cloud, close: () -> Unit) {
     val toast = LocalToast.current
     var finger by remember { mutableStateOf(cloud.safeFingerprint) }
     var strict by remember { mutableStateOf(cloud.strict) }
+    var screenLock by remember { mutableStateOf(cloud.safeScreenLock) }
     val canUse = remember { SafeLock.available(context) }
+    val canLock = remember { SafeLock.screenLock(context) }
     var changing by remember { mutableStateOf<Boolean?>(null) }
     var deleting by remember { mutableStateOf(false) }
     val word = if (cloud.safeUsesPin) tr("PIN") else tr("password")
     // rc16: unlocking and the Safe's own actions each their own card (the owner's sectioned layout, N-282).
     GlassDialog(close, tr("Safe settings"), actions = { GlassButton(tr("Done"), close, kind = ButtonKind.Primary) }, sectioned = true) {
         dev.nostafobic.qefto.design.SectionCard(tr("Unlocking"), icon = R.drawable.ic_fingerprint) {
+        // N-401: the phone's own lock is a second switch, off until turned on. "Ask for both" leaves no room for it.
+        val lockRow: @Composable () -> Unit = {
+            ToggleRow(tr("Unlock with the phone's screen lock"), tr("Your phone's PIN, pattern or password. Anyone who knows it can open the Safe."), screenLock, { on ->
+                cloud.setSafeScreenLock(on); screenLock = cloud.safeScreenLock
+                toast.show(when {
+                    screenLock -> tr("The phone's screen lock opens the Safe too")
+                    finger -> tr("The phone's screen lock no longer opens the Safe")
+                    else -> tr("The Safe asks for the {} every time", word)
+                })
+            })
+        }
         if (canUse) {
+            dev.nostafobic.qefto.design.Unfold(canLock && !strict, above = {
             dev.nostafobic.qefto.design.Unfold(finger, above = {
                 ToggleRow(tr("Unlock with fingerprint"), tr("On this phone only. The {} always works too.", word), finger, { on ->
                     cloud.setSafeFingerprint(on); finger = cloud.safeFingerprint; strict = cloud.strict
-                    toast.show(if (on) tr("The Safe opens with your fingerprint on this phone") else tr("The Safe asks for the {} every time", word))
+                    toast.show(when {
+                        on -> tr("The Safe opens with your fingerprint on this phone")
+                        screenLock -> tr("The Safe asks for the {} or the phone's screen lock", word)
+                        else -> tr("The Safe asks for the {} every time", word)
+                    })
                 })
             }) {
                 ToggleRow(tr("Ask for both"), tr("The {} and then your fingerprint, every time, for extra caution.", word), strict, { on ->
                     if (!on) { cloud.setStrict(false); strict = false }
                     else cloud.setFingerprint(context, true) { error ->
-                        if (error != null) toast.show(told(error), error = true) else { cloud.setStrict(true); strict = true }
+                        if (error != null) toast.show(told(error), error = true) else { cloud.setStrict(true); strict = true; screenLock = false }
                     }
                 })
             }
-            Note(tr("The Safe's key is kept sealed by Android's Keystore and opens only with a fingerprint, never the phone's screen lock. A new phone, or Qefto after reinstalling, asks for the {} once.", word))
-        } else Note(tr("Fingerprint unlock needs a fingerprint set up in Android's settings. Until then the Safe asks for its {}.", word))
+            }) { lockRow() }
+        } else if (canLock && !strict) lockRow()
+        Note(if (canUse || screenLock) tr("The Safe's key is kept sealed by Android's Keystore and opens only in the ways turned on here. A new phone, or Qefto after reinstalling, asks for the {} once.", word)
+            else tr("Fingerprint unlock needs a fingerprint set up in Android's settings. Until then the Safe asks for its {}.", word))
         }
         dev.nostafobic.qefto.design.SectionCard(tr("The Safe"), detail = if (cloud.safeUsesPin) tr("Opens with a 6-digit PIN") else tr("Opens with a password"),
             icon = R.drawable.ic_lock_folder) {

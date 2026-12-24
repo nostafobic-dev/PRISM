@@ -176,7 +176,7 @@ Check pages with `python3 -m http.server` in that folder + Playwright (Chromium 
 **Links out:** Files (Send's explorer uses `Explorer.kt` + `files/PhoneFiles.kt`), Media (`MediaEngine` FFmpeg for
 broadcast tracks; `PlayerActivity`/`PlaybackService` inside `WatchActivity`), frame (`HubIndicator`/`HubWindow` in `HubMark.kt`, its transfers on the hub mark only (`Jobs.kt` `hubJobs`, kept out of the jobs mark by `markedJobs`),
 notices on every side via `IncomingFiles`/`ShareNotices`; rc4: send/receive notifications via `TransferNotices.kt`).
-**Tests:** `BanglaHubScreensTest` (every page in Bangla), `Hub211Test` (2.1.1: who is really there, a file taken out while it plays), `List211Test` and `List211ShotsTest` (2.1.1's list, part 1: Send's grids, search and sorting, the player's shape, the language line; `list211-*.png`), `WebWordsTest` (the browser's pages in Bangla; writes them for `node tools/hub/bangla-check.mjs`, which looks in Chromium at three sizes for English left over and cut words), `LocalHubTest`, `TestHub` (helper), `PlainHttpTest`, `PrivateCodeTest`, `HubAddressTest`,
+**Tests:** `BanglaHubScreensTest` (every page in Bangla), `Hub211Test` (2.1.1: who is really there, a file taken out while it plays), `SafeLock211Test` (the phone's screen lock and the Safe), `List211Test` and `List211ShotsTest` (2.1.1's list, part 1: Send's grids, search and sorting, the player's shape, the language line; `list211-*.png`), `WebWordsTest` (the browser's pages in Bangla; writes them for `node tools/hub/bangla-check.mjs`, which looks in Chromium at three sizes for English left over and cut words), `LocalHubTest`, `TestHub` (helper), `PlainHttpTest`, `PrivateCodeTest`, `HubAddressTest`,
 `HubLifecycleTest`, `HubTrustTest`, `RemoteAccessTest`, `BroadcastTest`, `BoardPartyTest`, `ScreenFeedTest`,
 `PhoneTransferTest`, `WatchTest`, `Beta53Test`, `Beta55Test`, `Beta59Test`, `Beta60RemoteTest`, `Beta62Test`,
 `Beta68Test`, `Beta69Test`, `Beta71Test`, `Beta75Test`, `Beta81Test`, `Beta82Test`, `Beta83Test`, `Beta84Test`,
@@ -258,7 +258,7 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
  ├─ CloudIndexFile.kt N-365: the tree kept on this phone, a file per account and one for its Safe (chunks, `epoch`: a sign-out during a save), `paced` saves, `saveIndex`/`savedIndex`/`saveSafeIndex`/`savedSafeIndex`/`forgetIndexes`
  ├─ CloudCrypto.kt   Argon2id, AES-256-GCM STREAM, recovery key
  ├─ DeviceSecrets.kt Keystore-wrapped small secrets (app ID, TDLib key, master key; the list's file key)
- ├─ SafeLock.kt, SafeLockTypes.kt  fingerprint unlock for the Safe; PIN vs password per keychain
+ ├─ SafeLock.kt, SafeLockTypes.kt  fingerprint and screen-lock unlock for the Safe (N-401); PIN vs password per keychain
  ├─ CameraBackup.kt  folder backup (WorkManager: hourly check + new-file wake-up, `ensureScheduled` at start, rc13), skip already-uploaded files, the "Backup complete" notice;
  │                   2.1.0 rc14: `queue` (a pass's files not started) and `skip` (one passed over this time), for Backup's Waiting list;
  │                   rc20: the running pass's notification (`backupNotice`, `Pass`: bar, bytes, speed, Stop = `CameraBackupStopReceiver`); 2.0.1 part 2: `pass` (the jobs mark);
