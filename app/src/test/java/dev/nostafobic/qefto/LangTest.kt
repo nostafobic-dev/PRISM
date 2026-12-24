@@ -139,6 +139,13 @@ class LangTest {
         assertEquals(Lang.English, QeftoLang.current)
     }
 
+    @Test fun `a rolling count keeps a Bangla word whole`() {
+        assertEquals(listOf("৪২", "টি"), dev.nostafobic.qefto.design.rollingParts("৪২টি"))
+        assertEquals(listOf("১২", " / ", "৩০"), dev.nostafobic.qefto.design.rollingParts("১২ / ৩০"))
+        assertEquals(listOf("3", " of ", "12"), dev.nostafobic.qefto.design.rollingParts("3 of 12"))
+        assertEquals("a Bangla number is one, to know which way it rolls", 42L, "৪২".toLongOrNull())
+    }
+
     @Test fun `a message in Bangla keeps its picture and its two lines`() {
         QeftoLang.set(app, Lang.Bangla)
         val copied = ToastMessage(tr("Copied the newest part of the log"))

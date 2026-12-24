@@ -359,6 +359,12 @@ fun StateDot(color: Color, key: Any?, modifier: Modifier = Modifier) {
 }
 
 /**
+ * [text] in its numbers and the words between them, for [RollingText]. 2.1.1: numbers in Bangla digits too; a Bangla word
+ * stays whole, as its vowel signs are drawn on the letter before them ("৪২টি" was drawn letter by letter).
+ */
+internal fun rollingParts(text: String): List<String> = Regex("[0-9০-৯]+|[^0-9০-৯]+").findAll(text).map { it.value }.toList()
+
+/**
  * Text whose numbers roll when they change (beta78, owner chose "numbers roll"): each changed digit slides out as the
  * new one comes in, up when the number grows and down when it shrinks, each a moment after the digit to its right, so
  * a count ticks over like a meter. The words around the numbers stay still; figures are tabular, so nothing shifts
@@ -369,7 +375,7 @@ fun RollingText(text: String, modifier: Modifier = Modifier, style: androidx.com
     color: Color = QeftoColors.Muted) {
     val tabular = style.copy(fontFeatureSettings = "tnum")
     if (rememberReducedMotion()) { QeftoText(text, modifier, style = tabular, color = color, maxLines = 1); return }
-    val parts = remember(text) { Regex("[0-9]+|[^0-9]+").findAll(text).map { it.value }.toList() }
+    val parts = remember(text) { rollingParts(text) }
     // The last value of each number, to know which way it rolls.
     val last = remember { HashMap<Int, Long>() }
     Row(modifier.clearAndSetSemantics { this.text = androidx.compose.ui.text.AnnotatedString(text) }) {
