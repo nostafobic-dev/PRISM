@@ -61,6 +61,8 @@ import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.ToastState
 import dev.nostafobic.qefto.design.qeftoClickable
+import dev.nostafobic.qefto.design.num
+import dev.nostafobic.qefto.design.tr
 
 /** The cloud of the account on screen ([CloudAccounts.shown]); a switch gives the next account's. */
 @Composable
@@ -95,7 +97,7 @@ internal fun accountColour(id: String): Color {
 }
 
 /** "@username", or the name for an account without one; null before it signed in. */
-internal fun CloudProfile.at(): String = if (username.isNotBlank()) "@$username" else name.ifBlank { "Telegram account" }
+internal fun CloudProfile.at(): String = if (username.isNotBlank()) "@$username" else name.ifBlank { tr("Telegram account") }
 
 /** The account's initials, for a photo it doesn't have. */
 internal fun CloudProfile?.initials(): String =
@@ -109,7 +111,7 @@ internal fun CloudProfile?.initials(): String =
 internal fun accountNamed(cloud: Cloud): String? {
     val accounts = rememberAccounts()
     val profile by cloud.profile.collectAsState()
-    return if (accounts.size < 2) null else profile?.at() ?: "this account"
+    return if (accounts.size < 2) null else profile?.at() ?: tr("this account")
 }
 
 /**
@@ -137,7 +139,7 @@ private fun AccountSwitchChip() {
     var sheet by remember { mutableStateOf(false) }
     val photo = profile?.photo
     AccountChip(remember(photo) { photo?.asImageBitmap() }, profile.initials(), accountColour(cloud.accountId),
-        label = "Account ${profile?.at() ?: "not signed in"}. " + if (accounts.size > 2) "Choose an account" else "Switch to the other account",
+        label = (profile?.at() ?: tr("not signed in")).let { if (accounts.size > 2) tr("Account {}. Choose an account", it) else tr("Account {}. Switch to the other account", it) },
         onClick = { if (accounts.size > 2) sheet = true else stepAccount(context, 1) },
         problem = problem != null && profile != null, onStep = { stepAccount(context, it) })
     if (sheet) AccountsSheet(dismiss = { sheet = false })
@@ -153,14 +155,14 @@ internal fun AccountsSheet(dismiss: () -> Unit, add: (() -> Unit)? = null) {
     val context = LocalContext.current
     val accounts = rememberAccounts()
     val shown by CloudAccounts.shown.collectAsState()
-    QeftoSheet(dismiss, "Accounts") {
+    QeftoSheet(dismiss, tr("Accounts")) {
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
             accounts.forEach { id -> AccountRow(id, id == shown) { dismiss(); CloudAccounts.show(context, id) } }
         }
         if (add != null && accounts.size < CloudAccounts.MAX)
-            GlassButton("Add account", { dismiss(); add() }, Modifier.fillMaxWidth(), icon = R.drawable.ic_add, kind = ButtonKind.Secondary)
-        Note(if (accounts.size < CloudAccounts.MAX) "Each account has its own cloud, Safe and passphrase. Up to ${CloudAccounts.MAX} accounts."
-            else "Each account has its own cloud, Safe and passphrase. ${CloudAccounts.MAX} accounts is the most Qefto keeps.")
+            GlassButton(tr("Add account"), { dismiss(); add() }, Modifier.fillMaxWidth(), icon = R.drawable.ic_add, kind = ButtonKind.Secondary)
+        Note(if (accounts.size < CloudAccounts.MAX) tr("Each account has its own cloud, Safe and passphrase. Up to {} accounts.", CloudAccounts.MAX)
+            else tr("Each account has its own cloud, Safe and passphrase. {} accounts is the most Qefto keeps.", CloudAccounts.MAX))
     }
 }
 
@@ -198,7 +200,7 @@ internal fun AccountRow(id: String, shown: Boolean, onClick: () -> Unit) {
     val problem by cloud.problem.collectAsState()
     val phase by cloud.phase.collectAsState()
     val shape = RoundedCornerShape(QeftoRadius.control)
-    val name = profile?.name?.ifBlank { null } ?: if (profile == null) "Not signed in" else "Telegram account"
+    val name = profile?.name?.ifBlank { null } ?: if (profile == null) tr("Not signed in") else tr("Telegram account")
     Row(
         Modifier.fillMaxWidth().heightIn(min = CHOICE_ROW_HEIGHT)
             .qeftoClickable(role = Role.RadioButton, label = name, shape = shape, onClick = onClick)
@@ -216,12 +218,12 @@ internal fun AccountRow(id: String, shown: Boolean, onClick: () -> Unit) {
                 who != null && wrong != null -> Note(wrong.label, color = QeftoColors.Fault)
                 who != null -> Note(listOfNotNull(who.username.takeIf { it.isNotBlank() }?.let { "@$it" }, when {
                     !cloud.signedIn || phase is CloudPhase.Ready -> null
-                    phase is CloudPhase.Unlock -> "Needs its passphrase"
+                    phase is CloudPhase.Unlock -> tr("Needs its passphrase")
                     // N-306: an account not on screen with nothing to do closes its Telegram client.
-                    phase == CloudPhase.Starting && !shown -> "Asleep"
-                    else -> "Opening…"
-                }).joinToString(" · ").ifBlank { "No username" })
-                else -> Note("Sign-in not finished")
+                    phase == CloudPhase.Starting && !shown -> tr("Asleep")
+                    else -> tr("Opening…")
+                }).joinToString(" · ").ifBlank { tr("No username") })
+                else -> Note(tr("Sign-in not finished"))
             }
         }
         if (shown) Box(Modifier.size(CHOICE_MARK).clip(CircleShape).background(QeftoColors.Accent), contentAlignment = Alignment.Center) {
@@ -237,7 +239,7 @@ internal fun AccountRow(id: String, shown: Boolean, onClick: () -> Unit) {
  */
 internal fun addAccount(context: Context, toast: ToastState?): String? {
     val id = CloudAccounts.add(context)
-    if (id == null) { toast?.show("Qefto keeps up to ${CloudAccounts.MAX} accounts. Sign out of one first.", error = true); return null }
+    if (id == null) { toast?.show(tr("Qefto keeps up to {} accounts. Sign out of one first.", CloudAccounts.MAX), error = true); return null }
     CloudAccounts.show(context, id)
     Cloud.of(context, id).connect()
     return id
@@ -261,11 +263,11 @@ internal fun AddingPanel(cloud: Cloud) {
         Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
             Avatar(null, 40.dp, ring = accountColour(cloud.accountId))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
-                QeftoText("Adding an account", style = Qefto.type.headline)
-                Note("Sign in with another Telegram account. Your other accounts stay signed in.")
+                QeftoText(tr("Adding an account"), style = Qefto.type.headline)
+                Note(tr("Sign in with another Telegram account. Your other accounts stay signed in."))
             }
         }
-        GlassButton("Cancel", ::cancel, Modifier.fillMaxWidth(), icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton(tr("Cancel"), ::cancel, Modifier.fillMaxWidth(), icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
     }
 }
 
@@ -305,13 +307,14 @@ internal object CarriedPlace {
     }
 }
 
-/** rc34: "Move to @bea" with two accounts, "Move to another account" with more ([verb] is "Move to" or "Copy to"). */
+/** rc34: "Move to @bea" with two accounts, "Move to another account" with more (or "Copy to", for a [copy]). */
 @Composable
-internal fun otherAccountLabel(verb: String, cloud: Cloud, accounts: List<String>): String {
+internal fun otherAccountLabel(copy: Boolean, cloud: Cloud, accounts: List<String>): String {
     val context = LocalContext.current
-    val other = accounts.singleOrNull { it != cloud.accountId }?.takeIf { accounts.size == 2 } ?: return "$verb another account"
+    val other = accounts.singleOrNull { it != cloud.accountId }?.takeIf { accounts.size == 2 } ?: return if (copy) tr("Copy to another account") else tr("Move to another account")
     val profile by remember(other) { Cloud.of(context, other) }.profile.collectAsState()
-    return "$verb ${profile?.at() ?: "the other account"}"
+    val name = profile?.at() ?: return if (copy) tr("Copy to the other account") else tr("Move to the other account")
+    return if (copy) tr("Copy to {}", name) else tr("Move to {}", name)
 }
 
 /** rc34: a selection on its way to another account ([SendToAccount]): its items, and whether they're copied or moved. */
@@ -332,11 +335,10 @@ internal fun SendToAccount(cloud: Cloud, request: SendRequest, close: () -> Unit
     val others = remember(cloud) { cloud.otherAccounts(context) }
     var target by remember { mutableStateOf(others.singleOrNull()) }
     var into by remember { mutableStateOf<String?>(null) }
-    val verb = if (request.copy) "Copy" else "Move"
     val to = target
     if (to == null) {
         if (others.isEmpty()) { androidx.compose.runtime.LaunchedEffect(Unit) { close() }; return }
-        AccountPickSheet("$verb to", null, "The files go to the account you pick, encrypted with its key.", dismiss = close, exclude = cloud.accountId) { id ->
+        AccountPickSheet(if (request.copy) tr("Copy to") else tr("Move to"), null, tr("The files go to the account you pick, encrypted with its key."), dismiss = close, exclude = cloud.accountId) { id ->
             target = others.firstOrNull { it.accountId == id }
         }
         return
@@ -347,41 +349,49 @@ internal fun SendToAccount(cloud: Cloud, request: SendRequest, close: () -> Unit
     var waited by remember(to) { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(to) { to.resume(); to.awaitReady(60_000); waited = true }
     if (phase !is CloudPhase.Ready || to.engine == null) {
-        dev.nostafobic.qefto.design.GlassDialog(close, if (waited) "$name isn't open" else "Opening $name…", actions = {
-            GlassButton(if (waited) "Close" else "Cancel", close, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
+        dev.nostafobic.qefto.design.GlassDialog(close, if (waited) tr("{} isn't open", name) else tr("Opening {}…", name), actions = {
+            GlassButton(if (waited) tr("Close") else tr("Cancel"), close, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
         }) {
-            if (waited) Note("$name's cloud needs you first (its passphrase, or signing in). Put it on screen with the account chip, open its cloud, then try again.")
-            else { Note("$name's cloud wakes up to take the files."); dev.nostafobic.qefto.design.GlassProgress(null) }
+            if (waited) Note(tr("{}'s cloud needs you first (its passphrase, or signing in). Put it on screen with the account chip, open its cloud, then try again.", name))
+            else { Note(tr("{}'s cloud wakes up to take the files.", name)); dev.nostafobic.qefto.design.GlassProgress(null) }
         }
         return
     }
     val where = into
     if (where == null) {
-        CloudFolderPicker(to, dev.nostafobic.qefto.cloud.CloudSpace.Cloud, emptyList(), CloudIndex.ROOT, close, title = "$verb to $name", across = true) { into = it }
+        CloudFolderPicker(to, dev.nostafobic.qefto.cloud.CloudSpace.Cloud, emptyList(), CloudIndex.ROOT, close, title = if (request.copy) tr("Copy to {}", name) else tr("Move to {}", name), across = true) { into = it }
         return
     }
     val index = cloud.engine?.index
     val files = remember(request) {
         request.ids.mapNotNull { index?.get(it) }.flatMap { n -> if (n.folder) index?.descendants(n.id).orEmpty().mapNotNull { index?.get(it) } else listOf(n) }.filter { !it.folder }
     }
-    val label = request.ids.singleOrNull()?.let { index?.get(it)?.name } ?: "${request.ids.size} items"
+    val label = request.ids.singleOrNull()?.let { index?.get(it)?.name } ?: tr("{} items", request.ids.size)
     val plain = to.engine?.index?.encrypts(where) == false
-    dev.nostafobic.qefto.design.GlassDialog(close, "$verb $label to $name?", actions = {
-        GlassButton("Back", { into = null }, icon = R.drawable.ic_chevron_back, kind = ButtonKind.Quiet)
-        GlassButton(verb, {
+    dev.nostafobic.qefto.design.GlassDialog(close, if (request.copy) tr("Copy {} to {}?", label, name) else tr("Move {} to {}?", label, name), actions = {
+        GlassButton(tr("Back"), { into = null }, icon = R.drawable.ic_chevron_back, kind = ButtonKind.Quiet)
+        GlassButton(if (request.copy) tr("Copy") else tr("Move"), {
             close(); started()
             fly.fly(R.drawable.ic_cloud_upload, "tab:cloud-backup")
-            toast.show("${if (request.copy) "Copying" else "Moving"} $label to $name. Backup shows how far it's got.")
+            toast.show(if (request.copy) tr("Copying {} to {}. Backup shows how far it's got.", label, name) else tr("Moving {} to {}. Backup shows how far it's got.", label, name))
             cloud.sendToAccount(request.ids, to, where, request.copy) { sent, failed ->
-                if (failed == 0) { dev.nostafobic.qefto.design.QeftoHaptics.confirm(view); toast.show("${if (request.copy) "Copied" else "Moved"} $label to $name") }
-                else toast.show("${if (request.copy) "Copied" else "Moved"} $sent. $failed couldn't go and stayed where ${if (failed == 1) "it was" else "they were"}; Backup says why.", error = true)
+                if (failed == 0) { dev.nostafobic.qefto.design.QeftoHaptics.confirm(view); toast.show(if (request.copy) tr("Copied {} to {}", label, name) else tr("Moved {} to {}", label, name)) }
+                else toast.show(when {
+                    request.copy -> if (failed == 1) tr("Copied {}. {} couldn't go and stayed where it was; Backup says why.", sent, failed) else tr("Copied {}. {} couldn't go and stayed where they were; Backup says why.", sent, failed)
+                    failed == 1 -> tr("Moved {}. {} couldn't go and stayed where it was; Backup says why.", sent, failed)
+                    else -> tr("Moved {}. {} couldn't go and stayed where they were; Backup says why.", sent, failed)
+                }, error = true)
             }
         }, kind = ButtonKind.Primary)
     }) {
-        Note(if (request.copy) "Qefto downloads each file to this phone and uploads it to $name's cloud, encrypted with its key. This account keeps its own."
-            else "Qefto downloads each file to this phone, uploads it to $name's cloud encrypted with its key, and only then deletes it from this account.")
-        if (plain) dev.nostafobic.qefto.design.WarningNote("The folder you picked keeps files as they are: they won't be encrypted in $name's cloud.")
-        if (files.isNotEmpty()) Note("${if (files.size == 1) "1 file" else "${files.size} files"}, ${android.text.format.Formatter.formatShortFileSize(context, files.sumOf { it.size })}: it takes about as long as downloading and uploading ${if (files.size == 1) "it" else "them"}. It carries on if you leave this screen or Qefto.")
-        Note("A file that can't go stays where it was. Folders come along with what's inside.")
+        Note(if (request.copy) tr("Qefto downloads each file to this phone and uploads it to {}'s cloud, encrypted with its key. This account keeps its own.", name)
+            else tr("Qefto downloads each file to this phone, uploads it to {}'s cloud encrypted with its key, and only then deletes it from this account.", name))
+        if (plain) dev.nostafobic.qefto.design.WarningNote(tr("The folder you picked keeps files as they are: they won't be encrypted in {}'s cloud.", name))
+        if (files.isNotEmpty()) {
+            val size = num(android.text.format.Formatter.formatShortFileSize(context, files.sumOf { it.size }))
+            Note(if (files.size == 1) tr("1 file, {}: it takes about as long as downloading and uploading it. It carries on if you leave this screen or Qefto.", size)
+                else tr("{} files, {}: it takes about as long as downloading and uploading them. It carries on if you leave this screen or Qefto.", files.size, size))
+        }
+        Note(tr("A file that can't go stays where it was. Folders come along with what's inside."))
     }
 }

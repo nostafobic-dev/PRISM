@@ -43,6 +43,7 @@ import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -75,7 +76,7 @@ object AppLock {
     @Volatile private var confirming = false
 
     /** The choices for [after]: 0 is right away. */
-    val delays: List<Pair<Long, String>> = listOf(0L to "When I leave", 60_000L to "1 min", 120_000L to "2 min", 300_000L to "5 min", 600_000L to "10 min")
+    val delays: List<Pair<Long, String>> get() = listOf(0L to tr("When I leave"), 60_000L to tr("1 min"), 120_000L to tr("2 min"), 300_000L to tr("5 min"), 600_000L to tr("10 min"))
 
     private fun prefs(context: Context) = context.getSharedPreferences("qefto.lock", Context.MODE_PRIVATE)
     fun enabled(context: Context) = prefs(context).getBoolean("on", false)
@@ -269,9 +270,9 @@ private fun LockCover(locked: Boolean, lift: () -> Float) {
             // rc38 (owner: "the logos in the lock screen stays the default dark and light mode logo, they don't change if
             // the theme is changed"): the icon of the theme on screen, as the launcher shows it, not the plain mark tile.
             AppIconImage(dev.nostafobic.qefto.design.LocalLook.current.key, 72.dp)
-            QeftoText("Qefto is locked", Modifier.semantics { heading() }, style = Qefto.type.title, textAlign = TextAlign.Center)
-            Note(error.ifBlank { "Confirm it's you with your fingerprint, face or screen lock." })
-            GlassButton("Unlock", { if (locked) { error = ""; ask() } }, icon = R.drawable.ic_fingerprint, kind = ButtonKind.Primary)
+            QeftoText(tr("Qefto is locked"), Modifier.semantics { heading() }, style = Qefto.type.title, textAlign = TextAlign.Center)
+            Note(error.ifBlank { tr("Confirm it's you with your fingerprint, face or screen lock.") })
+            GlassButton(tr("Unlock"), { if (locked) { error = ""; ask() } }, icon = R.drawable.ic_fingerprint, kind = ButtonKind.Primary)
         }
     }
 }

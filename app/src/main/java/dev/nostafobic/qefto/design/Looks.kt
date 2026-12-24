@@ -143,13 +143,13 @@ data class QeftoLook(
 }
 
 object QeftoLooks {
-    val Light = QeftoLook("light", "Light", "Warm paper, white cards, ink", LightPalette,
+    val Light = QeftoLook("light", msg("Light"), msg("Warm paper, white cards, ink"), LightPalette,
         swatches = listOf("Paper" to LightPalette.background, "Ink" to LightPalette.ink, "White" to LightPalette.surface))
-    val Dark = QeftoLook("dark", "Dark", "Near black, charcoal cards, white", DarkPalette,
+    val Dark = QeftoLook("dark", msg("Dark"), msg("Near black, charcoal cards, white"), DarkPalette,
         swatches = listOf("Near black" to DarkPalette.background, "White" to DarkPalette.ink, "Charcoal" to DarkPalette.surface))
 
     val Linen = QeftoLook(
-        key = "linen", name = "Linen", mood = "Warm cream, charcoal, one blue line", surface = SurfaceKind.Glass,
+        key = "linen", name = msg("Linen"), mood = msg("Warm cream, charcoal, one blue line"), surface = SurfaceKind.Glass,
         motion = MotionKind.Calm, bar = BarKind.Meniscus, type = ThemeType.LinenType,
         palette = QeftoPalette(
             dark = false,
@@ -165,7 +165,7 @@ object QeftoLooks {
     )
 
     val Matcha = QeftoLook(
-        key = "matcha", name = "Matcha", mood = "Cream, forest and a pink fizz", surface = SurfaceKind.Glass,
+        key = "matcha", name = msg("Matcha"), mood = msg("Cream, forest and a pink fizz"), surface = SurfaceKind.Glass,
         motion = MotionKind.Calm, bar = BarKind.Meniscus, type = ThemeType.MatchaType,
         palette = QeftoPalette(
             dark = false,
@@ -192,7 +192,7 @@ object QeftoLooks {
      * and decoration colours stay; the ones that were the old accent follow the new one.
      */
     val Zest = QeftoLook(
-        key = "zest", name = "Zest", mood = "Lemon, charcoal and electric lavender", surface = SurfaceKind.Flat,
+        key = "zest", name = msg("Zest"), mood = msg("Lemon, charcoal and electric lavender"), surface = SurfaceKind.Flat,
         motion = MotionKind.Playful, bar = BarKind.Meniscus, type = ThemeType.ZestType,
         palette = QeftoPalette(
             dark = false,
@@ -208,7 +208,7 @@ object QeftoLooks {
     )
 
     val Murano = QeftoLook(
-        key = "murano", name = "Murano", mood = "Rose marble, oxblood and jade glass", surface = SurfaceKind.Glass,
+        key = "murano", name = msg("Murano"), mood = msg("Rose marble, oxblood and jade glass"), surface = SurfaceKind.Glass,
         motion = MotionKind.Calm, bar = BarKind.Meniscus, type = ThemeType.MuranoType,
         palette = QeftoPalette(
             dark = false,
@@ -224,7 +224,7 @@ object QeftoLooks {
     )
 
     val Pitlane = QeftoLook(
-        key = "pitlane", name = "Pitlane", mood = "Dove grey, carbon and electric violet", surface = SurfaceKind.Flat,
+        key = "pitlane", name = msg("Pitlane"), mood = msg("Dove grey, carbon and electric violet"), surface = SurfaceKind.Flat,
         motion = MotionKind.Crisp, bar = BarKind.Glass, type = ThemeType.PitlaneType,
         palette = QeftoPalette(
             dark = false,
@@ -258,7 +258,7 @@ object QeftoLooks {
      */
 
     val Orchid = QeftoLook(
-        key = "orchid", name = "Orchid", mood = "Plum night and a soft lime", surface = SurfaceKind.Flat,
+        key = "orchid", name = msg("Orchid"), mood = msg("Plum night and a soft lime"), surface = SurfaceKind.Flat,
         motion = MotionKind.Electric, bar = BarKind.Glass, type = ThemeType.OrchidType,
         palette = QeftoPalette(
             dark = true,
@@ -274,7 +274,7 @@ object QeftoLooks {
     )
 
     val Cobalt = QeftoLook(
-        key = "cobalt", name = "Cobalt", mood = "Ink navy, soft pink spark", surface = SurfaceKind.Flat,
+        key = "cobalt", name = msg("Cobalt"), mood = msg("Ink navy, soft pink spark"), surface = SurfaceKind.Flat,
         motion = MotionKind.Playful, bar = BarKind.Glass, type = ThemeType.CobaltType,
         palette = QeftoPalette(
             dark = true,
@@ -290,7 +290,7 @@ object QeftoLooks {
     )
 
     val Espresso = QeftoLook(
-        key = "espresso", name = "Espresso", mood = "Espresso and a soft cyan", surface = SurfaceKind.Flat,
+        key = "espresso", name = msg("Espresso"), mood = msg("Espresso and a soft cyan"), surface = SurfaceKind.Flat,
         motion = MotionKind.Calm, bar = BarKind.Meniscus, type = ThemeType.EspressoType,
         palette = QeftoPalette(
             dark = true,
@@ -306,7 +306,7 @@ object QeftoLooks {
     )
 
     val Radar = QeftoLook(
-        key = "radar", name = "Radar", mood = "Midnight navy and soft green", surface = SurfaceKind.Flat,
+        key = "radar", name = msg("Radar"), mood = msg("Midnight navy and soft green"), surface = SurfaceKind.Flat,
         motion = MotionKind.Crisp, bar = BarKind.Glass, type = ThemeType.RadarType,
         palette = QeftoPalette(
             dark = true,
@@ -322,7 +322,7 @@ object QeftoLooks {
     )
 
     val Jade = QeftoLook(
-        key = "jade", name = "Jade", mood = "Deep jade and soft gold", surface = SurfaceKind.Flat,
+        key = "jade", name = msg("Jade"), mood = msg("Deep jade and soft gold"), surface = SurfaceKind.Flat,
         motion = MotionKind.Calm, bar = BarKind.Meniscus, type = ThemeType.JadeType,
         palette = QeftoPalette(
             dark = true,

@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.nostafobic.qefto.design.BarStyle
+import dev.nostafobic.qefto.design.ButtonRow
 import dev.nostafobic.qefto.design.ButtonTone
 import dev.nostafobic.qefto.design.MotionStyle
 import dev.nostafobic.qefto.design.Qefto
@@ -47,6 +48,7 @@ import dev.nostafobic.qefto.design.buttonSurface
 import dev.nostafobic.qefto.design.meniscus
 import dev.nostafobic.qefto.design.qeftoClickable
 import dev.nostafobic.qefto.design.rememberReducedMotion
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
@@ -66,10 +68,10 @@ internal fun StylePicker(store: GrabStore, prefs: Preferences) {
     Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.l)) {
         // Motion
         Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp)) {
-            Header("Motion", motion.label)
+            Header(tr("Motion"), motion.label)
             Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
                 MotionStyle.entries.forEach { m ->
-                    Chip(m.label, m == motion, Modifier.weight(1f).height(40.dp), "${m.label} motion. ${m.mood}") {
+                    Chip(m.label, m == motion, Modifier.weight(1f).height(40.dp), tr("{} motion. {}", m.label, m.mood)) {
                         QeftoHaptics.select(view); store.setPreferences { it.copy(motion = m.key) }
                     }
                 }
@@ -79,7 +81,7 @@ internal fun StylePicker(store: GrabStore, prefs: Preferences) {
         }
         // Tab bar
         Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp)) {
-            Header("Tab bar", bar.label)
+            Header(tr("Tab bar"), bar.label)
             Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
                 BarStyle.entries.forEach { style ->
                     BarChip(style, style == bar, Modifier.weight(1f)) { QeftoHaptics.select(view); store.setPreferences { it.copy(bar = style.key) } }
@@ -91,10 +93,10 @@ internal fun StylePicker(store: GrabStore, prefs: Preferences) {
         Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp)) {
             val effects = EffectsChoice.of(prefs.effects)
             val now by EffectQuality.autoLevel.collectAsState()
-            Header("Effects", if (effects == EffectsChoice.Auto) "Auto · ${now.label}" else effects.label)
-            Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
+            Header(tr("Effects"), if (effects == EffectsChoice.Auto) tr("Auto · {}", now.label) else effects.label)
+            ButtonRow(gap = QeftoSpace.xs) {
                 EffectsChoice.entries.forEach { e ->
-                    Chip(e.label, e == effects, Modifier.weight(1f).height(40.dp), "${e.label} effects. ${e.mood}") {
+                    Chip(e.label, e == effects, Modifier.weight(1f).height(40.dp), tr("{} effects. {}", e.label, e.mood)) {
                         QeftoHaptics.select(view); store.setPreferences { it.copy(effects = e.key) }
                     }
                 }
@@ -168,7 +170,7 @@ private fun MotionPreview(motion: MotionStyle) {
 @Composable
 private fun BarChip(style: BarStyle, chosen: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val p = Qefto.palette
-    Frame(chosen, modifier.height(72.dp), "${style.label} tab bar. ${style.mood}", onClick, RoundedCornerShape(16.dp)) { ink ->
+    Frame(chosen, modifier.height(72.dp), tr("{} tab bar. {}", style.label, style.mood), onClick, RoundedCornerShape(16.dp)) { ink ->
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Canvas(Modifier.size(width = 120.dp, height = 34.dp)) {
                 when (style) {

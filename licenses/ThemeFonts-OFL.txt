@@ -25,6 +25,9 @@ Added in rc12 (Zest, Murano, Pitlane, Gallery, Modena, Grove, Fizz):
 - figtree: Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)
 - outfit: Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)
 
+Added in 2.1.1, cut to its Bangla letters, with Host Grotesk's line heights:
+- anek-bangla: Copyright 2021 The Anek Project Authors (https://github.com/EkType/Anek)
+
 Added in rc19 (the night themes Obsidian, Velvet, Tide, Aurora, Indigo, Cognac and Slate; from Fontsource 5.3):
 - cinzel: Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
 - hanken-grotesk: Copyright 2021 The Hanken Grotesk Project Authors (https://github.com/marcologous/hanken-grotesk)

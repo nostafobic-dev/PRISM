@@ -18,6 +18,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import dev.nostafobic.qefto.design.Lang
+import dev.nostafobic.qefto.design.QeftoLang
+import dev.nostafobic.qefto.design.msg
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -84,6 +88,8 @@ internal data class TipFacts(
     val themed: Boolean = false,
     val appLock: Boolean = false,
     val downloaded: Boolean = false,
+    /** Bangla is among the phone's languages, and Qefto is in English. */
+    val banglaPhone: Boolean = false,
 )
 
 /** One tip: its words, its catch-up words after Later, where Guide goes, when it fits and when it's already done. */
@@ -99,6 +105,8 @@ internal class Tip(
     val spot: TipStep? = null,
     val fits: (TipFacts) -> Boolean = { true },
     val done: (TipFacts) -> Boolean = { false },
+    /** 2.1.1: said once, ever, with [go] on its one button. */
+    val go: String? = null,
 )
 
 /** What has been said and done about tips (stored in "qefto.tips"). */
@@ -113,93 +121,98 @@ internal data class TipBook(
 internal object Tips {
     /** The second launch's tip (owner: "Did you know QEFTO can back up your files for you?"). */
     const val SECOND = "backup"
+    /** 2.1.1 (N-387, the owner: "yes to the tip"): that Qefto speaks Bangla, before any other tip, once. */
+    const val LANGUAGE = "language"
     /** At most one tip in this long (one a day, give or take when QEFTO is opened). */
     const val GAP_MS = 20 * 60 * 60 * 1000L
 
     /** The owner's list (2.0.1 part 5, sent for their review first; 2.0.1 part 5b: titles, marks, spotlights and more tips). */
     val all: List<Tip> = listOf(
-        Tip(SECOND, "Back up your phone", "Did you know Qefto can back up your files for you?",
-            "Still on the fence about backups? Qefto can keep your photos and videos safe in your cloud, all by itself.",
+        // In Bangla itself, for someone whose Qefto is still in English (an update keeps it).
+        Tip(LANGUAGE, "Qefto এখন বাংলাতেও", "পুরো অ্যাপ বাংলায় ব্যবহার করতে পারবেন। ওপরে ডান দিক থেকে “You” খুলে “Language”-এ বাংলা নির্বাচন করুন।", "",
+            TipGuide.You, fits = { it.banglaPhone }, go = "ভাষা বদলান"),
+        Tip(SECOND, msg("Back up your phone"), msg("Did you know Qefto can back up your files for you?"),
+            msg("Still on the fence about backups? Qefto can keep your photos and videos safe in your cloud, all by itself."),
             TipGuide.Tab(Destination.CloudBackup), done = { it.backupOn },
-            spot = TipStep("cloud.backup", "Folder backup", "Turn a folder on here and its new files go to your cloud by themselves.")),
-        Tip("storage", "Use less storage", "Want Qefto to use less storage? Clear downloaded copies or set automatic deletion.",
-            "Qefto's copies piling up? One tap clears them, or let them clear themselves.",
+            spot = TipStep("cloud.backup", msg("Folder backup"), msg("Turn a folder on here and its new files go to your cloud by themselves."))),
+        Tip("storage", msg("Use less storage"), msg("Want Qefto to use less storage? Clear downloaded copies or set automatic deletion."),
+            msg("Qefto's copies piling up? One tap clears them, or let them clear themselves."),
             TipGuide.Tab(Destination.CloudSettings), kind = TipKind.Info, done = { it.autoClear }),
-        Tip("stream", "Play from the cloud", "Qefto can stream your backed-up videos and audio straight from the cloud.",
-            "Your backed-up videos and songs play straight from the cloud, no download needed.",
+        Tip("stream", msg("Play from the cloud"), msg("Qefto can stream your backed-up videos and audio straight from the cloud."),
+            msg("Your backed-up videos and songs play straight from the cloud, no download needed."),
             TipGuide.Tab(Destination.Cloud), fits = { it.cloudMedia }),
-        Tip("freeUp", "Free up space", "Backed up already? Free up space removes the phone's copies. Your cloud keeps them safe.",
-            "Still carrying copies your cloud already has? Free up space can let them go.",
+        Tip("freeUp", msg("Free up space"), msg("Backed up already? Free up space removes the phone's copies. Your cloud keeps them safe."),
+            msg("Still carrying copies your cloud already has? Free up space can let them go."),
             TipGuide.Tab(Destination.CloudSettings), kind = TipKind.Info, fits = { it.backedUp },
-            spot = TipStep("cloud.freeUp", "Free up space", "Deletes phone files that already have an exact copy in your cloud. Bring back returns them.")),
-        Tip("safe", "Just for you", "Some things are just for you. The Safe keeps them behind your PIN.",
-            "Got something private? The Safe is still waiting for it.",
+            spot = TipStep("cloud.freeUp", msg("Free up space"), msg("Deletes phone files that already have an exact copy in your cloud. Bring back returns them."))),
+        Tip("safe", msg("Just for you"), msg("Some things are just for you. The Safe keeps them behind your PIN."),
+            msg("Got something private? The Safe is still waiting for it."),
             TipGuide.Tab(Destination.Cloud)),
-        Tip("accounts", "More than one cloud", "One cloud not enough? Add up to five Telegram accounts and swipe the profile photo to switch.",
-            "More accounts, same Qefto: add one and swipe between them.",
+        Tip("accounts", msg("More than one cloud"), msg("One cloud not enough? Add up to five Telegram accounts and swipe the profile photo to switch."),
+            msg("More accounts, same Qefto: add one and swipe between them."),
             TipGuide.You, done = { it.accounts > 1 }),
-        Tip("duplicates", "Seeing double?", "Twins are cute. Duplicate files, less so. Clean finds them for you.",
-            "Those duplicate files are still hiding somewhere. Want to find them?",
+        Tip("duplicates", msg("Seeing double?"), msg("Twins are cute. Duplicate files, less so. Clean finds them for you."),
+            msg("Those duplicate files are still hiding somewhere. Want to find them?"),
             TipGuide.Tab(Destination.FilesClean)),
-        Tip("largeFiles", "Who's hogging space?", "Running low on space? Clean lists your biggest files, biggest first.",
-            "Your biggest files are one tap away, if you want to see who's hogging space.",
+        Tip("largeFiles", msg("Who's hogging space?"), msg("Running low on space? Clean lists your biggest files, biggest first."),
+            msg("Your biggest files are one tap away, if you want to see who's hogging space."),
             TipGuide.Tab(Destination.FilesClean), kind = TipKind.Info),
-        Tip("albums", "Albums", "Your photos sort themselves into albums. Tap Albums beside Images.",
-            "Your albums are ready whenever you are: Images › Albums.",
+        Tip("albums", msg("Albums"), msg("Your photos sort themselves into albums. Tap Albums beside Images."),
+            msg("Your albums are ready whenever you are: Images › Albums."),
             TipGuide.Tab(Destination.Files)),
-        Tip("apps", "Switching phones?", "Back up your apps before you switch phones: Apps keeps their installers safe.",
-            "Your apps' installers can still go to your cloud.",
+        Tip("apps", msg("Switching phones?"), msg("Back up your apps before you switch phones: Apps keeps their installers safe."),
+            msg("Your apps' installers can still go to your cloud."),
             TipGuide.Tab(Destination.FilesApps)),
-        Tip("share", "Share nearby", "Send files to a phone nearby. No cable, no internet, just a pairing code.",
-            "A phone nearby is still waiting for your files. Pair with a code.",
+        Tip("share", msg("Share nearby"), msg("Send files to a phone nearby. No cable, no internet, just a pairing code."),
+            msg("A phone nearby is still waiting for your files. Pair with a code."),
             TipGuide.Tab(Destination.HubShare)),
-        Tip("clipboard", "One clipboard", "Copy on one device, paste on another. The hub has a shared clipboard.",
-            "The shared clipboard is still there for you, across your devices.",
+        Tip("clipboard", msg("One clipboard"), msg("Copy on one device, paste on another. The hub has a shared clipboard."),
+            msg("The shared clipboard is still there for you, across your devices."),
             TipGuide.Tab(Destination.HubShare, clipboard = true)),
-        Tip("broadcast", "Movie night", "Movie night? Go live and friends nearby watch along on their phones or browsers.",
-            "Popcorn ready? Go live and everyone nearby watches together.",
+        Tip("broadcast", msg("Movie night"), msg("Movie night? Go live and friends nearby watch along on their phones or browsers."),
+            msg("Popcorn ready? Go live and everyone nearby watches together."),
             TipGuide.Tab(Destination.HubBroadcast)),
-        Tip("link", "Copy, then download", "Copied a video link? Open Qefto and it offers to download it.",
-            "Next time you copy a link, Qefto can grab it for you.",
+        Tip("link", msg("Copy, then download"), msg("Copied a video link? Open Qefto and it offers to download it."),
+            msg("Next time you copy a link, Qefto can grab it for you."),
             TipGuide.Tab(Destination.Download), done = { it.downloaded }),
-        Tip("themes", "A new look", "Fancy a new look? Qefto has 16 themes, each with its own app icon.",
-            "Your next favourite theme might be one tap away.",
+        Tip("themes", msg("A new look"), msg("Fancy a new look? Qefto has 16 themes, each with its own app icon."),
+            msg("Your next favourite theme might be one tap away."),
             TipGuide.You, done = { it.themed }),
-        Tip("appLock", "Lock it", "Lock Qefto with your fingerprint, face or screen lock.",
-            "Want Qefto locked when you're away? It takes a second.",
+        Tip("appLock", msg("Lock it"), msg("Lock Qefto with your fingerprint, face or screen lock."),
+            msg("Want Qefto locked when you're away? It takes a second."),
             TipGuide.You, kind = TipKind.Info, done = { it.appLock }),
-        Tip("zones", "Brightness and volume", "In full screen, slide up or down: left for brightness, right for volume.",
-            "Brightness and volume live on the sides of a full-screen video.", null, kind = TipKind.Simple),
-        Tip("seek", "Skip through", "Swipe sideways on a video to skip through it. Quicker swipes go further.",
-            "Sideways swipes skip through videos, and quicker ones go further.", null, kind = TipKind.Simple),
-        Tip("minimize", "Keep it playing", "Swipe a video down to keep it playing in a little box while you look around.",
-            "Videos can shrink into a little box and keep playing. Swipe one down.", null, kind = TipKind.Simple),
-        Tip("sleep", "Sleep timer", "Falling asleep to a show? The player's sleep timer stops it for you.",
-            "The sleep timer is in the player's ⋯ menu whenever you need it.", null, kind = TipKind.Simple),
-        Tip("dragSelect", "Pick many at once", "Hold a file, then slide your finger to pick a whole run at once.",
-            "Picking lots of files? Hold one and slide.", null, kind = TipKind.Simple),
+        Tip("zones", msg("Brightness and volume"), msg("In full screen, slide up or down: left for brightness, right for volume."),
+            msg("Brightness and volume live on the sides of a full-screen video."), null, kind = TipKind.Simple),
+        Tip("seek", msg("Skip through"), msg("Swipe sideways on a video to skip through it. Quicker swipes go further."),
+            msg("Sideways swipes skip through videos, and quicker ones go further."), null, kind = TipKind.Simple),
+        Tip("minimize", msg("Keep it playing"), msg("Swipe a video down to keep it playing in a little box while you look around."),
+            msg("Videos can shrink into a little box and keep playing. Swipe one down."), null, kind = TipKind.Simple),
+        Tip("sleep", msg("Sleep timer"), msg("Falling asleep to a show? The player's sleep timer stops it for you."),
+            msg("The sleep timer is in the player's ⋯ menu whenever you need it."), null, kind = TipKind.Simple),
+        Tip("dragSelect", msg("Pick many at once"), msg("Hold a file, then slide your finger to pick a whole run at once."),
+            msg("Picking lots of files? Hold one and slide."), null, kind = TipKind.Simple),
         // 2.0.1 part 5b (owner: "add more tips").
-        Tip("search", "Find it fast", "Know a file's name? Files › Search finds it on this phone.",
-            "Files › Search finds any file on this phone by its name.",
+        Tip("search", msg("Find it fast"), msg("Know a file's name? Files › Search finds it on this phone."),
+            msg("Files › Search finds any file on this phone by its name."),
             TipGuide.Tab(Destination.FilesSearch), kind = TipKind.Simple),
-        Tip("cloudSearch", "Search your cloud", "Cloud › Search finds anything in your cloud by its name.",
-            "Looking for something in your cloud? Search it by name.",
+        Tip("cloudSearch", msg("Search your cloud"), msg("Cloud › Search finds anything in your cloud by its name."),
+            msg("Looking for something in your cloud? Search it by name."),
             TipGuide.Tab(Destination.CloudSearch), fits = { it.accounts > 0 }),
-        Tip("sides", "Four sides, one mark", "Hold the Qefto mark at the top left to see all four sides.",
-            "The Qefto mark at the top left holds all four sides. Give it a hold.",
-            TipGuide.Here, spot = TipStep("top.side", "The Qefto mark", "Hold it to see Media, Hub, Cloud and Files, then pick one.")),
-        Tip("dayNight", "Day and night", "The button at the top switches between day and night themes, or follows your phone.",
-            "Day, night or like your phone: the switch is at the top.",
+        Tip("sides", msg("Four sides, one mark"), msg("Hold the Qefto mark at the top left to see all four sides."),
+            msg("The Qefto mark at the top left holds all four sides. Give it a hold."),
+            TipGuide.Here, spot = TipStep("top.side", msg("The Qefto mark"), msg("Hold it to see Media, Hub, Cloud and Files, then pick one."))),
+        Tip("dayNight", msg("Day and night"), msg("The button at the top switches between day and night themes, or follows your phone."),
+            msg("Day, night or like your phone: the switch is at the top."),
             TipGuide.Here, kind = TipKind.Simple,
-            spot = TipStep("top.theme", "Day and night", "Switch between the day and night themes here, or let Qefto follow your phone.")),
-        Tip("style", "Your way", "You › Style changes how Qefto moves and its tab bar.",
-            "Qefto's motion and tab bar can both change in You › Style.",
+            spot = TipStep("top.theme", msg("Day and night"), msg("Switch between the day and night themes here, or let Qefto follow your phone."))),
+        Tip("style", msg("Your way"), msg("You › Style changes how Qefto moves and its tab bar."),
+            msg("Qefto's motion and tab bar can both change in You › Style."),
             TipGuide.You),
-        Tip("pull", "Fresh look", "Pull down on a Cloud page to refresh it.",
-            "Cloud pages refresh when you pull them down.",
+        Tip("pull", msg("Fresh look"), msg("Pull down on a Cloud page to refresh it."),
+            msg("Cloud pages refresh when you pull them down."),
             TipGuide.Tab(Destination.Cloud), kind = TipKind.Simple, fits = { it.accounts > 0 }),
-        Tip("library", "Ready to play", "Media › Library has every video and song Qefto downloaded.",
-            "Your downloads wait in Media › Library.",
+        Tip("library", msg("Ready to play"), msg("Media › Library has every video and song Qefto downloaded."),
+            msg("Your downloads wait in Media › Library."),
             TipGuide.Tab(Destination.Library), fits = { it.downloaded }),
     )
 
@@ -208,39 +221,39 @@ internal object Tips {
      * backup first goes on. (Warnings live in their pages, as inline cards: low storage on Files' home.)
      */
     val moments: List<Tip> = listOf(
-        Tip("backupOn", "Backup is on", "New files in the folders you turned on go to your cloud by themselves, each only once.",
+        Tip("backupOn", msg("Backup is on"), msg("New files in the folders you turned on go to your cloud by themselves, each only once."),
             "", null, kind = TipKind.Success),
     )
 
     /** 2.0.1 part 5b: a side's first visit walks through it with a spotlight (skippable; once per side). */
     val walks: Map<dev.nostafobic.qefto.ui.shell.Side, List<TipStep>> = mapOf(
         dev.nostafobic.qefto.ui.shell.Side.Files to listOf(
-            TipStep("files.storage", "Storage at a glance", "How much of this phone is used and free. It updates as your files change."),
-            TipStep("tab:${Destination.FilesClean.route}", "Clean", "Finds exact duplicates and your biggest files, so you can free up space."),
-            TipStep("tab:${Destination.FilesSearch.route}", "Search", "Find any file on this phone by its name.")),
+            TipStep("files.storage", msg("Storage at a glance"), msg("How much of this phone is used and free. It updates as your files change.")),
+            TipStep("tab:${Destination.FilesClean.route}", msg("Clean"), msg("Finds exact duplicates and your biggest files, so you can free up space.")),
+            TipStep("tab:${Destination.FilesSearch.route}", msg("Search"), msg("Find any file on this phone by its name."))),
         dev.nostafobic.qefto.ui.shell.Side.Cloud to listOf(
-            TipStep("tab:${Destination.CloudBackup.route}", "Backup", "Pick folders, and their new files go to your cloud by themselves."),
-            TipStep("tab:${Destination.CloudSearch.route}", "Search", "Find anything in your cloud by its name.")),
+            TipStep("tab:${Destination.CloudBackup.route}", msg("Backup"), msg("Pick folders, and their new files go to your cloud by themselves.")),
+            TipStep("tab:${Destination.CloudSearch.route}", msg("Search"), msg("Find anything in your cloud by its name."))),
         dev.nostafobic.qefto.ui.shell.Side.Hub to listOf(
-            TipStep("tab:${Destination.HubShare.route}", "Share", "Send files to a phone nearby with a pairing code. No cable, no internet."),
-            TipStep("tab:${Destination.HubBroadcast.route}", "Broadcast", "Go live, and people nearby watch along on their phones or browsers.")),
+            TipStep("tab:${Destination.HubShare.route}", msg("Share"), msg("Send files to a phone nearby with a pairing code. No cable, no internet.")),
+            TipStep("tab:${Destination.HubBroadcast.route}", msg("Broadcast"), msg("Go live, and people nearby watch along on their phones or browsers."))),
         dev.nostafobic.qefto.ui.shell.Side.Media to listOf(
-            TipStep("tab:${Destination.Queue.route}", "Queue", "Downloads on their way and done, with their saved files."),
-            TipStep("tab:${Destination.Library.route}", "Library", "Every video and song Qefto downloaded, ready to play.")),
+            TipStep("tab:${Destination.Queue.route}", msg("Queue"), msg("Downloads on their way and done, with their saved files.")),
+            TipStep("tab:${Destination.Library.route}", msg("Library"), msg("Every video and song Qefto downloaded, ready to play."))),
     )
 
     /** 2.0.1 part 5b: a floating tip the first time a spot is on screen (once each). */
     val pages: List<PageTip> = listOf(
-        PageTip("pageBackup", TipStep("cloud.backup", "Folder backup", "Turn a folder on and its new files go to your cloud by themselves, each only once.", TipKind.Info)),
-        PageTip("pageFreeUp", TipStep("cloud.freeUp", "Free up space", "Deletes phone files that already have an exact copy in your cloud. Bring back returns them.", TipKind.Info)),
-        PageTip("pageAlbums", TipStep("images.albums", "Albums", "Qefto can sort your photos into albums by what's in them. Have a look.", TipKind.Simple)),
+        PageTip("pageBackup", TipStep("cloud.backup", msg("Folder backup"), msg("Turn a folder on and its new files go to your cloud by themselves, each only once."), TipKind.Info)),
+        PageTip("pageFreeUp", TipStep("cloud.freeUp", msg("Free up space"), msg("Deletes phone files that already have an exact copy in your cloud. Bring back returns them."), TipKind.Info)),
+        PageTip("pageAlbums", TipStep("images.albums", msg("Albums"), msg("Qefto can sort your photos into albums by what's in them. Have a look."), TipKind.Simple)),
     )
 
     /**
      * 2.1.0 (371, N-372): how turning sides works, the first step of a new phone's first walk (it was a hint of its own,
      * drawn half a second before the walk's wait began). Seen when `Preferences.sideHint` says so, as the hint was.
      */
-    val turning = TipStep("top.side", "Turn Qefto's sides", "Hold the logo to see Media, Hub, Cloud and Files. Slide onto one and let go.")
+    val turning = TipStep("top.side", msg("Turn Qefto's sides"), msg("Hold the logo to see Media, Hub, Cloud and Files. Slide onto one and let go."))
 
     /** [turning]'s mark in [TipWalk.marks]. */
     const val TURNING = "turning"
@@ -281,6 +294,7 @@ internal object Tips {
     fun choose(tips: List<Tip>, facts: TipFacts, book: TipBook, launch: Int, now: Long, random: kotlin.random.Random = kotlin.random.Random): Tip? {
         if (launch < 2 || tooSoon(book, now)) return null
         val open = tips.filter { it.id !in book.never && it.id !in book.used && it.fits(facts) && !it.done(facts) }
+        open.firstOrNull { it.id == LANGUAGE }?.let { return it }
         if (launch == 2) open.firstOrNull { it.id == SECOND }?.let { return it }
         val fresh = open.filter { it.id != book.lastId }.ifEmpty { open }
         return if (fresh.isEmpty()) null else fresh[random.nextInt(fresh.size)]
@@ -384,6 +398,7 @@ internal object Tips {
     /** [tip] is on screen now. */
     fun shown(context: Context, tip: Tip, now: Long = System.currentTimeMillis()) {
         prefs(context).edit().putLong("last", now).putString("lastId", tip.id).apply()
+        if (tip.go != null) used(context, tip.id)
     }
 
     /** True the first time in this process: one tip is considered per run of QEFTO. */
@@ -418,6 +433,8 @@ internal object Tips {
             themed = prefs.dayLook != "light" || prefs.nightLook != "dark",
             appLock = AppLock.enabled(context),
             downloaded = store.downloads.value.isNotEmpty(),
+            banglaPhone = QeftoLang.current == Lang.English &&
+                context.resources.configuration.locales.let { all -> (0 until all.size()).any { all[it].language == Lang.Bangla.tag } },
         )
     }
 }
@@ -436,12 +453,12 @@ internal fun TipCard(tip: Tip, text: String, onLater: () -> Unit, onNever: () ->
         .blockTouches { !ready.value }
         // Touches on the card stay on it, not on the page behind.
         .pointerInput(Unit) { detectTapGestures { } }
-        .semantics { paneTitle = "Tip" }
+        .semantics { paneTitle = tr("Tip") }
         .glass(RoundedCornerShape(QeftoRadius.tile), Qefto.glass, solid = true)
         .padding(start = QeftoSpace.l, end = QeftoSpace.xs, top = QeftoSpace.m, bottom = QeftoSpace.xs)) {
-        TipBody(tip.kind, tip.title, text, onClose = onLater, closeLabel = if (moment) "Close tip" else "Later") {
-            if (!moment) TipAction("Never show", onNever, strong = false)
-            TipAction(if (tip.guide != null && !moment) "Guide" else "Got it", onGuide, kind = tip.kind)
+        TipBody(tip.kind, tr(tip.title), tr(text), onClose = onLater, closeLabel = if (moment) tr("Close tip") else tr("Later")) {
+            if (!moment && tip.go == null) TipAction(tr("Never show"), onNever, strong = false)
+            TipAction(tip.go ?: if (tip.guide != null && !moment) tr("Guide") else tr("Got it"), onGuide, kind = tip.kind)
         }
     }
 }
@@ -495,7 +512,7 @@ internal fun TipLayer(anchors: TipAnchors, walk: TipWalk?, onWalk: (TipWalk?) ->
     // The owner's rc5 list, item 3: the hole is the spot itself, in its own shape (a tab's is the pill it lights in; it was
     // a 56 dp circle, rc3 list item 15).
     val gap = with(LocalDensity.current) { QeftoSpace.l.toPx() }
-    TipSpotlight(anchors, step?.let { SpotTip(it.anchor, it.title, it.text, it.kind, walk.at, walk.steps.size, walk.id) },
+    TipSpotlight(anchors, step?.let { SpotTip(it.anchor, tr(it.title), tr(it.text), it.kind, walk.at, walk.steps.size, walk.id) },
         onNext = { onWalk(walk?.next()) }, onSkip = { onWalk(null) },
         room = { SpotRoom(anchors.of(Tips.turning.anchor)?.bottom ?: Float.NEGATIVE_INFINITY, anchors.topOf(TAB_SPOT) ?: Float.POSITIVE_INFINITY, gap) })
 }

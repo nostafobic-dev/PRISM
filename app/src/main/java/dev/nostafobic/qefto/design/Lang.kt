@@ -1,0 +1,104 @@
+package dev.nostafobic.qefto.design
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import dev.nostafobic.qefto.R
+
+/*
+ * 2.1.1 (the owner: "add multiple language support for qefto, starting with Bangla"; N-387): Qefto's languages.
+ *
+ * English stays in the code, where each text is written: tr("Share log"). A language is a file of lines, English, a tab,
+ * the translation (res/raw/lang_bn.tsv); a text without a line shows in English. LangTest finds a missing or unused one.
+ *
+ * Only Qefto's own words go through [tr]. A file's, folder's or person's name never does: it is a part ("{}") of a
+ * sentence, and a part that is text stays as it is.
+ */
+
+/** A language Qefto speaks: its tag, its own name, and that name cut short for the welcome tour's small switch. */
+enum class Lang(val tag: String, val own: String, val short: String) {
+    English("en", "English", "EN"),
+    Bangla("bn", "বাংলা", "বাং");
+
+    companion object {
+        fun of(tag: String?): Lang? = entries.firstOrNull { it.tag == tag }
+
+        /** The language of a first start: Bangla on a phone in Bangla (the owner), else English; an update keeps English. */
+        fun first(phone: String?, fresh: Boolean): Lang = if (fresh && phone == Bangla.tag) Bangla else English
+    }
+}
+
+object QeftoLang {
+    private class Shown(val lang: Lang, val lines: Map<String, String>) {
+        val english by lazy { lines.entries.associate { (en, own) -> own to en } }
+    }
+
+    /** The last sentences with parts, translated, and what they say in English ([english]). */
+    private val filled = object : LinkedHashMap<String, String>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>) = size > 128
+    }
+
+    /** Read by every [tr], so a change shows on the whole screen at once. */
+    private var shown by mutableStateOf(Shown(Lang.English, emptyMap()))
+
+    val current: Lang get() = shown.lang
+    internal val lines: Map<String, String> get() = shown.lines
+
+    /** Qefto starts in the language it was last in; a first start picks one ([Lang.first]) and keeps it. */
+    fun start(context: Context) {
+        val prefs = context.getSharedPreferences("grab", Context.MODE_PRIVATE)
+        val lang = Lang.of(prefs.getString("language", null))
+            ?: Lang.first(context.resources.configuration.locales[0]?.language, fresh = !prefs.getBoolean("toured", false))
+                .also { prefs.edit().putString("language", it.tag).apply() }
+        set(context, lang)
+    }
+
+    fun set(context: Context, lang: Lang) {
+        if (lang == shown.lang) return
+        shown = Shown(lang, if (lang == Lang.Bangla) read(context.resources.openRawResource(R.raw.lang_bn).bufferedReader().use { it.readText() }) else emptyMap())
+    }
+
+    internal fun filled(own: String, english: String) = synchronized(filled) { filled[own] = english }
+
+    /** What [text], a translation just made, says in English: for what's read out of the words themselves (a toast's glyph). */
+    fun english(text: String): String = if (current == Lang.English) text else shown.english[text]
+        ?: synchronized(filled) { filled[text] ?: filled.entries.lastOrNull { text.startsWith(it.key) }?.value } ?: text
+
+    /** A language file's lines: English, a tab, the translation; "#" begins a note, "\n" is a new line. */
+    internal fun read(file: String): Map<String, String> = file.lineSequence()
+        .filter { !it.startsWith("#") && '\t' in it }
+        .associate { it.substringBefore('\t').replace("\\n", "\n") to it.substringAfter('\t').replace("\\n", "\n") }
+}
+
+/**
+ * [text] in the chosen language. Each "{}" in it is one of [parts], in order; a translation may take them in another
+ * order ("{2}"). A number among them is written in the language's digits, unless its place says "{=}" (a port, a code);
+ * text stays as it is: a name, or something already written out ([num]).
+ */
+fun tr(text: String, vararg parts: Any?): String {
+    val line = QeftoLang.lines[text]
+    if (parts.isEmpty()) return line ?: text
+    val english = filled(text, parts) { it.toString() }
+    if (line == null) return english
+    return filled(line, parts) { if (it is Number) banglaDigits(it.toString()) else it.toString() }.also { QeftoLang.filled(it, english) }
+}
+
+private inline fun filled(line: String, parts: Array<out Any?>, crossinline own: (Any?) -> String): String {
+    var next = 0
+    return PLACE.replace(line) { place ->
+        val part = parts.getOrNull(place.groupValues[2].toIntOrNull()?.minus(1) ?: next++)
+        if (place.groupValues[1].isEmpty()) own(part) else part.toString()
+    }
+}
+
+/** Marks a text kept in a list or an enum, which is put in the chosen language where it's shown: tr(side.title). */
+fun msg(text: String): String = text
+
+/** A number already written out ("3.2 GB", "1:23", "14:05"), in the chosen language's digits; its units stay. */
+fun num(text: String): String = if (QeftoLang.current == Lang.Bangla) banglaDigits(text).replace("kB", "KB") else text
+
+internal fun banglaDigits(text: String): String =
+    if (text.none { it in '0'..'9' }) text else buildString(text.length) { text.forEach { append(if (it in '0'..'9') '০' + (it - '0') else it) } }
+
+private val PLACE = Regex("\\{(=?)(\\d*)\\}")

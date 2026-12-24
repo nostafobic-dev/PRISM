@@ -118,7 +118,7 @@ fun NumberPad(onDigit: (Char) -> Unit, onDelete: () -> Unit, modifier: Modifier 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(keySize), contentAlignment = Alignment.Center) { corner?.invoke() }
             DigitKey('0', keySize, onDigit)
-            Key("Delete", Modifier.size(keySize), PadKeyShape, Color.Transparent, onDelete, repeat = true) {
+            Key(tr("Delete"), Modifier.size(keySize), PadKeyShape, Color.Transparent, onDelete, repeat = true) {
                 QeftoIcon(R.drawable.ic_backspace, null, size = 26.dp, tint = QeftoColors.White)
             }
         }
@@ -173,7 +173,7 @@ private val moreRows = listOf("~`|•√π÷×¶∆", "£¢€¥^°={}\\", "%©�
 @Composable
 fun SecureKeyboard(
     onKey: (Char) -> Unit, onDelete: () -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier,
-    doneLabel: String = "Done", doneEnabled: Boolean = true, upper: Boolean = false,
+    doneLabel: String = tr("Done"), doneEnabled: Boolean = true, upper: Boolean = false,
 ) {
     var shift by remember { mutableStateOf(Shift.Off) }
     var layer by remember { mutableStateOf(Layer.Letters) }
@@ -204,7 +204,7 @@ fun SecureKeyboard(
         KeyRow {
             when (layer) {
                 Layer.Letters -> if (!upper) Key(
-                    when (shift) { Shift.Off -> "Shift"; Shift.Once -> "Shift on"; Shift.Locked -> "Caps lock on" },
+                    when (shift) { Shift.Off -> tr("Shift"); Shift.Once -> tr("Shift on"); Shift.Locked -> tr("Caps lock on") },
                     Modifier.weight(1.5f).height(KEY_HEIGHT), keyShape, if (shift == Shift.Off) sideColor else QeftoColors.Surface, {
                         val now = System.currentTimeMillis()
                         shift = when {
@@ -217,21 +217,21 @@ fun SecureKeyboard(
                     },
                 ) { QeftoIcon(if (shift == Shift.Off) R.drawable.ic_shift else R.drawable.ic_shift_on, null, size = 22.dp, tint = QeftoColors.White) }
                 else Spacer(Modifier.weight(1.5f))
-                Layer.Symbols -> SideKey("=\\<", "More symbols", Modifier.weight(1.5f), keyShape, sideColor) { layer = Layer.More }
-                Layer.More -> SideKey("?123", "Digits and symbols", Modifier.weight(1.5f), keyShape, sideColor) { layer = Layer.Symbols }
+                Layer.Symbols -> SideKey("=\\<", tr("More symbols"), Modifier.weight(1.5f), keyShape, sideColor) { layer = Layer.More }
+                Layer.More -> SideKey("?123", tr("Digits and symbols"), Modifier.weight(1.5f), keyShape, sideColor) { layer = Layer.Symbols }
             }
             rows[2].forEach { c -> CharKey(c, upper || shift != Shift.Off, keyShape, letterColor) { type(c) } }
-            Key("Delete", Modifier.weight(1.5f).height(KEY_HEIGHT), keyShape, sideColor, onDelete, repeat = true) {
+            Key(tr("Delete"), Modifier.weight(1.5f).height(KEY_HEIGHT), keyShape, sideColor, onDelete, repeat = true) {
                 QeftoIcon(R.drawable.ic_backspace, null, size = 22.dp, tint = QeftoColors.White)
             }
         }
         // Row 4: page switch, comma, space, full stop, done.
         KeyRow {
-            if (layer == Layer.Letters) SideKey("?123", "Digits and symbols", Modifier.weight(1.5f), keyShape, sideColor) { layer = Layer.Symbols }
-            else SideKey("ABC", "Letters", Modifier.weight(1.5f), keyShape, sideColor) { layer = Layer.Letters }
+            if (layer == Layer.Letters) SideKey("?123", tr("Digits and symbols"), Modifier.weight(1.5f), keyShape, sideColor) { layer = Layer.Symbols }
+            else SideKey("ABC", tr("Letters"), Modifier.weight(1.5f), keyShape, sideColor) { layer = Layer.Letters }
             CharKey(',', false, keyShape, letterColor) { onKey(',') }
-            Key("Space", Modifier.weight(4.5f).height(KEY_HEIGHT), keyShape, letterColor, { onKey(' ') }) {
-                QeftoText("Qefto keyboard", style = Qefto.type.caption, color = QeftoColors.Muted)
+            Key(tr("Space"), Modifier.weight(4.5f).height(KEY_HEIGHT), keyShape, letterColor, { onKey(' ') }) {
+                QeftoText(tr("Qefto keyboard"), style = Qefto.type.caption, color = QeftoColors.Muted)
             }
             CharKey('.', false, keyShape, letterColor) { onKey('.') }
             // The calmer night (N-362): Done is the main action, so it takes the main fill.
@@ -251,7 +251,7 @@ private fun KeyRow(content: @Composable RowScope.() -> Unit) =
 @Composable
 private fun RowScope.CharKey(c: Char, capital: Boolean, shape: Shape, color: Color, onPress: () -> Unit) {
     val shown = if (capital) c.uppercaseChar() else c
-    Key(if (c == ',') "Comma" else if (c == '.') "Full stop" else shown.toString(), Modifier.weight(1f).height(KEY_HEIGHT), shape, color, onPress) {
+    Key(if (c == ',') tr("Comma") else if (c == '.') tr("Full stop") else shown.toString(), Modifier.weight(1f).height(KEY_HEIGHT), shape, color, onPress) {
         QeftoText(shown.toString(), style = Qefto.type.headline)
     }
 }

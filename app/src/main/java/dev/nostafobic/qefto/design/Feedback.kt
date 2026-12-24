@@ -144,7 +144,7 @@ fun FlyFxHost(fx: FlyFx) {
                 val s = if (t < 0.15f) 0.4f + 4f * t else 1f - 0.45f * ((t - 0.15f) / 0.85f)
                 scaleX = s; scaleY = s
                 alpha = if (t > 0.92f) (1f - t) / 0.08f else 1f
-            }.background(QeftoColors.Accent, CircleShape).semantics { contentDescription = "Sent" }, contentAlignment = Alignment.Center) {
+            }.background(QeftoColors.Accent, CircleShape).semantics { contentDescription = tr("Sent") }, contentAlignment = Alignment.Center) {
                 QeftoIcon(flight.icon, null, size = 17.dp, tint = QeftoColors.OnAccent)
             }
         }

@@ -45,13 +45,13 @@ fun copyText(context: Context, text: String, label: String = "Qefto", secret: Bo
 
 /** A copy button: copies [text] and shows "Copied". */
 @Composable
-fun CopyButton(text: String, modifier: Modifier = Modifier, label: String = "Copy", secret: Boolean = false, kind: ButtonKind = ButtonKind.Secondary) {
+fun CopyButton(text: String, modifier: Modifier = Modifier, label: String = tr("Copy"), secret: Boolean = false, kind: ButtonKind = ButtonKind.Secondary) {
     val context = LocalContext.current
     val toast = LocalToast.current
     GlassButton(label, {
         copyText(context, text, secret = secret)
         // Android 13+ shows its own "Copied" notice.
-        if (Build.VERSION.SDK_INT < 33) toast.show("Copied")
+        if (Build.VERSION.SDK_INT < 33) toast.show(tr("Copied"))
     }, modifier, icon = R.drawable.ic_copy, kind = kind)
 }
 
@@ -62,7 +62,7 @@ fun CopyButton(text: String, modifier: Modifier = Modifier, label: String = "Cop
 @Composable
 fun CodeBoxes(code: String, modifier: Modifier = Modifier, dim: Boolean = false) {
     Row(
-        modifier.fillMaxWidth().semantics { contentDescription = "Code " + code.toList().joinToString(" ") },
+        modifier.fillMaxWidth().semantics { contentDescription = tr("Code {}", code.toList().joinToString(" ")) },
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {

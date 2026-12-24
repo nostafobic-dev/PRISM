@@ -1,0 +1,537 @@
+# Bangla, line by line: the English in the code, a tab, the Bangla. Written by docs/redesign/bangla/tools/lang.py from bn.tsv; LangTest checks it.
+# PRIVACY.md, the short version
+Qefto has no servers, no Qefto accounts, no analytics and no ads. The Qefto authors never receive your data, unless you send it to them yourself (for example, a log with a bug report).	Qefto-র কোনো সার্ভার নেই, আলাদা অ্যাকাউন্ট নেই, নজরদারি নেই, বিজ্ঞাপনও নেই। আপনি নিজে না পাঠালে (যেমন সমস্যা জানানোর সঙ্গে লগ) Qefto-র নির্মাতারা আপনার কোনো ডেটা পান না।
+Crash reports and the troubleshooting log stay on your phone. If something goes wrong, Qefto writes down what happened, on the phone. Nothing is ever sent automatically: a report or log only leaves the phone if you share it yourself, with whoever you choose.	ক্র্যাশ রিপোর্ট ও সমস্যার লগ আপনার ফোনেই থাকে। কোনো সমস্যা হলে Qefto তা ফোনেই লিখে রাখে। নিজে থেকে কখনো কিছু পাঠানো হয় না। আপনি নিজে যাকে পাঠাবেন, শুধু তার কাছেই যাবে।
+Qefto only connects to the internet for the features you use: to download from a link, or to use your own Telegram (Cloud), including backups you turned on.	আপনি যে সুবিধা ব্যবহার করেন, শুধু সেটির জন্যই Qefto ইন্টারনেটে যায়: লিংক থেকে ডাউনলোড করতে, কিংবা আপনার নিজের টেলিগ্রাম (ক্লাউড) ব্যবহার করতে। আপনার চালু করা ব্যাকআপও এর মধ্যে পড়ে।
+Everything Qefto keeps stays on your phone, in Qefto's private storage or in the folders you choose.	Qefto যা রাখে, সব আপনার ফোনেই থাকে: Qefto-র নিজস্ব স্টোরেজে, কিংবা আপনার নির্বাচন করা ফোল্ডারে।
+Cloud stores your files in your own Telegram account (or accounts: up to 5). Encrypted folders and the Safe are encrypted on the phone first, so Telegram can't read them.	ক্লাউড আপনার ফাইল রাখে আপনার নিজের টেলিগ্রাম অ্যাকাউন্টে (একাধিকও হতে পারে, সর্বোচ্চ ৫টি)। এনক্রিপ্ট করা ফোল্ডার ও সেফ আগে ফোনেই এনক্রিপ্ট হয়, তাই টেলিগ্রাম সেগুলো পড়তে পারে না।
+Photo albums are recognised on your phone, by an image model built into Qefto. No photo is sent anywhere to be recognised.	অ্যালবামের ছবি চেনা হয় আপনার ফোনেই, Qefto-র ভেতরে থাকা একটি মডেল দিয়ে। চেনার জন্য কোনো ছবি কোথাও পাঠানো হয় না।
+You can delete everything: sign out of Telegram in Qefto, clear Qefto's storage, or uninstall it.	চাইলে সবকিছু মুছে ফেলতে পারেন: Qefto-তে টেলিগ্রাম থেকে সাইন আউট করুন, Qefto-র স্টোরেজ মুছুন, অথবা অ্যাপটি আনইনস্টল করুন।
+# AboutDialog
+I'm currently 19. I love technology and the way things work. I'm always hunting for something new and interesting to learn. Part-time vibe coder, full-time tech enthusiast: I keep at a thing until it's exactly the way I want it, and Qefto is one of those things. All my projects are on my GitHub. Go have a look: no boredom, guaranteed.	আমার বয়স এখন ১৯। প্রযুক্তি ভালোবাসি, কোনো কিছু কীভাবে কাজ করে তা জানতে আরও বেশি ভালোবাসি। সারাক্ষণ নতুন আর মজার কিছু শেখার খোঁজে থাকি। শখের বসে তৈরি করা কিছু প্রজেক্টের মধ্যে Qefto অন্যতম। আমার সব প্রজেক্ট GitHub-এ আছে। একবার ঘুরে আসুন, বিরক্ত হবেন না, কথা দিলাম।
+About	নির্মাতার কথা
+Done	ঠিক আছে
+No app on this phone can open {}	এই ফোনের কোনো অ্যাপে {} খোলে না
+Hi, I'm Farhan	হ্যালো, আমি ফারহান
+AKA ISeeBlueZz · I made Qefto	ISeeBlueZz নামেও চেনেন · Qefto আমার বানানো
+Qefto's code ↗	Qefto-র কোড ↗
+My projects ↗	আমার প্রজেক্টসমূহ ↗
+Support Qefto	Qefto সাপোর্ট করুন
+Qefto is free. A tip keeps it growing.	Qefto একদম ফ্রি। আপনার ছোট্ট একটি উপহার একে এগিয়ে নেয় এবং নতুন নতুন প্রজেক্টে কাজ করতে উৎসাহিত করে।
+Binance Pay ID	Binance Pay ID
+BNB Smart Chain (BEP20) · USDT and other tokens	BNB Smart Chain (BEP20) · USDT ও অন্যান্য টোকেন
+Send only on BNB Smart Chain (BEP20). Coins sent on another network can be lost.	শুধু BNB Smart Chain (BEP20)-এ পাঠান। অন্য নেটওয়ার্কে পাঠালে কয়েন হারিয়ে যেতে পারে।
+Solana · SOL and other tokens	Solana · SOL ও অন্যান্য টোকেন
+Send only on Solana. Coins sent on another network can be lost.	শুধু Solana-তে পাঠান। অন্য নেটওয়ার্কে পাঠালে কয়েন হারিয়ে যেতে পারে।
+Say hi	কথা বলুন
+Ideas, bugs or just hello	নতুন আইডিয়া, কোনো সমস্যা, কিংবা শুধু একটা হ্যালো
+Telegram ↗	টেলিগ্রাম ↗
+Telegram links	টেলিগ্রামের লিংক
+X links	X-এর লিংক
+Email {}	ইমেইল {}
+No email app on this phone	এই ফোনে কোনো ইমেইল অ্যাপ নেই
+@IseeBlueZz on Telegram, @ISeeBlueZz on X. These open in their app or your browser.	টেলিগ্রামে @IseeBlueZz, X-এ @ISeeBlueZz। তাদের অ্যাপে বা আপনার ব্রাউজারে খুলবে।
+# AppChrome
+{} is already on this phone	{} এই ফোনে আগে থেকেই আছে
+Qefto was stopped in the background, so it cleared its downloaded copies as it started again	Qefto ব্যাকগ্রাউন্ডে বন্ধ হয়ে গিয়েছিল, তাই আবার চালু হওয়ার সময় ডাউনলোড করা কপিগুলো মুছে দিয়েছে
+Broadcasts now play on connected devices only. Connect to the hub, then open Watch.	ব্রডকাস্ট এখন শুধু যুক্ত ডিভাইসেই চলে। হাবে যুক্ত হয়ে “দেখুন” খুলুন।
+a site	একটি সাইট
+Copied link from {}	{} থেকে কপি করা লিংক
+Download	ডাউনলোড
+Something new on another side	অন্য দিকে নতুন কিছু এসেছে
+That tip won't show again. You › Tips turns them all off.	এই টিপসটি আর দেখানো হবে না। সব বন্ধ করতে যান “প্রোফাইল › টিপস”-এ।
+Qefto, {} side. Hold to switch sides.	Qefto, {} দিক। অন্য দিকে যেতে চেপে ধরুন।
+All sides	সব দিক
+Hold to switch	বদলাতে চেপে ধরুন
+Day	দিন
+Night	রাত
+Follow the phone	ফোন অনুযায়ী
+Theme: {}. Change	থিম: {}। বদলান
+App settings	অ্যাপের সেটিংস
+Profile and app settings	প্রোফাইল ও অ্যাপের সেটিংস
+Sign in	সাইন ইন
+Signed out of Telegram. Log in again on the Cloud side.	টেলিগ্রাম থেকে সাইন আউট হয়ে গেছে। ক্লাউডে গিয়ে আবার সাইন ইন করুন।
+This phone is offline. Qefto Cloud reconnects when it's back.	ফোনে এখন ইন্টারনেট নেই। সংযোগ ফিরলেই Qefto ক্লাউড আবার যুক্ত হবে।
+Your phone paused Qefto's connection to save battery. Reconnect, or let Qefto run in the background.	ব্যাটারি বাঁচাতে ফোন Qefto-র সংযোগ থামিয়ে দিয়েছে। আবার যুক্ত হোন, অথবা Qefto-কে ব্যাকগ্রাউন্ডে চলতে দিন।
+Qefto can't reach Telegram right now. It keeps trying.	এই মুহূর্তে টেলিগ্রামে যুক্ত হওয়া যাচ্ছে না। Qefto চেষ্টা চালিয়ে যাচ্ছে।
+Qefto Cloud ran into a problem. The Cloud side says what happened.	Qefto ক্লাউডে একটি সমস্যা হয়েছে। কী হয়েছে, ক্লাউডে গেলে দেখতে পাবেন।
+You	প্রোফাইল
+Settings	সেটিংস
+For Media, Hub, Cloud and Files	মিডিয়া, হাব, ক্লাউড ও ফাইলের জন্য
+Language	ভাষা
+For the whole app, right away.	পুরো অ্যাপে, সঙ্গে সঙ্গে।
+Themes	থিম
+One for the day, one for the night.	দিনের জন্য একটি, রাতের জন্য একটি।
+App icon	অ্যাপ আইকন
+Style	স্টাইল
+How Qefto moves and feels. Each goes with any theme.	Qefto-র চলন আর ছোঁয়ার অ্যানিমেশন। সব থিমের সঙ্গেই মানায়।
+Vibration	ভাইব্রেশন
+Light taps in time with movement: turning sides, swipes, selections and the keypad.	মুভমেন্টের সাথে হালকা ভাইব্রেশন: দিক বদলানো, সোয়াইপ, বাছাই আর কিপ্যাডে।
+Tips	টিপস
+Show tips	টিপস দেখান
+A short walk the first time you open each side, a pointer to new things, and a tip card a day at most. Never for what you already use.	কোনো দিক প্রথমবার খুললে ছোট একটি পরিচিতি, নতুন কিছু এলে ইশারা, আর দিনে বড়জোর একটি টিপস। যা আপনি আগেই ব্যবহার করেছেন, তা আর ২য় বার দেখায় না।
+Show the walks again	পরিচিতি আবার দেখান
+Walks show again on each side	আবার পরিচিতি দেখাবে
+About Qefto	Qefto সম্পর্কে
+Version {} ({})	ভার্সন {=} ({=})
+Tour	ঘুরে দেখুন
+Privacy	গোপনীয়তা
+By nostafobic-dev (AKA ISeeBlueZz). Free software under the GNU GPL v3.0.	তৈরি করেছেন nostafobic-dev (ISeeBlueZz)। GNU GPL v3.0-এর অধীনে মুক্ত সফটওয়্যার।
+Last error report	সর্বশেষ সমস্যার রিপোর্ট
+Copy report	রিপোর্ট কপি করুন
+Clear	মুছে ফেলুন
+Who makes Qefto, its code, tips and how to say hi	Qefto কে বানায়, এর কোড, আর যোগাযোগের উপায়
+Account and cloud settings	অ্যাকাউন্ট ও ক্লাউডের সেটিংস
+Not signed in	সাইন ইন করা নেই
+Telegram account	টেলিগ্রাম অ্যাকাউন্ট
+Connect your Telegram to use Qefto Cloud.	Qefto ক্লাউড ব্যবহার করতে আপনার টেলিগ্রাম যুক্ত করুন।
+{} · Qefto Cloud	{} · Qefto ক্লাউড
+Reconnecting…	আবার যুক্ত হচ্ছে…
+Reconnect	আবার যুক্ত হোন
+Background	ব্যাকগ্রাউন্ড
+Connect Telegram	টেলিগ্রাম যুক্ত করুন
+Log in again	আবার সাইন ইন করুন
+Other accounts	অন্যান্য অ্যাকাউন্ট
+{} on this phone	এই ফোনে {}টি
+In your cloud	আপনার ক্লাউডে
+{} · {} file	{} · {}টি ফাইল
+{} · {} files	{} · {}টি ফাইল
+Connected	যুক্ত
+App lock	অ্যাপ লক
+Ask for your fingerprint, face or screen lock when Qefto opens.	Qefto খুললেই আঙুলের ছাপ, মুখমণ্ডল বা স্ক্রিন লক চাইবে।
+Set a screen lock in Android's settings first.	আগে অ্যান্ড্রয়েডের সেটিংসে স্ক্রিন লক চালু করুন।
+Lock Qefto	Qefto লক করুন
+Lock after	কখন লক হবে
+Qefto locks as soon as you leave it. Restarting the phone always asks.	Qefto থেকে বেরোলেই লক হয়ে যায়। ফোন রিস্টার্ট করলে সব সময়ই আনলক করতে হয়।
+Qefto locks once it has been in the background this long, even if the phone closed it meanwhile. Restarting the phone always asks.	Qefto এতক্ষণ ব্যাকগ্রাউন্ডে থাকলে লক হয়ে যায়, এর মধ্যে ফোন অ্যাপটি বন্ধ করে দিলেও। ফোন রিস্টার্ট করলে সব সময়ই আনলক করতে হয়।
+Troubleshooting log	সমস্যার লগ
+{} on this phone · it leaves only if you share it	এই ফোনে {} · আপনি শেয়ার না করলে কোথাও যায় না
+Keep a detailed log	বিস্তারিত লগ রাখুন
+What Qefto does and every error, plus how smoothly screens draw, to send with a bug report. Never codes, passwords, keys, phone numbers or file names.	Qefto কী করছে, কোথায় ভুল হচ্ছে, স্ক্রিন কতটা স্মুথ চলছে। সমস্যা জানাতে সঙ্গে পাঠাতে পারেন। কোড, পাসওয়ার্ড, চাবি, ফোন নম্বর বা ফাইলের নাম কখনো যুক্ত হয় না।
+Preparing…	তৈরি হচ্ছে…
+Share log	লগ শেয়ার
+The log couldn't be prepared.	লগটি তৈরি করা গেল না।
+Qefto troubleshooting log	Qefto-র সমস্যার লগ
+Share the troubleshooting log	সমস্যার লগ শেয়ার করুন
+Copy	কপি করুন
+The log is empty	লগে কিছু নেই
+Copied the newest part of the log	লগের সবচেয়ে নতুন অংশ কপি হয়েছে
+Log cleared	লগ মুছে ফেলা হয়েছে
+# AppIcons
+App icon now matches {}.	অ্যাপ আইকন এখন {} থিমের সঙ্গে মিলিয়ে।
+Change the app icon with day and night?	দিন-রাতের সঙ্গে অ্যাপ আইকনও বদলাবে?
+Not now	এখন নয়
+Yes, follow	হ্যাঁ, বদলাবে
+In Auto, Qefto follows the phone's dark mode. The icon can follow it too: your day theme's icon by day and your night theme's by night. It changes while Qefto is open, so after the phone switches it catches up when you next open Qefto. Turn it off any time in You → App icon.	অটোতে Qefto ফোনের ডার্ক মোড অনুযায়ী বদলায়। আইকনও বদলাতে পারে: দিনে দিনের থিমের আইকন, রাতে রাতের থিমের। আইকন বদলায় Qefto খোলা থাকলে, তাই ফোনের মোড বদলানোর পর যখন Qefto খুলবেন, তখন বদলাবে। যেকোনো সময় বন্ধ করা যায় “প্রোফাইল › অ্যাপ আইকন”-এ।
+The app icon: {} by day, {} by night	অ্যাপ আইকন: দিনে {}, রাতে {}
+Restore the default icon?	মূল আইকন ফিরিয়ে আনবেন?
+Use the {} icon too?	{} থিমের আইকনও নেবেন?
+Keep current	এখনকারটিই থাক
+Restore	ফিরিয়ে আনুন
+Change icon	আইকন বদলান
+Qefto has its default icon again.	Qefto-র মূল আইকন ফিরে এসেছে।
+Qefto's icon is now {}.	Qefto-র আইকন এখন {}।
+Qefto stays open and the new icon shows in a few seconds. Some launchers take the old one off the home screen: add Qefto again from the app drawer. Change it back any time in You → App icon.	Qefto খোলাই থাকবে, কয়েক সেকেন্ডের মধ্যে নতুন আইকন দেখা যাবে। কিছু ফোনে পুরোনো আইকনটি হোম স্ক্রিন থেকে সরে যায়, তখন অ্যাপের তালিকা থেকে Qefto আবার হোম স্ক্রিনে রাখুন। যেকোনো সময় আবার বদলানো যায় “প্রোফাইল › অ্যাপ আইকন”-এ।
+Do this every time	প্রতিবার এমনই হোক
+Change the icon with Day and Night by itself, without asking.	দিন-রাতের সঙ্গে আইকন নিজে থেকেই বদলাবে, আর জানতে চাইবে না।
+{} by day, {} by night	দিনে {}, রাতে {}
+The default icon, on your home screen	হোম স্ক্রিনে এখন মূল আইকনটি আছে
+On your home screen	হোম স্ক্রিনে আছে
+Change with day and night	দিন-রাতের সঙ্গে বদলাবে
+Your day theme's icon by day, your night theme's by night, changed while Qefto is open.	দিনে দিনের থিমের আইকন, রাতে রাতের থিমের। বদলায় Qefto খোলা থাকলে।
+Restore default icon	মূল আইকন ফিরিয়ে আনুন
+{} icon	{} আইকন
+{} icon, in use	{} আইকন, ব্যবহার হচ্ছে
+Show fewer icons	কম আইকন দেখান
+Show all {} icons	{}টি আইকনের সব দেখান
+# AppLock
+When I leave	বেরোলেই
+1 min	১ মিনিট
+2 min	২ মিনিট
+5 min	৫ মিনিট
+10 min	১০ মিনিট
+Qefto is locked	Qefto লক করা আছে
+Confirm it's you with your fingerprint, face or screen lock.	আঙুলের ছাপ, মুখমণ্ডল বা স্ক্রিন লক দিয়ে নিশ্চিত করুন যে এটি আপনি।
+Unlock	খুলুন
+# CloudAccountsUi
+this account	এই অ্যাকাউন্ট
+not signed in	সাইন ইন করা নেই
+Account {}. Choose an account	অ্যাকাউন্ট {}। অন্য অ্যাকাউন্ট নির্বাচন করুন
+Account {}. Switch to the other account	অ্যাকাউন্ট {}। অন্য অ্যাকাউন্টে যান
+Accounts	অ্যাকাউন্ট
+Add account	অ্যাকাউন্ট যোগ করুন
+Each account has its own cloud, Safe and passphrase. Up to {} accounts.	প্রতিটি অ্যাকাউন্টের আলাদা ক্লাউড, সেফ ও পাসফ্রেজ। সর্বোচ্চ {}টি অ্যাকাউন্ট।
+Each account has its own cloud, Safe and passphrase. {} accounts is the most Qefto keeps.	প্রতিটি অ্যাকাউন্টের আলাদা ক্লাউড, সেফ ও পাসফ্রেজ। Qefto-তে সর্বোচ্চ {}টি অ্যাকাউন্ট রাখা যায়।
+Needs its passphrase	পাসফ্রেজ দিতে হবে
+Asleep	ঘুমিয়ে আছে
+Opening…	খুলছে…
+No username	ইউজারনেম নেই
+Sign-in not finished	সাইন ইন শেষ হয়নি
+Qefto keeps up to {} accounts. Sign out of one first.	Qefto-তে সর্বোচ্চ {}টি অ্যাকাউন্ট রাখা যায়। আগে একটি থেকে সাইন আউট করুন।
+Adding an account	অ্যাকাউন্ট যোগ হচ্ছে
+Sign in with another Telegram account. Your other accounts stay signed in.	আরেকটি টেলিগ্রাম অ্যাকাউন্ট দিয়ে সাইন ইন করুন। অন্য অ্যাকাউন্টগুলোও সাইন ইন করাই থাকবে।
+Cancel	বাতিল
+Copy to another account	অন্য অ্যাকাউন্টে কপি করুন
+Move to another account	অন্য অ্যাকাউন্টে মুভ করুন
+Copy to the other account	অন্য অ্যাকাউন্টে কপি করুন
+Move to the other account	অন্য অ্যাকাউন্টে মুভ করুন
+Copy to {}	{}-এ কপি করুন
+Move to {}	{}-এ মুভ করুন
+Copy to	কোথায় কপি করবেন
+Move to	কোথায় মুভ করবেন
+The files go to the account you pick, encrypted with its key.	যে অ্যাকাউন্ট নির্বাচন করবেন, ফাইল সেটির চাবিতে এনক্রিপ্ট হয়ে সেখানেই যাবে।
+{} isn't open	{} খোলা নেই
+Opening {}…	{} খুলছে…
+Close	বন্ধ করুন
+{}'s cloud needs you first (its passphrase, or signing in). Put it on screen with the account chip, open its cloud, then try again.	{}-এর ক্লাউড আগে আপনাকেই খুলতে হবে (পাসফ্রেজ দিয়ে, বা সাইন ইন করে)। অ্যাকাউন্টের বোতাম থেকে সেটি স্ক্রিনে আনুন, ক্লাউড খুলুন, তারপর আবার চেষ্টা করুন।
+{}'s cloud wakes up to take the files.	ফাইল নেওয়ার জন্য {}-এর ক্লাউড চালু হচ্ছে।
+{} items	{}টি
+Copy {} to {}?	{} কি {}-এ কপি করবেন?
+Move {} to {}?	{} কি {}-এ মুভ করবেন?
+Back	ফিরে যান
+Move	মুভ করুন
+Copying {} to {}. Backup shows how far it's got.	{} কপি হচ্ছে {}-এ। কত দূর হলো, ব্যাকআপে দেখতে পাবেন।
+Moving {} to {}. Backup shows how far it's got.	{} মুভ হচ্ছে {}-এ। কত দূর হলো, ব্যাকআপে দেখতে পাবেন।
+Copied {} to {}	{} কপি হয়েছে {}-এ
+Moved {} to {}	{} মুভ হয়েছে {}-এ
+Copied {}. {} couldn't go and stayed where it was; Backup says why.	{}টি কপি হয়েছে। {}টি যেতে পারেনি, আগের জায়গাতেই আছে। কারণ ব্যাকআপে দেখতে পাবেন।
+Copied {}. {} couldn't go and stayed where they were; Backup says why.	{}টি কপি হয়েছে। {}টি যেতে পারেনি, আগের জায়গাতেই আছে। কারণ ব্যাকআপে দেখতে পাবেন।
+Moved {}. {} couldn't go and stayed where it was; Backup says why.	{}টি মুভ হয়েছে। {}টি যেতে পারেনি, আগের জায়গাতেই আছে। কারণ ব্যাকআপে দেখতে পাবেন।
+Moved {}. {} couldn't go and stayed where they were; Backup says why.	{}টি মুভ হয়েছে। {}টি যেতে পারেনি, আগের জায়গাতেই আছে। কারণ ব্যাকআপে দেখতে পাবেন।
+Qefto downloads each file to this phone and uploads it to {}'s cloud, encrypted with its key. This account keeps its own.	Qefto প্রতিটি ফাইল এই ফোনে ডাউনলোড করে, তারপর {}-এর চাবিতে এনক্রিপ্ট করে তার ক্লাউডে আপলোড করে। এই অ্যাকাউন্টের ফাইল যেমন আছে, তেমনই থাকবে।
+Qefto downloads each file to this phone, uploads it to {}'s cloud encrypted with its key, and only then deletes it from this account.	Qefto প্রতিটি ফাইল এই ফোনে ডাউনলোড করে, {}-এর চাবিতে এনক্রিপ্ট করে তার ক্লাউডে আপলোড করে, তারপরই এই অ্যাকাউন্ট থেকে মোছে।
+The folder you picked keeps files as they are: they won't be encrypted in {}'s cloud.	আপনার নির্বাচিত ফোল্ডারে ফাইল যেমন আছে তেমনই থাকে: {}-এর ক্লাউডে সেগুলো এনক্রিপ্ট হবে না।
+1 file, {}: it takes about as long as downloading and uploading it. It carries on if you leave this screen or Qefto.	১টি ফাইল, {}: ডাউনলোড আর আপলোডে যত সময় লাগে, প্রায় ততটাই লাগবে। এই স্ক্রিন বা Qefto থেকে বেরিয়ে গেলেও কাজ চলবে।
+{} files, {}: it takes about as long as downloading and uploading them. It carries on if you leave this screen or Qefto.	{}টি ফাইল, {}: ডাউনলোড আর আপলোডে যত সময় লাগে, প্রায় ততটাই লাগবে। এই স্ক্রিন বা Qefto থেকে বেরিয়ে গেলেও কাজ চলবে।
+A file that can't go stays where it was. Folders come along with what's inside.	যে ফাইল যেতে পারবে না, সেটি আগের জায়গাতেই থাকবে। ফোল্ডারের সঙ্গে ভেতরের সবকিছুও যাবে।
+# EffectQuality
+Auto	অটো
+Steps down when Qefto stutters, the phone runs hot or battery saver is on, and back up once it's smooth	Qefto আটকে গেলে, ফোন গরম হলে বা ব্যাটারি সেভার চালু থাকলে ইফেক্ট কমে, ঠিক হলে আবার বাড়ে
+High	হাই
+Real blur behind the top bar's buttons; light and shadows that settle as you press	ওপরের বারের বাটনের পেছনে সত্যিকারের ব্লার, চাপ দিলে আলো-ছায়াও নড়ে
+Balanced	ব্যালেন্সড
+One light blur under the top bar, none behind its buttons; light and shadows stay still	ওপরের বারের নিচে হালকা একটি ব্লার, বাটনের পেছনে নেই, আলো-ছায়া স্থির
+Basic	বেসিক
+No live blur, no weave on the page; solid glass in your theme's colours, no shadows	কোনো ব্লার, নকশা বা ছায়া নেই, শুধু থিমের রঙের সমান গ্লাস
+# HubMark
+Receiving {}%	{}% রিসিভ
+Sending {}%	{}% সেন্ড
+Live	লাইভ
+Hub	হাব
+Joined	যুক্ত
+Broadcast	ব্রডকাস্ট
+{} of the files	ফাইলের {}
+Broadcasting	ব্রডকাস্ট চলছে
+The hub is on	হাব চালু আছে
+Joined a hub	একটি হাবে যুক্ত
+Open the Hub tab	হাব ট্যাব খুলুন
+Show the hub's details	হাবের বিস্তারিত দেখান
+The hub	হাব
+Connected to {}	{}-এর সঙ্গে যুক্ত
+Connected to a hub	হাবে যুক্ত আছেন
+Hub is running	হাব চলছে
+This phone joined another phone's hub.	এই ফোন অন্য একটি ফোনের হাবে যুক্ত হয়েছে।
+Nearby phones and browsers can connect to this phone.	কাছের ফোন ও ব্রাউজার এই ফোনে যুক্ত হতে পারবে।
+Address	ঠিকানা
+Join Wi-Fi or turn on the hotspot	ওয়াই-ফাইতে যুক্ত হোন বা হটস্পট চালু করুন
+Devices	ডিভাইস
+Nobody else yet	এখনো আর কেউ নেই
+A device	একটি ডিভাইস
+{} and {} more	{} এবং আরও {}টি
+Off	বন্ধ
+Live · {} · 1 watching	লাইভ · {} · ১ জন দেখছেন
+Live · {} · {} watching	লাইভ · {} · {} জন দেখছেন
+Live · {}	লাইভ · {}
+Files	ফাইল
+Nothing moving	এখন কিছু আসা-যাওয়া করছে না
+Share	শেয়ার
+Open Hub	হাব খুলুন
+Copy address	ঠিকানা কপি করুন
+Disconnect	বিচ্ছিন্ন করুন
+Disconnected from the hub	হাব থেকে সংযোগ বিচ্ছিন্ন হয়েছে
+Stop the hub	হাব বন্ধ করুন
+# JobsMark
+All done	সব শেষ
+{} jobs running	{}টি কাজ চলছে
+{}, {} percent. Show what's running.	{}, {} শতাংশ। কী চলছে দেখান।
+Show what's running	কী চলছে দেখান
+Open {}	{} খুলুন
+Cancel {}	{} বাতিল করুন
+Running now	এখন চলছে
+1 job	১টি কাজ
+{} jobs	{}টি কাজ
+Cancel all	সব বাতিল করুন
+Hide	আড়াল করুন
+# PrivacyScreen
+The privacy policy couldn't be loaded. It's in PRIVACY.md in Qefto's source code.	গোপনীয়তা নীতি খোলা গেল না। Qefto-র সোর্স কোডের PRIVACY.md ফাইলে এটি পাবেন।
+Open Qefto and agree to its privacy policy first.	আগে Qefto খুলে গোপনীয়তা নীতিতে সম্মতি দিন।
+Privacy policy	গোপনীয়তা নীতি
+Short version	সংক্ষেপে
+Before you start	শুরুর আগে
+Qefto is free and open source. Here's what it does with your data:	Qefto ফ্রি, আর এর সোর্স কোড সবার জন্য উন্মুক্ত। আপনার ডেটা নিয়ে এটি যা করে:
+Read the full policy	পুরো গোপনীয়তা নীতি পড়ুন
+Close Qefto	Qefto বন্ধ করুন
+Agree and continue	সম্মতি দিয়ে এগিয়ে যান
+# SidesMenu
+{}, current side	{}, এখন এই দিকে আছেন
+Slide to a side, or tap one	আঙুল টেনে নিন, বা ট্যাপ করুন
+# StylePicker
+Motion	অ্যানিমেশন
+{} motion. {}	{} অ্যানিমেশন। {}
+Tab bar	ট্যাব বার
+Effects	ইফেক্ট
+Auto · {}	অটো · {}
+{} effects. {}	{} ইফেক্ট। {}
+{} tab bar. {}	{} ট্যাব বার। {}
+# ThemeGallery
+{} is your night theme. It shows when the phone is in dark mode.	{} এখন আপনার রাতের থিম। ফোন ডার্ক মোডে থাকলে এটি দেখা যাবে।
+{} is your day theme. It shows when the phone is in light mode.	{} এখন আপনার দিনের থিম। ফোন লাইট মোডে থাকলে এটি দেখা যাবে।
+{} is your night theme. It shows when you pick Night at the top right.	{} এখন আপনার রাতের থিম। ওপরে ডান দিকে “রাত” নির্বাচন করলে এটি দেখা যাবে।
+{} is your day theme. It shows when you pick Day at the top right.	{} এখন আপনার দিনের থিম। ওপরে ডান দিকে “দিন” নির্বাচন করলে এটি দেখা যাবে।
+Day theme	দিনের থিম
+Night theme	রাতের থিম
+Day, Night or Auto: the switch at the top right. Video always plays on black.	দিন, রাত বা অটো বদলানোর সুইচ ওপরে ডান দিকে। ভিডিও সব সময় কালো ব্যাকগ্রাউন্ডে চলে।
+Use {}	{} ব্যবহার করুন
+# Tips
+Back up your phone	ফোনের ব্যাকআপ রাখুন
+Did you know Qefto can back up your files for you?	জানেন কি, Qefto নিজে থেকেই আপনার ফাইলের ব্যাকআপ রাখতে পারে?
+Still on the fence about backups? Qefto can keep your photos and videos safe in your cloud, all by itself.	ব্যাকআপ নিয়ে এখনো ভাবছেন? আপনার ছবি আর ভিডিও Qefto নিজে থেকেই আপনার ক্লাউডে নিরাপদে রাখতে পারে।
+Folder backup	ফোল্ডার ব্যাকআপ
+Turn a folder on here and its new files go to your cloud by themselves.	এখানে কোনো ফোল্ডার চালু করুন, এর নতুন ফাইল নিজে থেকেই ক্লাউডে আপলোড হবে।
+Use less storage	স্টোরেজ বাঁচান
+Want Qefto to use less storage? Clear downloaded copies or set automatic deletion.	Qefto যেন কম জায়গা নেয়? ডাউনলোড করা কপি মুছে ফেলুন, অথবা নিজে থেকেই মোছার ব্যবস্থা চালু করুন।
+Qefto's copies piling up? One tap clears them, or let them clear themselves.	Qefto-র কপি জমে যাচ্ছে? এক ট্যাপেই মুছে ফেলুন, অথবা নিজে থেকেই মুছতে দিন।
+Play from the cloud	ক্লাউড থেকেই প্লে করুন
+Qefto can stream your backed-up videos and audio straight from the cloud.	ব্যাকআপ রাখা ভিডিও আর অডিও Qefto সরাসরি ক্লাউড থেকেই চালাতে পারে।
+Your backed-up videos and songs play straight from the cloud, no download needed.	ব্যাকআপ রাখা ভিডিও আর গান সরাসরি ক্লাউড থেকেই চলে, ডাউনলোড করতে হয় না।
+Free up space	জায়গা খালি করুন
+Backed up already? Free up space removes the phone's copies. Your cloud keeps them safe.	ব্যাকআপ হয়ে গেছে? “জায়গা খালি করুন” ফোনের কপিগুলো মুছে দেয়। ক্লাউডে সেগুলো নিরাপদেই থাকে।
+Still carrying copies your cloud already has? Free up space can let them go.	যে ফাইল ক্লাউডে আছে, তার কপি এখনো ফোনে রাখছেন? “জায়গা খালি করুন” দিয়ে সেগুলো মুছে ফেলতে পারেন।
+Deletes phone files that already have an exact copy in your cloud. Bring back returns them.	ফোনের যেসব ফাইলের হুবহু কপি ক্লাউডে আছে, সেগুলো মুছে দেয়। “ফিরিয়ে আনুন” চাপলে আবার ফিরে আসে।
+Just for you	শুধু আপনার জন্য
+Some things are just for you. The Safe keeps them behind your PIN.	কিছু জিনিস শুধু আপনার। সেফ সেগুলো আপনার পিনের আড়ালে রাখে।
+Got something private? The Safe is still waiting for it.	ব্যক্তিগত কিছু আছে? সেফ এখনো তার অপেক্ষায়।
+More than one cloud	একাধিক ক্লাউড
+One cloud not enough? Add up to five Telegram accounts and swipe the profile photo to switch.	একটি ক্লাউডে হচ্ছে না? সর্বোচ্চ পাঁচটি টেলিগ্রাম অ্যাকাউন্ট যোগ করুন, প্রোফাইলের ছবি সোয়াইপ করে বদলান।
+More accounts, same Qefto: add one and swipe between them.	একই Qefto-তে আরও অ্যাকাউন্ট: যোগ করুন আর সোয়াইপ করে বদলান।
+Seeing double?	একই ফাইল দুবার?
+Twins are cute. Duplicate files, less so. Clean finds them for you.	যমজ দেখতে ভালোই লাগে, ডুপ্লিকেট ফাইল নয়। ক্লিন সেগুলো খুঁজে দেয়।
+Those duplicate files are still hiding somewhere. Want to find them?	ডুপ্লিকেট ফাইলগুলো এখনো কোথাও লুকিয়ে আছে। খুঁজে দেখবেন?
+Who's hogging space?	জায়গা দখল করছে কে?
+Running low on space? Clean lists your biggest files, biggest first.	জায়গা কমে আসছে? ক্লিন আপনার সবচেয়ে বড় ফাইলগুলো আগে দেখায়।
+Your biggest files are one tap away, if you want to see who's hogging space.	কোন ফাইল বেশি জায়গা নিচ্ছে, এক ট্যাপেই দেখে নিন।
+Albums	অ্যালবাম
+Your photos sort themselves into albums. Tap Albums beside Images.	ছবিগুলো নিজে থেকেই অ্যালবামে সাজানো হয়। ছবির পাশে “অ্যালবাম”-এ ট্যাপ করুন।
+Your albums are ready whenever you are: Images › Albums.	আপনার অ্যালবাম তৈরিই আছে: ছবি › অ্যালবাম।
+Switching phones?	ফোন বদলাচ্ছেন?
+Back up your apps before you switch phones: Apps keeps their installers safe.	ফোন বদলানোর আগে অ্যাপগুলোর ব্যাকআপ নিন: “অ্যাপ” ট্যাব এদের ইনস্টল ফাইল নিরাপদে রাখে।
+Your apps' installers can still go to your cloud.	আপনার অ্যাপের ইনস্টল ফাইলও ক্লাউডে রাখা যায়।
+Share nearby	কাছেই শেয়ার
+Send files to a phone nearby. No cable, no internet, just a pairing code.	কাছের ফোনে ফাইল পাঠান। কেবল লাগে না, ইন্টারনেটও না, শুধু একটি পেয়ারিং কোড।
+A phone nearby is still waiting for your files. Pair with a code.	কাছের একটি ফোন এখনো আপনার ফাইলের অপেক্ষায়। কোড দিয়ে যুক্ত করুন।
+One clipboard	একটাই ক্লিপবোর্ড
+Copy on one device, paste on another. The hub has a shared clipboard.	এক ডিভাইসে কপি, অন্যটিতে পেস্ট। হাবের ক্লিপবোর্ড সবার জন্য এক।
+The shared clipboard is still there for you, across your devices.	আপনার সব ডিভাইসের জন্য শেয়ার করা ক্লিপবোর্ডটি তৈরিই আছে।
+Movie night	সিনেমার রাত
+Movie night? Go live and friends nearby watch along on their phones or browsers.	মুভি নাইট? লাইভ করুন, কাছের বন্ধুরা যার যার ফোন বা ব্রাউজারে একসঙ্গে দেখবে।
+Popcorn ready? Go live and everyone nearby watches together.	পপকর্ন তৈরি? লাইভ করুন, কাছের সবাই একসঙ্গে দেখুন।
+Copy, then download	কপি করুন, ডাউনলোড করুন
+Copied a video link? Open Qefto and it offers to download it.	ভিডিওর লিংক কপি করেছেন? Qefto খুললেই ডাউনলোড করতে চান কি না জানতে চাইবে।
+Next time you copy a link, Qefto can grab it for you.	পরেরবার লিংক কপি করলে Qefto-ই সেটি ডাউনলোড করে দিতে পারে।
+A new look	নতুন সাজ
+Fancy a new look? Qefto has 16 themes, each with its own app icon.	নতুন সাজ চাই? Qefto-তে ১৬টি থিম আছে, প্রতিটির নিজস্ব অ্যাপ আইকনসহ।
+Your next favourite theme might be one tap away.	আপনার পরের প্রিয় থিমটি হয়তো এক ট্যাপ দূরে।
+Lock it	লক করে রাখুন
+Lock Qefto with your fingerprint, face or screen lock.	আঙুলের ছাপ, মুখমণ্ডল বা স্ক্রিন লক দিয়ে Qefto লক করুন।
+Want Qefto locked when you're away? It takes a second.	আপনি না থাকলে Qefto লক থাকুক? এক মুহূর্তেই চালু করা যায়।
+Brightness and volume	ব্রাইটনেস ও ভলিউম
+In full screen, slide up or down: left for brightness, right for volume.	ফুল স্ক্রিনে আঙুল ওপরে বা নিচে টানুন: বাঁ দিকে ব্রাইটনেস, ডান দিকে ভলিউম।
+Brightness and volume live on the sides of a full-screen video.	ফুল স্ক্রিন ভিডিওর দুই পাশেই ব্রাইটনেস আর ভলিউম।
+Skip through	এগিয়ে-পিছিয়ে দেখুন
+Swipe sideways on a video to skip through it. Quicker swipes go further.	ভিডিওর ওপর পাশাপাশি সোয়াইপ করে এগিয়ে বা পিছিয়ে যান। দ্রুত সোয়াইপে বেশি দূর যায়।
+Sideways swipes skip through videos, and quicker ones go further.	পাশাপাশি সোয়াইপে ভিডিও এগোয় বা পেছায়, দ্রুত হলে আরও বেশি।
+Keep it playing	চলতে থাকুক
+Swipe a video down to keep it playing in a little box while you look around.	ভিডিও নিচে সোয়াইপ করলে সেটি ছোট একটি বক্সে চলতে থাকে, আপনি অন্য কিছু দেখতে পারেন।
+Videos can shrink into a little box and keep playing. Swipe one down.	ভিডিও ছোট একটি বক্সে চলতে পারে। একটি নিচে সোয়াইপ করে দেখুন।
+Sleep timer	স্লিপ টাইমার
+Falling asleep to a show? The player's sleep timer stops it for you.	কিছু দেখতে দেখতে ঘুমিয়ে পড়েন? প্লেয়ারের স্লিপ টাইমার নিজেই থামিয়ে দেবে।
+The sleep timer is in the player's ⋯ menu whenever you need it.	দরকার হলে স্লিপ টাইমার পাবেন প্লেয়ারের ⋯ মেনুতে।
+Pick many at once	একসঙ্গে অনেকগুলো
+Hold a file, then slide your finger to pick a whole run at once.	একটি ফাইল চেপে ধরে আঙুল টানুন, পরপর অনেকগুলো একসঙ্গে নির্বাচিত হবে।
+Picking lots of files? Hold one and slide.	অনেক ফাইল নির্বাচন করছেন? একটি চেপে ধরে আঙুল টানুন।
+Find it fast	দ্রুত খুঁজুন
+Know a file's name? Files › Search finds it on this phone.	ফাইলের নাম জানা আছে? “ফাইল › খুঁজুন” এই ফোনে সেটি খুঁজে দেবে।
+Files › Search finds any file on this phone by its name.	“ফাইল › খুঁজুন” নাম দিয়ে এই ফোনের যেকোনো ফাইল খুঁজে দেয়।
+Search your cloud	আপনার ক্লাউডে খুঁজুন
+Cloud › Search finds anything in your cloud by its name.	“ক্লাউড › খুঁজুন” নাম দিয়ে আপনার ক্লাউডের সবকিছু খুঁজে দেয়।
+Looking for something in your cloud? Search it by name.	ক্লাউডে কিছু খুঁজছেন? নাম লিখে খুঁজুন।
+Four sides, one mark	চার দিক, এক লোগো
+Hold the Qefto mark at the top left to see all four sides.	চারটি দিক দেখতে ওপরে বাঁ দিকের Qefto লোগোটি চেপে ধরুন।
+The Qefto mark at the top left holds all four sides. Give it a hold.	ওপরে বাঁ দিকের Qefto লোগোতেই চারটি দিক আছে। একবার চেপে ধরে দেখুন।
+The Qefto mark	Qefto লোগো
+Hold it to see Media, Hub, Cloud and Files, then pick one.	চেপে ধরলে মিডিয়া, হাব, ক্লাউড আর ফাইল দেখা যাবে, একটি নির্বাচন করুন।
+Day and night	দিন ও রাত
+The button at the top switches between day and night themes, or follows your phone.	ওপরের বাটনে দিন আর রাতের থিম বদলায়, চাইলে ফোন অনুযায়ীও চলে।
+Day, night or like your phone: the switch is at the top.	দিন, রাত বা ফোন অনুযায়ী: সুইচটি ওপরেই আছে।
+Switch between the day and night themes here, or let Qefto follow your phone.	এখান থেকে দিন ও রাতের থিম বদলান, অথবা Qefto-কে ফোন অনুযায়ী চলতে দিন।
+Your way	আপনার মতো করে
+You › Style changes how Qefto moves and its tab bar.	Qefto-র অ্যানিমেশন আর ট্যাব বার বদলাতে যান “প্রোফাইল › স্টাইল”-এ।
+Qefto's motion and tab bar can both change in You › Style.	Qefto-র অ্যানিমেশন আর ট্যাব বার দুটোই “প্রোফাইল › স্টাইল” থেকে বদলানো যায়।
+Fresh look	নতুন করে দেখুন
+Pull down on a Cloud page to refresh it.	ক্লাউডের পাতা নিচে টানলে সেটি রিফ্রেশ হয়।
+Cloud pages refresh when you pull them down.	নিচে টানলেই ক্লাউডের পাতা রিফ্রেশ হয়।
+Ready to play	চালানোর জন্য তৈরি
+Media › Library has every video and song Qefto downloaded.	Qefto-তে ডাউনলোড করা সব ভিডিও আর গান আছে “মিডিয়া › লাইব্রেরি”-তে।
+Your downloads wait in Media › Library.	আপনার ডাউনলোডগুলো পাবেন “মিডিয়া › লাইব্রেরি”-তে।
+Backup is on	ব্যাকআপ চালু আছে
+New files in the folders you turned on go to your cloud by themselves, each only once.	যেসব ফোল্ডার চালু করেছেন, সেগুলোর নতুন ফাইল নিজে থেকেই ক্লাউডে আপলোড হবে, প্রতিটি একবারই।
+Storage at a glance	এক নজরে স্টোরেজ
+How much of this phone is used and free. It updates as your files change.	ফোনের কতটা ব্যবহৃত, কতটা খালি। ফাইল বদলালে এটিও বদলায়।
+Clean	ক্লিন
+Finds exact duplicates and your biggest files, so you can free up space.	হুবহু ডুপ্লিকেট আর সবচেয়ে বড় ফাইল খুঁজে দেয়, যাতে জায়গা খালি করতে পারেন।
+Search	খুঁজুন
+Find any file on this phone by its name.	নাম লিখে এই ফোনের যেকোনো ফাইল খুঁজুন।
+Backup	ব্যাকআপ
+Pick folders, and their new files go to your cloud by themselves.	ফোল্ডার নির্বাচন করুন, সেগুলোর নতুন ফাইল নিজে থেকেই ক্লাউডে আপলোড হবে।
+Find anything in your cloud by its name.	নাম দিয়ে আপনার ক্লাউডের যেকোনো কিছু খুঁজুন।
+Send files to a phone nearby with a pairing code. No cable, no internet.	পেয়ারিং কোড দিয়ে কাছের ফোনে ফাইল পাঠান। কেবল বা ইন্টারনেট লাগে না।
+Go live, and people nearby watch along on their phones or browsers.	লাইভ করুন, কাছের সবাই যার যার ফোন বা ব্রাউজারে দেখবে।
+Queue	সারি
+Downloads on their way and done, with their saved files.	যেসব ডাউনলোড চলছে আর শেষ হয়েছে, সেভ করা ফাইলসহ।
+Library	লাইব্রেরি
+Every video and song Qefto downloaded, ready to play.	Qefto-তে ডাউনলোড করা সব ভিডিও আর গান, চালানোর জন্য তৈরি।
+Turn a folder on and its new files go to your cloud by themselves, each only once.	কোনো ফোল্ডার চালু করুন, এর নতুন ফাইল নিজে থেকেই ক্লাউডে আপলোড হবে, প্রতিটি একবারই।
+Qefto can sort your photos into albums by what's in them. Have a look.	ছবিতে কী আছে তা দেখে Qefto সেগুলো অ্যালবামে সাজাতে পারে। একবার দেখে নিন।
+Turn Qefto's sides	Qefto-র দিক বদলান
+Hold the logo to see Media, Hub, Cloud and Files. Slide onto one and let go.	লোগোটি চেপে ধরলে মিডিয়া, হাব, ক্লাউড আর ফাইল দেখা যাবে। একটির ওপর আঙুল টেনে ছেড়ে দিন।
+Tip	টিপস
+Close tip	টিপস বন্ধ করুন
+Later	পরে
+Never show	আর দেখাবেন না
+Guide	দেখিয়ে দিন
+Got it	বুঝেছি
+# WelcomeTour
+Welcome to Qefto	Qefto-তে স্বাগতম
+One app with four sides. Hold the Qefto logo at the top, then slide to the side you want and let go.	এক অ্যাপের চারটি দিক। ওপরের Qefto লোগোটি চেপে ধরুন, আঙুল টেনে পছন্দের দিকে নিয়ে ছেড়ে দিন।
+Media	মিডিয়া
+Paste a link from YouTube, Instagram, Facebook and more. Pick the quality, follow the queue, and play everything in your library.	ইউটিউব, ইনস্টাগ্রাম, ফেসবুক বা অন্য সাইটের লিংক পেস্ট করুন। কোয়ালিটি নির্বাচন করুন, সারিতে অগ্রগতি দেখুন, আর লাইব্রেরি থেকে সবকিছু প্লে করুন।
+Your phone as a private server: share files and links with browsers nearby, send to another phone, or broadcast your screen.	আপনার ফোনই একটি ব্যক্তিগত সার্ভার। কাছের ব্রাউজারে ফাইল ও লিংক শেয়ার করুন, অন্য ফোনে পাঠান, কিংবা নিজের স্ক্রিন ব্রডকাস্ট করুন।
+Cloud	ক্লাউড
+Your own Telegram as cloud storage, encrypted on this phone before anything leaves. Back up photos and folders, and keep private files in the Safe.	আপনার টেলিগ্রামই আপনার ক্লাউড। ফোন থেকে বেরোনোর আগেই সবকিছু এনক্রিপ্ট হয়ে যায়। ছবি ও ফোল্ডারের ব্যাকআপ রাখুন, আর একান্ত ব্যক্তিগত ফাইল রাখুন সেফ-এ।
+See everything on your phone by kind, star what matters, find large files and duplicates, and back up your apps.	ফোনের সব ফাইল ধরন অনুযায়ী দেখুন, দরকারিগুলোতে স্টার দিন, বড় ও ডুপ্লিকেট ফাইল খুঁজে বের করুন, অ্যাপের ব্যাকআপও রাখুন।
+Skip	বাদ দিন
+{}, page {} of {}	{1}, {3}টির মধ্যে {2} নম্বর পাতা
+Get started	শুরু করা যাক
+Next	পরবর্তী
+# cloud/Cloud
+Signed out	সাইন আউট হয়ে গেছে
+Offline	অফলাইন
+Phone paused	ফোন থামিয়ে দিয়েছে
+No connection	সংযোগ নেই
+Cloud error	ক্লাউডে সমস্যা
+# design/AccountChip
+Next account	পরের অ্যাকাউন্ট
+Previous account	আগের অ্যাকাউন্ট
+# design/ClockDial
+Time	সময়
+# design/CodeBoxes
+Copied	কপি হয়েছে
+Code {}	কোড {=}
+# design/Controls
+Error: {}	সমস্যা: {}
+Warning: {}	সতর্কতা: {}
+something new	নতুন কিছু
+Choose {}	{} নির্বাচন করুন
+All videos	সব ভিডিও
+# design/Feedback
+Sent	পাঠানো হয়েছে
+# design/GlassTabBar
+{}, {} active, something new	{}, {}টি চলছে, নতুন কিছু এসেছে
+{}, {} active	{}, {}টি চলছে
+{}, something new	{}, নতুন কিছু এসেছে
+# design/Interaction
+LIVE	লাইভ
+# design/Looks
+Light	লাইট
+Warm paper, white cards, ink	ওয়ার্ম পেপার, সাদা কার্ড, ইঙ্ক
+Dark	ডার্ক
+Near black, charcoal cards, white	নিয়ার ব্ল্যাক, চারকোল কার্ড, সাদা লেখা
+Linen	লিনেন
+Warm cream, charcoal, one blue line	ওয়ার্ম ক্রিম, চারকোল, ব্লু লাইন
+Matcha	মাচা
+Cream, forest and a pink fizz	ক্রিম, ফরেস্ট গ্রিন আর পিঙ্ক ফিজ
+Zest	জেস্ট
+Lemon, charcoal and electric lavender	লেমন, চারকোল আর ইলেক্ট্রিক ল্যাভেন্ডার
+Murano	মুরানো
+Rose marble, oxblood and jade glass	রোজ মার্বেল, অক্সব্লাড আর জেড গ্লাস
+Pitlane	পিটলেন
+Dove grey, carbon and electric violet	ডাভ গ্রে, কার্বন আর ইলেক্ট্রিক ভায়োলেট
+Orchid	অর্কিড
+Plum night and a soft lime	প্লাম নাইট আর সফ্ট লাইম
+Cobalt	কোবাল্ট
+Ink navy, soft pink spark	ইঙ্ক নেভি, সফ্ট পিঙ্ক স্পার্ক
+Espresso	এসপ্রেসো
+Espresso and a soft cyan	এসপ্রেসো আর সফ্ট সায়ান
+Radar	রাডার
+Midnight navy and soft green	মিডনাইট নেভি আর সফ্ট গ্রিন
+Jade	জেড
+Deep jade and soft gold	ডিপ জেড-সবুজ আর সফ্ট গোল্ড
+# design/Media
+Position	অবস্থান
+Pause	থামান
+Play	প্লে করুন
+On	চালু
+Loading	লোড হচ্ছে
+Swipe to unlock	খুলতে সোয়াইপ করুন
+# design/PinField
+PIN, {} of {} digits entered	পিন, {2} সংখ্যার {1}টি দেওয়া হয়েছে
+# design/SecretEntry
+No keyboard app sees this.	কোনো কিবোর্ড অ্যাপ এটি দেখতে পায় না।
+Phone keyboard	ফোনের কিবোর্ড
+Your keyboard, {}, comes from another company. Keyboard apps can see everything you type, including this. For the Safe, Qefto's own keyboard is safer.	আপনার কিবোর্ড ({}) অন্য কোম্পানির তৈরি। আপনি যা লেখেন, কিবোর্ড অ্যাপ তার সবই দেখতে পারে, এটিও। সেফ-এর জন্য Qefto-র নিজের কিবোর্ডই বেশি নিরাপদ।
+Use Qefto's secure keyboard	Qefto-র নিরাপদ কিবোর্ড ব্যবহার করুন
+Type {}	{} লিখুন
+{}, {} characters	{}, {}টি অক্ষর
+Show	দেখান
+# design/SecureKeys
+Delete	মুছুন
+Shift	শিফট
+Shift on	শিফট চালু
+Caps lock on	ক্যাপস লক চালু
+More symbols	আরও চিহ্ন
+Digits and symbols	সংখ্যা ও চিহ্ন
+Letters	অক্ষর
+Space	স্পেস
+Qefto keyboard	Qefto কিবোর্ড
+Comma	কমা
+Full stop	ফুলস্টপ
+# design/Style
+Classic	ক্লাসিক
+Qefto's own: quick and smooth	Qefto-র নিজস্ব: দ্রুত ও স্মুথ
+Calm	শান্ত
+Slower and softer	ধীর ও কোমল
+Crisp	চটপটে
+Fast and precise	দ্রুত ও নিখুঁত
+Glass	গ্লাস
+The floating pill; the chosen tab grows with its name	ভাসমান বার, নির্বাচিত ট্যাব নামসহ বড় হয়
+Meniscus	ঢেউ
+A dark bar with a raised ball that rolls to the chosen tab	গাঢ় বার, ওপরে একটি বল গড়িয়ে নির্বাচিত ট্যাবে যায়
+# design/TipKit
+Step {} of {}	{2}টি ধাপের {1} নম্বর
+# design/Toast
+Show less	কম দেখান
+Show more	আরও দেখান
+Dismiss	সরিয়ে দিন
+Just now	এইমাত্র
+{} min ago	{} মিনিট আগে
+# design/TransferRate
+{} s left	আর {} সেকেন্ড
+about {} min left	আর প্রায় {} মিনিট
+about {} h {} min left	আর প্রায় {} ঘণ্টা {} মিনিট
+# ui/shell/Destination
+Download, queue and play	ডাউনলোড, সারি ও প্লে
+Share with devices nearby	কাছের ডিভাইসে শেয়ার করুন
+Your Telegram, encrypted	আপনার টেলিগ্রাম, এনক্রিপ্ট করা
+Manage and clean this phone	ফোনের ফাইল পরিচালনা করুন
+Browse	সব ফাইল
+Apps	অ্যাপ

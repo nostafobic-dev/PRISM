@@ -65,14 +65,14 @@ fun SecretEntry(
                 onKey = { c -> accept(c)?.let { slot.onValue((slot.value + it).take(maxLength)) } },
                 onDelete = { if (slot.value.isNotEmpty()) slot.onValue(slot.value.dropLast(1)) },
                 onDone = { if (!last) active++ else if (ready) onDone() },
-                doneLabel = if (last) doneLabel else "Next",
+                doneLabel = if (last) doneLabel else tr("Next"),
                 doneEnabled = !last || ready,
                 upper = upper,
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
                 QeftoIcon(R.drawable.ic_lock, null, size = 14.dp, tint = QeftoColors.Success)
-                Note("No keyboard app sees this.", modifier = Modifier.weight(1f))
-                GlassButton("Phone keyboard", { phone = true; PhoneKeyboard.prefer(context, true) }, icon = dev.nostafobic.qefto.R.drawable.ic_edit, kind = ButtonKind.Chip)
+                Note(tr("No keyboard app sees this."), modifier = Modifier.weight(1f))
+                GlassButton(tr("Phone keyboard"), { phone = true; PhoneKeyboard.prefer(context, true) }, icon = dev.nostafobic.qefto.R.drawable.ic_edit, kind = ButtonKind.Chip)
             }
         } else {
             val keyboard = remember { PhoneKeyboard.current(context) }
@@ -83,12 +83,12 @@ fun SecretEntry(
                         capitalization = if (upper) KeyboardCapitalization.Characters else KeyboardCapitalization.None),
                     textStyle = if (monospace) Qefto.type.body.copy(fontFamily = FontFamily.Monospace) else Qefto.type.body)
             }
-            if (keyboard?.thirdParty == true) WarningNote("Your keyboard, ${keyboard.name}, comes from another company. Keyboard apps can see everything you type, " +
-                    "including this. For the Safe, Qefto's own keyboard is safer.")
+            if (keyboard?.thirdParty == true) WarningNote(tr("Your keyboard, {}, comes from another company. Keyboard apps can see everything you type, " +
+                "including this. For the Safe, Qefto's own keyboard is safer.", keyboard.name))
             if (doneButton) GlassButton(doneLabel, onDone, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = ready)
             // beta80: a switch, so a chip; after the warning about a keyboard from another company, a full-width action.
             val warned = keyboard?.thirdParty == true
-            GlassButton("Use Qefto's secure keyboard", { phone = false; PhoneKeyboard.prefer(context, false) }, if (warned) Modifier.fillMaxWidth() else Modifier,
+            GlassButton(tr("Use Qefto's secure keyboard"), { phone = false; PhoneKeyboard.prefer(context, false) }, if (warned) Modifier.fillMaxWidth() else Modifier,
                 icon = R.drawable.ic_lock, kind = if (warned) ButtonKind.Secondary else ButtonKind.Chip)
         }
     }
@@ -105,16 +105,16 @@ private fun SecretBox(slot: SecretSlot, focused: Boolean, shown: Boolean, monosp
             Modifier.fillMaxWidth().heightIn(min = 52.dp)
                 .background(QeftoColors.Well, shape)
                 .border(if (focused) 2.dp else 1.dp, if (focused) QeftoColors.White else QeftoColors.Line, shape)
-                .qeftoClickable(label = "Type ${slot.label}", shape = shape, onClick = onFocus)
+                .qeftoClickable(label = tr("Type {}", slot.label), shape = shape, onClick = onFocus)
                 .padding(start = QeftoSpace.m, end = QeftoSpace.xs)
-                .semantics { contentDescription = "${slot.label}, ${slot.value.length} characters" },
+                .semantics { contentDescription = tr("{}, {} characters", slot.label, slot.value.length) },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val text = if (shown) slot.value else "•".repeat(slot.value.length)
             QeftoText(text + if (focused) "│" else "", style = if (monospace) Qefto.type.body.copy(fontFamily = FontFamily.Monospace) else Qefto.type.body,
                 maxLines = 2, modifier = Modifier.weight(1f))
             if (toggle != null) androidx.compose.foundation.layout.Box(
-                Modifier.size(44.dp).buttonClickable(RoundedCornerShape(QeftoRadius.iconButton), label = if (revealed) "Hide" else "Show", onClick = toggle),
+                Modifier.size(44.dp).buttonClickable(RoundedCornerShape(QeftoRadius.iconButton), label = if (revealed) tr("Hide") else tr("Show"), onClick = toggle),
                 contentAlignment = Alignment.Center,
             ) { QeftoIcon(R.drawable.ic_eye, null, size = 22.dp, tint = if (revealed) QeftoColors.White else QeftoColors.Muted) }
         }

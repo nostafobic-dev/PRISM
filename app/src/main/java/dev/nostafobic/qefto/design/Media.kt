@@ -110,7 +110,7 @@ fun GlassSeekBar(
     BoxWithConstraints(
         modifier.fillMaxWidth().height(36.dp)
             .semantics {
-                contentDescription = "Position"
+                contentDescription = tr("Position")
                 val d = duration()
                 if (d > 0) {
                     stateDescription = label(position())
@@ -209,7 +209,7 @@ fun TransportButton(playing: Boolean, onClick: () -> Unit, modifier: Modifier = 
         shown = playing
         swap.animateTo(1f, tween(BUTTON_PRESS_OUT_MS, easing = ButtonEase))
     }
-    val label = if (playing) "Pause" else "Play"
+    val label = if (playing) tr("Pause") else tr("Play")
     val iconStyle = LocalIconStyle.current
     // On the page: the theme's solid pill colour (black on light, white on dark). Over video: dark glass, any theme.
     // N-349: its edge a hairline (white at 12 %; at 20 % the ring round the circle read as a bubble's rim). The calmer
@@ -293,7 +293,7 @@ fun MediaButton(
             .clickable(source, null, enabled = enabled, onClickLabel = label,
                 role = androidx.compose.ui.semantics.Role.Button) { if (active != null) QeftoHaptics.press(view) else QeftoHaptics.tick(view); onClick() }
             .then(if (scrim) Modifier.background(Color(0x47000000), shape) else Modifier)
-            .semantics { contentDescription = label; if (active != null) stateDescription = if (on) "On" else "Off" },
+            .semantics { contentDescription = label; if (active != null) stateDescription = if (on) tr("On") else tr("Off") },
         contentAlignment = Alignment.Center,
     ) {
         QeftoIcon(icon, null, size = iconSize, tint = color)
@@ -321,7 +321,7 @@ fun QeftoSpinner(modifier: Modifier = Modifier, size: Dp = 44.dp, color: Color =
     val light = if (reduced) null else rememberInfiniteTransition(label = "Spinner").animateFloat(
         0f, 4f, infiniteRepeatable(tween(SPIN_MS, easing = LinearEasing)), label = "Light",
     )
-    Canvas(modifier.size(size).semantics { contentDescription = "Loading" }) {
+    Canvas(modifier.size(size).semantics { contentDescription = tr("Loading") }) {
         val r = this.size.minDimension / 2f
         // The disc: a soft dark glass so the mark reads over any picture, with a faint rim.
         drawCircle(Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.42f), Color.Black.copy(alpha = 0.26f)), center, r), r)
@@ -527,7 +527,7 @@ fun MediaProgress(position: () -> Long, duration: () -> Long, modifier: Modifier
  * action instead of the swipe. [onTouch] is called while it's touched.
  */
 @Composable
-fun SwipeToUnlock(onUnlock: () -> Unit, modifier: Modifier = Modifier, label: String = "Swipe to unlock", onTouch: () -> Unit = {}) {
+fun SwipeToUnlock(onUnlock: () -> Unit, modifier: Modifier = Modifier, label: String = tr("Swipe to unlock"), onTouch: () -> Unit = {}) {
     val knob = 52.dp
     val pad = 4.dp
     val travel = remember { Animatable(0f) }
@@ -561,7 +561,7 @@ fun SwipeToUnlock(onUnlock: () -> Unit, modifier: Modifier = Modifier, label: St
                 size = Size(reach.coerceAtMost(size.width), size.height), cornerRadius = CornerRadius(size.height / 2))
         }
         .pointerInput(Unit) { detectTapGestures(onTap = { nudge() }) }
-        .semantics { contentDescription = label; onClick(label = "Unlock") { onUnlock(); true } },
+        .semantics { contentDescription = label; onClick(label = tr("Unlock")) { onUnlock(); true } },
         contentAlignment = Alignment.CenterStart) {
         QeftoText(label, Modifier.align(Alignment.Center).padding(start = knob)
             .graphicsLayer { alpha = 1f - (travel.value / end()).coerceIn(0f, 1f) * 1.4f; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }

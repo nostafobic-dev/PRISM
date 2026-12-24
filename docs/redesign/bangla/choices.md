@@ -128,3 +128,41 @@ To the three questions left open they said: *"yes, go with your suggestions for 
 **Carried further by Claude, from what they changed elsewhere; show them these in part 2:** tap is ট্যাপ করুন (they wrote it once); locked is লক, not তালা; star is স্টার; "Play" is প্লে করুন and "Download, queue and play" is ডাউনলোড, সারি ও প্লে (their README line says প্লে); "Send files" is ফাইল সেন্ড করুন, while sentences keep পাঠান as theirs do; "Remote" is দূরবর্তী; "Cleaning" is ক্লিন. A plain key (not the recovery key) stays চাবি, as in their line.
 
 **2026-12-24, 05:24 UTC, in chat:** the owner, about the banner that still showed the first draft's slogan: "I prefer this one: ডাউনলোড করুন। ব্যাকআপ রাখুন। যেকোনো স্ক্রিনে দেখুন।" It was their pick already; the ten pictures now carry it and the rest of their words.
+
+## Their second list (2026-12-24, in chat with "go")
+
+As they stand in `bn.tsv`, with small spelling fixes by Claude, told to the owner: প্লাম, অক্সব্লাড, চারকোল, ব্ল্যাক, ফিজ, মুখমণ্ডল, and "Qefto ক্লাউডে" without the hyphen.
+
+| English | Their Bangla |
+|---|---|
+| Near black, charcoal cards, white | নিয়ার ব্ল্যাক, চারকোল কার্ড, সাদা লেখা |
+| What Qefto does and every error, plus how smoothly screens draw, to send with a bug report. Never codes, passwords, keys, phone numbers or file names. | Qefto কী করছে, কোথায় ভুল হচ্ছে, স্ক্রিন কতটা স্মুথ চলছে। সমস্যা জানাতে সঙ্গে পাঠাতে পারেন। কোড, পাসওয়ার্ড, চাবি, ফোন নম্বর বা ফাইলের নাম কখনো যুক্ত হয় না। |
+| Deep jade and soft gold | ডিপ জেড-সবুজ আর সফ্ট গোল্ড |
+| Espresso and a soft cyan | এসপ্রেসো আর সফ্ট সায়ান |
+| This phone is offline. Qefto Cloud reconnects when it's back. | ফোনে এখন ইন্টারনেট নেই। সংযোগ ফিরলেই Qefto ক্লাউড আবার যুক্ত হবে। |
+| Rose marble, oxblood and jade glass | রোজ মার্বেল, অক্সব্লাড আর জেড গ্লাস |
+| Qefto Cloud ran into a problem. The Cloud side says what happened. | Qefto ক্লাউডে একটি সমস্যা হয়েছে। কী হয়েছে, ক্লাউডে গেলে দেখতে পাবেন। |
+| Confirm it's you with your fingerprint, face or screen lock. | আঙুলের ছাপ, মুখমণ্ডল বা স্ক্রিন লক দিয়ে নিশ্চিত করুন যে এটি আপনি। |
+| Ink navy, soft pink spark | ইঙ্ক নেভি, সফ্ট পিঙ্ক স্পার্ক |
+| Lemon, charcoal and electric lavender | লেমন, চারকোল আর ইলেক্ট্রিক ল্যাভেন্ডার |
+| Warm paper, white cards, ink | ওয়ার্ম পেপার, সাদা কার্ড, ইঙ্ক |
+| I'm currently 19. I love technology and the way things work. I'm always hunting for something new and interesting to learn. Part-time vibe coder, full-time tech enthusiast: I keep at a thing until it's exactly the way I want it, and Qefto is one of those things. All my projects are on my GitHub. Go have a look: no boredom, guaranteed. | আমার বয়স এখন ১৯। প্রযুক্তি ভালোবাসি, কোনো কিছু কীভাবে কাজ করে তা জানতে আরও বেশি ভালোবাসি। সারাক্ষণ নতুন আর মজার কিছু শেখার খোঁজে থাকি। শখের বসে তৈরি করা কিছু প্রজেক্টের মধ্যে Qefto অন্যতম। আমার সব প্রজেক্ট GitHub-এ আছে। একবার ঘুরে আসুন, বিরক্ত হবেন না, কথা দিলাম। |
+| Day, Night or Auto: the switch at the top right. Video always plays on black. | দিন, রাত বা অটো বদলানোর সুইচ ওপরে ডান দিকে। ভিডিও সব সময় কালো ব্যাকগ্রাউন্ডে চলে। |
+| Warm cream, charcoal, one blue line | ওয়ার্ম ক্রিম, চারকোল, ব্লু লাইন |
+| Cream, forest and a pink fizz | ক্রিম, ফরেস্ট গ্রিন আর পিঙ্ক ফিজ |
+| The player remembers where you stopped in each video (and long audio), the speed and audio track you picked for it, and your speed, repeat and shuffle. Only on this phone; never for the Safe. | কোন ভিডিও (বা লম্বা অডিও) কোথায় থামিয়েছেন, কোন গতি ও অডিও ট্র্যাক সিলেক্ট করেছেন, প্লেয়ার তা মনে রাখে। শুধু এই ফোনেই থাকে, তবে সেফ-এর ফাইলের বেলায় এগুলো মনে রাখা হয় না। |
+| Dove grey, carbon and electric violet | ডাভ গ্রে, কার্বন আর ইলেক্ট্রিক ভায়োলেট |
+| Midnight navy and soft green | মিডনাইট নেভি আর সফ্ট গ্রিন |
+| Plum night and a soft lime | প্লাম নাইট আর সফ্ট লাইম |
+| Videos and songs Qefto downloaded to {}. Tap to play. | Qefto যেসব ভিডিও ও গান {} ফোল্ডারে ডাউনলোড করেছে। ট্যাপ করলেই চলবে। |
+| No live blur, no weave on the page; solid glass in your theme's colours, no shadows | কোনো ব্লার, নকশা বা ছায়া নেই, শুধু থিমের রঙের সমান গ্লাস |
+
+**Carried further from it:** Qefto ক্লাউড wherever the English says Qefto Cloud (the Telegram channel's name stays "Qefto Cloud"), মুখমণ্ডল, স্মুথ, "ডাউনলোড করা কপি" for downloaded copies.
+
+**Also said, word for word:**
+
+- "yes to the tip" (one tip, once, for someone whose phone has Bangla).
+- "don't translate file names. Keep it as they are". The made-up names in the pictures stay in English too.
+- "এরপর নতুন ছবি নিজে থেকেই উঠে যাবে।→আপলোড হবে।" (`README.bn.md`; say আপলোড হওয়া for going up to the cloud everywhere).
+- Two marked photos: each side's name beside the outer edge of its piece, along it; the tour's language choice beside the logo in the upper left, "Don't make the tab so big, make it minimal and compact".
+- "There're part 3-6, so, let's finish them too and then only build the apk." They also asked for "a short release note" with that APK.

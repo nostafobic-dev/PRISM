@@ -73,6 +73,8 @@ import dev.nostafobic.qefto.design.chromeTint
 import dev.nostafobic.qefto.design.fineSpring
 import dev.nostafobic.qefto.design.qeftoClickable
 import dev.nostafobic.qefto.design.rememberReducedMotion
+import dev.nostafobic.qefto.design.num
+import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.ui.shell.Destination
 import kotlinx.coroutines.delay
 
@@ -113,10 +115,10 @@ internal class JobsUi {
 
 /** The label the mark is read out with. */
 internal fun jobsLabel(jobs: List<WorkJob>): String {
-    if (jobs.isEmpty()) return "All done"
+    if (jobs.isEmpty()) return tr("All done")
     val percent = (overallProgress(jobs) * 100).toInt()
-    val what = jobs.singleOrNull()?.title ?: "${jobs.size} jobs running"
-    return "$what, $percent percent. Show what's running."
+    val what = jobs.singleOrNull()?.title ?: tr("{} jobs running", jobs.size)
+    return tr("{}, {} percent. Show what's running.", what, percent)
 }
 
 /**
@@ -172,7 +174,7 @@ internal fun JobsMark(jobs: List<WorkJob>, ui: JobsUi, gap: Dp = 0.dp) {
             Box(
                 Modifier.size(36.dp).anchorBounds { ui.markAt = it }.graphicsLayer { alpha = hidden }
                     // 2.1.0 buttons (N-340): stays round (a progress ring); a press tints it, no squish.
-                    .buttonClickable(CircleShape, label = "Show what's running") { if (jobs.isNotEmpty()) ui.open = true }
+                    .buttonClickable(CircleShape, label = tr("Show what's running")) { if (jobs.isNotEmpty()) ui.open = true }
                     .semantics { contentDescription = label }
                     .chromeTint(CircleShape)
                     .drawBehind {
@@ -184,7 +186,7 @@ internal fun JobsMark(jobs: List<WorkJob>, ui: JobsUi, gap: Dp = 0.dp) {
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                if (jobs.isEmpty()) DrawnCheck(true, Modifier.size(14.dp), color = QeftoColors.Mint, ink = QeftoColors.Background, label = "Done")
+                if (jobs.isEmpty()) DrawnCheck(true, Modifier.size(14.dp), color = QeftoColors.Mint, ink = QeftoColors.Background, label = tr("Done"))
                 else if (shown.size == 1) QeftoIcon(shown.single().kind.icon, null, size = 14.dp, tint = QeftoColors.White)
                 else {
                     // The owner: "a dot inside it when several run": under the newest one's icon.
@@ -210,7 +212,7 @@ private fun JobRing(progress: Float?, icon: Int, size: Dp, stroke: Dp = 3.dp, do
         drawArc(ring, -90f, 360f * shown, false, Offset(inset, inset), box, style = Stroke(s, cap = StrokeCap.Round))
     }, contentAlignment = Alignment.Center) {
         when {
-            done -> DrawnCheck(true, Modifier.size(size * 0.42f), color = QeftoColors.Mint, ink = QeftoColors.Background, label = "Done")
+            done -> DrawnCheck(true, Modifier.size(size * 0.42f), color = QeftoColors.Mint, ink = QeftoColors.Background, label = tr("Done"))
             center != null -> center()
             else -> QeftoIcon(icon, null, size = size * 0.4f, tint = QeftoColors.White)
         }
@@ -218,7 +220,7 @@ private fun JobRing(progress: Float?, icon: Int, size: Dp, stroke: Dp = 3.dp, do
 }
 
 /** "3 / 12 · 45%", or the percent alone for one item. */
-private fun WorkJob.howFar(): String? = listOfNotNull(count, percent?.let { "$it%" }).joinToString(" · ").ifBlank { null }
+private fun WorkJob.howFar(): String? = listOfNotNull(count, percent?.let { "$it%" }).joinToString(" · ").ifBlank { null }?.let(::num)
 
 /** One job in the window: its ring, what it is, how far, and Cancel. */
 @Composable
@@ -226,7 +228,7 @@ private fun JobRow(job: WorkJob, open: (() -> Unit)?, cancel: (() -> Unit)?) {
     val shape = RoundedCornerShape(QeftoRadius.tile)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp)
-            .then(if (open != null) Modifier.qeftoClickable(label = "Open ${job.title}", shape = shape, onClick = open) else Modifier)
+            .then(if (open != null) Modifier.qeftoClickable(label = tr("Open {}", job.title), shape = shape, onClick = open) else Modifier)
             .padding(start = QeftoSpace.xs, top = QeftoSpace.xs, bottom = QeftoSpace.xs),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m),
         verticalAlignment = Alignment.CenterVertically,
@@ -237,7 +239,7 @@ private fun JobRow(job: WorkJob, open: (() -> Unit)?, cancel: (() -> Unit)?) {
             if (job.detail.isNotBlank()) QeftoText(job.detail, style = Qefto.type.caption, color = QeftoColors.Muted, maxLines = 1)
             job.howFar()?.let { QeftoText(it, style = Qefto.type.caption, color = QeftoColors.Muted, maxLines = 1) }
         }
-        if (cancel != null) PlainIconButton(R.drawable.ic_close, "Cancel ${job.title}", cancel, tint = QeftoColors.Fault)
+        if (cancel != null) PlainIconButton(R.drawable.ic_close, tr("Cancel {}", job.title), cancel, tint = QeftoColors.Fault)
     }
 }
 
@@ -246,16 +248,16 @@ private fun JobRow(job: WorkJob, open: (() -> Unit)?, cancel: (() -> Unit)?) {
 internal fun JobsWindow(jobs: List<WorkJob>, ui: JobsUi, go: (Destination) -> Unit) {
     val context = LocalContext.current
     LaunchedEffect(ui.open, jobs.isEmpty()) { if (ui.open && jobs.isEmpty()) { delay(1_200); ui.open = false } }
-    GrowWindow(ui.open, ui.markAt, { ui.open = false }, "Running now") {
+    GrowWindow(ui.open, ui.markAt, { ui.open = false }, tr("Running now")) {
         Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
-            QeftoText("Running now", Modifier.weight(1f), style = Qefto.type.headline, color = QeftoColors.White, maxLines = 1)
-            if (jobs.isNotEmpty()) QeftoText(if (jobs.size == 1) "1 job" else "${jobs.size} jobs", style = Qefto.type.caption, color = QeftoColors.Muted)
+            QeftoText(tr("Running now"), Modifier.weight(1f), style = Qefto.type.headline, color = QeftoColors.White, maxLines = 1)
+            if (jobs.isNotEmpty()) QeftoText(if (jobs.size == 1) tr("1 job") else tr("{} jobs", jobs.size), style = Qefto.type.caption, color = QeftoColors.Muted)
         }
         if (jobs.isEmpty()) {
             Row(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m),
                 verticalAlignment = Alignment.CenterVertically) {
                 DrawnCheck(true, Modifier.size(24.dp), color = QeftoColors.Mint, ink = QeftoColors.Background, label = null)
-                QeftoText("All done", style = Qefto.type.body, color = QeftoColors.White)
+                QeftoText(tr("All done"), style = Qefto.type.body, color = QeftoColors.White)
             }
         } else {
             // 2.1.0 part 4 (item 4): soft edges where the list goes on.
@@ -267,7 +269,7 @@ internal fun JobsWindow(jobs: List<WorkJob>, ui: JobsUi, go: (Destination) -> Un
                     }
                 }
             }
-            if (jobs.any { it.stop != null }) GlassButton(if (jobs.size == 1) "Cancel" else "Cancel all", { Jobs.stopAll(context, jobs); ui.open = false },
+            if (jobs.any { it.stop != null }) GlassButton(if (jobs.size == 1) tr("Cancel") else tr("Cancel all"), { Jobs.stopAll(context, jobs); ui.open = false },
                 Modifier.fillMaxWidth(), icon = R.drawable.ic_stop, kind = ButtonKind.Danger)
         }
     }
@@ -315,19 +317,19 @@ internal fun JobPopup(jobs: List<WorkJob>, ui: JobsUi) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             JobRing(shown.progress, shown.kind.icon, 104.dp, stroke = 6.dp, done = done) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    QeftoText(shown.count ?: shown.percent?.let { "$it%" } ?: "…", style = Qefto.type.title, color = QeftoColors.White, maxLines = 1)
-                    if (shown.count != null) shown.percent?.let { QeftoText("$it%", style = Qefto.type.caption, color = QeftoColors.Muted, maxLines = 1) }
+                    QeftoText(num(shown.count ?: shown.percent?.let { "$it%" } ?: "…"), style = Qefto.type.title, color = QeftoColors.White, maxLines = 1)
+                    if (shown.count != null) shown.percent?.let { QeftoText(num("$it%"), style = Qefto.type.caption, color = QeftoColors.Muted, maxLines = 1) }
                 }
             }
         }
         Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
-            QeftoText(if (done) "Done" else shown.title, style = Qefto.type.headline, color = QeftoColors.White, textAlign = TextAlign.Center, maxLines = 2)
+            QeftoText(if (done) tr("Done") else shown.title, style = Qefto.type.headline, color = QeftoColors.White, textAlign = TextAlign.Center, maxLines = 2)
             if (!done && shown.detail.isNotBlank()) QeftoText(shown.detail, style = Qefto.type.caption, color = QeftoColors.Muted, textAlign = TextAlign.Center, maxLines = 1)
         }
         ButtonRow {
-            GlassButton("Hide", { ui.hidden = true; ui.popup = null }, Modifier.weight(1f), kind = ButtonKind.Secondary)
-            GlassButton("Cancel", { job?.let { Jobs.stop(context, it) }; ui.hidden = false; ui.popup = null }, Modifier.weight(1f),
+            GlassButton(tr("Hide"), { ui.hidden = true; ui.popup = null }, Modifier.weight(1f), kind = ButtonKind.Secondary)
+            GlassButton(tr("Cancel"), { job?.let { Jobs.stop(context, it) }; ui.hidden = false; ui.popup = null }, Modifier.weight(1f),
                 kind = ButtonKind.Danger, enabled = job?.stop != null)
         }
     }

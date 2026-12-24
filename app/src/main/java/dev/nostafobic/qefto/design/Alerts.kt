@@ -124,5 +124,5 @@ fun CountdownButton(text: String, seconds: Int, onClick: () -> Unit, modifier: M
 @Composable
 private fun SecondsLeft(left: () -> Float, seconds: Int, color: Color) {
     val shown by remember { derivedStateOf { ceil(left() * seconds).toInt().coerceAtLeast(0) } }
-    QeftoText("$shown", style = Qefto.type.caption, color = color, maxLines = 1)
+    QeftoText(num("$shown"), style = Qefto.type.caption, color = color, maxLines = 1)
 }

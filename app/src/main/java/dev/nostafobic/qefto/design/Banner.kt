@@ -76,7 +76,7 @@ fun TopBanner(
     detail: String,
     onLater: () -> Unit,
     modifier: Modifier = Modifier,
-    laterLabel: String = "Later",
+    laterLabel: String = tr("Later"),
     /** beta98: with answers here the banner is compact: one line of title, a short detail, the answers under it. */
     actions: List<BannerAction>? = null,
     framed: Boolean = true,

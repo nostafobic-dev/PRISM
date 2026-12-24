@@ -40,6 +40,7 @@ import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
+import dev.nostafobic.qefto.design.tr
 
 /** Padding that keeps page content clear of the floating top bar and tab bar. */
 val LocalPagePadding = compositionLocalOf { PaddingValues(16.dp) }
@@ -173,7 +174,7 @@ fun LargeTitle(title: String, summary: String? = null, onBack: (() -> Unit)? = n
     Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
             val back = onBack ?: LocalPageBack.current
-            if (back != null) GlassIconButton(R.drawable.ic_chevron_back, "Back", back)
+            if (back != null) GlassIconButton(R.drawable.ic_chevron_back, tr("Back"), back)
             // 2.1.0 part 3 (N4, N-330): sentence case and the text colour in every theme (beta65 set some in capitals and
             // in the theme's second colour, `palette.title`, which the opening still uses).
             QeftoText(title, style = Qefto.type.largeTitle.let { if (shortScreen()) it.copy(fontSize = it.fontSize * 0.8f, lineHeight = it.lineHeight * 0.8f) else it }, color = Qefto.palette.ink,

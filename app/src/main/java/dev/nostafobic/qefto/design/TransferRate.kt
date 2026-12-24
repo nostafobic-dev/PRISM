@@ -45,9 +45,9 @@ internal class TransferMeter(private val window: Long = 5_000) {
 
         /** "40 s left", "about 3 min left", "about 1 h 20 min left". */
         fun timeLeft(seconds: Long): String = when {
-            seconds < 60 -> "${seconds.coerceAtLeast(1)} s left"
-            seconds < 3600 -> "about ${(seconds + 30) / 60} min left"
-            else -> "about ${seconds / 3600} h ${(seconds % 3600 + 30) / 60} min left"
+            seconds < 60 -> tr("{} s left", seconds.coerceAtLeast(1))
+            seconds < 3600 -> tr("about {} min left", (seconds + 30) / 60)
+            else -> tr("about {} h {} min left", seconds / 3600, (seconds % 3600 + 30) / 60)
         }
     }
 }
@@ -62,5 +62,5 @@ fun TransferRateNote(key: Any, done: Long, size: Long, modifier: Modifier = Modi
     val meter = remember(key) { TransferMeter() }
     var rate by remember(key) { mutableStateOf<Float?>(null) }
     LaunchedEffect(key, done) { meter.add(clock(), done); rate = meter.rate }
-    TransferMeter.line(rate, done, size) { Formatter.formatShortFileSize(context, it) }?.let { Note(it, modifier = modifier) }
+    TransferMeter.line(rate, done, size) { num(Formatter.formatShortFileSize(context, it)) }?.let { Note(it, modifier = modifier) }
 }

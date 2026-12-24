@@ -2,6 +2,30 @@
 
 Newest first.
 
+## 2.1.1 · not built yet
+
+Qefto in Bangla, part by part. Inside Media, Hub, Cloud and Files most words are still in English until their parts are done.
+
+**Part 2: the language, the frame, You and the first start**
+
+**Added**
+- **বাংলা.** Pick English or বাংলা in **You → Language**, or on the first page of the welcome tour, beside the logo. The whole app changes at once, with no restart. On a new install, a phone in Bangla starts in Bangla. An update keeps English.
+- In Bangla now: the sides and tabs, the top bar and its messages, You with everything in it, the tips, the welcome tour, the page before you start (its short version), App lock, the hub's and the running jobs' small windows, Qefto's own keyboard.
+- Bangla letters are Anek Bangla in every theme, with Bangla digits. Sizes keep GB and MB; version numbers, codes and addresses keep 0-9. Names of files, folders and people are never translated.
+- **A tip, once,** for someone whose phone has Bangla while Qefto is in English.
+
+**Changed**
+- **Hold the logo:** each side's name stands beside its piece and follows its edge.
+- **Buttons in a row** break onto a second line where a word wouldn't fit (a narrow phone, larger text), instead of cutting the word. In English too.
+- **You** on a narrow phone: the size of your cloud goes under its label when both don't fit.
+
+**Test this**
+- You → Language → বাংলা, then look at the tabs, the top bar and all of You, by day and by night. Then English again.
+- You → About Qefto → Tour: switch EN and বাং beside the logo on the first page.
+- Hold the logo in both languages: each name follows its piece's edge, and turns with it.
+- Set the phone's text to its largest and look at You again: no cut words.
+- A file, folder or person with a Bangla name shows the same as in your other apps.
+
 ## The GitHub page · 2026-12-23 · no new build
 
 The repo's page and guides, written again for people who have never heard of Qefto. The app isn't changed.

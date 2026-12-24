@@ -13,6 +13,8 @@ class QeftoApplication : Application() {
         super.onCreate()
         QeftoLog.init(this)
         CrashLog.install(this)
+        // 2.1.1 (N-387): before anything has a word to say.
+        runCatching { dev.nostafobic.qefto.design.QeftoLang.start(this) }
         AppLock.install(this)
         // 2.0.1: before any account opens, copies whose time ran out while QEFTO was stopped are cleared (item 6).
         runCatching { dev.nostafobic.qefto.cloud.CopiesAutoClear.install(this) }

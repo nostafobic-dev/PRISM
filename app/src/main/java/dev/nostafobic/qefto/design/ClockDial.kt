@@ -34,7 +34,7 @@ import kotlin.math.sin
  * PM. A tick each time the hand passes an hour. The face, its numbers and the hand are the theme's.
  */
 @Composable
-fun ClockDial(minutes: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier, step: Int = 5, label: String = "Time") {
+fun ClockDial(minutes: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier, step: Int = 5, label: String = tr("Time")) {
     val view = LocalView.current
     val latest by rememberUpdatedState(minutes)
     val change by rememberUpdatedState(onChange)

@@ -26,8 +26,8 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 enum class MotionStyle(
     val key: String,
-    val label: String,
-    val mood: String,
+    private val called: String,
+    private val about: String,
     /** How much deeper (or shallower) presses sink than Classic. */
     val depthScale: Float,
     val pressStiffness: Float,
@@ -50,12 +50,15 @@ enum class MotionStyle(
     val tabDamping: Float,
     val tabStiffness: Float,
 ) {
-    Classic("classic", "Classic", "Qefto's own: quick and smooth",
+    Classic("classic", msg("Classic"), msg("Qefto's own: quick and smooth"),
         1f, 1_600f, 1f, 520f, 45, 1f, 300f, 18f, 460, 1f, 520f, 1f, 340f, 1f, 420f),
-    Calm("calm", "Calm", "Slower and softer",
+    Calm("calm", msg("Calm"), msg("Slower and softer"),
         0.55f, 900f, 1f, 240f, 75, 1f, 140f, 12f, 720, 1f, 240f, 1f, 190f, 1f, 200f),
-    Crisp("crisp", "Crisp", "Fast and precise",
+    Crisp("crisp", msg("Crisp"), msg("Fast and precise"),
         0.8f, 2_600f, 1f, 1_000f, 26, 1f, 650f, 10f, 300, 1f, 900f, 1f, 620f, 1f, 820f);
+
+    val label: String get() = tr(called)
+    val mood: String get() = tr(about)
 
     fun <T> release(): FiniteAnimationSpec<T> = spring(dampingRatio = releaseDamping, stiffness = releaseStiffness)
     fun <T> press(): FiniteAnimationSpec<T> = spring(dampingRatio = 1f, stiffness = pressStiffness)
@@ -107,15 +110,18 @@ val QeftoEase: Easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
  * went with their drawables.
  */
 enum class IconStyle(val key: String, val label: String) {
-    Qefto("qefto", "Qefto"), Light("light", "Light"), Fill("fill", "Fill");
+    Qefto("qefto", "Qefto"), Light("light", msg("Light")), Fill("fill", "Fill");
 
     companion object { fun of(key: String?) = entries.firstOrNull { it.key == key } ?: Qefto }
 }
 
 /** Which tab bar the sides show. */
-enum class BarStyle(val key: String, val label: String, val mood: String) {
-    Glass("glass", "Glass", "The floating pill; the chosen tab grows with its name"),
-    Meniscus("meniscus", "Meniscus", "A dark bar with a raised ball that rolls to the chosen tab");
+enum class BarStyle(val key: String, private val called: String, private val about: String) {
+    Glass("glass", msg("Glass"), msg("The floating pill; the chosen tab grows with its name")),
+    Meniscus("meniscus", msg("Meniscus"), msg("A dark bar with a raised ball that rolls to the chosen tab"));
+
+    val label: String get() = tr(called)
+    val mood: String get() = tr(about)
 
     companion object { fun of(key: String?) = entries.firstOrNull { it.key == key } ?: Glass }
 }

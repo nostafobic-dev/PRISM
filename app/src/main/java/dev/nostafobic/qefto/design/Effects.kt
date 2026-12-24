@@ -14,8 +14,10 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 
 /** How much of QEFTO's costly drawing is on, lowest first (the prompt's BASIC, BALANCED, HIGH). */
-enum class EffectLevel(val key: String, val label: String) {
-    Basic("basic", "Basic"), Balanced("balanced", "Balanced"), High("high", "High");
+enum class EffectLevel(val key: String, private val called: String) {
+    Basic("basic", msg("Basic")), Balanced("balanced", msg("Balanced")), High("high", msg("High"));
+
+    val label: String get() = tr(called)
 
     /** One step lower, or this at [Basic]. */
     fun lower(): EffectLevel = entries.getOrElse(ordinal - 1) { this }

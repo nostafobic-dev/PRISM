@@ -24,6 +24,8 @@ import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.SectionCard
 import dev.nostafobic.qefto.design.WarningNote
+import dev.nostafobic.qefto.design.msg
+import dev.nostafobic.qefto.design.tr
 
 /**
  * 2.0.1 (owner, item 13: "an about button right below troubleshooting log": a short paragraph about me, the repo,
@@ -43,10 +45,10 @@ internal object About {
     const val SOLANA_ADDRESS = "GECA1ShrzLwoSjfYLgaRhfy4b8V1Lu9Uxmwj24exEv9t"
 
     /** 2.1.0 rc3 list, item 1 (owner): the name and AKA stand in the card's header, so the paragraph starts with the age. */
-    const val BIO = "I'm currently 19. I love technology and the way things work. " +
+    val BIO = msg("I'm currently 19. I love technology and the way things work. " +
         "I'm always hunting for something new and interesting to learn. Part-time vibe coder, full-time tech enthusiast: " +
         "I keep at a thing until it's exactly the way I want it, and Qefto is one of those things. " +
-        "All my projects are on my GitHub. Go have a look: no boredom, guaranteed."
+        "All my projects are on my GitHub. Go have a look: no boredom, guaranteed.")
 
     /** Opens [url] in the app or browser that handles it; false when nothing on the phone can. */
     fun open(context: Context, url: String): Boolean = runCatching {
@@ -61,7 +63,7 @@ internal object About {
 
 @Composable
 internal fun AboutDialog(onClose: () -> Unit) {
-    GlassDialog(onClose, "About", actions = { GlassButton("Done", onClose, kind = ButtonKind.Primary) }, sectioned = true) { AboutCards() }
+    GlassDialog(onClose, tr("About"), actions = { GlassButton(tr("Done"), onClose, kind = ButtonKind.Primary) }, sectioned = true) { AboutCards() }
 }
 
 /** The About page's cards (apart from the pop-up, for its screenshot test). */
@@ -69,31 +71,31 @@ internal fun AboutDialog(onClose: () -> Unit) {
 internal fun AboutCards() {
     val context = LocalContext.current
     val toast = LocalToast.current
-    fun go(url: String, what: String) { if (!About.open(context, url)) toast.show("No app on this phone can open $what", error = true) }
+    fun go(url: String, what: String) { if (!About.open(context, url)) toast.show(tr("No app on this phone can open {}", what), error = true) }
     // 2.1.0 rc3 list, item 1 (owner): their logo in the header (it was a person icon), "AKA", "I made QEFTO"; the two
     // GitHub buttons one under the other, so "QEFTO's code ↗" is never cut to "QEFTO's code…" (side by side it was).
-    SectionCard("Hi, I'm Farhan", detail = "AKA ISeeBlueZz · I made Qefto", picture = R.drawable.owner_logo) {
-        Note(About.BIO, QeftoColors.White)
-        GlassButton("Qefto's code ↗", { go(About.REPO, "GitHub") }, Modifier.fillMaxWidth(), icon = R.drawable.ic_link, kind = ButtonKind.Secondary)
-        GlassButton("My projects ↗", { go(About.PROFILE, "GitHub") }, Modifier.fillMaxWidth(), icon = R.drawable.ic_apps, kind = ButtonKind.Secondary)
+    SectionCard(tr("Hi, I'm Farhan"), detail = tr("AKA ISeeBlueZz · I made Qefto"), picture = R.drawable.owner_logo) {
+        Note(tr(About.BIO), QeftoColors.White)
+        GlassButton(tr("Qefto's code ↗"), { go(About.REPO, "GitHub") }, Modifier.fillMaxWidth(), icon = R.drawable.ic_link, kind = ButtonKind.Secondary)
+        GlassButton(tr("My projects ↗"), { go(About.PROFILE, "GitHub") }, Modifier.fillMaxWidth(), icon = R.drawable.ic_apps, kind = ButtonKind.Secondary)
     }
-    SectionCard("Support Qefto", detail = "Qefto is free. A tip keeps it growing.", icon = R.drawable.ic_star) {
-        Address("Binance Pay ID", About.BINANCE_PAY_ID)
+    SectionCard(tr("Support Qefto"), detail = tr("Qefto is free. A tip keeps it growing."), icon = R.drawable.ic_star) {
+        Address(tr("Binance Pay ID"), About.BINANCE_PAY_ID)
         GlassDivider()
-        Address("BNB Smart Chain (BEP20) · USDT and other tokens", About.BSC_ADDRESS)
-        WarningNote("Send only on BNB Smart Chain (BEP20). Coins sent on another network can be lost.")
+        Address(tr("BNB Smart Chain (BEP20) · USDT and other tokens"), About.BSC_ADDRESS)
+        WarningNote(tr("Send only on BNB Smart Chain (BEP20). Coins sent on another network can be lost."))
         GlassDivider()
-        Address("Solana · SOL and other tokens", About.SOLANA_ADDRESS)
-        WarningNote("Send only on Solana. Coins sent on another network can be lost.")
+        Address(tr("Solana · SOL and other tokens"), About.SOLANA_ADDRESS)
+        WarningNote(tr("Send only on Solana. Coins sent on another network can be lost."))
     }
-    SectionCard("Say hi", detail = "Ideas, bugs or just hello", icon = R.drawable.ic_people) {
+    SectionCard(tr("Say hi"), detail = tr("Ideas, bugs or just hello"), icon = R.drawable.ic_people) {
         ButtonRow {
-            GlassButton("Telegram ↗", { go(About.TELEGRAM, "Telegram links") }, Modifier.weight(1f), icon = R.drawable.ic_share, kind = ButtonKind.Secondary)
-            GlassButton("X ↗", { go(About.X, "X links") }, Modifier.weight(1f), icon = R.drawable.ic_link, kind = ButtonKind.Secondary)
+            GlassButton(tr("Telegram ↗"), { go(About.TELEGRAM, tr("Telegram links")) }, Modifier.weight(1f), icon = R.drawable.ic_share, kind = ButtonKind.Secondary)
+            GlassButton("X ↗", { go(About.X, tr("X links")) }, Modifier.weight(1f), icon = R.drawable.ic_link, kind = ButtonKind.Secondary)
         }
-        GlassButton("Email ${About.EMAIL}", { if (!About.email(context)) toast.show("No email app on this phone", error = true) },
+        GlassButton(tr("Email {}", About.EMAIL), { if (!About.email(context)) toast.show(tr("No email app on this phone"), error = true) },
             Modifier.fillMaxWidth(), icon = R.drawable.ic_doc, kind = ButtonKind.Secondary)
-        Note("@IseeBlueZz on Telegram, @ISeeBlueZz on X. These open in their app or your browser.")
+        Note(tr("@IseeBlueZz on Telegram, @ISeeBlueZz on X. These open in their app or your browser."))
     }
 }
 

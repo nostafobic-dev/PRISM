@@ -362,7 +362,9 @@ class Part5Test {
         val book = Tips.book(context)
         assertEquals(setOf("safe"), book.never); assertEquals(setOf("seek"), book.used); assertEquals(noon, book.last); assertEquals("duplicates", book.lastId)
         // Every tip has two different sayings, and the gesture tips (no place to go) say Got it.
-        Tips.all.forEach { assertTrue(it.id, it.text != it.again && it.text.isNotBlank() && it.again.isNotBlank()) }
+        // 2.1.1: the one about Bangla is shown once, ever (LangTest), so it has no catch-up words.
+        assertEquals(listOf(Tips.LANGUAGE), Tips.all.filter { it.go != null }.map { it.id })
+        Tips.all.filter { it.go == null }.forEach { assertTrue(it.id, it.text != it.again && it.text.isNotBlank() && it.again.isNotBlank()) }
         assertEquals(Tips.all.size, Tips.all.map { it.id }.toSet().size)
         assertNull(Tips.of("seek")!!.guide)
         assertEquals(TipGuide.Tab(dev.nostafobic.qefto.ui.shell.Destination.CloudBackup), Tips.of("backup")!!.guide)

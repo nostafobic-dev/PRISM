@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -51,6 +52,19 @@ fun QeftoText(
     tint: ColorProducer? = null,
 ) {
     val resolved = if (color.isSpecified) color else style.color.takeOrElse { LocalContentColor.current }
+    // 2.1.1 (N-387): a text with Bangla in it, whatever the language (a file's name too), has its own letters and voice.
+    if (hasBangla(text)) {
+        BasicText(
+            text = remember(text) { spokenBangla(text) },
+            modifier = modifier,
+            style = style.merge(TextStyle(color = resolved, textAlign = textAlign)).forText(text),
+            onTextLayout = onTextLayout,
+            maxLines = maxLines,
+            overflow = overflow,
+            color = tint,
+        )
+        return
+    }
     BasicText(
         text = text,
         modifier = modifier,

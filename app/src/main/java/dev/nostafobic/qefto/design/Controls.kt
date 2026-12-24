@@ -142,7 +142,7 @@ fun StatusNote(text: String, tone: StatusTone, modifier: Modifier = Modifier) {
     val p = Qefto.palette
     val colour = if (tone == StatusTone.Error) p.fault else p.caution
     Row(modifier.semantics(mergeDescendants = true) {
-        contentDescription = (if (tone == StatusTone.Error) "Error: " else "Warning: ") + text
+        contentDescription = if (tone == StatusTone.Error) tr("Error: {}", text) else tr("Warning: {}", text)
     }, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.Top) {
         val mark = if (tone == StatusTone.Error) p.critical else p.caution
         val glyph = if (tone == StatusTone.Error || mark.luminance() < 0.5f) Color.White else Color(0xFF14110A)
@@ -299,18 +299,28 @@ private fun ButtonLabel(text: String, @DrawableRes icon: Int?, content: Color, k
  */
 @Composable
 internal fun IconAndWord(@DrawableRes icon: Int?, word: String, color: Color, style: androidx.compose.ui.text.TextStyle, side: Dp, gap: Dp) {
-    if (icon == null) { QeftoText(word, style = style, color = color, maxLines = 1); return }
     androidx.compose.ui.layout.Layout(content = {
-        QeftoIcon(icon, null, size = side, tint = color)
+        if (icon != null) QeftoIcon(icon, null, size = side, tint = color)
         QeftoText(word, style = style, color = color, maxLines = 1)
-    }) { (iconPart, wordPart), c ->
+    }, measurePolicy = remember(gap) { IconAndWordPolicy(gap) })
+}
+
+/** At the least it needs its whole word (a [ButtonRow] asks); the icon goes first. */
+private class IconAndWordPolicy(private val gap: Dp) : androidx.compose.ui.layout.MeasurePolicy {
+    override fun androidx.compose.ui.layout.IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>, height: Int) =
+        measurables.last().maxIntrinsicWidth(height)
+
+    override fun androidx.compose.ui.layout.MeasureScope.measure(measurables: List<androidx.compose.ui.layout.Measurable>, constraints: androidx.compose.ui.unit.Constraints): androidx.compose.ui.layout.MeasureResult {
+        val c = constraints
+        val wordPart = measurables.last()
+        if (measurables.size == 1) return wordPart.measure(c).let { word -> layout(word.width, word.height) { word.place(0, 0) } }
         val between = gap.roundToPx()
-        val glyph = iconPart.measure(androidx.compose.ui.unit.Constraints())
+        val glyph = measurables[0].measure(androidx.compose.ui.unit.Constraints())
         val fits = glyph.width + between + wordPart.maxIntrinsicWidth(c.maxHeight) <= c.maxWidth
         val before = if (fits) glyph.width + between else 0
         val label = wordPart.measure(androidx.compose.ui.unit.Constraints(maxWidth = if (c.hasBoundedWidth) c.maxWidth - before else c.maxWidth))
         val h = maxOf(c.minHeight, glyph.height, label.height)
-        layout(maxOf(c.minWidth, before + label.width), h) {
+        return layout(maxOf(c.minWidth, before + label.width), h) {
             if (fits) glyph.place(0, ((h - glyph.height) / 2f).roundToInt())
             label.place(before, ((h - label.height) / 2f).roundToInt())
         }
@@ -748,7 +758,7 @@ fun <T> GlassSegmented(
                                 style = Qefto.type.label, color = if (night) QeftoColors.OnAccent else Qefto.palette.ink, maxLines = 1)
                         }
                         if (key in dots) Box(Modifier.padding(start = 5.dp).size(7.dp)
-                            .semantics { contentDescription = "something new" }
+                            .semantics { contentDescription = tr("something new") }
                             .background(QeftoColors.Critical, androidx.compose.foundation.shape.CircleShape))
                     }
                 }
@@ -815,7 +825,7 @@ fun GlassSelect(
         Box {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .qeftoClickable(enabled, Role.DropdownList, "Choose $label", shape = shape) { open = true }
+                    .qeftoClickable(enabled, Role.DropdownList, tr("Choose {}", label), shape = shape) { open = true }
                     .glass(shape, Qefto.glass, raised = false, control = true)
                     // The checkup's E2: by day a picker has the text field's outline (at night [nightBlock]'s hairline).
                     .then(if (Qefto.palette.dark) Modifier else Modifier.border(1.dp, QeftoColors.Line, shape))
@@ -991,12 +1001,58 @@ fun GlassDialog(
 
 /**
  * Buttons side by side, sharing the width equally (beta55, owner: rows of buttons of different widths wrapped onto
- * extra lines and looked untidy). Give each button `Modifier.weight(1f)`; keep labels short so they fit.
+ * extra lines and looked untidy). Give each button `Modifier.weight(1f)`; keep labels short so they fit. 2.1.1: where a
+ * word doesn't fit its share even without its icon (Bangla's are longer; a narrow phone, larger text), the buttons stand
+ * two by two, an odd first one across, or one under another, so no word is cut.
  */
 @Composable
-fun ButtonRow(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically,
-        content = content)
+fun ButtonRow(modifier: Modifier = Modifier, gap: Dp = QeftoSpace.s, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    androidx.compose.ui.layout.Layout({ ButtonRowScope.content() }, modifier.fillMaxWidth()) { items, c ->
+        val between = gap.roundToPx()
+        val endless = androidx.compose.ui.unit.Constraints.Infinity
+        val shares = items.map { (it.parentData as? ButtonShare)?.weight ?: 0f }
+        /** The widths of [row]'s buttons side by side; null where a word would be cut. */
+        fun widths(row: List<Int>): List<Int>? {
+            val own = row.associateWith { if (shares[it] == 0f) items[it].maxIntrinsicWidth(endless) else 0 }
+            var room = (c.maxWidth - between * (row.size - 1) - own.values.sum()).coerceAtLeast(0)
+            var weight = row.sumOf { shares[it].toDouble() }
+            return row.map { i ->
+                if (shares[i] == 0f) return@map own.getValue(i)
+                val wide = (room * shares[i] / weight).roundToInt()
+                room -= wide; weight -= shares[i]
+                if (items[i].minIntrinsicWidth(endless) > wide) return null
+                wide
+            }
+        }
+        val all = items.indices.toList()
+        val pairs = if (all.size % 2 == 1) listOf(all.take(1)) + all.drop(1).chunked(2) else all.chunked(2)
+        val rows = sequenceOf(listOf(all), pairs).firstOrNull { rows -> rows.all { widths(it) != null } } ?: all.map { listOf(it) }
+        val placed = rows.map { row ->
+            (widths(row) ?: row.map { c.maxWidth }).zip(row) { wide, i -> items[i].measure(androidx.compose.ui.unit.Constraints(minWidth = if (shares[i] == 0f) 0 else wide, maxWidth = wide, maxHeight = c.maxHeight)) }
+        }
+        val heights = placed.map { row -> row.maxOfOrNull { it.height } ?: 0 }
+        layout(c.maxWidth, (heights.sum() + between * (rows.size - 1).coerceAtLeast(0)).coerceAtLeast(c.minHeight)) {
+            var y = 0
+            placed.forEachIndexed { r, row ->
+                var x = 0
+                row.forEach { it.placeRelative(x, y + (heights[r] - it.height) / 2); x += it.width + between }
+                y += heights[r] + between
+            }
+        }
+    }
+}
+
+/** A button's share of its [ButtonRow]. */
+private data class ButtonShare(val weight: Float) : androidx.compose.ui.layout.ParentDataModifier {
+    override fun androidx.compose.ui.unit.Density.modifyParentData(parentData: Any?) = this@ButtonShare
+}
+
+private object ButtonRowScope : androidx.compose.foundation.layout.RowScope {
+    override fun Modifier.weight(weight: Float, fill: Boolean) = then(ButtonShare(weight))
+    override fun Modifier.align(alignment: Alignment.Vertical) = this
+    override fun Modifier.alignBy(alignmentLine: androidx.compose.ui.layout.HorizontalAlignmentLine) = this
+    override fun Modifier.alignBy(alignmentLineBlock: (androidx.compose.ui.layout.Measured) -> Int) = this
+    override fun Modifier.alignByBaseline() = this
 }
 
 /**
@@ -1078,5 +1134,5 @@ fun GlassMenu(items: List<MenuItem>, onDismiss: () -> Unit, alignment: Alignment
  * "‹ All videos": the kit's compact chip (36 dp drawn, 48 dp to tap), unlike the page's round back button.
  */
 @Composable
-fun SeriesBack(label: String = "All videos", onClick: () -> Unit) =
+fun SeriesBack(label: String = tr("All videos"), onClick: () -> Unit) =
     GlassButton(label, onClick, icon = dev.nostafobic.qefto.R.drawable.ic_chevron_back, kind = ButtonKind.Chip)

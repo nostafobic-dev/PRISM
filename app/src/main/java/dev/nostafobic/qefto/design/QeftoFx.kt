@@ -100,7 +100,7 @@ class SentFx internal constructor(val fx: QeftoFx, val word: String, private val
 }
 
 @Composable
-fun rememberSentFx(word: String = "Sent"): SentFx {
+fun rememberSentFx(word: String = tr("Sent")): SentFx {
     val fx = rememberQeftoFx()
     val scope = rememberCoroutineScope()
     return remember(fx, scope, word) { SentFx(fx, word, scope) }

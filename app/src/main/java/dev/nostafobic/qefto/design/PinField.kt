@@ -34,7 +34,7 @@ fun PinField(pin: String, onPin: (String) -> Unit, modifier: Modifier = Modifier
     }
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
         Row(
-            Modifier.semantics { contentDescription = "PIN, ${pin.length} of $length digits entered" },
+            Modifier.semantics { contentDescription = tr("PIN, {} of {} digits entered", pin.length, length) },
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             repeat(length) { i ->

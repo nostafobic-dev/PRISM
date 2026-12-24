@@ -10,6 +10,8 @@ import android.graphics.Bitmap
 import dev.nostafobic.qefto.CrashLog
 import dev.nostafobic.qefto.PictureMemory
 import dev.nostafobic.qefto.QeftoLog
+import dev.nostafobic.qefto.design.msg
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -63,13 +65,15 @@ sealed interface CloudPhase {
  * Something wrong between QEFTO and the user's Telegram (beta28), shown as a red mark on the account photo with
  * [label] where the username goes.
  */
-enum class CloudProblem(val label: String) {
-    SignedOut("Signed out"),
-    Offline("Offline"),
+enum class CloudProblem(private val called: String) {
+    SignedOut(msg("Signed out")),
+    Offline(msg("Offline")),
     /** beta51: Android says QEFTO's network is blocked (the phone's battery rules, usually in the background). */
-    Paused("Phone paused"),
-    NoConnection("No connection"),
-    Error("Cloud error"),
+    Paused(msg("Phone paused")),
+    NoConnection(msg("No connection")),
+    Error(msg("Cloud error"));
+
+    val label: String get() = tr(called)
 }
 
 /** How TDLib's link to Telegram is doing, for [cloudProblem]. */

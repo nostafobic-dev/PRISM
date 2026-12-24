@@ -12,11 +12,13 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,8 +27,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -37,33 +42,49 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.nostafobic.qefto.design.ButtonKind
 import dev.nostafobic.qefto.design.GlassButton
+import dev.nostafobic.qefto.design.Lang
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
+import dev.nostafobic.qefto.design.QeftoHaptics
 import dev.nostafobic.qefto.design.QeftoIcon
+import dev.nostafobic.qefto.design.QeftoLang
 import dev.nostafobic.qefto.design.QeftoMark
+import dev.nostafobic.qefto.design.QeftoRadius
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoSystemBars
 import dev.nostafobic.qefto.design.QeftoText
+import dev.nostafobic.qefto.design.buttonFeedback
+import dev.nostafobic.qefto.design.rememberButtonPress
 import dev.nostafobic.qefto.design.rememberReducedMotion
-import kotlinx.coroutines.launch
+import dev.nostafobic.qefto.design.tr
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlinx.coroutines.launch
 
 private data class Slide(val title: String, val text: String, val art: @Composable (Float) -> Unit)
 
@@ -73,19 +94,19 @@ private data class Slide(val title: String, val text: String, val art: @Composab
  */
 @Composable
 internal fun WelcomeTour(done: () -> Unit) {
-    val slides = remember {
+    val slides = remember(QeftoLang.current) {
         listOf(
-            Slide("Welcome to Qefto", "One app with four sides. Hold the Qefto logo at the top, then slide to the side you want and let go.") { MarkArt(it) },
-            Slide("Media", "Paste a link from YouTube, Instagram, Facebook and more. Pick the quality, follow the queue, and play everything in your library.") {
+            Slide(tr("Welcome to Qefto"), tr("One app with four sides. Hold the Qefto logo at the top, then slide to the side you want and let go.")) { MarkArt(it) },
+            Slide(tr("Media"), tr("Paste a link from YouTube, Instagram, Facebook and more. Pick the quality, follow the queue, and play everything in your library.")) {
                 OrbitArt(R.drawable.ic_download, listOf(R.drawable.ic_queue, R.drawable.ic_library, R.drawable.ic_play), it)
             },
-            Slide("Hub", "Your phone as a private server: share files and links with browsers nearby, send to another phone, or broadcast your screen.") {
+            Slide(tr("Hub"), tr("Your phone as a private server: share files and links with browsers nearby, send to another phone, or broadcast your screen.")) {
                 PulseArt(R.drawable.ic_hub, listOf(R.drawable.ic_devices, R.drawable.ic_scan, R.drawable.ic_cast), it)
             },
-            Slide("Cloud", "Your own Telegram as cloud storage, encrypted on this phone before anything leaves. Back up photos and folders, and keep private files in the Safe.") {
+            Slide(tr("Cloud"), tr("Your own Telegram as cloud storage, encrypted on this phone before anything leaves. Back up photos and folders, and keep private files in the Safe.")) {
                 OrbitArt(R.drawable.ic_cloud, listOf(R.drawable.ic_lock, R.drawable.ic_photo, R.drawable.ic_folder), it)
             },
-            Slide("Files", "See everything on your phone by kind, star what matters, find large files and duplicates, and back up your apps.") {
+            Slide(tr("Files"), tr("See everything on your phone by kind, star what matters, find large files and duplicates, and back up your apps.")) {
                 GridArt(it)
             },
         )
@@ -100,15 +121,26 @@ internal fun WelcomeTour(done: () -> Unit) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = QeftoSpace.l, vertical = QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
                 QeftoLogo(Modifier.size(30.dp))
+                // 2.1.1 (the owner's marked photo): the language, small, beside the logo on the first page.
+                if (pager.currentPage == 0) TourLanguage(Modifier.padding(start = QeftoSpace.s)
+                    .graphicsLayer { alpha = 1f - (abs(pager.currentPageOffsetFraction) * 2f).coerceAtMost(1f) })
                 Box(Modifier.weight(1f))
-                if (!last) GlassButton("Skip", done, icon = dev.nostafobic.qefto.R.drawable.ic_chevron, kind = ButtonKind.Quiet)
+                if (!last) GlassButton(tr("Skip"), done, icon = dev.nostafobic.qefto.R.drawable.ic_chevron, kind = ButtonKind.Quiet)
             }
             HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { page ->
                 val offset = (pager.currentPage - page) + pager.currentPageOffsetFraction
                 Column(Modifier.fillMaxSize().padding(horizontal = QeftoSpace.xl), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(QeftoSpace.xl, Alignment.CenterVertically)) {
                     // The picture moves at half the speed of the page, the words fade with it.
-                    Box(Modifier.size(240.dp).graphicsLayer {
+                    // 2.1.1: the words take their room first and the picture what's left, up to 240 dp (a narrow phone
+                    // with larger text).
+                    Box(Modifier.weight(1f, fill = false).layout { art, room ->
+                        val full = 240.dp.roundToPx()
+                        val side = minOf(full, room.maxHeight, room.maxWidth)
+                        val k = side / full.toFloat()
+                        val drawn = art.measure(androidx.compose.ui.unit.Constraints.fixed(full, full))
+                        layout(side, side) { drawn.placeWithLayer((side - full) / 2, (side - full) / 2) { scaleX = k; scaleY = k } }
+                    }.graphicsLayer {
                         translationX = offset * size.width * 0.45f
                         val s = 1f - 0.12f * abs(offset).coerceAtMost(1f); scaleX = s; scaleY = s
                         alpha = 1f - abs(offset).coerceAtMost(1f) * 0.6f
@@ -123,7 +155,7 @@ internal fun WelcomeTour(done: () -> Unit) {
             Row(Modifier.fillMaxWidth().padding(QeftoSpace.l), verticalAlignment = Alignment.CenterVertically) {
                 // The dots in words, said when the slide changes, since Next itself says nothing about what came.
                 Row(Modifier.weight(1f).semantics {
-                    contentDescription = "${slides[pager.currentPage].title}, page ${pager.currentPage + 1} of ${slides.size}"
+                    contentDescription = tr("{}, page {} of {}", slides[pager.currentPage].title, pager.currentPage + 1, slides.size)
                     liveRegion = LiveRegionMode.Polite
                 }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     repeat(slides.size) { i ->
@@ -132,13 +164,48 @@ internal fun WelcomeTour(done: () -> Unit) {
                             .background(if (i == pager.currentPage) QeftoColors.Accent else QeftoColors.Faint))
                     }
                 }
-                GlassButton(if (last) "Get started" else "Next", {
+                GlassButton(if (last) tr("Get started") else tr("Next"), {
                     if (last) done() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
                 }, kind = ButtonKind.Primary)
             }
         }
     }
 }
+
+/** English or Bangla, right away: a small pill of two (EN · বাং), 28 dp high to the eye and 48 to the finger. */
+@Composable
+private fun TourLanguage(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val well = QeftoColors.Well
+    Row(modifier.height(48.dp).selectableGroup().drawBehind {
+        val high = TOUR_LANGUAGE_HEIGHT.toPx()
+        drawRoundRect(well, topLeft = Offset(0f, (size.height - high) / 2f), size = Size(size.width, high), cornerRadius = CornerRadius(high / 2f))
+    }.padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Lang.entries.forEach { lang ->
+            val on = lang == QeftoLang.current
+            val lit = if (Qefto.palette.dark) QeftoColors.Accent else QeftoColors.Surface
+            val press = remember { MutableInteractionSource() }
+            Box(Modifier.fillMaxHeight().widthIn(min = 38.dp)
+                .buttonFeedback(rememberButtonPress(press), RoundedCornerShape(QeftoRadius.button), QeftoColors.White, touch = false)
+                .selectable(on, interactionSource = press, indication = null, role = Role.RadioButton) {
+                    if (!on) { QeftoHaptics.select(view); GrabStore.get(context).setPreferences { it.copy(language = lang.tag) } }
+                }
+                .semantics { contentDescription = lang.own }
+                .drawBehind {
+                    if (!on) return@drawBehind
+                    val high = TOUR_LANGUAGE_HEIGHT.toPx() - 4.dp.toPx()
+                    drawRoundRect(lit, topLeft = Offset(0f, (size.height - high) / 2f), size = Size(size.width, high), cornerRadius = CornerRadius(high / 2f))
+                }
+                .padding(horizontal = QeftoSpace.s), contentAlignment = Alignment.Center) {
+                QeftoText(lang.short, Modifier.clearAndSetSemantics { }, style = Qefto.type.label.copy(fontSize = 12.sp),
+                    color = if (!on) QeftoColors.Muted else if (Qefto.palette.dark) QeftoColors.OnAccent else QeftoColors.White, maxLines = 1)
+            }
+        }
+    }
+}
+
+private val TOUR_LANGUAGE_HEIGHT = 28.dp
 
 /** The mark's pieces swirl together when the slide arrives, then breathe slowly. */
 @Composable

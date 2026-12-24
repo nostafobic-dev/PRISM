@@ -138,7 +138,8 @@ data class ToastMessage(val text: String, val action: String? = null, val onActi
     val error: Boolean = false, val id: Long = System.nanoTime(), val glyph: ToastGlyph? = null, val detail: String? = null) {
     /** The bold first line and the softer second one (rc4): "Nothing to share: the folders are empty." splits at the colon. */
     val parts: Pair<String, String?> get() = toastParts(text, detail)
-    val mark: ToastGlyph get() = glyph ?: ToastGlyph.of(text, error)
+    /** The rules read English, whatever the language on screen. */
+    val mark: ToastGlyph = glyph ?: ToastGlyph.of(QeftoLang.english(text), error)
 }
 
 /**
@@ -147,7 +148,7 @@ data class ToastMessage(val text: String, val action: String? = null, val onActi
  */
 internal fun toastParts(text: String, detail: String?): Pair<String, String?> {
     if (!detail.isNullOrBlank()) return text to detail
-    val cut = listOf(": ", ". ").map { text.indexOf(it) }.filter { it in 1..60 }.minOrNull() ?: return text to null
+    val cut = listOf(": ", ". ", "। ").map { text.indexOf(it) }.filter { it in 1..60 }.minOrNull() ?: return text to null
     val rest = text.substring(cut + 2).trim()
     if (rest.isEmpty()) return text to null
     return text.substring(0, cut).trim() to rest.replaceFirstChar { it.uppercase() }
@@ -265,7 +266,7 @@ private fun NoticeTime(key: Any?, expandable: Boolean, open: Boolean, toggle: ()
     val n = LocalNotice.current
     val turn = animateFloatAsState(if (open) 180f else 0f, spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow), label = "Arrow")
     val round = RoundedCornerShape(50)
-    Row(if (expandable) Modifier.clip(round).qeftoClickable(label = if (open) "Show less" else "Show more", shape = round, onClick = toggle)
+    Row(if (expandable) Modifier.clip(round).qeftoClickable(label = if (open) tr("Show less") else tr("Show more"), shape = round, onClick = toggle)
         else Modifier, verticalAlignment = Alignment.CenterVertically) {
         QeftoText(shownAgo(key), style = NoticeType.time, color = n.time, maxLines = 1)
         if (expandable) Canvas(Modifier.padding(start = NOTICE_ARROW_GAP).size(NOTICE_ARROW_BOX).graphicsLayer { rotationZ = turn.value }) {
@@ -337,7 +338,7 @@ internal fun GlyphTile(@DrawableRes icon: Int, error: Boolean, modifier: Modifie
  */
 @Composable
 internal fun FloatingCard(bounceKey: Any?, onDismiss: () -> Unit, modifier: Modifier = Modifier,
-    dismissLabel: String = "Dismiss", content: @Composable ColumnScope.() -> Unit) {
+    dismissLabel: String = tr("Dismiss"), content: @Composable ColumnScope.() -> Unit) {
     val n = noticeColors()
     val shape = RoundedCornerShape(NOTICE_RADIUS)
     val scope = rememberCoroutineScope()
@@ -581,7 +582,7 @@ internal fun shownAgo(key: Any?): String {
     var now by remember(key) { androidx.compose.runtime.mutableLongStateOf(since) }
     LaunchedEffect(key) { while (true) { delay(30_000); now = android.os.SystemClock.elapsedRealtime() } }
     val minutes = (now - since) / 60_000
-    return if (minutes < 1) "Just now" else "$minutes min ago"
+    return if (minutes < 1) tr("Just now") else tr("{} min ago", minutes)
 }
 
 internal fun contrastRatio(a: Color, b: Color): Float {

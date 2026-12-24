@@ -94,8 +94,8 @@ fun Modifier.swipeToSwitch(state: SwipeSwitch, enabled: Boolean, onStep: (Int) -
     val settle = spring(dampingRatio = 1f, stiffness = 520f, visibilityThreshold = Offset(0.1f, 0.1f))
     this.semantics {
         customActions = listOf(
-            CustomAccessibilityAction("Next account") { stepNow(1) },
-            CustomAccessibilityAction("Previous account") { stepNow(-1) },
+            CustomAccessibilityAction(tr("Next account")) { stepNow(1) },
+            CustomAccessibilityAction(tr("Previous account")) { stepNow(-1) },
         )
     }.pointerInput(state) {
         var drag = Offset.Zero

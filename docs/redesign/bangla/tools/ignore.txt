@@ -1,0 +1,27 @@
+Qefto
+GitHub
+Aa
+MainActivity
+Icon
+English
+EN
+ABC
+DEF
+GHI
+JKL
+MNO
+PQRS
+TUV
+WXYZ
+View
+Page
+Tab
+Sub tab
+Pop-up title
+Pop-up step
+Job
+Fill
+guide:{}
+tab:{}
+No app icon for {}
+Effects({})

@@ -17,6 +17,8 @@ import androidx.metrics.performance.FrameDataApi24
 import androidx.metrics.performance.FrameDataApi31
 import dev.nostafobic.qefto.design.EffectLevel
 import dev.nostafobic.qefto.design.QeftoEffects
+import dev.nostafobic.qefto.design.msg
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,11 +43,14 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 
 /** You → Style → Effects. */
-enum class EffectsChoice(val key: String, val label: String, val mood: String, val level: EffectLevel?) {
-    Auto("auto", "Auto", "Steps down when Qefto stutters, the phone runs hot or battery saver is on, and back up once it's smooth", null),
-    High("high", "High", "Real blur behind the top bar's buttons; light and shadows that settle as you press", EffectLevel.High),
-    Balanced("balanced", "Balanced", "One light blur under the top bar, none behind its buttons; light and shadows stay still", EffectLevel.Balanced),
-    Basic("basic", "Basic", "No live blur, no weave on the page; solid glass in your theme's colours, no shadows", EffectLevel.Basic);
+enum class EffectsChoice(val key: String, private val called: String, private val about: String, val level: EffectLevel?) {
+    Auto("auto", msg("Auto"), msg("Steps down when Qefto stutters, the phone runs hot or battery saver is on, and back up once it's smooth"), null),
+    High("high", msg("High"), msg("Real blur behind the top bar's buttons; light and shadows that settle as you press"), EffectLevel.High),
+    Balanced("balanced", msg("Balanced"), msg("One light blur under the top bar, none behind its buttons; light and shadows stay still"), EffectLevel.Balanced),
+    Basic("basic", msg("Basic"), msg("No live blur, no weave on the page; solid glass in your theme's colours, no shadows"), EffectLevel.Basic);
+
+    val label: String get() = tr(called)
+    val mood: String get() = tr(about)
 
     companion object { fun of(key: String?) = entries.firstOrNull { it.key == key } ?: Auto }
 }

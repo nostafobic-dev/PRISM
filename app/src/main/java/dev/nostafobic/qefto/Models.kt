@@ -144,6 +144,8 @@ data class Preferences(
     val browserTls: Boolean = false,
     /** 2.1.0 (N-341): You → Style → Effects: "auto", or "high", "balanced" or "basic" to lock it ([EffectsChoice]). */
     val effects: String = "auto",
+    /** 2.1.1 (N-387): the language's tag, "en" or "bn" (You → Language, the welcome tour). */
+    val language: String = "en",
 ) {
     companion object {
         /** 2.0.1 part 4 (owner, item 18): 31125; 7743 until then ([OLD_HUB_PORT]). */
@@ -156,6 +158,7 @@ data class Preferences(
 }
 
 class GrabStore private constructor(context: Context) {
+    private val app = context.applicationContext
     private val prefs = context.getSharedPreferences("grab", Context.MODE_PRIVATE)
     private val cookieFile = context.filesDir.resolve("cookies.txt")
     private val jobs = MutableStateFlow(readJobs())
@@ -179,6 +182,7 @@ class GrabStore private constructor(context: Context) {
         prefs.getString("motion", "classic") ?: "classic", prefs.getString("bar", "glass") ?: "glass",
         prefs.getBoolean("browserTls", false),
         EffectsChoice.of(prefs.getString("effects", null)).key,
+        dev.nostafobic.qefto.design.QeftoLang.current.tag,
     ))
     val settings = config.asStateFlow()
 
@@ -202,10 +206,12 @@ class GrabStore private constructor(context: Context) {
             .putInt("largeMb", next.largeMb).putBoolean("toured", next.toured).putBoolean("sideHoldHint", next.sideHint)
             .putString("dayLook", next.dayLook).putString("nightLook", next.nightLook)
             .putString("motion", next.motion).putString("bar", next.bar).remove("icons")
-            .putBoolean("browserTls", next.browserTls).putString("effects", next.effects).apply()
+            .putBoolean("browserTls", next.browserTls).putString("effects", next.effects)
+            .putString("language", next.language).apply()
         config.value = next
         dev.nostafobic.qefto.design.QeftoStyle.set(next.motion, next.bar)
         EffectQuality.choose(next.effects)
+        dev.nostafobic.qefto.design.Lang.of(next.language)?.let { dev.nostafobic.qefto.design.QeftoLang.set(app, it) }
     }
 
     @Synchronized fun enqueue(plan: DownloadPlan): DownloadJob = enqueue(listOf(plan)).single()

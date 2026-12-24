@@ -48,7 +48,7 @@ const val CHECK_DRAW_MS = 470
  */
 @Composable
 fun DrawnCheck(done: Boolean, modifier: Modifier = Modifier, circle: Boolean = true, color: Color = QeftoColors.Accent,
-    ink: Color = QeftoColors.OnAccent, label: String? = "Done") {
+    ink: Color = QeftoColors.OnAccent, label: String? = tr("Done")) {
     val reduced = rememberReducedMotion()
     val t = animateFloatAsState(if (done) 1f else 0f,
         if (reduced) tween(0) else tween(if (done) CHECK_DRAW_MS else 160, easing = FastOutSlowInEasing), label = "Check")

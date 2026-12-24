@@ -54,6 +54,8 @@ import dev.nostafobic.qefto.design.anchorBounds
 import dev.nostafobic.qefto.design.chromeTint
 import dev.nostafobic.qefto.design.fineSpring
 import dev.nostafobic.qefto.design.qeftoCombinedClickable
+import dev.nostafobic.qefto.design.num
+import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.ui.shell.Destination
 import kotlinx.coroutines.delay
 
@@ -83,9 +85,9 @@ internal data class HubActivity(val label: String, val live: Boolean, val progre
 /** The words and state of the mark; null when this phone runs no hub and joined none. */
 internal fun hubActivity(hosting: Boolean, joined: Boolean, live: Boolean, totals: TransferTotals?): HubActivity? = when {
     !hosting && !joined -> null
-    totals != null -> HubActivity("${if (totals.receiving) "Receiving" else "Sending"} ${(totals.progress * 100).toInt()}%", live, totals.progress)
-    live -> HubActivity("Live", true, null)
-    else -> HubActivity(if (hosting) "Hub" else "Joined", false, null)
+    totals != null -> HubActivity((if (totals.receiving) tr("Receiving {}%", (totals.progress * 100).toInt()) else tr("Sending {}%", (totals.progress * 100).toInt())), live, totals.progress)
+    live -> HubActivity(tr("Live"), true, null)
+    else -> HubActivity(if (hosting) tr("Hub") else tr("Joined"), false, null)
 }
 
 /** The broadcast this phone's own hub runs (its title), or null; read every couple of seconds while it hosts, and as a screen share has started or stopped. */
@@ -93,7 +95,7 @@ internal fun hubActivity(hosting: Boolean, joined: Boolean, live: Boolean, total
 private fun hostBroadcast(hosting: HubRuntime?): String? = produceState<String?>(null, hosting, ScreenCastService.turn.collectAsState().value) {
     if (hosting == null) { value = null; return@produceState }
     while (true) {
-        value = hosting.broadcast.current?.let { b -> b.title.ifBlank { "Broadcast" } }
+        value = hosting.broadcast.current?.let { b -> b.title.ifBlank { tr("Broadcast") } }
         delay(2_000)
     }
 }.value
@@ -108,7 +110,7 @@ internal fun HubIndicator(ui: HubMarkUi, gap: Dp = 0.dp, onClick: () -> Unit) {
     val hostCast = hostBroadcast(hosting)
     val activity = hubActivity(hosting != null, joined is PhoneSend.State.Connected, (if (hosting != null) hostCast else joinedCast?.title) != null,
         transferTotals(outgoing, incoming))
-    val kept = remember { mutableStateOf(HubActivity("Hub", false, null)) }
+    val kept = remember { mutableStateOf(HubActivity(tr("Hub"), false, null)) }
     if (activity != null) kept.value = activity
     androidx.compose.animation.AnimatedVisibility(activity != null,
         // 2.1.0 buttons (N-340): it grows in without overshooting.
@@ -117,16 +119,16 @@ internal fun HubIndicator(ui: HubMarkUi, gap: Dp = 0.dp, onClick: () -> Unit) {
         val now = kept.value
         val pill = RoundedCornerShape(QeftoRadius.buttonCompact)
         val said = when {
-            now.progress != null -> "${now.label} of the files"
-            now.live -> "Broadcasting"
-            now.label == "Hub" -> "The hub is on"
-            else -> "Joined a hub"
+            now.progress != null -> tr("{} of the files", now.label)
+            now.live -> tr("Broadcasting")
+            now.label == tr("Hub") -> tr("The hub is on")
+            else -> tr("Joined a hub")
         }
         // While its window is open the mark steps back, so it reads as the window it grew into.
         val hidden by animateFloatAsState(if (ui.open) 0f else 1f, tween(140), label = "Hub mark under its window")
         Row(
             Modifier.padding(end = gap).heightIn(min = 36.dp).anchorBounds { ui.at = it }.graphicsLayer { alpha = hidden }
-                .buttonClickable(pill, label = "Open the Hub tab", longLabel = "Show the hub's details", onLongClick = { ui.open = true }, onClick = onClick)
+                .buttonClickable(pill, label = tr("Open the Hub tab"), longLabel = tr("Show the hub's details"), onLongClick = { ui.open = true }, onClick = onClick)
                 .semantics { contentDescription = said }
                 .chromeTint(pill).animateContentSize(spring(dampingRatio = 1f, stiffness = 420f))
                 .padding(horizontal = QeftoSpace.m, vertical = QeftoSpace.xs),
@@ -179,50 +181,50 @@ internal fun HubWindow(ui: HubMarkUi, jobs: List<WorkJob>, go: (Destination) -> 
         val hub = hosting ?: return@produceState
         while (ui.open) {
             val b = hub.broadcast.current
-            value = Triple(hub.urls, b?.let { it.title.ifBlank { "Broadcast" } }, if (b == null) 0 else hub.broadcast.activeViewers())
+            value = Triple(hub.urls, b?.let { it.title.ifBlank { tr("Broadcast") } }, if (b == null) 0 else hub.broadcast.activeViewers())
             delay(1_500)
         }
     }.value
-    GrowWindow(ui.open, ui.at, { ui.open = false }, "The hub", width = 360.dp) {
+    GrowWindow(ui.open, ui.at, { ui.open = false }, tr("The hub"), width = 360.dp) {
         val hostName = devices.firstOrNull { it.host }?.name?.ifBlank { null }
         Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(10.dp).background(QeftoColors.Mint, CircleShape))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
-                QeftoText(if (link != null) "Connected to ${hostName ?: "a hub"}" else "Hub is running", style = Qefto.type.headline, color = QeftoColors.White, maxLines = 1)
-                QeftoText(if (link != null) "This phone joined another phone's hub." else "Nearby phones and browsers can connect to this phone.",
+                QeftoText(if (link != null) if (hostName != null) tr("Connected to {}", hostName) else tr("Connected to a hub") else tr("Hub is running"), style = Qefto.type.headline, color = QeftoColors.White, maxLines = 1)
+                QeftoText(if (link != null) tr("This phone joined another phone's hub.") else tr("Nearby phones and browsers can connect to this phone."),
                     style = Qefto.type.caption, color = QeftoColors.Muted, maxLines = 2)
             }
         }
         GlassDivider()
         val address = link?.hostPort ?: host?.first?.joinToString("\n").orEmpty()
-        Fact("Address", address.ifBlank { if (hosting != null) "Join Wi-Fi or turn on the hotspot" else "…" })
+        Fact(tr("Address"), address.ifBlank { if (hosting != null) tr("Join Wi-Fi or turn on the hotspot") else "…" })
         val others = devices.filterNot { it.host && link != null }
-        Fact("Devices", when {
-            others.isEmpty() -> "Nobody else yet"
-            others.size <= 3 -> others.joinToString(", ") { it.name.ifBlank { "A device" } }
-            else -> others.take(2).joinToString(", ") { it.name.ifBlank { "A device" } } + " and ${others.size - 2} more"
+        Fact(tr("Devices"), when {
+            others.isEmpty() -> tr("Nobody else yet")
+            others.size <= 3 -> others.joinToString(", ") { it.name.ifBlank { tr("A device") } }
+            else -> tr("{} and {} more", others.take(2).joinToString(", ") { it.name.ifBlank { tr("A device") } }, others.size - 2)
         })
-        val cast = if (hosting != null) host?.second else joinedCast?.title?.ifBlank { "Broadcast" }
-        Fact("Broadcast", when {
-            cast == null -> "Off"
-            hosting != null -> "Live · $cast · ${if (host?.third == 1) "1 watching" else "${host?.third ?: 0} watching"}"
-            else -> "Live · $cast"
+        val cast = if (hosting != null) host?.second else joinedCast?.title?.ifBlank { tr("Broadcast") }
+        Fact(tr("Broadcast"), when {
+            cast == null -> tr("Off")
+            hosting != null -> (if (host?.third == 1) tr("Live · {} · 1 watching", cast) else tr("Live · {} · {} watching", cast, host?.third ?: 0))
+            else -> tr("Live · {}", cast)
         })
         val moving = jobs.filter { it.kind == JobKind.Send || it.kind == JobKind.Receive }
-        Fact("Files", if (moving.isEmpty()) "Nothing moving" else moving.joinToString("\n") { j -> listOfNotNull(j.title, j.percent?.let { "$it%" }).joinToString(" · ") })
+        Fact(tr("Files"), if (moving.isEmpty()) tr("Nothing moving") else moving.joinToString("\n") { j -> listOfNotNull(j.title, j.percent?.let { num("$it%") }).joinToString(" · ") })
         GlassDivider()
         ButtonRow {
-            GlassButton("Share", { ui.open = false; ShareNav.receive.value = false; go(Destination.HubShare) }, Modifier.weight(1f), icon = R.drawable.ic_share, kind = ButtonKind.Secondary)
-            GlassButton("Broadcast", { ui.open = false; go(Destination.HubBroadcast) }, Modifier.weight(1f), icon = R.drawable.ic_cast, kind = ButtonKind.Secondary)
+            GlassButton(tr("Share"), { ui.open = false; ShareNav.receive.value = false; go(Destination.HubShare) }, Modifier.weight(1f), icon = R.drawable.ic_share, kind = ButtonKind.Secondary)
+            GlassButton(tr("Broadcast"), { ui.open = false; go(Destination.HubBroadcast) }, Modifier.weight(1f), icon = R.drawable.ic_cast, kind = ButtonKind.Secondary)
         }
         ButtonRow {
-            GlassButton("Open Hub", { ui.open = false; go(Destination.Hub) }, Modifier.weight(1f), icon = R.drawable.ic_hub, kind = ButtonKind.Secondary)
+            GlassButton(tr("Open Hub"), { ui.open = false; go(Destination.Hub) }, Modifier.weight(1f), icon = R.drawable.ic_hub, kind = ButtonKind.Secondary)
             address.lineSequence().firstOrNull { it.isNotBlank() && (link != null || it.startsWith("http")) }?.let { first ->
-                CopyButton(first, Modifier.weight(1f), label = "Copy address")
+                CopyButton(first, Modifier.weight(1f), label = tr("Copy address"))
             }
         }
-        if (link != null) GlassButton("Disconnect", { ui.open = false; PhoneSend.disconnect(); toast.show("Disconnected from the hub") },
+        if (link != null) GlassButton(tr("Disconnect"), { ui.open = false; PhoneSend.disconnect(); toast.show(tr("Disconnected from the hub")) },
             Modifier.fillMaxWidth(), icon = R.drawable.ic_close, kind = ButtonKind.Danger)
-        else GlassButton("Stop the hub", { ui.open = false; HubService.stop() }, Modifier.fillMaxWidth(), icon = R.drawable.ic_stop, kind = ButtonKind.Danger)
+        else GlassButton(tr("Stop the hub"), { ui.open = false; HubService.stop() }, Modifier.fillMaxWidth(), icon = R.drawable.ic_stop, kind = ButtonKind.Danger)
     }
 }

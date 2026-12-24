@@ -210,10 +210,10 @@ internal fun CloudSelectionTools(
             },
             // rc34 (N-308, suggestion 2): with two or more accounts, the cloud's files and folders go to another one
             // (not the Safe's: they stay behind its own lock).
-            if (!safe && accountIds.size > 1) MenuItem(R.drawable.ic_swap, otherAccountLabel("Move to", cloud, accountIds)) {
+            if (!safe && accountIds.size > 1) MenuItem(R.drawable.ic_swap, otherAccountLabel(copy = false, cloud, accountIds)) {
                 sending = SendRequest(selected.toList(), copy = false)
             } else null,
-            if (!safe && accountIds.size > 1) MenuItem(R.drawable.ic_copy, otherAccountLabel("Copy to", cloud, accountIds)) {
+            if (!safe && accountIds.size > 1) MenuItem(R.drawable.ic_copy, otherAccountLabel(copy = true, cloud, accountIds)) {
                 sending = SendRequest(selected.toList(), copy = true)
             } else null,
             // beta97: star the folders picked (not in the Safe).

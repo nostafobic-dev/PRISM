@@ -207,7 +207,7 @@ fun Modifier.qeftoCombinedClickable(
  * dark enough for a white one.
  */
 @Composable
-fun LiveBadge(modifier: Modifier = Modifier, text: String = "LIVE", onVideo: Boolean = false) {
+fun LiveBadge(modifier: Modifier = Modifier, text: String = tr("LIVE"), onVideo: Boolean = false) {
     val dark = onVideo || Qefto.palette.dark
     val reduced = rememberReducedMotion()
     val pulse = if (reduced) null else rememberInfiniteTransition(label = "Live").animateFloat(

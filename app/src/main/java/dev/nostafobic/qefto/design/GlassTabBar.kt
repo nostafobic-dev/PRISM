@@ -67,7 +67,12 @@ import androidx.compose.ui.draw.shadow
  */
 data class GlassTab(val key: String, val label: String, @param:DrawableRes val icon: Int, val badge: Int = 0, val dot: Boolean = false) {
     /** What a screen reader says for this tab. */
-    val spoken: String get() = label + (if (badge > 0) ", $badge active" else "") + (if (dot) ", something new" else "")
+    val spoken: String get() = when {
+        badge > 0 && dot -> tr("{}, {} active, something new", label, badge)
+        badge > 0 -> tr("{}, {} active", label, badge)
+        dot -> tr("{}, something new", label)
+        else -> label
+    }
 }
 
 /**
@@ -143,7 +148,7 @@ fun GlassTabBar(
         val density = androidx.compose.ui.platform.LocalDensity.current
         val bar = maxWidth
         val names = remember(tabs.map { it.label }, words, density) {
-            tabs.associate { it.label to with(density) { measurer.measure(it.label, words, maxLines = 1).size.width.toDp() } }
+            tabs.associate { it.label to with(density) { measurer.measure(it.label, words.forText(it.label), maxLines = 1).size.width.toDp() } }
         }
         val longest = names.values.maxOrNull() ?: 0.dp
         val fit = TabFits.firstOrNull { it.forName(bar, tabs.size) >= longest } ?: TabFits.last()
@@ -249,7 +254,7 @@ fun GlassTabBar(
                             Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-6).dp).heightIn(min = 16.dp).widthIn(min = 16.dp)
                                 .background(if (tab.dot) QeftoColors.Critical else QeftoColors.Cyan, RoundedCornerShape(50)).padding(horizontal = 4.dp),
                             contentAlignment = Alignment.Center,
-                        ) { QeftoText(tab.badge.toString(), style = Qefto.type.caption, color = Color.White, maxLines = 1) }
+                        ) { QeftoText(num(tab.badge.toString()), style = Qefto.type.caption, color = Color.White, maxLines = 1) }
                         else if (tab.dot) Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-3).dp).size(9.dp)
                             .background(QeftoColors.Critical, CircleShape))
                     }

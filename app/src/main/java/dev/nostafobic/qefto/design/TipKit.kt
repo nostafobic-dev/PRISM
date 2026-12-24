@@ -263,7 +263,7 @@ private fun TipClose(label: String, onClose: () -> Unit, modifier: Modifier = Mo
  * close a bubble, so they're never pushed off it); its height must be bounded then.
  */
 @Composable
-fun TipBody(kind: TipKind, title: String?, text: String, onClose: (() -> Unit)?, closeLabel: String = "Close tip",
+fun TipBody(kind: TipKind, title: String?, text: String, onClose: (() -> Unit)?, closeLabel: String = tr("Close tip"),
     whole: Boolean = false, actions: (@Composable RowScope.() -> Unit)? = null) {
     Column {
         Row(if (whole) Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()) else Modifier, verticalAlignment = Alignment.Top) {
@@ -609,7 +609,7 @@ fun TipSpotlight(anchors: TipAnchors, tip: SpotTip?, onNext: () -> Unit, onSkip:
         if (reduced) { lit.snapTo(1f); delay(TIP_LIT_MS.toLong()); lit.snapTo(0f) }
         else { lit.animateTo(1f, tween(TIP_LIT_MS * 3 / 10, easing = ButtonEase)); lit.animateTo(0f, tween(TIP_LIT_MS * 7 / 10, easing = FastOutSlowInEasing)) }
     } }
-    Box(Modifier.fillMaxSize().semantics { paneTitle = "Guide" }.blockTouches { !ready.value }
+    Box(Modifier.fillMaxSize().semantics { paneTitle = tr("Guide") }.blockTouches { !ready.value }
         .pointerInput(Unit) { detectTapGestures { lightUp() } }) {
         Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; alpha = light.dim.value }) {
             val at = light.now ?: return@Canvas
@@ -626,19 +626,19 @@ fun TipSpotlight(anchors: TipAnchors, tip: SpotTip?, onNext: () -> Unit, onSkip:
                 val last = t.step >= t.steps - 1
                 TipBubble(with(density) { anchors.follow(shown, room()).inflate(SPOTLIGHT_GAP.toPx()) }, { shown.grow.value },
                     // The one on its way out says nothing any more.
-                    if (t == here) Modifier.semantics { paneTitle = "Tip" } else Modifier.clearAndSetSemantics { }) {
+                    if (t == here) Modifier.semantics { paneTitle = tr("Tip") } else Modifier.clearAndSetSemantics { }) {
                     TipBody(t.kind, t.title, t.text, onClose = null, whole = true) {
                         if (t.steps > 1) {
-                            Row(Modifier.weight(1f).padding(start = QeftoSpace.xs).semantics { contentDescription = "Step ${t.step + 1} of ${t.steps}" }, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs),
+                            Row(Modifier.weight(1f).padding(start = QeftoSpace.xs).semantics { contentDescription = tr("Step {} of {}", t.step + 1, t.steps) }, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 repeat(t.steps) { i ->
                                     Box(Modifier.height(6.dp).width(if (i == t.step) 16.dp else 6.dp)
                                         .background(if (i == t.step) QeftoColors.Accent else QeftoColors.Faint, CircleShape))
                                 }
                             }
-                            if (!last) TipAction("Skip", onSkip, strong = false)
+                            if (!last) TipAction(tr("Skip"), onSkip, strong = false)
                         }
-                        GlassButton(if (last) "Got it" else "Next", onNext, kind = ButtonKind.Primary, lit = { lit.value })
+                        GlassButton(if (last) tr("Got it") else tr("Next"), onNext, kind = ButtonKind.Primary, lit = { lit.value })
                     }
                 }
             }

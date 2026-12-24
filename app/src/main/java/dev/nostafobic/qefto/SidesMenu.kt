@@ -69,6 +69,7 @@ import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.qeftoClickable
 import dev.nostafobic.qefto.design.rememberReducedMotion
 import dev.nostafobic.qefto.design.sideLight
+import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.ui.shell.Side
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -236,6 +237,25 @@ private fun easeOutBack(t: Float): Float {
     return 1f + c3 * x * x * x + c1 * x * x
 }
 
+/** The outer edge of a side's piece in the mark's 100 units, from its left end to its right: its middle, its slope, and out. */
+internal class SideEdge(from: Offset, to: Offset, centroid: Offset) {
+    val middle = (from + to) / 2f
+    val angle = kotlin.math.atan2(to.y - from.y, to.x - from.x) * 180f / PI.toFloat()
+    val out = Offset(to.y - from.y, from.x - to.x).let { it / it.getDistance() }.let { n ->
+        val away = middle - centroid
+        if (n.x * away.x + n.y * away.y < 0f) n * -1f else n
+    }
+}
+
+/** The outer edges of Media, Hub, Cloud and Files ([QeftoMark.clockwise]). */
+internal val sideEdges: List<SideEdge> = listOf(
+    Offset(49.02f, 0.84f) to Offset(90.29f, 29.08f), Offset(66.99f, 89.68f) to Offset(93.97f, 52.33f),
+    Offset(12.65f, 76.99f) to Offset(47.84f, 99.32f), Offset(6.41f, 50.77f) to Offset(30.14f, 8.71f),
+).mapIndexed { k, (from, to) -> SideEdge(from, to, QeftoMark.centroids[QeftoMark.clockwise[k]]) }
+
+/** How far a side's name stands from its piece's edge; its own padding adds 4 dp. */
+private val SIDES_NAME_GAP = 2.dp
+
 /**
  * QEFTO's sides as a live, touchable logo (beta22.1, the owner: "make the logo sides moving, real-time zooming in and
  * out, with interaction and motion graphics").
@@ -365,6 +385,22 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
             return 0.17f * easeOutBack(local(k)) + 0.11f * lifts[k].value + drift + pop
         }
         fun twistOf(k: Int): Float = sin(PI.toFloat() * local(k)) * 30f * (if (k % 2 == 0) 1f else -1f)
+        /**
+         * Where the middle of piece [k]'s outer edge is on screen, and which way is out from it, turning, twisting and
+         * swelling with the piece (2.1.1, the owner's marked photo: the names stand along these edges).
+         */
+        fun edgeOf(k: Int): Pair<Offset, Offset> {
+            val g = side(); val unit = g / 100f
+            val centroid = QeftoMark.centroids[QeftoMark.clockwise[k]]
+            val edge = sideEdges[k]
+            val swell = 1f + 0.14f * lifts[k].value
+            fun turned(o: Offset, degrees: Float): Offset {
+                val a = degrees * PI.toFloat() / 180f
+                return Offset(o.x * cos(a) - o.y * sin(a), o.x * sin(a) + o.y * cos(a))
+            }
+            val local = centroid + turned((edge.middle - centroid) * swell, twistOf(k)) + (centroid - Offset(50f, 50f)) * spreadOf(k)
+            return centre() + turned((local - Offset(50f, 50f)) * unit, spin()) to turned(edge.out, spin() + twistOf(k))
+        }
         fun light(): Float = chosen?.let { from + Math.floorMod(it.ordinal - from, 4) * travel.value } ?: from.toFloat()
         /** Where piece [k]'s centre is on screen, with all of the above. */
         fun pieceCentre(k: Int): Offset {
@@ -618,10 +654,8 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
             }
         }
 
-        QeftoMark.clockwise.forEachIndexed { k, piece ->
+        QeftoMark.clockwise.indices.forEach { k ->
             val target = Side.entries[k]
-            val d = QeftoMark.centroids[piece] - Offset(50f, 50f)
-            val dir = d / d.getDistance()
             // The side's icon, cut out of its piece; it pops in as the piece unfolds and grows with it when lifted.
             QeftoIcon(target.icon, null, size = 26.dp, tint = background, modifier = Modifier.layout { measurable, constraints ->
                 val icon = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
@@ -636,7 +670,8 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
                 scaleX = s; scaleY = s
                 rotationZ = spin() + twistOf(k)
             })
-            // Its name, sliding out from the piece.
+            // Its name along the piece's outer edge, just off it, sliding out from the piece (2.1.1, the owner's marked
+            // photo; it stood level, further out). It turns with the piece.
             QeftoText(target.title, style = Qefto.type.label,
                 // rc11: on the frosted menu every name is in the ink (owner's example), over the shade.
                 color = if (frosted || target == (chosen ?: current) || hovered == k) QeftoColors.White else QeftoColors.Muted,
@@ -644,16 +679,19 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
                     val label = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
                     layout(label.width, label.height) {
                         val shown = ((local(k) - 0.55f) / 0.4f).coerceIn(0f, 1f)
-                        val reach = side() * 0.5f + (12.dp.toPx() + 18.dp.toPx() * easeOutBack(shown)) + 10.dp.toPx() * lifts[k].value
-                        val at = centre() + dir * reach
+                        val (edge, out) = edgeOf(k)
+                        val at = edge + out * (label.height / 2f + SIDES_NAME_GAP.toPx() * easeOutBack(shown))
                         label.place((at.x - label.width / 2f).toInt(), (at.y - label.height / 2f).toInt())
                     }
-                }.graphicsLayer { alpha = ((local(k) - 0.55f) / 0.4f).coerceIn(0f, 1f) * words() }
+                }.graphicsLayer {
+                    alpha = ((local(k) - 0.55f) / 0.4f).coerceIn(0f, 1f) * words()
+                    rotationZ = sideEdges[k].angle + spin() + twistOf(k)
+                }
                     .qeftoClickable(label = "${target.title}: ${target.tagline}", shape = RoundedCornerShape(QeftoRadius.chip)) { choose(k) }
                     .padding(horizontal = QeftoSpace.s, vertical = QeftoSpace.xs)
-                    .semantics { contentDescription = target.title + if (target == current) ", current side" else "" })
+                    .semantics { contentDescription = if (target == current) tr("{}, current side", target.title) else target.title })
         }
-        QeftoText("Slide to a side, or tap one", style = Qefto.type.caption, color = if (frosted) ink.copy(alpha = SIDES_HINT) else QeftoColors.Muted, modifier = Modifier.layout { measurable, constraints ->
+        QeftoText(tr("Slide to a side, or tap one"), style = Qefto.type.caption, color = if (frosted) ink.copy(alpha = SIDES_HINT) else QeftoColors.Muted, modifier = Modifier.layout { measurable, constraints ->
             val text = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
             layout(text.width, text.height) {
                 text.place((middle.x - text.width / 2f).toInt(), (middle.y + big / 2f + 84.dp.toPx()).toInt())

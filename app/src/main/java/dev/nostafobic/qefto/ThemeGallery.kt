@@ -50,6 +50,7 @@ import dev.nostafobic.qefto.design.QeftoLooks
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.qeftoClickable
+import dev.nostafobic.qefto.design.tr
 
 /*
  * The theme picker. beta65 showed a big card per theme; beta66 (owner: "taking so much space and looks messy... add
@@ -94,9 +95,11 @@ internal fun ThemeGallery(store: GrabStore, prefs: Preferences) {
         // 2.0.1 (owner): Day or Night chosen at the top stays; picking the other half's theme no longer switches to it.
         val apply = { store.setPreferences { p -> if (look.dark) p.copy(nightLook = look.key) else p.copy(dayLook = look.key) } }
         if (grows) grow!!.start(look, face!!, apply, closeYou!!, offer) else apply()
-        if (!showsNow) toast.show("${look.name} is your ${if (look.dark) "night" else "day"} theme. It shows " + when (prefs.theme) {
-            "system" -> "when the phone is in ${if (look.dark) "dark" else "light"} mode."
-            else -> "when you pick ${if (look.dark) "Night" else "Day"} at the top right."
+        if (!showsNow) toast.show(when (prefs.theme) {
+            "system" -> if (look.dark) tr("{} is your night theme. It shows when the phone is in dark mode.", tr(look.name))
+                else tr("{} is your day theme. It shows when the phone is in light mode.", tr(look.name))
+            else -> if (look.dark) tr("{} is your night theme. It shows when you pick Night at the top right.", tr(look.name))
+                else tr("{} is your day theme. It shows when you pick Day at the top right.", tr(look.name))
         })
     }
     Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
@@ -106,10 +109,10 @@ internal fun ThemeGallery(store: GrabStore, prefs: Preferences) {
             view.getLocationOnScreen(origin)
             faces[look.key] = c.boundsInWindow().translate(origin[0].toFloat(), origin[1].toFloat())
         }
-        ThemeGrid("Day theme", R.drawable.ic_sun, QeftoLooks.light, prefs.dayLook, placed, ::pick)
+        ThemeGrid(tr("Day theme"), R.drawable.ic_sun, QeftoLooks.light, prefs.dayLook, placed, ::pick)
         GlassDivider()
-        ThemeGrid("Night theme", R.drawable.ic_moon, QeftoLooks.dark, prefs.nightLook, placed, ::pick)
-        Note("Day, Night or Auto: the switch at the top right. Video always plays on black.")
+        ThemeGrid(tr("Night theme"), R.drawable.ic_moon, QeftoLooks.dark, prefs.nightLook, placed, ::pick)
+        Note(tr("Day, Night or Auto: the switch at the top right. Video always plays on black."))
     }
 }
 
@@ -118,7 +121,7 @@ internal fun ThemeGallery(store: GrabStore, prefs: Preferences) {
 private fun ThemeGrid(label: String, icon: Int, looks: List<QeftoLook>, chosen: String,
     placed: (QeftoLook, androidx.compose.ui.layout.LayoutCoordinates) -> Unit, pick: (QeftoLook) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-        SectionLabel(label, looks.firstOrNull { it.key == chosen }?.name ?: "", icon)
+        SectionLabel(label, looks.firstOrNull { it.key == chosen }?.name?.let { tr(it) } ?: "", icon)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val gap = QeftoSpace.s
             val columns = themeColumns(maxWidth, gap)
@@ -161,8 +164,8 @@ internal fun ThemeChip(look: QeftoLook, chosen: Boolean, modifier: Modifier = Mo
     Box(
         modifier
             .aspectRatio(THEME_PREVIEW_RATIO)
-            .qeftoClickable(label = "Use ${look.name}", shape = outer, onClick = onClick)
-            .semantics { selected = chosen; contentDescription = "${look.name}. ${look.mood}" }
+            .qeftoClickable(label = tr("Use {}", tr(look.name)), shape = outer, onClick = onClick)
+            .semantics { selected = chosen; contentDescription = "${tr(look.name)}. ${tr(look.mood)}" }
             // N-363: the chosen one's plate, the theme's colour, fades in round the preview as the preview settles smaller.
             .drawBehind {
                 if (ring > 0.01f) drawRoundRect(plate.copy(alpha = ring.coerceIn(0f, 1f)),

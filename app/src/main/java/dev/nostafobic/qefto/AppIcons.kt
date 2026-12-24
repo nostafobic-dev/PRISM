@@ -49,6 +49,8 @@ import dev.nostafobic.qefto.design.QeftoLooks
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.qeftoClickable
+import dev.nostafobic.qefto.design.num
+import dev.nostafobic.qefto.design.tr
 
 /**
  * beta85 (owner: "add theme matching app icon … get them from" the intros; "confirm before changing the icon. If user
@@ -120,7 +122,7 @@ internal object AppIcons {
         "radar" to R.drawable.ic_qefto_launcher_radar, "jade" to R.drawable.ic_qefto_launcher_jade,
     )
 
-    fun name(key: String): String = QeftoLooks.of(key).name
+    fun name(key: String): String = tr(QeftoLooks.of(key).name)
 
     // ---- beta87: the icon and Day / Night ------------------------------------------------------------------------
     // Owner (recording: Day at the top turned QEFTO to the day theme but the Kiln icon stayed): "while switching to
@@ -201,7 +203,7 @@ internal fun AppIconPrompts(shown: String, dayLook: String, nightLook: String) {
     androidx.compose.runtime.LaunchedEffect(shown, AppIcons.following) {
         if (AppIcons.following && AppIcons.current(context) != shown) {
             AppIcons.apply(context, shown)
-            toast.show("App icon now matches ${AppIcons.name(shown)}.")
+            toast.show(tr("App icon now matches {}.", AppIcons.name(shown)))
         }
     }
     when (val q = AppIcons.question) {
@@ -215,13 +217,13 @@ internal fun AppIconPrompts(shown: String, dayLook: String, nightLook: String) {
 @Composable
 internal fun AppIconFollowDialog(dayLook: String, nightLook: String, done: () -> Unit) {
     val context = LocalContext.current
-    GlassDialog(done, "Change the app icon with day and night?", actions = {
-        GlassButton("Not now", done, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
-        GlassButton("Yes, follow", { AppIcons.setFollowing(context, true); done() }, kind = ButtonKind.Primary)
+    GlassDialog(done, tr("Change the app icon with day and night?"), actions = {
+        GlassButton(tr("Not now"), done, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton(tr("Yes, follow"), { AppIcons.setFollowing(context, true); done() }, kind = ButtonKind.Primary)
     }) {
         // beta98 (owner: the sun, dot and moon emoji looked "very unprofessional"; chose one morphing tile).
         DayNightTile(dayLook, nightLook, 96.dp, Modifier.fillMaxWidth())
-        Note("In Auto, Qefto follows the phone's dark mode. The icon can follow it too: your day theme's icon by day and your night theme's by night. It changes while Qefto is open, so after the phone switches it catches up when you next open Qefto. Turn it off any time in You → App icon.")
+        Note(tr("In Auto, Qefto follows the phone's dark mode. The icon can follow it too: your day theme's icon by day and your night theme's by night. It changes while Qefto is open, so after the phone switches it catches up when you next open Qefto. Turn it off any time in You → App icon."))
     }
 }
 
@@ -247,7 +249,7 @@ internal fun DayNightTile(dayLook: String, nightLook: String, size: Dp, modifier
     androidx.compose.foundation.layout.Column(modifier, horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
         Box(Modifier.size(size).clip(shape)
-            .semantics { contentDescription = "The app icon: ${AppIcons.name(dayLook)} by day, ${AppIcons.name(nightLook)} by night" }) {
+            .semantics { contentDescription = tr("The app icon: {} by day, {} by night", AppIcons.name(dayLook), AppIcons.name(nightLook)) }) {
             AppIconImage(dayLook, size)
             // The night icon inside the sweep's circle, or what a sweep of day has left of it. The circle grows from the lower
             // left corner; its edge is the horizon.
@@ -269,8 +271,8 @@ internal fun DayNightTile(dayLook: String, nightLook: String, size: Dp, modifier
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.l), verticalAlignment = Alignment.CenterVertically) {
-            QeftoText("Day", style = Qefto.type.label, tint = { androidx.compose.ui.graphics.lerp(bright, quiet, now().night) })
-            QeftoText("Night", style = Qefto.type.label, tint = { androidx.compose.ui.graphics.lerp(quiet, bright, now().night) })
+            QeftoText(tr("Day"), style = Qefto.type.label, tint = { androidx.compose.ui.graphics.lerp(bright, quiet, now().night) })
+            QeftoText(tr("Night"), style = Qefto.type.label, tint = { androidx.compose.ui.graphics.lerp(quiet, bright, now().night) })
         }
     }
 }
@@ -318,15 +320,15 @@ internal fun AppIconDialog(key: String, every: Boolean = false, done: () -> Unit
     val restoring = key == AppIcons.DEFAULT
     // beta87: asked after a Day / Night tap, it can be told to do this every time (the icon then follows by itself).
     var always by remember { mutableStateOf(false) }
-    GlassDialog(done, if (restoring) "Restore the default icon?" else "Use the ${AppIcons.name(key)} icon too?", actions = {
-        GlassButton("Keep current", done, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
-        GlassButton(if (restoring) "Restore" else "Change icon", {
+    GlassDialog(done, if (restoring) tr("Restore the default icon?") else tr("Use the {} icon too?", AppIcons.name(key)), actions = {
+        GlassButton(tr("Keep current"), done, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton(if (restoring) tr("Restore") else tr("Change icon"), {
             // An icon chosen by hand stays: following would change it straight back.
             if (!every && AppIcons.following) AppIcons.setFollowing(context, false)
             AppIcons.apply(context, key)
             if (every && always) AppIcons.setFollowing(context, true)
             done()
-            toast.show(if (restoring) "Qefto has its default icon again." else "Qefto's icon is now ${AppIcons.name(key)}.")
+            toast.show(if (restoring) tr("Qefto has its default icon again.") else tr("Qefto's icon is now {}.", AppIcons.name(key)))
         }, kind = ButtonKind.Primary)
     }) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.l, Alignment.CenterHorizontally),
@@ -335,8 +337,8 @@ internal fun AppIconDialog(key: String, every: Boolean = false, done: () -> Unit
             QeftoText("→", style = Qefto.type.title, color = QeftoColors.Muted)
             AppIconImage(key, 64.dp)
         }
-        Note("Qefto stays open and the new icon shows in a few seconds. Some launchers take the old one off the home screen: add Qefto again from the app drawer. Change it back any time in You → App icon.")
-        if (every) dev.nostafobic.qefto.design.ToggleRow("Do this every time", "Change the icon with Day and Night by itself, without asking.", always, { always = it })
+        Note(tr("Qefto stays open and the new icon shows in a few seconds. Some launchers take the old one off the home screen: add Qefto again from the app drawer. Change it back any time in You → App icon."))
+        if (every) dev.nostafobic.qefto.design.ToggleRow(tr("Do this every time"), tr("Change the icon with Day and Night by itself, without asking."), always, { always = it })
     }
 }
 
@@ -366,9 +368,9 @@ internal fun AppIconSettings() {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
             QeftoText(if (current == AppIcons.DEFAULT) "Qefto" else AppIcons.name(current), style = Qefto.type.headline)
             Note(when {
-                AppIcons.following -> "${AppIcons.name(prefs.dayLook)} by day, ${AppIcons.name(prefs.nightLook)} by night"
-                current == AppIcons.DEFAULT -> "The default icon, on your home screen"
-                else -> "On your home screen"
+                AppIcons.following -> tr("{} by day, {} by night", AppIcons.name(prefs.dayLook), AppIcons.name(prefs.nightLook))
+                current == AppIcons.DEFAULT -> tr("The default icon, on your home screen")
+                else -> tr("On your home screen")
             })
         }
     }
@@ -391,9 +393,9 @@ internal fun AppIconSettings() {
     }
     // beta87: the icon can follow Day and Night by itself (asked when Auto is chosen, or "every time" after a tap).
     dev.nostafobic.qefto.design.GlassDivider()
-    dev.nostafobic.qefto.design.ToggleRow("Change with day and night", "Your day theme's icon by day, your night theme's by night, changed while Qefto is open.",
+    dev.nostafobic.qefto.design.ToggleRow(tr("Change with day and night"), tr("Your day theme's icon by day, your night theme's by night, changed while Qefto is open."),
         AppIcons.following, { on -> AppIcons.setFollowing(context, on) }, icon = R.drawable.ic_theme_auto)
-    if (current != AppIcons.DEFAULT) GlassButton("Restore default icon", { asking = AppIcons.DEFAULT }, Modifier.fillMaxWidth(),
+    if (current != AppIcons.DEFAULT) GlassButton(tr("Restore default icon"), { asking = AppIcons.DEFAULT }, Modifier.fillMaxWidth(),
         icon = R.drawable.ic_reset, kind = ButtonKind.Secondary)
     asking?.let { key -> AppIconDialog(key) { asking = null } }
 }
@@ -407,8 +409,8 @@ private fun IconCell(key: String, chosen: Boolean, cell: Dp, onClick: () -> Unit
     val tile = cell * 0.82f
     val corner = RoundedCornerShape(tile * (14f / 48f))
     Box(Modifier.size(cell)
-        .qeftoClickable(label = "${AppIcons.name(key)} icon", shape = corner, onClick = onClick)
-        .semantics { selected = chosen; contentDescription = "${AppIcons.name(key)} icon" + if (chosen) ", in use" else "" },
+        .qeftoClickable(label = tr("{} icon", AppIcons.name(key)), shape = corner, onClick = onClick)
+        .semantics { selected = chosen; contentDescription = if (chosen) tr("{} icon, in use", AppIcons.name(key)) else tr("{} icon", AppIcons.name(key)) },
         contentAlignment = Alignment.Center) {
         Box(Modifier.size(tile).then(if (chosen) Modifier.clip(corner).background(QeftoColors.Accent) else Modifier), contentAlignment = Alignment.Center) {
             AppIconImage(key, tile * if (chosen) 0.84f else 1f)
@@ -421,13 +423,13 @@ private fun IconCell(key: String, chosen: Boolean, cell: Dp, onClick: () -> Unit
 private fun MoreIcons(open: Boolean, hidden: Int, total: Int, cell: Dp, onClick: () -> Unit) {
     val tile = cell * 0.82f
     val corner = RoundedCornerShape(tile * (14f / 48f))
-    val label = if (open) "Show fewer icons" else "Show all $total icons"
+    val label = if (open) tr("Show fewer icons") else tr("Show all {} icons", total)
     Box(Modifier.size(cell).qeftoClickable(label = label, shape = corner, onClick = onClick)
         .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         Box(Modifier.size(tile).clip(corner).background(QeftoColors.Well), contentAlignment = Alignment.Center) {
             if (open) dev.nostafobic.qefto.design.QeftoIcon(R.drawable.ic_chevron, null, size = tile * 0.42f, tint = QeftoColors.White,
                 modifier = Modifier.graphicsLayer { rotationZ = -90f })
-            else QeftoText("+$hidden", style = Qefto.type.label, color = QeftoColors.White)
+            else QeftoText(num("+$hidden"), style = Qefto.type.label, color = QeftoColors.White)
         }
     }
 }
