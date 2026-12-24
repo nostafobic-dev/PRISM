@@ -336,8 +336,11 @@ keep the song screen; ⌄, Back or a swipe down leave it for the song bar.
 PlaybackService (MediaSessionService: background audio, notification, sleep timer, SafeMedia hides Safe names)
  ├─ PlaybackMemory.kt  resume point, audio track, speed, repeat/shuffle, Continue watching
  ├─ UpNext.kt          5-second countdown between videos; `controls` (N-371): the media session's player, Play at a video's end = again
- ├─ PlayerSubtitles.kt tracks without "default", picture subtitles (CueImage)
- ├─ MatroskaSeeking.kt MKV without a usable index (QeftoExtractors)
+ ├─ QuickSeek.kt       2.1.1 (N-390): every jump in a video, the picture following the finger; QuickRenderers (its decoder's speed)
+ ├─ PlayerBuffer.kt    how much is kept ready ahead, and the 12 s behind
+ ├─ PlayerSubtitles.kt tracks without "default", picture subtitles (CueImage); OwnTracks (N-391): a track picked is the file's own
+ ├─ MatroskaSeeking.kt MKV without a usable index (QeftoExtractors): its own index first, else a search by time
+ ├─ MkvIndex.kt        2.1.1 (N-392): finds that index (IndexHunt), reads it (MkvIndex, Ebml)
  └─ cloud/CloudStreams qefto-cloud:// sources
 MiniPlayer.kt (the song bar above the tab bar while something plays outside the player: rc3 swipe down closes; a video
 as audio shows as a song, `MiniState.asAudio`; the floating video box went in N-352) + PlayerHandoff.kt (`VideoHandoff`:
@@ -345,7 +348,7 @@ the picture's view and copies of its frame for ambient mode)
 ```
 
 Media side also has `MediaIndex.kt` (Fix for unjumpable videos). Pictures use `ImageViewer.kt`, not the player.
-**Tests:** `PlayerScreenshotTest`, `Part5Test` (2.0.1 part 5: swipe-to-seek by length and speed, `SwipeSeek`; 2.1.1: `SwipeSeek.place`, a small swipe's 3 to 7 seconds, N-389), `Part5bTest` (2.0.1 part 5b: tip kit, walks, floating tips, inline cards, moments, the six themes' fonts), `Beta38Test`, `Beta39Test`, `Beta41Test`, `Beta43Test`, `Beta44Test`,
+**Tests:** `PlayerScreenshotTest`, `Part5Test` (2.0.1 part 5: swipe-to-seek by length and speed, `SwipeSeek`; 2.1.1: `SwipeSeek.place`, a small swipe's 3 to 7 seconds, N-389), `FilmPlayerTest` (2.1.1: a real player and controller: picture subtitles again and again, swipe after swipe, MKVs with their index elsewhere), `QuickSeekTest`, `MkvIndexTest`, `Part5bTest` (2.0.1 part 5b: tip kit, walks, floating tips, inline cards, moments, the six themes' fonts), `Beta38Test`, `Beta39Test`, `Beta41Test`, `Beta43Test`, `Beta44Test`,
 `Beta45Test`, `Beta46Test`, `Beta47Test`, `Beta48Test`, `Beta51Test`, `Beta52Test`, `Beta57Test`, `Beta79Test`,
 `Beta80Test`, `Beta88Test`, `Beta89Test`, `Beta90Test`, `Rc3Test` (unlock knob), `Rc23Test` (edge swipes, zoom to
 fill, ambient mode), `Rc24Test` (ambient mode in full screen, mirrored copies, the menu), `Rc31Test` (N-304: no spin after a turn, jump cuts on every
@@ -478,7 +481,9 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | ⋯ › Details wrong (size, where, added) | `PlayerDetails.kt` (`PlayingFile.find`, `DetailsSection`), `PlayerActivity.kt` (`loadWhere`) |
 | Player controls, gestures (swipe zones upright and full screen; rc23: swipes from the top/bottom edge left to the system, `fromSystemEdge`, `systemEdgeBands`), lock (`SwipeToUnlock`, `accentOnWhite`), skip, Up next | `PlayerUi.kt` (`VideoStage`), `design/Media.kt`, `SwipeZones.kt`, `UpNext.kt` (`controls`: Play and Next at a video's end); the picture's shape: `PlayerActivity.kt` (`ScreenKind.sizeOf`), `MiniPlayer.kt` (`MiniState.next`), `Final371PlayerTest`; rotate lock: `PlayerActivity.kt` (`PlayerRotation`, `lockOrientation`) |
 | Zoom to fill (pinch only), ambient mode (glow upright and in full screen's bars, ⋯ switch; frames not read: beta log) | `PlayerUi.kt` (`VideoStage`: `fillScale`, `pinchFill`, `ZoomNote`; `PlaybackOptions`), `PlayerAmbient.kt` (`rememberAmbientLight`, `AmbientGlow`, `mirrorEdges`, `AmbientLog`), `PlayerActivity.kt` (`frame`, `setAmbient`, prefs `ambient`), `PlayerHandoff.kt` (`VideoHandoff.capture`) |
-| Seeking fails in a file | `MatroskaSeeking.kt`, `MediaIndex.kt` |
+| Seeking fails in a file, or a film from the cloud takes long to open where it was left | `MatroskaSeeking.kt`, `MkvIndex.kt` (the log's "MKV of … min" lines), `MediaIndex.kt`; `Beta45Test`, `MkvIndexTest`, `FilmPlayerTest` |
+| A swipe or jump in a video sticks, flickers or loses its sound | `QuickSeek.kt`, `PlayerUi.kt` (`follow`, `letGo`, `WAIT_MS`), `PlayerActivity.kt` (`seekTo`, `clock`), `PlayerBuffer.kt`; `QuickSeekTest`, `FilmPlayerTest` |
+| A video stops at once with an error when opened again | the log's "Playback error"; `PlayerSubtitles.kt` (`OwnTracks`); `FilmPlayerTest` |
 | Subtitles / audio tracks | `PlayerSubtitles.kt`, `PlaybackMemory.kt`, `PlayerActivity.kt` (track menus) |
 | Notification / lock screen / PiP buttons | `PlaybackService.kt` (`SafeMedia`: Safe names hidden), `PlayerActivity.kt` (`pipKeys`) |
 | Hub won't start / address / certificate | `HubService.kt`, `HubRuntime.kt`, `HubTls.kt`, `HubScreen.kt` (`HubHome`, `startHub`) |

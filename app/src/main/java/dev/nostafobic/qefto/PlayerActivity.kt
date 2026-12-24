@@ -105,6 +105,8 @@ class PlayerActivity : ComponentActivity() {
     override fun onStart() { super.onStart(); if (secure) secureShowing = true }
     override fun onStop() {
         if (secure) secureShowing = false
+        // A swipe the screen left under the finger doesn't hold the video (N-390).
+        PlaybackService.letGo(null)
         super.onStop()
     }
 
@@ -197,6 +199,9 @@ class PlayerActivity : ComponentActivity() {
             } else view.queue
         val size = p.videoSize
         val id = p.currentMediaItem?.mediaId
+        // N-390: a jump holds the player for a moment; to the screen a playing video plays on.
+        val jumping = p.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_SCRUBBING
+        val playing = p.isPlaying || jumping && p.playWhenReady
         // beta38: a player handed new files keeps the last file's tracks and picture size until it has read the new one
         // (Media3 does this on purpose), so after a song, a video opened on the music screen for a moment. Those count
         // only once reported for this file; until then its name (or Android's type for it) decides.
@@ -210,11 +215,15 @@ class PlayerActivity : ComponentActivity() {
         val own = kind.sizeOf(id, size)
         val shaped = own != null
         val aspect = if (own != null && own.height > 0) own.width * own.pixelWidthHeightRatio / own.height else 16f / 9
+        // N-390: sound and subtitles rest during a jump and come back a moment after it: the ones picked stay marked.
+        val sounds = tracks(p, C.TRACK_TYPE_AUDIO)
+        val resting = jumping || sounds.none { it.selected } && C.TRACK_TYPE_AUDIO !in p.trackSelectionParameters.disabledTrackTypes &&
+            view.audioTracks.any { it.selected } && view.audioTracks.map { it.id } == sounds.map { it.id }
         view = view.copy(
             // beta38: the current file's own name first; the player's merged details can still be the last file's.
             title = (SafeMedia.title(p.currentMediaItem) ?: p.mediaMetadata.title?.toString()).orEmpty().substringBeforeLast('.'),
-            playing = p.isPlaying,
-            buffering = p.playbackState == Player.STATE_BUFFERING && p.playWhenReady,
+            playing = playing,
+            buffering = p.playbackState == Player.STATE_BUFFERING && p.playWhenReady && !jumping,
             video = video, asAudio = asAudio, aspect = aspect.coerceIn(0.4f, 2.4f), shaped = shaped,
             // beta60: decided by known shapes only, so the full-screen button doesn't pop in while the next one loads.
             wide = fullScreenable(view.wide, shaped, aspect),
@@ -226,10 +235,10 @@ class PlayerActivity : ComponentActivity() {
                     e.errorCode in 2000..2999) tr("Couldn't reach your cloud. Check your connection; it tries again when you press play.")
                 else tr("This file can't be played here. It may be damaged or use an unsupported codec.")
             }.orEmpty(),
-            audioTracks = tracks(p, C.TRACK_TYPE_AUDIO), textTracks = tracks(p, C.TRACK_TYPE_TEXT),
+            audioTracks = if (resting) view.audioTracks else sounds, textTracks = if (resting) view.textTracks else tracks(p, C.TRACK_TYPE_TEXT),
             hasNext = p.hasNextMediaItem(), hasPrevious = p.hasPreviousMediaItem(),
             unseekable = unseekable(p),
-            details = if (shaped || events == null || events.contains(Player.EVENT_TRACKS_CHANGED)) details(p, own ?: size) else view.details,
+            details = if (!resting && (shaped || events == null || events.contains(Player.EVENT_TRACKS_CHANGED))) details(p, own ?: size) else view.details,
         )
         // beta21: each video plays in its own shape: wide ones sideways and full screen, upright ones upright.
         // beta38: only by its own size, not the one the last video left behind. 2.1.0 (owner after rc10: the player back
@@ -245,7 +254,7 @@ class PlayerActivity : ComponentActivity() {
         // beta32: a cloud song's cover comes from the song itself, once the player has read its tags.
         if (events != null && events.contains(Player.EVENT_MEDIA_METADATA_CHANGED) && dev.nostafobic.qefto.cloud.CloudStreams.isCloud(view.queue.getOrNull(view.index)?.uri))
             lifecycleScope.launch { loadArt() }
-        if (video && p.isPlaying) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (video && playing) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         updatePip()
     }
@@ -339,7 +348,8 @@ class PlayerActivity : ComponentActivity() {
             while (true) {
                 // Leaving (stop): the bar keeps its place while the window goes, not the stopped player's 0.
                 if (leaving) break
-                clock.position = c.currentPosition
+                // N-390: while it jumps, the place it's going to: the next swipe starts there.
+                clock.position = PlaybackService.heading ?: c.currentPosition
                 clock.duration = c.duration.takeIf { it != C.TIME_UNSET }?.coerceAtLeast(0) ?: 0
                 clock.buffered = c.bufferedPosition
                 delay(if (pip) 1_000 else if (c.isPlaying) 200 else 500)
@@ -363,12 +373,13 @@ class PlayerActivity : ComponentActivity() {
 
     private val actions = object : PlayerActions {
         private val c get() = controller
-        override fun playPause() { c?.run { if (isPlaying) pause() else { if (playbackState == Player.STATE_ENDED) seekTo(0); play() } } }
-        override fun seekTo(ms: Long) { c?.seekTo(ms); clock.position = ms }
+        override fun playPause() { c?.run { if (isPlaying || PlaybackService.heading != null && playWhenReady) pause() else { if (playbackState == Player.STATE_ENDED) seekTo(0); play() } } }
+        override fun seekTo(ms: Long) { if (!PlaybackService.jump(ms)) c?.seekTo(ms); clock.position = ms }
+        override fun follow(ms: Long) = PlaybackService.follow(ms)
+        override fun letGo(ms: Long) = PlaybackService.letGo(ms)
         override fun skip(ms: Long) {
             val p = c ?: return
-            val target = (p.currentPosition + ms).coerceIn(0, p.duration.takeIf { it != C.TIME_UNSET } ?: Long.MAX_VALUE)
-            p.seekTo(target); clock.position = target
+            seekTo(((PlaybackService.heading ?: p.currentPosition) + ms).coerceIn(0, p.duration.takeIf { it != C.TIME_UNSET } ?: Long.MAX_VALUE))
         }
         override fun next() { c?.seekToNext() }
         override fun previous() { c?.seekToPrevious() }

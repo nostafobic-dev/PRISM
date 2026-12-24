@@ -26,11 +26,13 @@ class PlaybackService : MediaSessionService() {
     private var fade: Runnable? = null
     private var keeper: PlaybackMemory.Keeper? = null
     private var upNext: UpNext? = null
+    private var quick: QuickSeek? = null
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
-        val player = ExoPlayer.Builder(this)
+        // N-390: jumps in a video follow the finger (QuickSeek).
+        val player = ExoPlayer.Builder(this, QuickRenderers(this))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
@@ -40,6 +42,8 @@ class PlaybackService : MediaSessionService() {
             .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
                 androidx.media3.datasource.DefaultDataSource.Factory(this, dev.nostafobic.qefto.cloud.QeftoNetworkDataSource.Factory(this)),
                 QeftoExtractors()))
+            // N-391: a subtitle or sound track picked before is always the file's own (OwnTracks).
+            .setTrackSelector(OwnTracks(this))
             // N-365: a ceiling on what a streamed video keeps in memory, by phone.
             .setLoadControl(PlayerBuffer.of(this))
             .build()
@@ -52,6 +56,7 @@ class PlaybackService : MediaSessionService() {
         // speed and audio track, put back when it's opened again (PlaybackMemory).
         PlaybackMemory.restore(this, player)
         keeper = PlaybackMemory.Keeper(this, player).also(player::addListener)
+        quick = QuickSeek(player) { keeper?.save() }.also(player::addListener)
         // beta90: "Up next" between videos (UpNext); songs play straight on.
         val next = UpNext(player, sleepsAtEnd = { sleepState.value.endOfItem }, onSleep = { clearSleep() }).also(player::addListener)
         upNext = next
@@ -98,6 +103,8 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         keeper?.release()
         upNext?.release()
+        quick?.release()
+        quick = null
         instance = null
         activeState.value = false
         secureState.value = false
@@ -150,6 +157,15 @@ class PlaybackService : MediaSessionService() {
         /** beta90: Up next's Play now and Cancel. */
         fun playNext() { instance?.upNext?.playNext() }
         fun cancelNext() { instance?.upNext?.cancel() }
+
+        /** Where a video is jumping to, until its picture is up (N-390); null when it isn't. */
+        val heading: Long? get() = instance?.quick?.target
+        /** A finger swiping over the video is at [ms]: the picture goes along. */
+        fun follow(ms: Long) { instance?.quick?.follow(ms) }
+        /** Jumps to [ms] ([QuickSeek]); false: the caller asks the player itself. */
+        fun jump(ms: Long): Boolean = instance?.quick?.jump(ms) == true
+        /** A swipe was given up (back to [ms]), or its screen is gone (null: it stays where it got to). */
+        fun letGo(ms: Long?) { instance?.quick?.letGo(ms) }
 
         fun markSecure(on: Boolean) { secureState.value = on; if (!on) SafeMedia.forget() }
 

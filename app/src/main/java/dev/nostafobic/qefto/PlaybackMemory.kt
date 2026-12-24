@@ -203,7 +203,8 @@ internal object PlaybackMemory {
         fun save() {
             val k = key ?: return
             val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: return
-            if (player.playbackState == Player.STATE_IDLE) return
+            // N-390: a swipe makes many small jumps; only where it ends is worth keeping.
+            if (player.playbackState == Player.STATE_IDLE || player.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_SCRUBBING) return
             savePosition(context, k, name, uri, player.currentPosition.coerceAtLeast(0), duration, video())
         }
 

@@ -6,6 +6,24 @@ Newest first.
 
 Qefto in Bangla, part by part. Inside Hub and Files most words are still in English until their parts are done.
 
+**Films in the player** (in English too)
+
+**Fixed**
+- **A long film opens again from Continue watching**, from Files and from the Cloud. With picture subtitles (as on a Blu-ray) it played the first time and stopped at once, black, every time after, until Qefto was closed. Any subtitle picked before could do the same.
+- **Swipe after swipe, the picture follows your finger.** It stood still for up to a second and a half after each swipe, longer when the next one came before it had moved, and the sound was gone for two. Now the picture moves while your finger does, and playing goes on where you let go. The seek bar, the 10-second buttons and a double tap go the same way.
+- **Jumps in an MKV go straight to their place.** In many films the list that says where each moment is sits where the player didn't look, so it searched the whole film for every jump: from the Cloud, 12 to 17 seconds before a 2.6 GB film opened where it was left. Qefto finds that list now. In a film that has none, the picture no longer waits for the next scene after a jump.
+
+**Changed**
+- The loading mark over a video shows only when it really waits (after half a second), so it no longer flashes at every jump.
+- The last 12 seconds stay in memory, so a small swipe back is as quick as one forward (not on a phone with little memory).
+
+**Test this**
+- Open the long film from Continue watching in Files, close it, open it again a few times. Then the same from the Cloud's Continue watching: it should start within a few seconds.
+- In that film swipe five or six times quickly, forward and back, upright and in full screen, then let it play: picture and sound should go on at once, together.
+- Turn its subtitles off and on, and pick another audio track, then swipe again.
+- A short video from Files and one from the Cloud: opening, swiping and the 10-second buttons, as before.
+- If something still sticks, send the log (You › Troubleshooting log): it now says how each film's jumps are found ("its index found…").
+
 **Swipe to seek is finer** (in English too)
 
 **Changed**

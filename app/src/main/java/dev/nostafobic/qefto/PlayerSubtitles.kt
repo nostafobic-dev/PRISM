@@ -2,7 +2,14 @@ package dev.nostafobic.qefto
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.media3.common.Timeline
+import androidx.media3.common.TrackGroup
 import androidx.media3.common.text.Cue
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.exoplayer.trackselection.ExoTrackSelection
+import androidx.media3.exoplayer.upstream.BandwidthMeter
 
 /**
  * beta88 (owner: "the subtitles aren't working in the video player"). Two reasons, both fixed here:
@@ -195,6 +202,38 @@ internal object PlayerSubtitles {
         if (x == y) return true
         fun three(code: String) = runCatching { java.util.Locale(code).isO3Language }.getOrNull()
         return three(x)?.let { it == three(y) } == true
+    }
+}
+
+/**
+ * 2.1.1 (the owner, with a recording and a log: "I play long video from continue watching. Both, from cloud and files side";
+ * N-391): the file's own tracks are always the ones played.
+ *
+ * A film with picture subtitles played the first time, and stopped at once each time after. The player's screen reaches the
+ * player through Media3's controller, which hands the track picked back as a copy, and the copy leaves out how a subtitle's
+ * lines follow each other (Media3 1.9.0: Format's bundle has no cueReplacementBehavior, and its equals doesn't look at it). The next time the file
+ * opened, its picture subtitles were played by that copy, as text ones, which must say how long each line stays; picture
+ * ones, and an MP4's text ones, don't, and the whole player stopped with an error. Now a track picked is only used to find the file's own.
+ */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+internal class OwnTracks private constructor(context: android.content.Context, private val own: Own) : DefaultTrackSelector(context, own) {
+    constructor(context: android.content.Context) : this(context, Own())
+
+    override fun selectAllTracks(mappedTrackInfo: MappedTrackInfo, rendererFormatSupports: Array<out Array<IntArray>>,
+        rendererMixedMimeTypeAdaptationSupports: IntArray, params: Parameters): Array<ExoTrackSelection.Definition?> {
+        // Called just before the choices are made, on the same thread.
+        own.groups = (0 until mappedTrackInfo.rendererCount).flatMap { r -> mappedTrackInfo.getTrackGroups(r).let { all -> (0 until all.length).map(all::get) } }
+        return super.selectAllTracks(mappedTrackInfo, rendererFormatSupports, rendererMixedMimeTypeAdaptationSupports, params)
+    }
+
+    class Own(private val made: ExoTrackSelection.Factory = AdaptiveTrackSelection.Factory()) : ExoTrackSelection.Factory {
+        var groups: List<TrackGroup> = emptyList()
+
+        override fun createTrackSelections(definitions: Array<out ExoTrackSelection.Definition?>, bandwidthMeter: BandwidthMeter,
+            mediaPeriodId: MediaSource.MediaPeriodId, timeline: Timeline): Array<ExoTrackSelection?> =
+            made.createTrackSelections(Array(definitions.size) { i ->
+                definitions[i]?.let { d -> groups.firstOrNull { it == d.group }?.takeIf { it !== d.group }?.let { ExoTrackSelection.Definition(it, d.tracks, d.type) } ?: d }
+            }, bandwidthMeter, mediaPeriodId, timeline)
     }
 }
 

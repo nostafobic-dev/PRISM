@@ -230,6 +230,10 @@ internal class PlayerClock {
 internal interface PlayerActions {
     fun playPause()
     fun seekTo(ms: Long)
+    /** 2.1.1 (N-390): a finger swiping over the video is at [ms]: the picture goes along where it can. [seekTo] ends it. */
+    fun follow(ms: Long) {}
+    /** The swipe was given up: back to [ms]. */
+    fun letGo(ms: Long) {}
     fun skip(ms: Long)
     fun next()
     fun previous()
@@ -895,6 +899,9 @@ internal fun pinchFill(ratio: Float, filling: Boolean): Boolean = when {
     else -> filling
 }
 
+/** How long a video may load before the mark says so. */
+private const val WAIT_MS = 450L
+
 /** How long "Zoomed to fill" or "Original" shows after a change. */
 internal const val ZOOM_NOTE_MS = 1_400L
 /** rc23: "Zoomed to fill" or "Original", over the video for a moment (and read out by screen readers). */
@@ -956,6 +963,12 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
     val tipContext = androidx.compose.ui.platform.LocalContext.current
     val seekFrom = remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     val seekTo = remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    val latestActions by androidx.compose.runtime.rememberUpdatedState(actions)
+    // The screen left in the middle of a swipe (it turned, the player closed): the video doesn't wait for a finger that's gone.
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (seeking) latestActions.letGo(seekFrom.longValue) } }
+    // N-390: the loading mark is for a wait. It stood on the picture for a moment after every jump.
+    var waiting by remember { mutableStateOf(false) }
+    LaunchedEffect(view.buffering) { if (view.buffering) { delay(WAIT_MS); waiting = true } else waiting = false }
     // Part 3 (owner: a seek by swipe or double tap "shows only the loading mark, never the whole controls flashing"):
     // the player isn't playing while it loads after a jump, which used to bring every control up for a moment; only a
     // pause by the user does now. The loading mark shows on its own (below).
@@ -1088,7 +1101,8 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 // beta43 (owner): a sideways swipe moves through the video like VLC and MX Player; the time shows while
                 // dragging and the player jumps there when the finger lifts (one jump, which also suits videos
                 // streamed from the cloud). 2.0.1 part 5 (owner): how far a width goes follows the video's length and
-                // the finger's speed, within limits (SwipeSeek in SwipeZones.kt). 2.1.1: a small swipe is a small step.
+                // the finger's speed, within limits (SwipeSeek in SwipeZones.kt). 2.1.1: a small swipe is a small step, and
+                // the picture goes along with the finger (N-390, QuickSeek), so it's there as the finger lifts.
                 val pace = SwipePace()
                 var exact = 0.0
                 var moved = 0f
@@ -1102,7 +1116,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                         if (seeking) { QeftoHaptics.tick(haptics); Tips.used(tipContext, "seek") } else if (!system && view.unseekable) { chrome = true; poke++ }
                     },
                     onDragEnd = { if (seeking) { actions.seekTo(seekTo.longValue); poke++ }; seeking = false },
-                    onDragCancel = { seeking = false },
+                    onDragCancel = { if (seeking) actions.letGo(seekFrom.longValue); seeking = false },
                 ) { change, dx ->
                     if (!seeking) return@detectHorizontalDragGestures
                     change.consume()
@@ -1112,6 +1126,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                     exact = (exact + place(now) - place(moved)).coerceIn(0.0, clock.duration.toDouble())
                     moved = now
                     seekTo.longValue = exact.toLong()
+                    actions.follow(seekTo.longValue)
                 }
             }),
         contentAlignment = Alignment.Center,
@@ -1150,14 +1165,14 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
         // beta41 (owner): on the upright screen the badge takes the place of its skip button, which steps aside while
         // the badge shows and comes back after (taps on that spot still skip and add up). Full screen keeps the badge
         // at the side, where there's room.
-        val middle = if (view.buffering) 66.dp else 54.dp
+        val middle = if (waiting) 66.dp else 54.dp
         for (side in listOf(-1, 1)) if (wash.side == side) SkipBadge(side, wash.count, { wash.alpha.value },
             if (fullscreen) Modifier.align(if (side < 0) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = 72.dp)
             else Modifier.align(Alignment.Center).offset(x = (middle / 2 + QeftoSpace.xxl + 28.dp) * side))
         /** beta41: a skip button fades out while its badge stands in its place (upright screen only). */
         fun Modifier.underBadge(side: Int) = graphicsLayer { if (!fullscreen && wash.side == side) alpha = 1f - wash.alpha.value }
 
-        if (view.buffering) QeftoSpinner(Modifier.align(Alignment.Center), size = 52.dp)
+        if (waiting) QeftoSpinner(Modifier.align(Alignment.Center), size = 52.dp)
 
         // beta51: the player shows its swipe zones the first time (beta52: only then, no light on later swipes).
         SwipeZones(activeZone.takeUnless { locked }, Modifier.fillMaxSize(), labelsAt = if (fullscreen) 0.5f else 0.3f,
@@ -1211,7 +1226,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                     // (beta79); with nothing before it, it still starts over. Next is there when something follows.
                     MediaButton(R.drawable.ic_skip_prev, tr("Previous"), { actions.previous(); poke++ }, Modifier.underBadge(-1), size = skipSize,
                         iconSize = 30.dp, scrim = true, tint = Color.White)
-                    if (!view.buffering) TransportButton(view.playing, { actions.playPause(); poke++ }, size = if (fullscreen) 60.dp else 54.dp, glass = true)
+                    if (!waiting) TransportButton(view.playing, { actions.playPause(); poke++ }, size = if (fullscreen) 60.dp else 54.dp, glass = true)
                     else Spacer(Modifier.size(if (fullscreen) 76.dp else 66.dp))
                     MediaButton(R.drawable.ic_skip_next, tr("Next"), { actions.next(); poke++ }, Modifier.underBadge(1), size = skipSize,
                         iconSize = 30.dp, enabled = view.hasNext, scrim = true, tint = Color.White, disabledTint = Color.White.copy(alpha = 0.38f))
