@@ -81,6 +81,8 @@ internal class SeekingMatroskaExtractor(subtitles: SubtitleParser.Factory, flags
     private var durationUs = C.TIME_UNSET
     /** Looking for the file's own index; the reader goes back to [back] after it. */
     private var hunt: IndexHunt? = null
+    /** Whether the jumps go by an index found that way. */
+    private var hunted = false
     private var back = 0L
     /** The moment asked for, while the place found may still be moved to a whole picture before it. */
     private var goalUs = C.TIME_UNSET
@@ -109,7 +111,7 @@ internal class SeekingMatroskaExtractor(subtitles: SubtitleParser.Factory, flags
         })
     }
 
-    private fun use(index: MkvIndex) = output.seekMap(IndexSeekMap(index.positions, index.timesUs, durationUs))
+    private fun use(index: MkvIndex) { hunted = true; output.seekMap(IndexSeekMap(index.positions, index.timesUs, durationUs)) }
 
     private fun searchByTime() {
         val s = ClusterSeeker(durationUs, (inner.firstCluster - 16).coerceAtLeast(0), length, inner.timecodeScaleNs) { resync = true }
@@ -164,8 +166,8 @@ internal class SeekingMatroskaExtractor(subtitles: SubtitleParser.Factory, flags
     override fun seek(position: Long, timeUs: Long) {
         inner.seek(position, timeUs)
         if (hunt != null) back = position
-        // A place from an index found this way is only trusted to be near a cluster.
-        resync = position > 0
+        // A place from an index found this way is only trusted to be near a cluster; Media3's own index is left to it.
+        resync = position > 0 && (hunted || seeker != null)
         val s = seeker ?: return
         goalUs = if (timeUs != 0L) timeUs else C.TIME_UNSET
         earlier = 0
