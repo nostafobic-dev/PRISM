@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.state.ToggleableState
@@ -71,9 +72,14 @@ import dev.nostafobic.qefto.design.ToggleRow
 import dev.nostafobic.qefto.design.Unfold
 import dev.nostafobic.qefto.design.ViewSwitch
 import dev.nostafobic.qefto.design.glass
+import dev.nostafobic.qefto.design.languageName
+import dev.nostafobic.qefto.design.num
 import dev.nostafobic.qefto.design.qeftoClickable
 import dev.nostafobic.qefto.design.qeftoFx
 import dev.nostafobic.qefto.design.rememberQeftoFx
+import dev.nostafobic.qefto.design.told
+import dev.nostafobic.qefto.design.tr
+import dev.nostafobic.qefto.design.trAs
 import dev.nostafobic.qefto.ui.shell.LargeTitle
 import dev.nostafobic.qefto.ui.shell.LocalShellBars
 import dev.nostafobic.qefto.ui.shell.PageIntro
@@ -163,14 +169,14 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
         try {
             if (plans.any { !it.scheduled }) { DownloadService.start(context); requestNotifications() }
             DownloadScheduler.schedule(context)
-            if (plans.all { it.scheduled }) toast.show("${plans.size} scheduled · ${DownloadScheduler.waitingText(plans.first())}")
+            if (plans.all { it.scheduled }) toast.show(tr("{} scheduled · {}", plans.size, DownloadScheduler.waitingShown(plans.first())))
             onQueue()
             return true
         } catch (e: Exception) {
             jobs.forEach { job -> store.update(job.id) { it.copy(state = JobState.FAILED, status = userError(e)) } }
             error = userError(e); fx.failure()
             // A list's bar is there however far down the page is; the error stands at its top.
-            if (list != null) toast.show(userError(e), error = true)
+            if (list != null) toast.show(told(userError(e)), error = true)
             return false
         }
     }
@@ -198,11 +204,11 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
         val leave = bars.leaving(barred)
         onDispose { leave() }
     }
-    if (choosing) GlassDialog({ choosing = false }, "Format and quality", actions = { GlassButton("Done", { choosing = false }, kind = ButtonKind.Primary) }) {
-        GlassSegmented(listOf(false to "Video", true to "Audio"), audio, { presets(it) }, Modifier.fillMaxWidth())
+    if (choosing) GlassDialog({ choosing = false }, tr("Format and quality"), actions = { GlassButton(tr("Done"), { choosing = false }, kind = ButtonKind.Primary) }) {
+        GlassSegmented(listOf(false to tr("Video"), true to tr("Audio")), audio, { presets(it) }, Modifier.fillMaxWidth())
         QualityRow(audio, format, { format = it }, height, { height = it }, bitrate, { bitrate = it }, emptyList())
         WhenRow(whenName, { whenName = it }, wifiOnly, { wifiOnly = it }, customAt, { customAt = it })
-        Note("Downloads run one at a time. Saves to ${prefs.destination.forMedia(audio).display}")
+        Note(tr("Downloads run one at a time. Saves to {}", prefs.destination.forMedia(audio).display))
     }
 
     // What was found comes up under the top bar once, as it arrives; coming back to the page leaves it where it was.
@@ -218,17 +224,17 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
     // It was one column: 300 rows, their glass and their pictures were made, measured and drawn every time, and each tick
     // rebuilt them all.
     QeftoLazyPage(state = page) {
-        item(key = "title") { LargeTitle("Download", intro = PageIntro("download", "Paste a link, choose the quality and Qefto saves it on this phone.")) }
+        item(key = "title") { LargeTitle(tr("Download"), intro = PageIntro("download", tr("Paste a link, choose the quality and Qefto saves it on this phone."))) }
         item(key = "link") { GlassPanel(Modifier.qeftoFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.qefto.design.QeftoRadius.card))) {
             GlassSegmented(MediaTab.entries.map { it to it.label }, tab, { tabName = it.name; info = null; list = null },
                 Modifier.fillMaxWidth(), enabled = !inspecting)
             GlassField(
                 value = link, onValueChange = onLink, enabled = !inspecting,
-                label = if (tab == MediaTab.PLAYLIST) "Playlist or channel link" else "Media link", placeholder = tab.example, leading = R.drawable.ic_link,
+                label = if (tab == MediaTab.PLAYLIST) tr("Playlist or channel link") else tr("Media link"), placeholder = tab.example, leading = R.drawable.ic_link,
                 trailing = {
                     dev.nostafobic.qefto.design.PlainIconButton(
                         if (link.isEmpty()) R.drawable.ic_paste else R.drawable.ic_close,
-                        if (link.isEmpty()) "Paste link" else "Clear link",
+                        if (link.isEmpty()) tr("Paste link") else tr("Clear link"),
                         onClick = {
                             if (link.isNotEmpty()) onLink("") else scope.launch {
                                 val text = clipboard.getClipEntry()?.clipData?.getItemAt(0)?.coerceToText(context)?.toString()
@@ -241,19 +247,19 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { inspect() }),
             )
-            NoteUnder(error) {
+            NoteUnder(told(error)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
-                    GlassButton(if (inspecting) "Analyzing…" else "Analyze", ::inspect, icon = R.drawable.ic_link, kind = ButtonKind.Primary,
+                    GlassButton(if (inspecting) tr("Analyzing…") else tr("Analyze"), ::inspect, icon = R.drawable.ic_link, kind = ButtonKind.Primary,
                         enabled = normalized != null && validation == null && !inspecting)
                     Note(
-                        if (link.isBlank()) (if (tab == MediaTab.PLAYLIST) "YouTube playlists and channels, and other sites' lists" else "YouTube, Instagram, Facebook and more")
-                        else validation ?: if (normalized == null) "Enter a valid link." else "Ready to analyze",
+                        if (link.isBlank()) (if (tab == MediaTab.PLAYLIST) tr("YouTube playlists and channels, and other sites' lists") else tr("YouTube, Instagram, Facebook and more"))
+                        else validation ?: if (normalized == null) tr("Enter a valid link.") else tr("Ready to analyze"),
                         if (link.isNotBlank() && (normalized == null || validation != null)) QeftoColors.Caution else QeftoColors.Muted,
                         Modifier.weight(1f),
                     )
                 }
                 if (validation != null && tab != MediaTab.PLAYLIST && normalized != null && Playlists.looksLikeList(normalized))
-                    GlassButton("Open in Playlist tab", { tabName = MediaTab.PLAYLIST.name }, icon = dev.nostafobic.qefto.R.drawable.ic_queue, kind = ButtonKind.Link)
+                    GlassButton(tr("Open in Playlist tab"), { tabName = MediaTab.PLAYLIST.name }, icon = dev.nostafobic.qefto.R.drawable.ic_queue, kind = ButtonKind.Link)
             }
         } }
 
@@ -269,31 +275,31 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
                         QeftoText(media.title, style = Qefto.type.headline, maxLines = 3)
-                        Note(listOf(media.creator, media.duration.takeIf { it > 0 }?.let(::durationText).orEmpty())
+                        Note(listOf(media.creator, media.duration.takeIf { it > 0 }?.let { num(durationText(it)) }.orEmpty())
                             .filter { it.isNotBlank() }.joinToString(" · "))
                     }
                 }
-                if (media.hasVideo && tab != MediaTab.AUDIO) GlassSegmented(listOf(false to "Video", true to "Audio only"), audio,
+                if (media.hasVideo && tab != MediaTab.AUDIO) GlassSegmented(listOf(false to tr("Video"), true to tr("Audio only")), audio,
                     { presets(it) }, Modifier.fillMaxWidth())
                 QualityRow(audio, format, { format = it }, height, { height = it }, bitrate, { bitrate = it }, media.heights)
-                if (media.languages.size > 1) GlassSelect("Audio language", language,
-                    listOf("" to "Original") + media.languages.map { it to languageLabel(it) }, { language = it })
+                if (media.languages.size > 1) GlassSelect(tr("Audio language"), language,
+                    listOf("" to tr("Original")) + media.languages.map { it to languageName(it) }, { language = it })
                 if (media.captions.isNotEmpty()) {
-                    SectionTitle("Subtitles", if (audio) "Save them as files alongside, or switch to Video to embed." else "Embedded into the video. Up to 12.")
+                    SectionTitle(tr("Subtitles"), if (audio) tr("Save them as files alongside, or switch to Video to embed.") else tr("Embedded into the video. Up to 12."))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
                         media.captions.forEach { track ->
                             val selected = track.key in selectedCaptions
-                            GlassChoiceChip(track.name + if (track.generated) " · Auto" else "", selected, {
+                            GlassChoiceChip(languageName(track.code.removeSuffix("-orig"), track.name).let { if (track.generated) tr("{} · Auto", it) else it }, selected, {
                                 selectedCaptions = if (selected) selectedCaptions - track.key else selectedCaptions + track.key
                             }, enabled = selected || selectedCaptions.size < 12)
                         }
                     }
-                    if (selectedCaptions.isNotEmpty()) GlassButton(if (savingSubs) "Saving subtitles…" else "Save subtitles only", {
+                    if (selectedCaptions.isNotEmpty()) GlassButton(if (savingSubs) tr("Saving subtitles…") else tr("Save subtitles only"), {
                         savingSubs = true
                         model.viewModelScope.launch {
                             runCatching { withContext(Dispatchers.IO) { MediaEngine.saveSubtitles(context, media, selectedCaptions, prefs.destination) } }
-                                .onSuccess { toast.show("Saved ${it.size} subtitle ${if (it.size == 1) "file" else "files"} in Subtitles") }
-                                .onFailure { toast.show(userError(it), error = true) }
+                                .onSuccess { toast.show(if (it.size == 1) tr("Saved 1 subtitle file in Subtitles") else tr("Saved {} subtitle files in Subtitles", it.size)) }
+                                .onFailure { toast.show(told(userError(it)), error = true) }
                             savingSubs = false
                         }
                     }, icon = R.drawable.ic_subtitles, enabled = !savingSubs)
@@ -301,10 +307,10 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
                 GlassDivider()
                 WhenRow(whenName, { whenName = it }, wifiOnly, { wifiOnly = it }, customAt, { customAt = it })
                 Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
-                    GlassButton(if (whenName == DownloadScheduler.When.Now.name && !wifiOnly) "Queue download" else "Schedule",
+                    GlassButton(if (whenName == DownloadScheduler.When.Now.name && !wifiOnly) tr("Queue download") else tr("Schedule"),
                         { queue(listOf(plan(media.url, media.title, media.thumbnail, selectedCaptions.toList()))) },
                         icon = R.drawable.ic_download, kind = ButtonKind.Primary)
-                    Note("Saves to ${prefs.destination.forMedia(audio).display}", modifier = Modifier.weight(1f))
+                    Note(tr("Saves to {}", prefs.destination.forMedia(audio).display), modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -332,28 +338,29 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
 private const val FOUND_ITEM = 2
 
 /** A playlist's or channel's name, how much of it is here, and ticking all or none. While it's still being read it says so and can be stopped. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ListHead(list: PlaylistDetails, picked: Int, reading: Boolean, all: () -> Unit, none: () -> Unit, stop: () -> Unit) = GlassPanel {
     val count = list.entries.size
     val size = when {
-        reading -> "$count so far…"
-        list.stopped -> "$count items (stopped early)"
-        list.truncated -> "first $count items"
-        else -> "$count item${if (count == 1) "" else "s"}"
+        reading -> tr("{} so far…", count)
+        list.stopped -> tr("{} items (stopped early)", count)
+        list.truncated -> tr("first {} items", count)
+        count == 1 -> tr("1 item")
+        else -> tr("{} items", count)
     }
     SectionTitle(list.title, listOf(list.owner, size).filter { it.isNotBlank() }.joinToString(" · "))
-    NoteFold(list.trouble, dev.nostafobic.qefto.design.StatusTone.Warning, gap = 0.dp)
+    NoteFold(told(list.trouble), dev.nostafobic.qefto.design.StatusTone.Warning, gap = 0.dp)
     Unfold(reading, above = {
-        Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
-            GlassButton("Select all", all, icon = R.drawable.ic_check, kind = ButtonKind.Chip)
-            GlassButton("None", none, icon = R.drawable.ic_close, kind = ButtonKind.Chip)
-            Box(Modifier.weight(1f))
-            QeftoText("$picked chosen", style = Qefto.type.caption, color = QeftoColors.Muted)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs), itemVerticalAlignment = Alignment.CenterVertically) {
+            GlassButton(tr("Select all"), all, icon = R.drawable.ic_check, kind = ButtonKind.Chip)
+            GlassButton(tr("None"), none, icon = R.drawable.ic_close, kind = ButtonKind.Chip)
+            QeftoText(tr("{} chosen", picked), Modifier.weight(1f), style = Qefto.type.caption, color = QeftoColors.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.End)
         }
     }) {
         Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
             GlassProgress(null, Modifier.weight(1f))
-            GlassButton("Stop here", stop, kind = ButtonKind.Quiet)
+            GlassButton(tr("Stop here"), stop, kind = ButtonKind.Quiet)
         }
     }
 }
@@ -361,7 +368,7 @@ internal fun ListHead(list: PlaylistDetails, picked: Int, reading: Boolean, all:
 /** One video of a list: ticked anywhere on it, with the round tick of Qefto's other lists (374; it was a "✓" typed in a chip). */
 @Composable
 internal fun PlaylistRow(entry: PlaylistEntry, on: Boolean, toggle: () -> Unit) = Box(Modifier.cardRow(LocalCardSpot.current, from = PLAYLIST_WORDS).padding(horizontal = QeftoSpace.xs)) {
-    TickRow(entry.title, if (entry.durationSec > 0) durationText(entry.durationSec) else "", ToggleableState(on), toggle, quiet = true) {
+    TickRow(entry.title, if (entry.durationSec > 0) num(durationText(entry.durationSec)) else "", ToggleableState(on), toggle, quiet = true) {
         Box(Modifier.size(72.dp, 44.dp).clip(RoundedCornerShape(10.dp)).background(QeftoColors.Well), contentAlignment = Alignment.Center) {
             if (entry.preview.startsWith("http")) AsyncImage(entry.preview, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
@@ -376,9 +383,13 @@ private val PLAYLIST_WORDS = QeftoSpace.xs + QeftoSpace.s + 72.dp + QeftoSpace.m
 internal fun ShowMore(all: Int, shown: Int, hidden: Int, more: () -> Unit) = Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
     val next = minOf(Playlists.STEP, all - shown)
-    GlassButton("Show $next more", more, Modifier.fillMaxWidth())
+    GlassButton(tr("Show {} more", next), more, Modifier.fillMaxWidth())
     val left = all - shown
-    Note("Showing $shown of $all" + when (hidden) { 0 -> ""; left -> ". The other $left are chosen too."; else -> ". $hidden of the other $left are chosen too." })
+    Note(when (hidden) {
+        0 -> tr("Showing {} of {}", shown, all)
+        left -> tr("Showing {} of {}. The other {} are chosen too.", shown, all, left)
+        else -> tr("Showing {} of {}. {} of the other {} are chosen too.", shown, all, hidden, left)
+    })
 }
 
 /**
@@ -391,27 +402,27 @@ internal fun ReadOn(reading: Boolean, here: Int, trouble: String, next: () -> Un
         if (going) Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
             Row(Modifier.heightIn(min = MinTouch), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
                 GlassProgress(null, Modifier.weight(1f))
-                GlassButton("Stop here", stop, kind = ButtonKind.Quiet)
+                GlassButton(tr("Stop here"), stop, kind = ButtonKind.Quiet)
             }
-            Note(if (here > 0) "$here more so far…" else "Reading the next ${Playlists.LIMIT}…")
-        } else GlassButton("Load the next ${Playlists.LIMIT}", next, Modifier.fillMaxWidth())
+            Note(if (here > 0) tr("{} more so far…", here) else tr("Reading the next {}…", Playlists.LIMIT))
+        } else GlassButton(tr("Load the next {}", Playlists.LIMIT), next, Modifier.fillMaxWidth())
     }
-    NoteFold(trouble, dev.nostafobic.qefto.design.StatusTone.Warning)
+    NoteFold(told(trouble), dev.nostafobic.qefto.design.StatusTone.Warning)
 }
 
 /** What a list is saved as, for its bar: "MP4, best quality", then when, if not now, and Wi-Fi only. */
 internal fun listChoice(audio: Boolean, format: String, height: Int, bitrate: String, whenTo: DownloadScheduler.When, customAt: Long, wifiOnly: Boolean): String {
     val quality = when {
-        !audio -> if (height > 0) "${height}p" else "best quality"
+        !audio -> if (height > 0) num("${height}p") else tr("best quality")
         format !in lossyAudio -> ""
-        else -> if (bitrate.isBlank()) "best quality" else "$bitrate kbps"
+        else -> if (bitrate.isBlank()) tr("best quality") else num(tr("{} kbps", bitrate))
     }
     val start = when (whenTo) {
         DownloadScheduler.When.Now -> ""
         DownloadScheduler.When.Custom -> DownloadScheduler.customLabel(customAt)
         else -> whenTo.label
     }
-    return listOf(listOf(format.uppercase(), quality).filter { it.isNotEmpty() }.joinToString(", "), start, if (wifiOnly) "Wi-Fi only" else "")
+    return listOf(listOf(format.uppercase(), quality).filter { it.isNotEmpty() }.joinToString(", "), start, if (wifiOnly) tr("Wi-Fi only") else "")
         .filter { it.isNotEmpty() }.joinToString(" · ")
 }
 
@@ -421,17 +432,22 @@ internal fun listChoice(audio: Boolean, format: String, height: Int, bitrate: St
  */
 @Composable
 internal fun QueueBar(count: Int, reading: Boolean, what: String, clear: () -> Unit, options: () -> Unit, queue: () -> Unit) = ShellBarPill {
-    GlassIconButton(R.drawable.ic_close, "Clear the picks", clear)
+    GlassIconButton(R.drawable.ic_close, tr("Clear the picks"), clear)
     val shape = RoundedCornerShape(dev.nostafobic.qefto.design.QeftoRadius.iconButton)
-    Row(Modifier.weight(1f).fillMaxHeight().qeftoClickable(label = "Choose format and quality", shape = shape, onClick = options).padding(horizontal = QeftoSpace.xs),
+    Row(Modifier.weight(1f).fillMaxHeight().qeftoClickable(label = tr("Choose format and quality"), shape = shape, onClick = options).padding(horizontal = QeftoSpace.xs),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f, fill = false)) {
-            QeftoText("$count chosen", style = Qefto.type.headline, maxLines = 1)
-            QeftoText(if (reading) "Reading the list…" else what, style = Qefto.type.callout, color = QeftoColors.Muted, maxLines = 1)
+            QeftoText(tr("{} chosen", count), style = Qefto.type.headline, maxLines = 1)
+            QeftoText(if (reading) tr("Reading the list…") else what, style = Qefto.type.callout, color = QeftoColors.Muted, maxLines = 1)
         }
         QeftoIcon(R.drawable.ic_chevron, null, size = 18.dp, tint = QeftoColors.Muted)
     }
-    GlassButton("Queue", queue, icon = R.drawable.ic_download, kind = ButtonKind.Primary, enabled = !reading)
+    // 2.1.1: it takes at most half of what's left, without its icon if need be, so the count beside it is never cut.
+    GlassButton(trAs("Queue", tr("Download")), queue, Modifier.layout { button, room ->
+        val most = maxOf(room.maxWidth * 13 / 25, button.minIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity)).coerceAtMost(room.maxWidth)
+        val placed = button.measure(room.copy(maxWidth = most))
+        layout(placed.width, placed.height) { placed.place(0, 0) }
+    }, icon = R.drawable.ic_download, kind = ButtonKind.Primary, enabled = !reading)
 }
 
 /** Reads a playlist or channel, as [MediaEngine.analyzePlaylist] does. */
@@ -515,14 +531,14 @@ private fun QualityRow(audio: Boolean, format: String, onFormat: (String) -> Uni
     if (audio) {
         // 373: a format without a bitrate takes the whole row, and Bitrate gives way to it instead of vanishing.
         val lossy = format in lossyAudio
-        PairOrOne(lossy, { GlassSelect("Format", format, audioFormats.map { it to it.uppercase() }, onFormat) }) {
-            GlassSelect("Bitrate", bitrate, bitrates.map { it to if (it.isBlank()) "Best" else "$it kbps" }, onBitrate, enabled = lossy)
+        PairOrOne(lossy, { GlassSelect(tr("Format"), format, audioFormats.map { it to it.uppercase() }, onFormat) }) {
+            GlassSelect(tr("Bitrate"), bitrate, bitrates.map { it to if (it.isBlank()) tr("Best") else num(tr("{} kbps", it)) }, onBitrate, enabled = lossy)
         }
     } else Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
-        GlassSelect("Format", format, listOf("mp4" to "MP4", "mkv" to "MKV"), onFormat, Modifier.weight(1f))
+        GlassSelect(tr("Format"), format, listOf("mp4" to "MP4", "mkv" to "MKV"), onFormat, Modifier.weight(1f))
         val options = (if (heights.isEmpty()) dev.nostafobic.qefto.heights.filter { it > 0 }
             else heights + listOfNotNull(height.takeIf { it > 0 })).distinct().sortedDescending()
-        GlassSelect("Resolution", height.toString(), listOf("0" to "Best") + options.map { it.toString() to "${it}p" },
+        GlassSelect(tr("Resolution"), height.toString(), listOf("0" to tr("Best")) + options.map { it.toString() to num("${it}p") },
             { onHeight(it.toInt()) }, Modifier.weight(1f))
     }
 }
@@ -533,10 +549,10 @@ private fun WhenRow(whenName: String, onWhen: (String) -> Unit, wifiOnly: Boolea
     // beta97: Pick a time… opens the clock (PickTimeDialog); the time set shows in its place.
     var picking by remember { mutableStateOf(false) }
     val custom = DownloadScheduler.When.Custom
-    GlassSelect("When", whenName, DownloadScheduler.When.entries.map {
+    GlassSelect(tr("When"), whenName, DownloadScheduler.When.entries.map {
         it.name to if (it == custom && customAt > System.currentTimeMillis()) DownloadScheduler.customLabel(customAt) else it.label
     }, { if (it == custom.name) picking = true else onWhen(it) })
-    ToggleRow("Wi-Fi only", "Wait for an unmetered Wi-Fi connection.", wifiOnly, onWifi)
+    ToggleRow(tr("Wi-Fi only"), tr("Wait for an unmetered Wi-Fi connection."), wifiOnly, onWifi)
     if (picking) PickTimeDialog(customAt, { at -> picking = false; onCustom(at); onWhen(custom.name) }) { picking = false }
 }
 
@@ -560,34 +576,32 @@ private fun PickTimeDialog(initial: Long, onDone: (Long) -> Unit, onDismiss: () 
     val at = DownloadScheduler.at(day, (if (pm) 12 else 0) + minutes / 60, minutes % 60, now)
     val ok = DownloadScheduler.customAllowed(at, now)
     val days = (0..3).filter { d -> DownloadScheduler.at(d, 0, 0, now) <= now + DownloadScheduler.CUSTOM_MAX_MS }
-    dev.nostafobic.qefto.design.GlassDialog(onDismiss, "Download at", actions = {
-        GlassButton("Cancel", onDismiss, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
-        GlassButton("Set", { onDone(at) }, kind = ButtonKind.Primary, enabled = ok)
+    dev.nostafobic.qefto.design.GlassDialog(onDismiss, tr("Download at"), actions = {
+        GlassButton(tr("Cancel"), onDismiss, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton(tr("Set"), { onDone(at) }, kind = ButtonKind.Primary, enabled = ok)
     }) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
             days.forEach { d -> dev.nostafobic.qefto.design.GlassChoiceChip(DownloadScheduler.dayName(d, now), day == d, { day = d }) }
         }
         QeftoText(DownloadScheduler.customLabel(at, now), style = Qefto.type.title)
         // 373: the two lines are as tall as each other, or the pop-up glides by the difference.
-        ViewSwitch(if (ok) "" else if (at <= now) "That time has passed. Pick a later one." else "Pick a time in the next 72 hours.", label = "Time") { wrong ->
+        ViewSwitch(if (ok) "" else if (at <= now) tr("That time has passed. Pick a later one.") else tr("Pick a time in the next 72 hours."), label = "Time") { wrong ->
             if (wrong.isEmpty()) Note(DownloadScheduler.fromNow(at, now)) else dev.nostafobic.qefto.design.WarningNote(wrong)
         }
         GlassSegmented(listOf(false to "AM", true to "PM"), pm, { pm = it }, Modifier.fillMaxWidth())
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            dev.nostafobic.qefto.design.ClockDial(minutes, { minutes = it }, Modifier.fillMaxWidth(0.82f), label = "Download time")
+            dev.nostafobic.qefto.design.ClockDial(minutes, { minutes = it }, Modifier.fillMaxWidth(0.82f), label = tr("Download time"))
         }
     }
 }
-
-private fun languageLabel(code: String) = java.util.Locale.forLanguageTag(code).displayName.ifBlank { code }
 
 private fun tabError(link: String, tab: MediaTab): String? {
     val uri = URI(link)
     val host = uri.host.lowercase().removePrefix("www.").removePrefix("m.").removePrefix("music.")
     val path = uri.path.orEmpty()
     if (tab == MediaTab.PLAYLIST) return null
-    if (Playlists.looksLikeList(link)) return "This is a playlist or channel. Use the Playlist tab."
-    if (tab == MediaTab.SHORTS && !(host == "youtube.com" && path.startsWith("/shorts/"))) return "Use a YouTube Shorts link or select Video."
-    if (tab == MediaTab.REELS && host !in listOf("instagram.com", "facebook.com", "fb.watch", "fb.com")) return "Use an Instagram or Facebook reel link."
+    if (Playlists.looksLikeList(link)) return tr("This is a playlist or channel. Use the Playlist tab.")
+    if (tab == MediaTab.SHORTS && !(host == "youtube.com" && path.startsWith("/shorts/"))) return tr("Use a YouTube Shorts link or select Video.")
+    if (tab == MediaTab.REELS && host !in listOf("instagram.com", "facebook.com", "fb.watch", "fb.com")) return tr("Use an Instagram or Facebook reel link.")
     return null
 }

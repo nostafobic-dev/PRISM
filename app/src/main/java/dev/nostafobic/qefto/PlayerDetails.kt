@@ -1,7 +1,6 @@
 package dev.nostafobic.qefto
 
 import android.content.Context
-import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +18,9 @@ import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
+import dev.nostafobic.qefto.design.dateTimeText
+import dev.nostafobic.qefto.design.num
+import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.files.Category
 import dev.nostafobic.qefto.files.FileSort
 import dev.nostafobic.qefto.files.PhoneFiles
@@ -43,7 +45,7 @@ internal data class PlayingFile(val source: Source, val size: Long = 0, val adde
         fun phonePlace(folder: String): String {
             val root = android.os.Environment.getExternalStorageDirectory()?.path ?: "/storage/emulated/0"
             val inside = folder.removePrefix(root).trim('/')
-            return if (inside.isBlank()) "Internal storage" else inside.split('/').filter { it.isNotBlank() }.joinToString(" › ")
+            return if (inside.isBlank()) tr("Internal storage") else inside.split('/').filter { it.isNotBlank() }.joinToString(" › ")
         }
 
         /**
@@ -60,7 +62,7 @@ internal data class PlayingFile(val source: Source, val size: Long = 0, val adde
                     val source = if (space == CloudSpace.Safe) Source.Safe else Source.Cloud
                     val index = runCatching { cloud.engineFor(space)?.index }.getOrNull() ?: return@withContext PlayingFile(source)
                     val node = index.get(id) ?: return@withContext PlayingFile(source)
-                    val place = (listOf(if (space == CloudSpace.Safe) "Safe" else "Cloud") + index.path(node.parent).map { it.name }).joinToString(" › ")
+                    val place = (listOf(if (space == CloudSpace.Safe) tr("Safe") else tr("Cloud")) + index.path(node.parent).map { it.name }).joinToString(" › ")
                     PlayingFile(source, node.size, cloudDate(node), place)
                 }
                 uri.scheme == "http" || uri.scheme == "https" -> PlayingFile(Source.Hub)
@@ -102,7 +104,7 @@ internal data class VideoDetails(val width: Int = 0, val height: Int = 0, val fp
             null, "" -> ""
             else -> mime.substringAfter('/').uppercase().take(12)
         }
-        fun channels(count: Int): String = when (count) { 1 -> "Mono"; 2 -> "Stereo"; 6 -> "5.1"; 8 -> "7.1"; else -> if (count > 0) "$count channels" else "" }
+        fun channels(count: Int): String = when (count) { 1 -> tr("Mono"); 2 -> tr("Stereo"); 6 -> num("5.1"); 8 -> num("7.1"); else -> if (count > 0) tr("{} channels", count) else "" }
     }
 }
 
@@ -115,24 +117,24 @@ internal fun DetailsSection(view: PlayerView, where: PlayingFile?) {
     val context = LocalContext.current
     val d = view.details
     val picture = listOfNotNull(
-        if (d.width > 0) "${d.width} × ${d.height}" else null,
-        d.fps.takeIf { it > 0f }?.let { if (it % 1f < 0.01f) "${it.toInt()} fps" else "%.2f fps".format(it) },
+        if (d.width > 0) num("${d.width} × ${d.height}") else null,
+        d.fps.takeIf { it > 0f }?.let { num(if (it % 1f < 0.01f) "${it.toInt()} fps" else "%.2f fps".format(it)) },
         d.video.ifBlank { null },
     ).joinToString(" · ")
     val sound = listOfNotNull(d.audio.ifBlank { null }, VideoDetails.channels(d.channels).ifBlank { null },
-        view.audioTracks.size.takeIf { it > 1 }?.let { "$it tracks" }).joinToString(" · ")
-    val subtitles = view.textTracks.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.label } ?: "None"
+        view.audioTracks.size.takeIf { it > 1 }?.let { tr("{} tracks", it) }).joinToString(" · ")
+    val subtitles = view.textTracks.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.label } ?: tr("None")
     val file = view.queue.getOrNull(view.index)?.title.orEmpty()
     val rows = listOfNotNull(
-        file.takeIf { it.isNotBlank() && where?.source != PlayingFile.Source.Safe }?.let { "File" to it },
-        where?.place?.takeIf { it.isNotBlank() }?.let { "Where" to it },
-        where?.size?.takeIf { it > 0 }?.let { "Size" to Formatter.formatFileSize(context, it) },
-        picture.takeIf { it.isNotBlank() }?.let { "Picture" to it },
-        sound.takeIf { it.isNotBlank() }?.let { "Sound" to it },
-        "Subtitles" to subtitles,
-        where?.added?.takeIf { it > 0 }?.let { "Added" to DateUtils.formatDateTime(context, it, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_SHOW_TIME) },
+        file.takeIf { it.isNotBlank() && where?.source != PlayingFile.Source.Safe }?.let { tr("File") to it },
+        where?.place?.takeIf { it.isNotBlank() }?.let { tr("Where") to it },
+        where?.size?.takeIf { it > 0 }?.let { tr("Size") to num(Formatter.formatFileSize(context, it)) },
+        picture.takeIf { it.isNotBlank() }?.let { tr("Picture") to it },
+        sound.takeIf { it.isNotBlank() }?.let { tr("Sound") to it },
+        tr("Subtitles") to subtitles,
+        where?.added?.takeIf { it > 0 }?.let { tr("Added") to dateTimeText(context, it) },
     )
-    dev.nostafobic.qefto.design.SectionCard("Details", icon = R.drawable.ic_info, spacing = QeftoSpace.s) {
+    dev.nostafobic.qefto.design.SectionCard(tr("Details"), icon = R.drawable.ic_info, spacing = QeftoSpace.s) {
         for ((label, value) in rows) Row(Modifier.fillMaxWidth()) {
             QeftoText(label, Modifier.width(88.dp), style = Qefto.type.callout, color = QeftoColors.Muted)
             QeftoText(value, Modifier.weight(1f), style = Qefto.type.callout)

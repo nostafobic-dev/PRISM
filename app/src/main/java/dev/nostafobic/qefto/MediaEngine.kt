@@ -7,6 +7,7 @@ import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLException
 import com.yausername.youtubedl_android.YoutubeDLRequest
+import dev.nostafobic.qefto.design.msg
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -34,7 +35,7 @@ object CaptionTiming {
     }
 }
 
-class CaptionDelay(val until: Long) : IOException("The site is rate-limiting subtitles.")
+class CaptionDelay(val until: Long) : IOException(msg("The site is rate-limiting subtitles."))
 
 object MediaEngine {
     private data class Cached(val media: MediaDetails, val at: Long)
@@ -52,7 +53,7 @@ object MediaEngine {
             // rc39 (N-313): a part of the engine missing from the build (a class or constructor R8 left out, as rc36–38's
             // unpacking did) is an error the screen shows, not QEFTO closing. The log keeps the cause.
             QeftoLog.e("engine", "The engine couldn't start", e)
-            throw IllegalStateException("The download engine couldn't start on this phone. Tap your photo at the top, then Share log, so it can be fixed.", e)
+            throw IllegalStateException(msg("The download engine couldn't start on this phone. Tap your photo at the top, then Share log, so it can be fixed."), e)
         }
     }
 
@@ -85,7 +86,7 @@ object MediaEngine {
     private const val INFO_REUSE_MS = 20 * 60_000L
 
     internal fun request(context: Context, url: String, useCookies: Boolean, playlist: Boolean = false, info: File? = null): YoutubeDLRequest {
-        val normalized = normalizedLink(url) ?: error("Enter a valid video or audio link.")
+        val normalized = normalizedLink(url) ?: error(msg("Enter a valid video or audio link."))
         // beta36: from a saved analysis, yt-dlp takes no link: it reads everything from the file.
         val base = if (info != null) YoutubeDLRequest(emptyList<String>()).addOption("--load-info-json", info.absolutePath) else YoutubeDLRequest(normalized)
         return base.apply {
@@ -130,7 +131,7 @@ object MediaEngine {
             val stopped = listings.remove(id)
             return reading.details(stopped = true, trouble = if (stopped) "" else userError(e))
         } finally { listings.remove(id) }
-        if (reading.size == 0 && from == 1) throw IOException("No videos were found at this link.")
+        if (reading.size == 0 && from == 1) throw IOException(msg("No videos were found at this link."))
         return reading.details()
     }
 
@@ -147,7 +148,7 @@ object MediaEngine {
 
     /** Saves the chosen subtitle tracks as files (no video), into the Subtitles folder. Returns saved names. */
     fun saveSubtitles(context: Context, media: MediaDetails, keys: Collection<String>, destination: Destination): List<String> {
-        val tracks = media.captions.filter { it.key in keys }.ifEmpty { throw IOException("Choose at least one subtitle track.") }
+        val tracks = media.captions.filter { it.key in keys }.ifEmpty { throw IOException(msg("Choose at least one subtitle track.")) }
         val work = File(context.cacheDir, "subs-${java.util.UUID.randomUUID()}").apply { mkdirs() }
         try {
             return tracks.map { track ->
@@ -199,9 +200,9 @@ object MediaEngine {
         }
         val text = YoutubeDL.execute(task, processId = null, redirectErrorStream = false).out
         var j = JSONObject(text.lineSequence().lastOrNull { it.trimStart().startsWith('{') }
-            ?: throw IOException("The site returned no media details."))
+            ?: throw IOException(msg("The site returned no media details.")))
         if (j.optString("_type") == "playlist") {
-            j = j.optJSONArray("entries")?.optJSONObject(0) ?: throw IOException("Paste a link to one video.")
+            j = j.optJSONArray("entries")?.optJSONObject(0) ?: throw IOException(msg("Paste a link to one video."))
             synchronized(infoJson) { infoJson[cacheKey] = Info(j.toString(), System.currentTimeMillis()) }
         } else {
             val raw = text.lineSequence().last { it.trimStart().startsWith('{') }
@@ -282,13 +283,13 @@ object MediaEngine {
         try {
             checkCancelled(job.id)
             if (plan.title.isBlank()) {
-                store.update(job.id) { it.copy(state = JobState.PROCESSING, status = "Reading shared link") }
+                store.update(job.id) { it.copy(state = JobState.PROCESSING, status = msg("Reading shared link")) }
                 val media = analyze(context, plan.url, useCookies = plan.useCookies)
                 plan = plan.copy(title = media.title, image = media.thumbnail)
                 store.update(job.id) { it.copy(plan = plan) }
             }
             GrabFiles.validate(context, plan.destination)
-            check(work.mkdirs() || work.isDirectory) { "Couldn't create space for the download." }
+            check(work.mkdirs() || work.isDirectory) { msg("Couldn't create space for the download.") }
             init(context)
             // beta36: start from the analysis made a moment ago instead of reading the page again; if its links have
             // expired (or anything else goes wrong before the download begins), read the page as before.
@@ -329,7 +330,7 @@ object MediaEngine {
                     addOption("--convert-thumbnails", "jpg")
                 }
             }
-            store.update(job.id) { it.copy(state = JobState.DOWNLOADING, status = "Connecting to source") }
+            store.update(job.id) { it.copy(state = JobState.DOWNLOADING, status = msg("Connecting to source")) }
             val tracker = DownloadTracker(plan.format)
             var lastUpdate = 0L
             var phase = ""
@@ -350,7 +351,7 @@ object MediaEngine {
                             store.update(job.id) {
                                 it.copy(state = JobState.DOWNLOADING, percent = event.percent, speed = event.speed, eta = event.eta,
                                     done = event.done, size = event.size,
-                                    status = event.detail.ifBlank { "Downloading media" })
+                                    status = event.detail.ifBlank { msg("Downloading media") })
                             }
                         }
                     }
@@ -384,11 +385,11 @@ object MediaEngine {
                 runAll()
             }
             checkCancelled(job.id)
-            var source = output() ?: throw IOException("The download produced no ${plan.format.uppercase()} file.")
+            var source = output() ?: throw IOException(msg("The download produced no {} file.", plan.format.uppercase()))
             // beta44: a video that arrived in pieces without an index (often a live stream's replay) is saved with one,
             // so the player can jump in it. Nothing is re-encoded; if this fails, the video is saved as it came.
             if (!plan.audio && MediaIndex.seekable(source) == false) {
-                store.update(job.id) { it.copy(state = JobState.PROCESSING, status = "Adding an index for seeking") }
+                store.update(job.id) { it.copy(state = JobState.PROCESSING, status = msg("Adding an index for seeking")) }
                 val indexed = File(work, "indexed.${source.extension}")
                 try {
                     index(context, job.id, source, indexed, 0) {}
@@ -403,13 +404,13 @@ object MediaEngine {
             var cover: File? = null
             var coverNote = ""
             if (plan.audio) {
-                store.update(job.id) { it.copy(state = JobState.PROCESSING, status = "Checking cover art") }
+                store.update(job.id) { it.copy(state = JobState.PROCESSING, status = msg("Checking cover art")) }
                 val art = artwork(context, job.id, plan, source, work)
                 source = art.audio
                 cover = art.companion
                 coverNote = when {
-                    cover == null -> " · No cover art"
-                    !art.embedded -> " · Cover shown in Qefto only"
+                    cover == null -> " · " + msg("No cover art")
+                    !art.embedded -> " · " + msg("Cover shown in Qefto only")
                     else -> ""
                 }
             }
@@ -418,22 +419,22 @@ object MediaEngine {
             var retryAt = 0L
             var subtitleStatus = ""
             if (!plan.audio && plan.captionKeys.isNotEmpty()) {
-                store.update(job.id) { it.copy(state = JobState.PROCESSING, status = "Adding selected subtitles") }
+                store.update(job.id) { it.copy(state = JobState.PROCESSING, status = msg("Adding selected subtitles")) }
                 try {
                     finished = withCaptions(context, job, source, work)
                 } catch (e: Exception) {
                     checkCancelled(job.id)
                     missing = true
                     if (e is CaptionDelay) retryAt = e.until
-                    subtitleStatus = if (e is CaptionDelay) " · Subtitles delayed" else " · Subtitles unavailable"
+                    subtitleStatus = " · " + if (e is CaptionDelay) msg("Subtitles delayed") else msg("Subtitles unavailable")
                 }
             }
             checkCancelled(job.id)
-            store.update(job.id) { it.copy(state = JobState.PROCESSING, status = "Saving file") }
+            store.update(job.id) { it.copy(state = JobState.PROCESSING, status = msg("Saving file")) }
             val saved = GrabFiles.publish(context, finished, plan.destination, "${sanitizeName(plan.title)}.${plan.format}")
             val kept = cover?.let { Artwork.keep(context, saved.uri.toString(), it) }
             store.update(job.id) {
-                it.copy(state = JobState.DONE, percent = 100f, status = "Saved$subtitleStatus$coverNote",
+                it.copy(state = JobState.DONE, percent = 100f, status = msg("Saved") + subtitleStatus + coverNote,
                     uri = saved.uri.toString(), fileName = saved.name, retryAt = retryAt, missingCaptions = missing,
                     cover = kept?.absolutePath.orEmpty())
             }
@@ -547,10 +548,10 @@ object MediaEngine {
             val saved = GrabFiles.publish(context, merged, job.plan.destination,
                 "${sanitizeName(job.plan.title)} (subtitles).${job.plan.format}")
             store.update(job.id) { it.copy(uri = saved.uri.toString(), fileName = saved.name,
-                retryAt = 0, missingCaptions = false, status = "Saved with subtitles") }
+                retryAt = 0, missingCaptions = false, status = msg("Saved with subtitles")) }
         } catch (error: Exception) {
             store.update(job.id) { it.copy(retryAt = (error as? CaptionDelay)?.until ?: 0,
-                status = if (error is CaptionDelay) "Saved · Subtitles delayed" else "Saved · ${userError(error)}") }
+                status = msg("Saved") + " · " + if (error is CaptionDelay) msg("Subtitles delayed") else userError(error)) }
         } finally {
             store.update(job.id) { it.copy(addingCaptions = false) }
             work.deleteRecursively()
@@ -561,9 +562,9 @@ object MediaEngine {
     private fun withCaptions(context: Context, job: DownloadJob, source: File, work: File, fresh: Boolean = false): File {
         val records = analyze(context, job.plan.url, fresh, job.plan.useCookies).captions.associateBy { it.key }
         val selected = job.plan.captionKeys.distinct().take(CAPTION_LIMIT).map {
-            records[it] ?: throw IOException("One of the selected subtitle tracks is unavailable.")
+            records[it] ?: throw IOException(msg("One of the selected subtitle tracks is unavailable."))
         }
-        require(selected.isNotEmpty()) { "No subtitle tracks are available." }
+        require(selected.isNotEmpty()) { msg("No subtitle tracks are available.") }
         val output = File(work, "with-subtitles.${job.plan.format}")
         val args = mutableListOf("-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i", source.absolutePath)
         selected.forEachIndexed { index, caption ->
@@ -577,7 +578,7 @@ object MediaEngine {
         }
         args += listOf("-c:s", if (job.plan.format == "mp4") "mov_text" else "srt", output.absolutePath)
         ffmpeg(context, job.id, args)
-        check(output.length() > 0) { "Subtitle embedding didn't produce a file." }
+        check(output.length() > 0) { msg("Subtitle embedding didn't produce a file.") }
         return output
     }
 
@@ -591,7 +592,7 @@ object MediaEngine {
     internal fun fetchCaption(context: Context, pageUrl: String, useCookies: Boolean, caption: CaptionTrack, target: File, id: String): File {
         val first = runCatching {
             downloadCaption(caption, target, id)
-            if (!CaptionText.hasCues(target)) throw IOException("The subtitle source returned no lines.")
+            if (!CaptionText.hasCues(target)) throw IOException(msg("The subtitle source returned no lines."))
             target
         }
         first.getOrNull()?.let { return it }
@@ -627,7 +628,7 @@ object MediaEngine {
 
     /** Caption URLs come from extractor metadata, so every hop goes through [OutboundPolicy] (F-03). */
     @Synchronized private fun downloadCaption(caption: CaptionTrack, target: File, id: String) {
-        val host = try { URL(caption.url).host } catch (e: Exception) { throw IOException("This subtitle source uses an unsupported link.") }
+        val host = try { URL(caption.url).host } catch (e: Exception) { throw IOException(msg("This subtitle source uses an unsupported link.")) }
         repeat(2) { attempt ->
             checkCancelled(id)
             val now = System.currentTimeMillis()
@@ -648,7 +649,7 @@ object MediaEngine {
                     if (attempt == 0 && wait in 1..5_000) Thread.sleep(wait)
                     else throw CaptionDelay(until)
                 } else {
-                    if (status !in 200..299) throw IOException("The subtitle source returned HTTP $status.")
+                    if (status !in 200..299) throw IOException(msg("The subtitle source returned HTTP {}.", status))
                     connection.inputStream.use { read ->
                         target.outputStream().use { write ->
                             val buffer = ByteArray(32 * 1024)
@@ -658,10 +659,10 @@ object MediaEngine {
                                 val count = read.read(buffer)
                                 if (count < 0) break
                                 size += count
-                                check(size <= CAPTION_BYTES) { "The subtitle file is too large." }
+                                check(size <= CAPTION_BYTES) { msg("The subtitle file is too large.") }
                                 write.write(buffer, 0, count)
                             }
-                            check(size > 0) { "The subtitle source returned an empty file." }
+                            check(size > 0) { msg("The subtitle source returned an empty file.") }
                         }
                     }
                     return
@@ -694,8 +695,8 @@ object MediaEngine {
             checkCancelled(id)
             try {
                 ffmpeg(context, id, arguments, durationMs, onProgress)
-                if (output.length() == 0L) throw ConvertProblem.Failed("FFmpeg produced an empty file.")
-                if (MediaIndex.seekable(output) == false) throw ConvertProblem.Failed("The copy still had no index.")
+                if (output.length() == 0L) throw ConvertProblem.Failed(msg("FFmpeg produced an empty file."))
+                if (MediaIndex.seekable(output) == false) throw ConvertProblem.Failed(msg("The copy still had no index."))
                 QeftoLog.i("index", "Index added (way ${i + 1} of ${attempts.size})")
                 return
             } catch (e: CancellationException) {
@@ -707,7 +708,7 @@ object MediaEngine {
                 QeftoLog.w("index", "Way ${i + 1} of ${attempts.size} failed: ${MediaIndex.redact(e.message ?: e.javaClass.simpleName, input, output)}")
             }
         }
-        throw last ?: ConvertProblem.Failed("The index couldn't be added.")
+        throw last ?: ConvertProblem.Failed(msg("The index couldn't be added."))
     }
 
     /** Reads streams and duration with the bundled ffprobe. */
@@ -777,10 +778,11 @@ object MediaEngine {
 
 private fun JSONArray.objects() = (0 until length()).mapNotNull { optJSONObject(it) }
 
+/** What went wrong, for the log and to keep: in English. Where it's shown: told(userError(e)). */
 fun userError(error: Throwable): String {
     val clean = error.message.orEmpty().lineSequence().filter { it.isNotBlank() }.lastOrNull().orEmpty()
         .replace(Regex("\\u001b\\[[0-9;]*m"), "").replace(Regex("https?://\\S+"), "the source")
-    return clean.take(230).ifBlank { "The operation couldn't finish. Try again." }
+    return clean.take(230).ifBlank { msg("The operation couldn't finish. Try again.") }
 }
 
 /** beta95: whether a subtitle file has any timed lines (VTT and SRT "-->", ASS "Dialogue:", TTML "<p"). */

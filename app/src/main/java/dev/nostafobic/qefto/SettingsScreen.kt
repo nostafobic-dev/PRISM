@@ -63,12 +63,16 @@ import dev.nostafobic.qefto.design.SectionCard
 import dev.nostafobic.qefto.design.ToggleRow
 import dev.nostafobic.qefto.design.Unfold
 import dev.nostafobic.qefto.design.ViewSwitch
+import dev.nostafobic.qefto.design.msg
+import dev.nostafobic.qefto.design.num
 import dev.nostafobic.qefto.design.qeftoClickable
 import dev.nostafobic.qefto.design.liveBlurSupported
 import dev.nostafobic.qefto.design.rememberLast
 import dev.nostafobic.qefto.design.sheetIsShort
 import dev.nostafobic.qefto.design.sheetList
 import dev.nostafobic.qefto.design.softEdges
+import dev.nostafobic.qefto.design.told
+import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.ui.shell.LargeTitle
 import dev.nostafobic.qefto.ui.shell.LocalPageBack
 import dev.nostafobic.qefto.ui.shell.PageIntro
@@ -116,65 +120,65 @@ fun MediaSettingsScreen(store: GrabStore, prefs: Preferences) {
                     val staged = File(context.cacheDir, "pending-cookies")
                     try {
                         GrabFiles.fromUri(context, uri, staged)
-                        check(staged.length() <= 4L * 1024 * 1024) { "Choose a Netscape cookies text file under 4 MB." }
+                        check(staged.length() <= 4L * 1024 * 1024) { msg("Choose a Netscape cookies text file under 4 MB.") }
                         val valid = staged.bufferedReader().use { it.readLine()?.contains("Netscape HTTP Cookie File", true) == true }
-                        check(valid) { "Choose a Netscape cookies text file." }
+                        check(valid) { msg("Choose a Netscape cookies text file.") }
                         staged.copyTo(File(context.filesDir, "cookies.txt"), overwrite = true)
                     } finally { staged.delete() }
                 }
-            }.onSuccess { store.setPreferences { it.copy(cookiesImported = true) }; toast.show("Cookies imported") }
-                .onFailure { toast.show(userError(it), error = true) }
+            }.onSuccess { store.setPreferences { it.copy(cookiesImported = true) }; toast.show(tr("Cookies imported")) }
+                .onFailure { toast.show(told(userError(it)), error = true) }
         }
     }
 
     QeftoPage {
-        LargeTitle("Settings", intro = PageIntro("download.settings", "Where downloads go, formats and sign-ins for sites."))
-        SectionCard("Storage", detail = prefs.destination.label, icon = R.drawable.ic_storage) {
-            Note("Video downloads go in Video, audio in Audio, received files in Received.")
-            GlassButton("Change folder", { chooseFolder = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_folder)
+        LargeTitle(tr("Settings"), intro = PageIntro("download.settings", tr("Where downloads go, formats and sign-ins for sites.")))
+        SectionCard(tr("Storage"), detail = prefs.destination.label, icon = R.drawable.ic_storage) {
+            Note(tr("Video downloads go in Video, audio in Audio, received files in Received."))
+            GlassButton(tr("Change folder"), { chooseFolder = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_folder)
         }
-        SectionCard("Downloads", icon = R.drawable.ic_download) {
-            ToggleRow("Offer copied links", "When you open Qefto after copying a link, offer to download it. Android shows a short notice when Qefto reads the clipboard.",
+        SectionCard(tr("Downloads"), icon = R.drawable.ic_download) {
+            ToggleRow(tr("Offer copied links"), tr("When you open Qefto after copying a link, offer to download it. Android shows a short notice when Qefto reads the clipboard."),
                 prefs.offerClipboard, { value -> store.setPreferences { it.copy(offerClipboard = value) } })
         }
-        SectionCard("Download presets", icon = R.drawable.ic_video) {
+        SectionCard(tr("Download presets"), icon = R.drawable.ic_video) {
             Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
-                GlassSelect("Video format", prefs.videoFormat, videoFormats.map { it to it.uppercase() }, { v ->
+                GlassSelect(tr("Video format"), prefs.videoFormat, videoFormats.map { it to it.uppercase() }, { v ->
                     store.setPreferences { it.copy(videoFormat = v) } }, Modifier.weight(1f))
-                GlassSelect("Max resolution", prefs.videoHeight.toString(), heights.map { it.toString() to if (it == 0) "Best" else "${it}p" }, { v ->
+                GlassSelect(tr("Max resolution"), prefs.videoHeight.toString(), heights.map { it.toString() to if (it == 0) tr("Best") else num("${it}p") }, { v ->
                     store.setPreferences { it.copy(videoHeight = v.toInt()) } }, Modifier.weight(1f))
             }
             val lossy = prefs.audioFormat in lossyAudio
             PairOrOne(lossy, {
-                GlassSelect("Audio format", prefs.audioFormat, audioFormats.map { it to it.uppercase() }, { v -> store.setPreferences { it.copy(audioFormat = v) } })
+                GlassSelect(tr("Audio format"), prefs.audioFormat, audioFormats.map { it to it.uppercase() }, { v -> store.setPreferences { it.copy(audioFormat = v) } })
             }) {
-                GlassSelect("Audio bitrate", prefs.audioBitrate,
-                    bitrates.map { it to if (it.isBlank()) "Best" else "$it kbps" }, { v -> store.setPreferences { it.copy(audioBitrate = v) } }, enabled = lossy)
+                GlassSelect(tr("Audio bitrate"), prefs.audioBitrate,
+                    bitrates.map { it to if (it.isBlank()) tr("Best") else num(tr("{} kbps", it)) }, { v -> store.setPreferences { it.copy(audioBitrate = v) } }, enabled = lossy)
             }
         }
         // rc16: its own section, as every part of a settings page is.
-        SectionCard("Site cookies", detail = if (prefs.cookiesImported) "Cookies file imported" else "Import a Netscape cookies file for sites that need your sign-in.",
+        SectionCard(tr("Site cookies"), detail = if (prefs.cookiesImported) tr("Cookies file imported") else tr("Import a Netscape cookies file for sites that need your sign-in."),
             icon = R.drawable.ic_key) {
             dev.nostafobic.qefto.design.ButtonRow {
-                GlassButton(if (prefs.cookiesImported) "Replace" else "Import cookies", { cookies.launch(arrayOf("text/*", "application/octet-stream")) }, Modifier.weight(1f))
-                if (prefs.cookiesImported) GlassButton("Remove", {
+                GlassButton(if (prefs.cookiesImported) tr("Replace") else tr("Import cookies"), { cookies.launch(arrayOf("text/*", "application/octet-stream")) }, Modifier.weight(1f))
+                if (prefs.cookiesImported) GlassButton(tr("Remove"), {
                     File(context.filesDir, "cookies.txt").delete()
                     store.setPreferences { it.copy(cookiesImported = false) }
-                    toast.show("Cookies removed")
+                    toast.show(tr("Cookies removed"))
                 }, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_trash, kind = ButtonKind.Danger)
             }
         }
-        SectionCard("Diagnostics", icon = R.drawable.ic_info) {
-            GlassButton("Diagnostics and cleanup", { diagnostics = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_shield)
+        SectionCard(tr("Diagnostics"), icon = R.drawable.ic_info) {
+            GlassButton(tr("Diagnostics and cleanup"), { diagnostics = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_shield)
         }
     }
     if (chooseFolder) DestinationDialog(prefs.destination, { chooseFolder = false }, { choice ->
         store.setPreferences { it.copy(destination = choice) }
         chooseFolder = false
-        toast.show("Download folder updated")
+        toast.show(tr("Download folder updated"))
     })
-    if (diagnostics) GlassDialog(onDismiss = { diagnostics = false }, title = "Diagnostics", actions = {
-        GlassButton("Clean old temp files", {
+    if (diagnostics) GlassDialog(onDismiss = { diagnostics = false }, title = tr("Diagnostics"), actions = {
+        GlassButton(tr("Clean old temp files"), {
             diagnostics = false
             scope.launch {
                 val count = withContext(Dispatchers.IO) {
@@ -184,16 +188,16 @@ fun MediaSettingsScreen(store: GrabStore, prefs: Preferences) {
                             it.lastModified() < threshold && it.deleteRecursively()
                     }
                 }
-                toast.show(if (count == 0) "No old temporary files" else "Removed $count old temporary folders")
+                toast.show(if (count == 0) tr("No old temporary files") else tr("Removed {} old temporary folders", count))
             }
         }, icon = dev.nostafobic.qefto.R.drawable.ic_clean, kind = ButtonKind.Secondary)
-        GlassButton("Done", { diagnostics = false }, kind = ButtonKind.Primary)
+        GlassButton(tr("Done"), { diagnostics = false }, kind = ButtonKind.Primary)
     }) {
         QeftoText("Android ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}")
         Note(Build.SUPPORTED_ABIS.joinToString())
         Note("yt-dlp · FFmpeg · QuickJS")
-        Note("Free space ${context.cacheDir.usableSpace / (1024 * 1024)} MB")
-        Note(if (GrabFiles.sharedGranted) "All files access granted" else "All files access off")
+        Note(tr("Free space {} MB", context.cacheDir.usableSpace / (1024 * 1024)))
+        Note(if (GrabFiles.sharedGranted) tr("All files access granted") else tr("All files access off"))
     }
 }
 
@@ -248,44 +252,44 @@ fun DestinationDialog(current: Destination, onClose: () -> Unit, onChoose: (Dest
 
     val settings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (GrabFiles.sharedGranted) custom()
-        else toast.show("All files access is off. Downloads / Qefto still works without it.")
+        else toast.show(tr("All files access is off. Downloads / Qefto still works without it."))
     }
 
-    QeftoStepSheet(onClose, direct, title = { if (it) "Custom path" else "Save location" }, forward = { _, to -> to }, actions = { typing ->
+    QeftoStepSheet(onClose, direct, title = { if (it) tr("Custom path") else tr("Save location") }, forward = { _, to -> to }, actions = { typing ->
         if (typing) {
-            GlassButton("Back", { direct = false; problem = "" }, icon = dev.nostafobic.qefto.R.drawable.ic_chevron_back, kind = ButtonKind.Quiet)
-            GlassButton("Use folder", {
+            GlassButton(tr("Back"), { direct = false; problem = "" }, icon = dev.nostafobic.qefto.R.drawable.ic_chevron_back, kind = ButtonKind.Quiet)
+            GlassButton(tr("Use folder"), {
                 scope.launch {
                     runCatching {
                         withContext(Dispatchers.IO) {
                             // 2.1.0 (owner after rc13): internal storage or an SD card's top saves into a Qefto folder there.
                             val folderFile = GrabFiles.ownFolderIn(GrabFiles.lookupDirect(context, path), GrabFiles.storageRoots(context))
-                            check(folderFile.isDirectory || folderFile.mkdirs()) { "Couldn't create this folder." }
+                            check(folderFile.isDirectory || folderFile.mkdirs()) { msg("Couldn't create this folder.") }
                             Destination("direct", folderFile.path, folderFile.path).also { GrabFiles.validate(context, it) }
                         }
                     }.onSuccess(onChoose).onFailure { problem = userError(it) }
                 }
             }, kind = ButtonKind.Primary, enabled = path.isNotBlank())
-        } else GlassButton("Done", onClose, kind = ButtonKind.Primary)
+        } else GlassButton(tr("Done"), onClose, kind = ButtonKind.Primary)
     }, scrolls = { typing -> !typing }) { typing ->
         if (!typing) {
             // rc29 (owner: "a poorly organized button structure"): the three ways are one set of full-width rows, the
             // one in use ticked (it was three buttons of three widths, with "Current · …" above them).
             val kind = current.kind.takeIf { it == "tree" || it == "direct" } ?: "downloads"
-            NoteUnder(problem) {
+            NoteUnder(told(problem)) {
                 Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
-                    ChoiceRow(R.drawable.ic_download, "Downloads / Qefto", "Qefto's own folder in Downloads", kind == "downloads", { onChoose(Destination()) })
+                    ChoiceRow(R.drawable.ic_download, "Downloads / Qefto", tr("Qefto's own folder in Downloads"), kind == "downloads", { onChoose(Destination()) })
                     // 2.1.0 (owner after rc13: "Both does the same thing, so remove pick a folder option"): Android's folder
                     // picker is gone; a folder picked with it before still saves there and shows here, ticked, until another is chosen.
-                    if (kind == "tree") ChoiceRow(R.drawable.ic_folder, current.label, "Picked in Android's folder picker", true, { onChoose(current) })
-                    ChoiceRow(R.drawable.ic_edit, "Custom path", if (kind == "direct") current.label else "A folder you type in shared storage. Uses Android's All files access.",
+                    if (kind == "tree") ChoiceRow(R.drawable.ic_folder, current.label, tr("Picked in Android's folder picker"), true, { onChoose(current) })
+                    ChoiceRow(R.drawable.ic_edit, tr("Custom path"), if (kind == "direct") current.label else tr("A folder you type in shared storage. Uses Android's All files access."),
                         kind == "direct", {
                             if (GrabFiles.sharedGranted) custom()
                             else {
                                 val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}"))
                                 runCatching { settings.launch(intent) }.onFailure {
                                     runCatching { settings.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
-                                        .onFailure { problem = "Open Android Settings to grant All files access." }
+                                        .onFailure { problem = msg("Open Android Settings to grant All files access.") }
                                 }
                             }
                         }, opens = true)
@@ -295,11 +299,11 @@ fun DestinationDialog(current: Destination, onClose: () -> Unit, onChoose: (Dest
             // 2.1.0 (owner after rc13): a storage's top gets its own Qefto folder; said before Use folder is tapped.
             val roots = remember { runCatching { GrabFiles.storageRoots(context) }.getOrDefault(emptyList()) }
             val top = path.trim().takeIf { it.startsWith('/') }?.let { typed -> roots.firstOrNull { it.path == File(typed).path } }
-            val saves = rememberLast(top?.let { "Saves in a new ${GrabFiles.FOLDER} folder here: ${File(it, GrabFiles.FOLDER).path}" })
+            val saves = rememberLast(top?.let { tr("Saves in a new {} folder here: {}", GrabFiles.FOLDER, File(it, GrabFiles.FOLDER).path) })
             val field = @Composable {
-                NoteUnder(problem) {
+                NoteUnder(told(problem)) {
                     Unfold(top != null, above = {
-                        GlassField(path, { path = it }, Modifier.fillMaxWidth(), label = "Shared-storage folder", placeholder = "Movies/Qefto")
+                        GlassField(path, { path = it }, Modifier.fillMaxWidth(), label = tr("Shared-storage folder"), placeholder = "Movies/Qefto")
                     }) { Note(saves.orEmpty()) }
                 }
             }
@@ -313,7 +317,7 @@ fun DestinationDialog(current: Destination, onClose: () -> Unit, onChoose: (Dest
                     verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
                     if (short) item(key = "field") { Box(Modifier.padding(bottom = QeftoSpace.s)) { field() } }
                     shown.up?.let { up ->
-                        item(key = "up") { BackRow(if (up.isEmpty()) "Back to all storage" else "Back to ${shown.name(up)}", "In ${shown.trail}") { path = up; browse(up) } }
+                        item(key = "up") { BackRow(if (up.isEmpty()) tr("Back to all storage") else tr("Back to {}", shown.name(up)), tr("In {}", shown.trail)) { path = up; browse(up) } }
                     }
                     items(shown.folders, key = { it.path }) { directory ->
                         val named = directory.path in shown.names
@@ -322,7 +326,7 @@ fun DestinationDialog(current: Destination, onClose: () -> Unit, onChoose: (Dest
                         }
                     }
                     if (shown.up != null && shown.folders.isEmpty()) item(key = "none") {
-                        Note("No folders in here", modifier = Modifier.padding(horizontal = QeftoSpace.s, vertical = QeftoSpace.xs))
+                        Note(tr("No folders in here"), modifier = Modifier.padding(horizontal = QeftoSpace.s, vertical = QeftoSpace.xs))
                     }
                 }
             }

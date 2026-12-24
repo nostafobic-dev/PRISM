@@ -39,6 +39,8 @@ import dev.nostafobic.qefto.design.QeftoTheme
 import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.design.qeftoFx
 import dev.nostafobic.qefto.design.rememberQeftoFx
+import dev.nostafobic.qefto.design.told
+import dev.nostafobic.qefto.design.tr
 
 val videoFormats = listOf("mp4", "mkv")
 val audioFormats = listOf("mp3", "m4a", "opus", "flac", "wav")
@@ -60,7 +62,7 @@ class ShareActivity : ComponentActivity() {
             ?.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty()
         val url = normalizedLink(shared)
         if (url == null) {
-            Toast.makeText(this, "Share a video or audio link with Qefto.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, tr("Share a video or audio link with Qefto."), Toast.LENGTH_SHORT).show()
             finish()
             return
         }
@@ -79,7 +81,7 @@ class ShareActivity : ComponentActivity() {
             var audio by rememberSaveable { mutableStateOf(false) }
             var error by remember { mutableStateOf("") }
             val fx = rememberQeftoFx()
-            val queued = dev.nostafobic.qefto.design.rememberSentFx("Queued")
+            val queued = dev.nostafobic.qefto.design.rememberSentFx(tr("Queued"))
             QeftoTheme(glass = GlassStyle(prefs.glassIntensity), look = dev.nostafobic.qefto.design.rememberLook(prefs.dark, prefs.dayLook, prefs.nightLook)) {
                 Column(
                     Modifier.fillMaxWidth().glass(RoundedCornerShape(QeftoRadius.sheet), GlassStyle.Tinted).qeftoFx(fx, RoundedCornerShape(QeftoRadius.sheet)).padding(QeftoSpace.xl),
@@ -87,15 +89,15 @@ class ShareActivity : ComponentActivity() {
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s + 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         QeftoLogo(Modifier.size(34.dp))
-                        QeftoText("Quick download", Modifier.weight(1f), style = Qefto.type.title)
-                        GlassIconButton(R.drawable.ic_close, "Dismiss", ::finish, tint = QeftoColors.Muted)
+                        QeftoText(tr("Quick download"), Modifier.weight(1f), style = Qefto.type.title)
+                        GlassIconButton(R.drawable.ic_close, tr("Dismiss"), ::finish, tint = QeftoColors.Muted)
                     }
                     QeftoText(url, style = Qefto.type.callout, color = QeftoColors.Muted, maxLines = 2)
-                    GlassSegmented(listOf(false to "Video", true to "Audio"), audio, { audio = it }, Modifier.fillMaxWidth())
+                    GlassSegmented(listOf(false to tr("Video"), true to tr("Audio")), audio, { audio = it }, Modifier.fillMaxWidth())
                     val format = if (audio) prefs.audioFormat else prefs.videoFormat
                     val destination = prefs.destination.forMedia(audio)
-                    NoteUnder(error) { Note("${format.uppercase()} · ${destination.display}") }
-                    GlassButton("Add to queue", {
+                    NoteUnder(told(error)) { Note("${format.uppercase()} · ${destination.display}") }
+                    GlassButton(tr("Add to queue"), {
                         val title = intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString()?.take(180)?.takeIf { it.isNotBlank() }
                         val plan = DownloadPlan(url, title ?: "", "", audio, format, prefs.videoHeight, prefs.audioBitrate, "",
                             emptyList(), destination)
@@ -103,7 +105,7 @@ class ShareActivity : ComponentActivity() {
                         runCatching { DownloadService.start(this@ShareActivity) }.onSuccess {
                             // N-354: the sweep and "Queued" on the button, then the sheet closes (Back or a tap outside: at once).
                             queued.sent()
-                            Toast.makeText(this@ShareActivity, "Queued in Qefto", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this@ShareActivity, tr("Queued in Qefto"), Toast.LENGTH_SHORT).show()
                             window.decorView.postDelayed({ if (!isFinishing) finish() }, dev.nostafobic.qefto.design.SENT_SHEET_MS)
                         }.onFailure { e ->
                             error = userError(e); fx.failure()

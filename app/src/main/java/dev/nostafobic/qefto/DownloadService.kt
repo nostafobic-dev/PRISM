@@ -11,6 +11,8 @@ import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
+import dev.nostafobic.qefto.design.msg
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -115,12 +117,14 @@ class DownloadService : Service() {
             if (item.state == JobState.QUEUED) {
                 if (byUser) store.drop(id) else store.update(id) { it.copy(state = JobState.FAILED, status = STOPPED_BY_ANDROID) }
             } else if (item.state.active) {
-                store.update(id) { it.copy(status = "Cancelling…") }
+                store.update(id) { it.copy(status = CANCELLING) }
                 MediaEngine.cancel(id, byUser)
             }
         }
 
-        internal const val STOPPED_BY_ANDROID = "Android stopped this download before it finished. You can retry."
+        internal val STOPPED_BY_ANDROID = msg("Android stopped this download before it finished. You can retry.")
+        /** The status of a job being stopped (the Queue's Cancel waits meanwhile). */
+        internal val CANCELLING = msg("Cancelling…")
     }
 }
 
@@ -139,8 +143,8 @@ internal object DownloadNotifications {
 
     fun channels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Download progress", NotificationManager.IMPORTANCE_LOW))
-        manager.createNotificationChannel(NotificationChannel(RESULTS, "Finished downloads", NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("Download progress"), NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(NotificationChannel(RESULTS, tr("Finished downloads"), NotificationManager.IMPORTANCE_LOW))
         manager.deleteNotificationChannel(OLD_SCHEDULED)
     }
 
@@ -157,7 +161,7 @@ internal object DownloadNotifications {
         if (notice.cancellable && notice.job != null) {
             val cancel = PendingIntent.getService(context, notice.job.hashCode(), Intent(context, DownloadService::class.java)
                 .setAction(DownloadService.ACTION_CANCEL).putExtra("job", notice.job), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            build.addAction(Notification.Action.Builder(null, "Cancel", cancel).build())
+            build.addAction(Notification.Action.Builder(null, tr("Cancel"), cancel).build())
         }
         return build.build()
     }

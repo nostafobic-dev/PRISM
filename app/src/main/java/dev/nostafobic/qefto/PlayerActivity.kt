@@ -52,7 +52,10 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.MoreExecutors
 import dev.nostafobic.qefto.design.GlassStyle
 import dev.nostafobic.qefto.design.QeftoTheme
+import dev.nostafobic.qefto.design.num
 import dev.nostafobic.qefto.design.rememberGlassQuality
+import dev.nostafobic.qefto.design.told
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -220,8 +223,8 @@ class PlayerActivity : ComponentActivity() {
             error = p.playerError?.let { e ->
                 // beta32: a song (beta33: or video) from the cloud that can't be fetched says so, not "damaged".
                 if (dev.nostafobic.qefto.cloud.CloudStreams.isCloud(p.currentMediaItem?.localConfiguration?.uri ?: p.currentMediaItem?.mediaId?.let(Uri::parse)) &&
-                    e.errorCode in 2000..2999) "Couldn't reach your cloud. Check your connection; it tries again when you press play."
-                else "This file can't be played here. It may be damaged or use an unsupported codec."
+                    e.errorCode in 2000..2999) tr("Couldn't reach your cloud. Check your connection; it tries again when you press play.")
+                else tr("This file can't be played here. It may be damaged or use an unsupported codec.")
             }.orEmpty(),
             audioTracks = tracks(p, C.TRACK_TYPE_AUDIO), textTracks = tracks(p, C.TRACK_TYPE_TEXT),
             hasNext = p.hasNextMediaItem(), hasPrevious = p.hasPreviousMediaItem(),
@@ -295,14 +298,14 @@ class PlayerActivity : ComponentActivity() {
                 c.replaceMediaItem(index, item.buildUpon().setUri(fixed).setMediaId(fixed.toString()).build())
                 c.seekTo(index, at)
                 c.prepare(); c.play()
-                note("Fixed. You can jump anywhere in this video now.")
+                note(tr("Fixed. You can jump anywhere in this video now."))
             } catch (e: kotlinx.coroutines.CancellationException) {
                 MediaEngine.cancel(jobId)
                 throw e
             } catch (e: Exception) {
                 // beta45: the reason is in the beta log (from MediaEngine, without paths or names); here a short line.
                 QeftoLog.w("player", "Couldn't add an index: ${e.javaClass.simpleName}")
-                note("Couldn't fix this video: ${userError(e).lineSequence().lastOrNull { it.isNotBlank() }.orEmpty().take(160)}")
+                note(tr("Couldn't fix this video: {}", told(userError(e).lineSequence().lastOrNull { it.isNotBlank() }.orEmpty().take(160))))
             }
         }
     }
@@ -320,10 +323,10 @@ class PlayerActivity : ComponentActivity() {
             for (t in 0 until group.length) {
                 if (!group.isTrackSupported(t)) continue
                 val f = group.getTrackFormat(t)
-                val language = f.language?.takeIf { it != "und" && it.isNotBlank() }?.let { java.util.Locale.forLanguageTag(it).displayLanguage }
-                val channels = when (f.channelCount) { 1 -> "Mono"; 2 -> "Stereo"; 6 -> "5.1"; 8 -> "7.1"; else -> null }
-                val label = listOfNotNull(f.label?.takeIf { it.isNotBlank() }, language, if (type == C.TRACK_TYPE_AUDIO) channels else null)
-                    .distinct().joinToString(" · ").ifBlank { (if (type == C.TRACK_TYPE_AUDIO) "Audio " else "Subtitles ") + (out.size + 1) }
+                val language = f.language?.takeIf { it != "und" && it.isNotBlank() }?.let { dev.nostafobic.qefto.design.spokenLanguage(it) }
+                val channels = when (f.channelCount) { 1 -> tr("Mono"); 2 -> tr("Stereo"); 6 -> num("5.1"); 8 -> num("7.1"); else -> null }
+                val label = listOfNotNull(f.label?.takeIf { it.isNotBlank() }?.let(::trackLabel), language, if (type == C.TRACK_TYPE_AUDIO) channels else null)
+                    .distinct().joinToString(" · ").ifBlank { if (type == C.TRACK_TYPE_AUDIO) tr("Audio {}", out.size + 1) else tr("Subtitles {}", out.size + 1) }
                 out += TrackOption("$g:$t", label, group.isTrackSelected(t))
             }
         }
@@ -384,7 +387,7 @@ class PlayerActivity : ComponentActivity() {
                 if (streamed != null) lifecycleScope.launch {
                     runCatching { cloud.fetchToCache(streamed.second, streamed.first) }
                         .onSuccess { openElsewhere(this@PlayerActivity, GrabFiles.uriFor(this@PlayerActivity, it), streamed.second.name) }
-                        .onFailure { e -> if (e !is kotlinx.coroutines.CancellationException) android.widget.Toast.makeText(this@PlayerActivity, e.message ?: "Couldn't download it.", android.widget.Toast.LENGTH_SHORT).show() }
+                        .onFailure { e -> if (e !is kotlinx.coroutines.CancellationException) android.widget.Toast.makeText(this@PlayerActivity, e.message?.let(::told) ?: tr("Couldn't download it."), android.widget.Toast.LENGTH_SHORT).show() }
                 }
                 else openElsewhere(this@PlayerActivity, uri, SafeMedia.title(item).orEmpty().ifBlank { GrabFiles.fileName(this@PlayerActivity, uri) })
             }
@@ -515,7 +518,7 @@ class PlayerActivity : ComponentActivity() {
         return MediaItem.Builder().setUri(uri).setMediaId(uri.toString())
             .setSubtitleConfigurations(subtitle?.takeIf { it.isNotBlank() }?.let {
                 listOf(MediaItem.SubtitleConfiguration.Builder(Uri.parse(it)).setMimeType(androidx.media3.common.MimeTypes.TEXT_VTT)
-                    .setLabel("Subtitles").setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build())
+                    .setLabel(SUBTITLES).setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build())
             }.orEmpty() + listOfNotNull(if (secure) null else loadedBefore(title)))
             .setMediaMetadata(run {
                 // beta72: a Safe file's name stays inside QEFTO; Android shows "From the Safe".
@@ -585,7 +588,7 @@ class PlayerActivity : ComponentActivity() {
         }
         // beta95 (owner: "if I download the subtitle individually and load inside the video, it doesn't work"): the file's
         // track is found by its label once the player knows it, and chosen over the video's own (which won by language).
-        val label = "${name.substringBeforeLast('.')} · file"
+        val label = name.substringBeforeLast('.') + FROM_FILE
         loadedSubtitle = label
         // rc31: this video opens with the file again next time (while the phone still lets QEFTO read it).
         PlaybackMemory.saveSubtitle(this, PlaybackMemory.keyOf(item), item.mediaMetadata.title?.toString().orEmpty(),
@@ -885,6 +888,17 @@ internal object PlayerRotation {
     fun followsPhone(rotationLocked: Boolean) = !rotationLocked
 }
 
+/** A broadcast's subtitles, and the end of a subtitle file's name someone loaded: kept with the video, so in English ([trackLabel]). */
+private const val SUBTITLES = "Subtitles"
+private const val FROM_FILE = " · file"
+
+/** A track's own [label], as the player lists it. */
+internal fun trackLabel(label: String): String = when {
+    label == SUBTITLES -> tr("Subtitles")
+    label.endsWith(FROM_FILE) -> tr("{} · file", label.removeSuffix(FROM_FILE))
+    else -> label
+}
+
 private const val ROTATION_LOCKED = "rotationLocked"
 /** rc23: ambient mode on (the default, as YouTube) or off. */
 private const val AMBIENT = "ambient"
@@ -913,8 +927,8 @@ internal fun VideoSystemBars() {
  * there's one after), as (icon, name, what).
  */
 internal fun pipKeys(hasPrevious: Boolean, playing: Boolean, hasNext: Boolean): List<Triple<Int, String, Int>> = listOfNotNull(
-    if (hasPrevious) Triple(R.drawable.ic_skip_prev, "Previous", PlayerActivity.PIP_PREVIOUS) else null,
-    if (playing) Triple(R.drawable.ic_pause, "Pause", PlayerActivity.PIP_PLAY_PAUSE) else Triple(R.drawable.ic_play, "Play", PlayerActivity.PIP_PLAY_PAUSE),
-    if (hasNext) Triple(R.drawable.ic_skip_next, "Next", PlayerActivity.PIP_NEXT) else null,
+    if (hasPrevious) Triple(R.drawable.ic_skip_prev, tr("Previous"), PlayerActivity.PIP_PREVIOUS) else null,
+    if (playing) Triple(R.drawable.ic_pause, tr("Pause"), PlayerActivity.PIP_PLAY_PAUSE) else Triple(R.drawable.ic_play, tr("Play"), PlayerActivity.PIP_PLAY_PAUSE),
+    if (hasNext) Triple(R.drawable.ic_skip_next, tr("Next"), PlayerActivity.PIP_NEXT) else null,
 )
 

@@ -10,6 +10,8 @@ CODE = ROOT + '/app/src/main/java/dev/nostafobic/qefto/'
 PLACE = re.compile(r'\{=?\w*\}')
 plain = lambda k: PLACE.sub('{}', k)
 
+KEPT = set()    # texts with places in msg("…", part): saved, thrown or logged in English; told() knows them by their words
+
 def keys(src):
     """The texts in tr("…") and msg("…"), pieces joined by + as one."""
     for m in re.finditer(r'\b(?:tr|msg)\(\s*(?=")', src):
@@ -21,7 +23,9 @@ def keys(src):
             more = re.compile(r'\s*\+\s*(?=")').match(src, lit.end())
             if not more: break
             i = more.end()
-        yield text.replace('\\"', '"').replace('\\$', '$').replace('\\\\', '\\') if '\\n' not in text else text.replace('\\"', '"').replace('\\$', '$')
+        text = text.replace('\\"', '"').replace('\\$', '$').replace('\\\\', '\\') if '\\n' not in text else text.replace('\\"', '"').replace('\\$', '$')
+        if m.group().startswith('msg') and PLACE.search(text): KEPT.add(text)
+        yield text
 
 def main():
     drafts = {}
@@ -35,7 +39,7 @@ def main():
     for f in sorted(glob.glob(CODE + '**/*.kt', recursive=True)):
         if f.endswith('design/Lang.kt'): continue
         files[f[len(CODE):-3]] = list(keys(open(f, encoding='utf-8').read()))
-    out, seen, missing = ['# Bangla, line by line: the English in the code, a tab, the Bangla. Written by docs/redesign/bangla/tools/lang.py from bn.tsv; LangTest checks it.'], set(), []
+    out, seen, missing = ['# Bangla, line by line: the English in the code, a tab, the Bangla ("kept": msg with parts, for told). Written by docs/redesign/bangla/tools/lang.py from bn.tsv; LangTest checks it.'], set(), []
     for name, texts in files.items():
         new = [t for t in dict.fromkeys(texts) if t not in seen]
         seen.update(new)
@@ -44,7 +48,7 @@ def main():
             bn = drafts.get(plain(t))
             if bn is None: missing.append(f'{name}: {t}'); continue
             if len(PLACE.findall(t)) != len(PLACE.findall(bn)): missing.append(f'{name}: places differ: {t}')
-            lines.append(f'{t}\t{bn}')
+            lines.append(f'{t}\t{bn}' + ('\tkept' if t in KEPT else ''))
         if lines: out += [f'# {name}'] + lines
     open(ROOT + '/app/src/main/res/raw/lang_bn.tsv', 'w', encoding='utf-8').write('\n'.join(out) + '\n')
     print(sum('\t' in l for l in out), 'lines;', len(missing), 'without Bangla')

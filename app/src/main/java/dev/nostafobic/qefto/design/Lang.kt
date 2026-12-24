@@ -30,8 +30,13 @@ enum class Lang(val tag: String, val own: String, val short: String) {
 }
 
 object QeftoLang {
-    private class Shown(val lang: Lang, val lines: Map<String, String>) {
+    private class Shown(val lang: Lang, val lines: Map<String, String>, file: String = "") {
         val english by lazy { lines.entries.associate { (en, own) -> own to en } }
+        /** The texts with places that are kept in English, as patterns ([told]). */
+        val kept by lazy {
+            file.lineSequence().filter { !it.startsWith("#") && it.endsWith(KEPT) }.map { it.substringBefore('\t') }.sortedByDescending { it.length }
+                .map { text -> Regex(text.split(PLACE).joinToString("(.+?)") { Regex.escape(it) }) to text }.toList()
+        }
     }
 
     /** The last sentences with parts, translated, and what they say in English ([english]). */
@@ -44,6 +49,7 @@ object QeftoLang {
 
     val current: Lang get() = shown.lang
     internal val lines: Map<String, String> get() = shown.lines
+    internal val kept: List<Pair<Regex, String>> get() = shown.kept
 
     /** Qefto starts in the language it was last in; a first start picks one ([Lang.first]) and keeps it. */
     fun start(context: Context) {
@@ -56,7 +62,8 @@ object QeftoLang {
 
     fun set(context: Context, lang: Lang) {
         if (lang == shown.lang) return
-        shown = Shown(lang, if (lang == Lang.Bangla) read(context.resources.openRawResource(R.raw.lang_bn).bufferedReader().use { it.readText() }) else emptyMap())
+        val file = if (lang == Lang.Bangla) context.resources.openRawResource(R.raw.lang_bn).bufferedReader().use { it.readText() } else ""
+        shown = Shown(lang, read(file), file)
     }
 
     internal fun filled(own: String, english: String) = synchronized(filled) { filled[own] = english }
@@ -65,11 +72,14 @@ object QeftoLang {
     fun english(text: String): String = if (current == Lang.English) text else shown.english[text]
         ?: synchronized(filled) { filled[text] ?: filled.entries.lastOrNull { text.startsWith(it.key) }?.value } ?: text
 
-    /** A language file's lines: English, a tab, the translation; "#" begins a note, "\n" is a new line. */
+    /** A language file's lines: English, a tab, the translation ([KEPT] after it, [told]); "#" begins a note, "\n" is a new line. */
     internal fun read(file: String): Map<String, String> = file.lineSequence()
         .filter { !it.startsWith("#") && '\t' in it }
-        .associate { it.substringBefore('\t').replace("\\n", "\n") to it.substringAfter('\t').replace("\\n", "\n") }
+        .associate { it.substringBefore('\t').replace("\\n", "\n") to it.substringAfter('\t').removeSuffix(KEPT).replace("\\n", "\n") }
 }
+
+/** Ends a language file's line whose English has places and is kept (msg with parts), so [told] knows it by its words. */
+private const val KEPT = "\tkept"
 
 /**
  * [text] in the chosen language. Each "{}" in it is one of [parts], in order; a translation may take them in another
@@ -92,8 +102,39 @@ private inline fun filled(line: String, parts: Array<out Any?>, crossinline own:
     }
 }
 
-/** Marks a text kept in a list or an enum, which is put in the chosen language where it's shown: tr(side.title). */
-fun msg(text: String): String = text
+/** For an English word that needs another Bangla one here than elsewhere: [english] as it is, or [own] ("Done", tr("Finished")). */
+fun trAs(english: String, own: String): String = if (QeftoLang.current == Lang.English) english else own
+
+/**
+ * Marks a text kept in a list or an enum, which is put in the chosen language where it's shown: tr(side.title). One that is
+ * saved, thrown or logged stays English too, its [parts] filled in; where it's shown, [told] puts it in the chosen language.
+ */
+fun msg(text: String, vararg parts: Any?): String = if (parts.isEmpty()) text else filled(text, parts) { it.toString() }
+
+/**
+ * A text written in English earlier ([msg]: a download's saved status, an error) in the chosen language, piece by piece where
+ * " · " joins several. What Qefto didn't write (a site's own error) stays as it came.
+ */
+fun told(text: String): String {
+    val lines = QeftoLang.lines
+    if (lines.isEmpty() || text.isBlank()) return text
+    lines[text]?.let { return it }
+    if (" · " in text) {
+        val pieces = text.split(" · ")
+        val own = pieces.map(::told)
+        if (own != pieces) return own.joinToString(" · ").also { QeftoLang.filled(it, text) }
+    }
+    if (AMOUNT.matches(text)) return num(text)
+    for ((pattern, english) in QeftoLang.kept) {
+        val parts = pattern.matchEntire(text)?.groupValues?.drop(1)?.toTypedArray<Any?>() ?: continue
+        return filled(lines[english] ?: return text, parts) { it.toString().let { part -> if (AMOUNT.matches(part)) num(part) else part } }
+            .also { QeftoLang.filled(it, text) }
+    }
+    return text
+}
+
+/** A number, a time, a size or a speed, as Qefto writes them. */
+private val AMOUNT = Regex("[0-9][0-9.,:/ \u202f]*(?:%| ?(?:B|kB|KB|MB|GB|TB)(?:/s)?| ?[AP]M)?")
 
 /** A number already written out ("3.2 GB", "1:23", "14:05"), in the chosen language's digits; its units stay. */
 fun num(text: String): String = if (QeftoLang.current == Lang.Bangla) banglaDigits(text).replace("kB", "KB") else text

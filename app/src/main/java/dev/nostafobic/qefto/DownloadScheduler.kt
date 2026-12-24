@@ -12,6 +12,14 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import dev.nostafobic.qefto.design.Lang
+import dev.nostafobic.qefto.design.QeftoLang
+import dev.nostafobic.qefto.design.momentText
+import dev.nostafobic.qefto.design.msg
+import dev.nostafobic.qefto.design.timeText
+import dev.nostafobic.qefto.design.told
+import dev.nostafobic.qefto.design.tr
+import dev.nostafobic.qefto.design.weekdayText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -22,7 +30,11 @@ import java.util.concurrent.TimeUnit
 
 /** "Download later" and "Wi-Fi only": when a queued job may start, and waking the app to run it. */
 object DownloadScheduler {
-    enum class When(val label: String) { Now("Now"), Hour("In 1 hour"), Night("Tonight, 1 AM"), Morning("Tomorrow, 6 AM"), Custom("Pick a time…") }
+    enum class When(private val called: String) {
+        Now(msg("Now")), Hour(msg("In 1 hour")), Night(msg("Tonight, 1 AM")), Morning(msg("Tomorrow, 6 AM")), Custom(msg("Pick a time…"));
+
+        val label: String get() = tr(called)
+    }
 
     /**
      * beta97 (owner: "add a custom scheduler option … set when to download the video … in between 72 hours"): the
@@ -50,22 +62,22 @@ object DownloadScheduler {
 
     /** "Today", "Tomorrow" or the weekday ("Wed") of the day [day] days on from [now]. */
     fun dayName(day: Int, now: Long = System.currentTimeMillis()): String = when (day) {
-        0 -> "Today"
-        1 -> "Tomorrow"
-        else -> java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault()).format(java.util.Date(at(day, 12, 0, now)))
+        0 -> tr("Today")
+        1 -> tr("Tomorrow")
+        else -> weekdayText(at(day, 12, 0, now))
     }
 
     /** "Tomorrow, 2:35 AM". */
     fun customLabel(at: Long, now: Long = System.currentTimeMillis()): String =
-        "${dayName(dayOf(at, now), now)}, ${DateFormat.getTimeInstance(DateFormat.SHORT).format(at)}"
+        "${dayName(dayOf(at, now), now)}, ${timeText(at)}"
 
     /** "in 17 h 20 min". */
     fun fromNow(at: Long, now: Long = System.currentTimeMillis()): String {
         val minutes = ((at - now + 59_999) / 60_000).coerceAtLeast(0)
         return when {
-            minutes < 60 -> "in $minutes min"
-            minutes % 60 == 0L -> "in ${minutes / 60} h"
-            else -> "in ${minutes / 60} h ${minutes % 60} min"
+            minutes < 60 -> tr("in {} min", minutes)
+            minutes % 60 == 0L -> tr("in {} h", minutes / 60)
+            else -> tr("in {} h {} min", minutes / 60, minutes % 60)
         }
     }
 
@@ -86,10 +98,17 @@ object DownloadScheduler {
     fun ready(job: DownloadJob, now: Long, unmetered: Boolean) =
         job.state == JobState.QUEUED && job.plan.notBefore <= now && (!job.plan.wifiOnly || unmetered)
 
+    /** What [plan] waits for, as its job's status: kept in English. */
     fun waitingText(plan: DownloadPlan): String = buildList {
-        if (plan.notBefore > System.currentTimeMillis()) add("Starts ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(plan.notBefore)}")
-        if (plan.wifiOnly) add("Wi-Fi only")
-    }.joinToString(" · ").ifBlank { "Waiting for a download slot" }
+        if (plan.notBefore > System.currentTimeMillis()) add(STARTS + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(plan.notBefore))
+        if (plan.wifiOnly) add(msg("Wi-Fi only"))
+    }.joinToString(" · ").ifBlank { msg("Waiting for a download slot") }
+
+    /** [waitingText] of [plan] (or the one its job was given, [status]) in the chosen language, its date too. */
+    fun waitingShown(plan: DownloadPlan, status: String = waitingText(plan)): String {
+        if (QeftoLang.current == Lang.English) return status
+        return status.split(" · ").joinToString(" · ") { if (it.startsWith(STARTS)) tr("Starts {}", momentText(plan.notBefore)) else told(it) }
+    }
 
     fun unmetered(context: Context): Boolean {
         val manager = context.getSystemService(ConnectivityManager::class.java) ?: return false
@@ -112,6 +131,7 @@ object DownloadScheduler {
         work.enqueueUniqueWork(WORK, ExistingWorkPolicy.REPLACE, request)
     }
 
+    private const val STARTS = "Starts "
     private const val WORK = "qefto-scheduled-downloads"
 }
 

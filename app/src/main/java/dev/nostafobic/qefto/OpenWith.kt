@@ -51,6 +51,7 @@ import dev.nostafobic.qefto.design.QeftoTheme
 import dev.nostafobic.qefto.design.Unfold
 import dev.nostafobic.qefto.design.ViewSwitch
 import dev.nostafobic.qefto.design.glass
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -81,7 +82,7 @@ class OpenWithActivity : ComponentActivity() {
                 finish()
             }
             type.startsWith("image/") -> showPicture(uri, name)
-            else -> { Toast.makeText(this, "Qefto can't open this kind of file.", Toast.LENGTH_SHORT).show(); finish() }
+            else -> { Toast.makeText(this, tr("Qefto can't open this kind of file."), Toast.LENGTH_SHORT).show(); finish() }
         }
     }
 

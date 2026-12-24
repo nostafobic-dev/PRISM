@@ -175,7 +175,7 @@ def groups(src,toks):
         if g and re.fullmatch(r'\s*\+\s*',src[g[-1][-1][0].b:t[0].a]) : g[-1].append(t)
         else: g.append([t])
     return g
-def animlabel(src,a,call): return bool(re.search(r'\blabel = $',src[max(0,a-12):a])) and bool(re.search(r'(^|\.)(animate\w*|AnimatedContent|AnimatedVisibility|Crossfade|updateTransition|rememberInfiniteTransition|animateFloat|animateColor)$',call))
+def animlabel(src,a,call): return bool(re.search(r'\blabel = $',src[max(0,a-12):a])) and bool(re.search(r'(^|\.)(animate\w*|AnimatedContent|AnimatedVisibility|Crossfade|updateTransition|rememberInfiniteTransition|animateFloat|animateColor|ViewSwitch)$',call))
 def process(src,quiet=False,want=None):
     toks=tokens(src); out=src; found=[]; wrapped=[]
     for g in reversed(groups(src,toks)):

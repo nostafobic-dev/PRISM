@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.aspectRatio
+import dev.nostafobic.qefto.design.agoText
+import dev.nostafobic.qefto.design.num
 import dev.nostafobic.qefto.design.partSlide
 import dev.nostafobic.qefto.design.qeftoCombinedClickable
 import androidx.compose.ui.graphics.Color
@@ -14,7 +16,6 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
-import android.text.format.DateUtils
 import android.text.format.Formatter
 import android.util.Size
 import androidx.compose.foundation.Image
@@ -68,6 +69,7 @@ import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.entrance
 import dev.nostafobic.qefto.design.glass
+import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.ui.shell.LargeTitle
 import dev.nostafobic.qefto.ui.shell.PageIntro
 import dev.nostafobic.qefto.ui.shell.QeftoLazyPage
@@ -350,16 +352,16 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
             }
             bars.bottom = {
                 SelectionBar(selected.isNotEmpty(), listOf(
-                    SelectionKey(R.drawable.ic_share, "Share") {
+                    SelectionKey(R.drawable.ic_share, tr("Share")) {
                         val list = chosen()
                         runCatching {
                             if (list.size == 1) GrabFiles.open(context, list[0].uri, list[0].name, true)
                             else context.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND_MULTIPLE)
                                 .putParcelableArrayListExtra(android.content.Intent.EXTRA_STREAM, ArrayList(list.map { it.uri })).setType("*/*")
-                                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share"))
+                                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION), tr("Share")))
                         }
                     },
-                    SelectionKey(R.drawable.ic_trash, "Delete", danger = true) { deleting = chosen() },
+                    SelectionKey(R.drawable.ic_trash, tr("Delete"), danger = true) { deleting = chosen() },
                 ))
             }
         }
@@ -370,7 +372,7 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
     val askDelete = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult()) {
         scope.launch { model.rescan(prefs.destination) }
     }
-    if (deleting.isNotEmpty()) ConfirmDelete(deleting.size, { deleting = emptyList() }, note = "They're removed from the phone for good.") {
+    if (deleting.isNotEmpty()) ConfirmDelete(deleting.size, { deleting = emptyList() }, note = tr("They're removed from the phone for good.")) {
         val targets = deleting
         deleting = emptyList()
         stop()
@@ -381,8 +383,8 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
             if (asked.isNotEmpty()) runCatching {
                 askDelete.launch(androidx.activity.result.IntentSenderRequest.Builder(MediaStore.createDeleteRequest(context.contentResolver, asked.map { it.uri }).intentSender).build())
             }
-            if (left.isEmpty()) { dev.nostafobic.qefto.design.QeftoHaptics.confirm(view); toast.show(if (targets.size == 1) "Deleted" else "Deleted ${targets.size}") }
-            else if (asked.size < left.size) toast.show("Deleted ${targets.size - left.size} of ${targets.size}", error = true)
+            if (left.isEmpty()) { dev.nostafobic.qefto.design.QeftoHaptics.confirm(view); toast.show(if (targets.size == 1) tr("Deleted") else tr("Deleted {}", targets.size)) }
+            else if (asked.size < left.size) toast.show(tr("Deleted {} of {}", targets.size - left.size, targets.size), error = true)
         }
     }
     // Pull down to look for new files (beta11).
@@ -398,9 +400,9 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
                             Column(Modifier.weight(1f)) {
                                 QeftoText(group.title, style = Qefto.type.title, maxLines = 2)
-                                Note("${group.items.size} videos · ${Formatter.formatShortFileSize(context, group.items.sumOf { it.size })}")
+                                Note(tr("{} videos · {}", group.items.size, num(Formatter.formatShortFileSize(context, group.items.sumOf { it.size }))))
                             }
-                            GlassButton("Play all", { onPlay(group.items, 0) }, icon = R.drawable.ic_play, kind = ButtonKind.Primary)
+                            GlassButton(tr("Play all"), { onPlay(group.items, 0) }, icon = R.drawable.ic_play, kind = ButtonKind.Primary)
                         }
                     }
                 }
@@ -410,15 +412,15 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
                 return@QeftoLazyPage
             }
             item(key = "title", contentType = "title") {
-                LargeTitle("Library", intro = PageIntro("media.library", "Videos and songs Qefto downloaded to ${prefs.destination.label}. Tap to play."))
+                LargeTitle(tr("Library"), intro = PageIntro("media.library", tr("Videos and songs Qefto downloaded to {}. Tap to play.", prefs.destination.label)))
             }
             item(key = "kind", contentType = "kind") {
-                GlassSegmented(listOf(LibraryKind.Video to "Videos", LibraryKind.Audio to "Audio"), kind, { kindName = it.name }, Modifier.fillMaxWidth())
+                GlassSegmented(listOf(LibraryKind.Video to tr("Videos"), LibraryKind.Audio to tr("Audio")), kind, { kindName = it.name }, Modifier.fillMaxWidth())
             }
             item(key = "search", contentType = "search") {
                 Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
-                    GlassField(query, { query = it }, Modifier.weight(1f), placeholder = "Search", leading = R.drawable.ic_search)
-                    if (playable.size > 1) GlassButton("Play all", { onPlay(playable, 0) }, icon = R.drawable.ic_play, kind = ButtonKind.Primary)
+                    GlassField(query, { query = it }, Modifier.weight(1f), placeholder = tr("Search"), leading = R.drawable.ic_search)
+                    if (playable.size > 1) GlassButton(tr("Play all"), { onPlay(playable, 0) }, icon = R.drawable.ic_play, kind = ButtonKind.Primary)
                 }
             }
             // beta89 (owner chose "Continue watching"): the videos you stopped part-way, above the rest.
@@ -428,7 +430,7 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
                 ContinueWatching(going) { item -> if (item in playable) onPlay(playable, playable.indexOf(item)) else onPlay(listOf(item), 0) }
             }
             if (kind == LibraryKind.Video && media != null && shown.size > 1) item(key = "grouping", contentType = "grouping") {
-                dev.nostafobic.qefto.design.GlassChoiceChip("Group series", grouping, {
+                dev.nostafobic.qefto.design.GlassChoiceChip(tr("Group series"), grouping, {
                     grouping = !grouping
                     libraryPrefs.edit().putBoolean("group", grouping).apply()
                 })
@@ -440,8 +442,8 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
                 shown.isEmpty() -> item(key = "empty", contentType = "empty") {
                     val none = media.none { it.kind == kind }
                     EmptyState(if (kind == LibraryKind.Audio) R.drawable.ic_music else R.drawable.ic_video,
-                        if (none) (if (kind == LibraryKind.Audio) "No songs yet" else "No videos yet") else "No matches",
-                        if (none) "Videos and audio you download appear here." else "Try another search.")
+                        if (none) (if (kind == LibraryKind.Audio) tr("No songs yet") else tr("No videos yet")) else tr("No matches"),
+                        if (none) tr("Videos and audio you download appear here.") else tr("Try another search."))
                 }
                 // beta47 (owner, like VLC): videos in two columns, groups as one card.
                 kind == LibraryKind.Video -> videoGrid(entries, onOpen = { item -> if (selecting) toggle(item) else onPlay(playable, playable.indexOf(item)) },
@@ -473,9 +475,9 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.videoGrid(entries: L
     videoRows(entries, ::entryKey) { e, modifier, index ->
         when (e) {
             is VideoGroups.Entry.Single -> VideoCard(e.item, modifier.dragSelectable(drag, entryKey(e)), onClick = { onOpen(e.item) }, onHold = { onHold(e.item) },
-                number = if (numbered) index + 1 else 0, selected = selectedOf(e.item), longLabel = "Select")
+                number = if (numbered) index + 1 else 0, selected = selectedOf(e.item), longLabel = tr("Select"))
             is VideoGroups.Entry.Group -> VideoCard(e.items.first(), modifier.dragSelectable(drag, entryKey(e)), group = e, onClick = { onGroup(e) },
-                onHold = onHoldGroup?.let { hold -> { hold(e) } }, longLabel = "Select",
+                onHold = onHoldGroup?.let { hold -> { hold(e) } }, longLabel = tr("Select"),
                 selected = selectedOf(e.items.first())?.let { e.items.all { item -> selectedOf(item) == true } })
         }
     }
@@ -492,11 +494,11 @@ internal fun resolutionLabel(width: Int, height: Int): String? {
     return when {
         long <= 0 -> null
         long >= 3200 -> "4K"
-        long >= 2400 -> "1440p"
-        long >= 1800 -> "1080p"
-        long >= 1200 -> "720p"
-        long >= 800 -> "480p"
-        else -> "${short}p"
+        long >= 2400 -> num("1440p")
+        long >= 1800 -> num("1080p")
+        long >= 1200 -> num("720p")
+        long >= 800 -> num("480p")
+        else -> num("${short}p")
     }
 }
 
@@ -507,7 +509,7 @@ internal fun resolutionLabel(width: Int, height: Int): String? {
  */
 @Composable
 internal fun VideoCard(item: LibraryItem, modifier: Modifier, group: VideoGroups.Entry.Group<LibraryItem>? = null, onClick: () -> Unit,
-    onHold: (() -> Unit)?, number: Int = 0, selected: Boolean? = null, longLabel: String = "Share", backedUp: Boolean = false) {
+    onHold: (() -> Unit)?, number: Int = 0, selected: Boolean? = null, longLabel: String = tr("Share"), backedUp: Boolean = false) {
     val context = LocalContext.current
     var thumb by remember(item.uri, item.modified) { mutableStateOf(Thumbnails.peek(item, CARD_PX)) }
     if (thumb == null && !Thumbnails.known(item, CARD_PX)) LaunchedEffect(item.uri, item.modified) { thumb = Thumbnails.load(context, item, CARD_PX) }
@@ -520,17 +522,17 @@ internal fun VideoCard(item: LibraryItem, modifier: Modifier, group: VideoGroups
         if (group != null) 0f else PlaybackMemory.forFile(context, item.name, item.durationMs)?.let { if (it.finished) 1f else it.progress } ?: 0f
     }
     VideoTile(title, watched = watched,
-        note = if (group != null) Formatter.formatShortFileSize(context, group.items.sumOf { it.size })
-            else listOfNotNull(Formatter.formatShortFileSize(context, item.size), DateUtils.getRelativeTimeSpanString(item.modified).toString()).joinToString(" · "),
+        note = if (group != null) num(Formatter.formatShortFileSize(context, group.items.sumOf { it.size }))
+            else listOf(num(Formatter.formatShortFileSize(context, item.size)), agoText(item.modified)).joinToString(" · "),
         thumb = thumb, modifier = modifier,
         resolution = info?.let { resolutionLabel(it.width, it.height) },
         corner = when {
-            group != null -> "${group.items.size} videos"
+            group != null -> tr("{} videos", group.items.size)
             (info?.durationMs ?: 0) > 0 -> mediaClock(info!!.durationMs)
             else -> null
         },
         number = number, stacked = group != null, selected = selected, backedUp = backedUp,
-        label = if (onHold != null && group == null) "Play $title" else "Open $title", longLabel = longLabel, onClick = onClick, onHold = onHold)
+        label = if (onHold != null && group == null) tr("Play {}", title) else tr("Open {}", title), longLabel = longLabel, onClick = onClick, onHold = onHold)
 }
 
 private const val CARD_PX = 480
@@ -546,9 +548,9 @@ private fun LibraryRow(item: LibraryItem, onOpen: () -> Unit, onShare: () -> Uni
     val shape = RoundedCornerShape(QeftoRadius.tile)
     Row(
         Modifier.entrance().fillMaxWidth()
-            .then(if (onHold != null) Modifier.qeftoCombinedClickable(label = if (selected != null) "${item.name}, ${if (selected) "selected" else "not selected"}" else if (item.playable) "Play" else "Open",
-                longLabel = "Select", shape = shape, onLongClick = onHold, onClick = onOpen)
-                else Modifier.qeftoClickable(label = if (item.playable) "Play" else "Open", shape = shape, onClick = onOpen))
+            .then(if (onHold != null) Modifier.qeftoCombinedClickable(label = if (selected != null) (if (selected) tr("{}, selected", item.name) else tr("{}, not selected", item.name)) else if (item.playable) tr("Play") else tr("Open"),
+                longLabel = tr("Select"), shape = shape, onLongClick = onHold, onClick = onOpen)
+                else Modifier.qeftoClickable(label = if (item.playable) tr("Play") else tr("Open"), shape = shape, onClick = onOpen))
             .glass(shape, Qefto.glass)
             .padding(QeftoSpace.m),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically,
@@ -568,9 +570,9 @@ private fun LibraryRow(item: LibraryItem, onOpen: () -> Unit, onShare: () -> Uni
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
             QeftoText(item.name, style = Qefto.type.body, maxLines = 2)
-            Note(listOf(item.section.ifBlank { GrabFiles.FOLDER }, Formatter.formatFileSize(context, item.size),
-                DateUtils.getRelativeTimeSpanString(item.modified).toString()).joinToString(" · "))
+            Note(listOf(item.section.ifBlank { GrabFiles.FOLDER }, num(Formatter.formatFileSize(context, item.size)),
+                agoText(item.modified)).joinToString(" · "))
         }
-        if (selected == null) GlassIconButton(R.drawable.ic_link, "Share ${item.name}", onShare, tint = QeftoColors.Muted)
+        if (selected == null) GlassIconButton(R.drawable.ic_link, tr("Share {}", item.name), onShare, tint = QeftoColors.Muted)
     }
 }

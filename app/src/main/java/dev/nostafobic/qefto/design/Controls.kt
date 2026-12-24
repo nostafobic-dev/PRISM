@@ -699,6 +699,14 @@ fun <T> GlassSegmented(
     val night = Qefto.palette.dark
     BoxWithConstraints(modifier.height(44.dp).glass(shape, GlassStyle.Tinted).padding(SEGMENT_INSET)) {
         val slot = maxWidth / options.size.coerceAtLeast(1)
+        // 2.1.1: words wider than their share (five of them, a narrow phone, larger text) are all set a little smaller
+        // together; the last one was cut ("Playl…").
+        val words = Qefto.type.label
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val widest = remember(options.map { it.second }, words, density) { options.maxOfOrNull { measurer.measure(it.second, words.forText(it.second), maxLines = 1).size.width } ?: 0 }
+        val room = with(density) { (slot - if (dots.isEmpty()) SEGMENT_GAP else SEGMENT_DOT).toPx() }
+        val said = if (widest <= room) words else words.copy(fontSize = words.fontSize * (room / widest).coerceAtLeast(SEGMENT_LEAST))
         Box(Modifier.offset { IntOffset((slot * l.at.value).roundToPx(), 0) }.width(slot).fillMaxHeight()
             .then(if (night) Modifier else Modifier.shadow(1.dp, lit, clip = false))
             .background(if (night) QeftoColors.Accent else QeftoColors.Surface, lit))
@@ -753,9 +761,9 @@ fun <T> GlassSegmented(
                     androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
                         Box {
                             // beta78: the label lights up as the highlight comes over it (dragged or sliding), read when drawn.
-                            QeftoText(label, style = Qefto.type.label, color = QeftoColors.Muted, maxLines = 1)
+                            QeftoText(label, style = said, color = QeftoColors.Muted, maxLines = 1)
                             QeftoText(label, Modifier.graphicsLayer { alpha = (1f - kotlin.math.abs(l.at.value - i)).coerceIn(0f, 1f) },
-                                style = Qefto.type.label, color = if (night) QeftoColors.OnAccent else Qefto.palette.ink, maxLines = 1)
+                                style = said, color = if (night) QeftoColors.OnAccent else Qefto.palette.ink, maxLines = 1)
                         }
                         if (key in dots) Box(Modifier.padding(start = 5.dp).size(7.dp)
                             .semantics { contentDescription = tr("something new") }
@@ -803,6 +811,11 @@ fun GlassChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifi
 
 /** 2.1.0 buttons (N-340): how far a segmented switch's highlight sits inside its track. */
 internal val SEGMENT_INSET = 4.dp
+
+/** 2.1.1: the least room between two words of a segmented switch, what a red dot takes beside one, and how small its words may get to fit. */
+private val SEGMENT_GAP = 2.dp
+private val SEGMENT_DOT = 12.dp
+private const val SEGMENT_LEAST = 0.7f
 
 /** rc11: an unchosen chip's outline on a pop-up's glass (owner's example, measured: about 1.5 dp, the ink at about 35 %). */
 internal val CHIP_OUTLINE = 1.5.dp

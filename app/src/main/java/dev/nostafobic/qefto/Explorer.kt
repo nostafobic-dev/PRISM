@@ -72,6 +72,7 @@ import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.design.glassShadow
 import dev.nostafobic.qefto.design.qeftoClickable
 import dev.nostafobic.qefto.design.qeftoCombinedClickable
+import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.files.FileKind
 import dev.nostafobic.qefto.files.FileSort
 import java.text.DateFormat
@@ -330,7 +331,7 @@ internal val KIND_TILE_CHROME = KIND_TILE_SIDE * 2 + KIND_WELL + QeftoSpace.m
 internal fun PlaceRow(@DrawableRes icon: Int, title: String, detail: String?, onClick: () -> Unit) {
     val shape = RoundedCornerShape(QeftoRadius.tile - 6.dp)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 60.dp).qeftoClickable(label = "Open $title", shape = shape, onClick = onClick)
+        Modifier.fillMaxWidth().heightIn(min = 60.dp).qeftoClickable(label = tr("Open {}", title), shape = shape, onClick = onClick)
             .padding(horizontal = QeftoSpace.s),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -7,6 +7,7 @@ import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -82,7 +83,7 @@ internal class UpNext(private val player: ExoPlayer, private val handler: Handle
         if (!player.hasNextMediaItem()) return
         if (sleepsAtEnd()) { onSleep(); return }
         val next = player.getMediaItemAt(player.nextMediaItemIndex)
-        val title = (SafeMedia.title(next) ?: next.mediaMetadata.title?.toString()).orEmpty().substringBeforeLast('.').ifBlank { "Next video" }
+        val title = (SafeMedia.title(next) ?: next.mediaMetadata.title?.toString()).orEmpty().substringBeforeLast('.').ifBlank { tr("Next video") }
         state.value = Card(title, SystemClock.uptimeMillis() + COUNTDOWN_MS)
         handler.postDelayed(go, COUNTDOWN_MS)
     }

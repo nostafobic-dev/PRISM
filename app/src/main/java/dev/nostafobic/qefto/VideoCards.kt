@@ -50,8 +50,10 @@ import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.entrance
 import dev.nostafobic.qefto.design.glass
+import dev.nostafobic.qefto.design.num
 import dev.nostafobic.qefto.design.qeftoClickable
 import dev.nostafobic.qefto.design.qeftoCombinedClickable
+import dev.nostafobic.qefto.design.tr
 
 /*
  * beta50 (owner): the Library's two-to-a-row video cards (beta47) wherever videos are listed: the Library,
@@ -78,7 +80,7 @@ internal fun <T> LazyListScope.videoRows(items: List<T>, key: (T) -> String, car
  */
 @Composable
 internal fun VideoTile(title: String, note: String, thumb: ImageBitmap?, modifier: Modifier, resolution: String? = null, corner: String? = null,
-    number: Int = 0, stacked: Boolean = false, selected: Boolean? = null, label: String = "Play $title", longLabel: String = "Share",
+    number: Int = 0, stacked: Boolean = false, selected: Boolean? = null, label: String = tr("Play {}", title), longLabel: String = tr("Share"),
     watched: Float = 0f, backedUp: Boolean = false, onClick: () -> Unit, onHold: (() -> Unit)?) {
     val shape = RoundedCornerShape(QeftoRadius.media)
     // N-350: a picked card still sits smaller, easing there on the buttons' curve instead of bouncing.
@@ -99,7 +101,7 @@ internal fun VideoTile(title: String, note: String, thumb: ImageBitmap?, modifie
                 .then(if (onHold != null) Modifier.qeftoCombinedClickable(label = label, longLabel = longLabel,
                     shape = shape, onLongClick = onHold, onClick = onClick)
                     else Modifier.qeftoClickable(label = label, shape = shape, onClick = onClick))
-                .then(if (selected != null) Modifier.semantics { stateDescription = if (selected) "Selected" else "Not selected" } else Modifier)
+                .then(if (selected != null) Modifier.semantics { stateDescription = if (selected) tr("Selected") else tr("Not selected") } else Modifier)
                 .glass(shape, GlassStyle.Tinted), contentAlignment = Alignment.Center) {
                 QeftoIcon(R.drawable.ic_video, null, tint = QeftoColors.Muted)
                 thumb?.let { dev.nostafobic.qefto.design.FadeInImage(it, Modifier.fillMaxSize()) }
@@ -107,14 +109,14 @@ internal fun VideoTile(title: String, note: String, thumb: ImageBitmap?, modifie
                 if (watched > 0.005f) {
                     val bar = dev.nostafobic.qefto.design.brightAccent()
                     Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.32f))
-                        .semantics { stateDescription = if (watched >= 1f) "Watched" else "${(watched * 100).toInt()}% watched" }) {
+                        .semantics { stateDescription = if (watched >= 1f) tr("Watched") else tr("{}% watched", (watched * 100).toInt()) }) {
                         Box(Modifier.fillMaxWidth(watched.coerceIn(0f, 1f)).fillMaxHeight().background(bar))
                     }
                 }
                 val badge = Modifier.background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 2.dp)
                 resolution?.let { QeftoText(it, Modifier.align(Alignment.TopStart).padding(QeftoSpace.xs).then(badge), style = Qefto.type.caption, color = Color.White) }
                 corner?.let { QeftoText(it, Modifier.align(Alignment.BottomEnd).padding(QeftoSpace.xs).then(badge), style = Qefto.type.caption, color = Color.White) }
-                if (number > 0) QeftoText("$number", Modifier.align(Alignment.BottomStart).padding(QeftoSpace.xs).then(badge), style = Qefto.type.caption, color = Color.White)
+                if (number > 0) QeftoText(num("$number"), Modifier.align(Alignment.BottomStart).padding(QeftoSpace.xs).then(badge), style = Qefto.type.caption, color = Color.White)
                 // The circle and tick, as on the photo grid's tiles.
                 if (ring > 0.01f) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp)
                     .graphicsLayer { alpha = ring; scaleX = 0.6f + 0.4f * ring; scaleY = 0.6f + 0.4f * ring }
@@ -129,7 +131,7 @@ internal fun VideoTile(title: String, note: String, thumb: ImageBitmap?, modifie
         // mark beside the title when the video is already in the cloud.
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
             QeftoText(title, Modifier.weight(1f, fill = false), style = Qefto.type.label, maxLines = 1)
-            if (backedUp) QeftoIcon(R.drawable.ic_cloud, "Backed up", size = 14.dp, tint = QeftoColors.Success)
+            if (backedUp) QeftoIcon(R.drawable.ic_cloud, tr("Backed up"), size = 14.dp, tint = QeftoColors.Success)
         }
         Note(note)
     }
@@ -152,8 +154,8 @@ internal fun ContinueWatching(items: List<LibraryItem>, thumb: (suspend (Library
     val end = pad.calculateEndPadding(direction)
     Column(Modifier.bleedSides(start, end).padding(top = QeftoSpace.xs, bottom = QeftoSpace.s), verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
         Row(Modifier.padding(start = start, end = end), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-            QeftoText("Continue watching", style = Qefto.type.headline)
-            QeftoText("${items.size}", style = Qefto.type.label, color = QeftoColors.Muted)
+            QeftoText(tr("Continue watching"), style = Qefto.type.headline)
+            QeftoText(num("${items.size}"), style = Qefto.type.label, color = QeftoColors.Muted)
         }
         androidx.compose.foundation.lazy.LazyRow(
             contentPadding = androidx.compose.foundation.layout.PaddingValues(start = start, end = end),
@@ -188,8 +190,8 @@ internal fun ContinueCard(item: LibraryItem, modifier: Modifier, load: (suspend 
     val shape = RoundedCornerShape(QeftoRadius.media)
     Column(modifier.entrance(), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9).clip(shape)
-            .qeftoClickable(label = "Continue $title", shape = shape, onClick = onClick)
-            .semantics { contentDescription = "Continue $title" }
+            .qeftoClickable(label = tr("Continue {}", title), shape = shape, onClick = onClick)
+            .semantics { contentDescription = tr("Continue {}", title) }
             .glass(shape, GlassStyle.Tinted), contentAlignment = Alignment.Center) {
             thumb?.let { dev.nostafobic.qefto.design.FadeInImage(it, Modifier.fillMaxSize()) }
             // The play button (no placeholder icon under it): a dark glass disc with a white mark, readable over any picture.
@@ -201,17 +203,17 @@ internal fun ContinueCard(item: LibraryItem, modifier: Modifier, load: (suspend 
             if (watched > 0.005f) {
                 val bar = dev.nostafobic.qefto.design.brightAccent()
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(5.dp).background(Color.White.copy(alpha = 0.3f))
-                    .semantics { stateDescription = "${(watched * 100).toInt()}% watched" }) {
+                    .semantics { stateDescription = tr("{}% watched", (watched * 100).toInt()) }) {
                     Box(Modifier.fillMaxWidth(watched.coerceIn(0f, 1f)).fillMaxHeight().background(bar))
                 }
             }
         }
         QeftoText(title, style = Qefto.type.headline, maxLines = 1)
         Note(when {
-            left == null -> "Part-watched"
-            left < 60_000 -> "Less than a minute left"
-            left < 3_600_000 -> "${left / 60_000} min left"
-            else -> "${left / 3_600_000} h ${left / 60_000 % 60} min left"
+            left == null -> tr("Part-watched")
+            left < 60_000 -> tr("Less than a minute left")
+            left < 3_600_000 -> tr("{} min left", left / 60_000)
+            else -> tr("{} h {} min left", left / 3_600_000, left / 60_000 % 60)
         })
     }
 }

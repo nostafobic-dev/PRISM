@@ -6,6 +6,8 @@ import dev.nostafobic.qefto.cloud.CameraBackup
 import dev.nostafobic.qefto.cloud.Cloud
 import dev.nostafobic.qefto.cloud.CloudTransfer
 import dev.nostafobic.qefto.cloud.stopOne
+import dev.nostafobic.qefto.design.num
+import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.files.FileJobs
 import dev.nostafobic.qefto.files.fileJobNotice
 import dev.nostafobic.qefto.ui.shell.Destination
@@ -165,8 +167,8 @@ internal fun downloadJob(list: List<DownloadJob>, runs: JobRuns): WorkJob? {
     val (finished, all) = runs.count("downloads", active.map { it.id })
     if (active.isEmpty()) return null
     val now = active.firstOrNull { it.state != JobState.QUEUED } ?: active.first()
-    val title = if (all == 1) now.plan.title.ifBlank { "Downloading" } else "Downloading ${items(all, "item")}"
-    val detail = if (all == 1) listOfNotNull(now.state.label, bytesLine(now.done, now.size), now.speed.ifBlank { null }).joinToString(" · ")
+    val title = if (all == 1) now.plan.title.ifBlank { tr("Downloading") } else tr("Downloading {} items", all)
+    val detail = if (all == 1) listOfNotNull(now.state.label, bytesLine(now.done, now.size), now.speed.ifBlank { null }?.let(::num)).joinToString(" · ")
         else now.plan.title
     val progress = (finished + active.sumOf { (it.percent / 100f).coerceIn(0f, 1f).toDouble() }.toFloat()) / all.coerceAtLeast(1)
     return WorkJob("downloads", JobKind.Download, title, detail, finished, all, progress, Destination.Queue, announce = true,

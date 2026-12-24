@@ -186,8 +186,7 @@ fun <S> QeftoStepSheet(
                     verticalArrangement = Arrangement.spacedBy(QeftoSpace.m),
                 ) { content(shown) }
             } else content(shown)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically) { actions(shown) }
+            SheetActions { actions(shown) }
         }
     }
 }
@@ -363,8 +362,7 @@ private fun SheetWindow(onDismiss: () -> Unit, title: String?, modifier: Modifie
                 // 2.1.0 rc3 list part 6: what's in it can close it with its own move ([LocalSheetClose]).
                 CompositionLocalProvider(LocalPullInset provides 0.dp, LocalPullBottomInset provides 0.dp, LocalSheetClose provides { close() },
                     LocalSheetSide provides side) { body() }
-                if (actions != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s, Alignment.End),
-                    verticalAlignment = Alignment.CenterVertically) { actions() }
+                if (actions != null) SheetActions(actions)
                 }
             }
         }
@@ -540,3 +538,10 @@ private fun sheetWindow(window: Window) {
     window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
     window.setDimAmount(0f)
 }
+
+/** A pop-up's buttons, along its right edge. 2.1.1: one that doesn't fit beside the others goes under them; the last was cut ("ঠিক আ…"). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun SheetActions(actions: @Composable () -> Unit) = androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s, Alignment.End), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs),
+    itemVerticalAlignment = Alignment.CenterVertically) { actions() }

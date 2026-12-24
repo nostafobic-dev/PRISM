@@ -30,6 +30,7 @@ import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoIcon
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
+import dev.nostafobic.qefto.design.tr
 
 /** How many times full screen introduces its swipe zones (beta51; beta52, owner: only the first time). */
 internal const val ZONE_INTRO_TIMES = 1
@@ -55,7 +56,7 @@ internal fun SwipeZones(active: VideoZone?, modifier: Modifier = Modifier, intro
     /** beta95: where the labels sit, top to bottom (0.5 the middle); upright they go above the player's centre buttons. */
     labelsAt: Float = 0.5f,
     /** What the middle's swipe does. */
-    middle: String = "Jump\nswipe sideways",
+    middle: String = tr("Jump\nswipe sideways"),
     /** The checkup's E10: told while the introduction shows, so the player keeps its controls out of its way. */
     onIntro: (Boolean) -> Unit = {},
     /** A touch ends the introduction. */
@@ -95,9 +96,9 @@ internal fun SwipeZones(active: VideoZone?, modifier: Modifier = Modifier, intro
                         VideoZone.Volume -> R.drawable.ic_volume
                     }, null, size = 28.dp, tint = Color.White)
                     QeftoText(when (zone) {
-                        VideoZone.Brightness -> "Brightness\nswipe up or down"
+                        VideoZone.Brightness -> tr("Brightness\nswipe up or down")
                         VideoZone.Middle -> middle
-                        VideoZone.Volume -> "Volume\nswipe up or down"
+                        VideoZone.Volume -> tr("Volume\nswipe up or down")
                     }, style = Qefto.type.caption, color = Color.White, textAlign = TextAlign.Center)
                 }
             }

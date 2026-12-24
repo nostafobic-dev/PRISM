@@ -4,7 +4,26 @@ Newest first.
 
 ## 2.1.1 · not built yet
 
-Qefto in Bangla, part by part. Inside Media, Hub, Cloud and Files most words are still in English until their parts are done.
+Qefto in Bangla, part by part. Inside Hub, Cloud and Files most words are still in English until their parts are done.
+
+**Part 3: Media and the player**
+
+**Added**
+- In Bangla now: **Download**, **Queue** and **Library**, Media's settings, Change folder, the quick download from another app's share sheet, the download notifications, and the whole player with its menu and Details.
+- What a download is doing or why it failed, times, dates ("২৪ ডিসেম্বর"), how long ago, and the names of languages are in Bangla too, on a phone in any language. Downloads that were in the Queue before the switch change with it.
+- Stays as it is: titles, names of files and folders, MP4 and other kinds of file, MB and GB, and what a site itself answers when it refuses a download.
+
+**Changed** (in English too)
+- **Pop-ups:** a button that doesn't fit beside the others goes on its own line, whole. On a narrow phone with larger text the last one was cut.
+- **Switches with several words** (Video · Audio · Shorts · Reels · Playlist) set them a little smaller when one wouldn't fit; "Playlist" was cut.
+- **Queue:** a finished download's note may take two lines, and its subtitle button goes under the others where it doesn't fit.
+
+**Test this**
+- In Bangla: paste a link, look at the qualities and subtitles, set a time with **সময় নির্বাচন করুন…**, then watch the download in the Queue and in the notification.
+- Queue two or three downloads, then change the language in You: the Queue's words change too, the titles don't.
+- Paste a wrong link and a private video's link: Qefto's own messages are in Bangla, the site's own stay in English.
+- Play a video and a song: the times, **⋯** and Details, a subtitle file you load, the sleep timer.
+- Set the phone's text to its largest and open Download, the Queue and the player's **⋯**: no cut words.
 
 **Part 2: the language, the frame, You and the first start**
 

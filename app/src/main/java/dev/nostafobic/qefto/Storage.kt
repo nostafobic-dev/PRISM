@@ -12,6 +12,8 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import androidx.documentfile.provider.DocumentFile
+import dev.nostafobic.qefto.design.msg
+import dev.nostafobic.qefto.design.tr
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -69,15 +71,15 @@ object GrabFiles {
     val sharedGranted get() = Environment.isExternalStorageManager()
 
     fun lookupDirect(context: Context, path: String): File {
-        check(sharedGranted) { "Grant All files access in Android Settings to use this folder." }
+        check(sharedGranted) { msg("Grant All files access in Android Settings to use this folder.") }
         val roots = context.getSystemService(StorageManager::class.java).storageVolumes.mapNotNull { it.directory?.canonicalFile }
-        val text = path.trim().ifEmpty { throw IOException("Choose a download folder.") }
+        val text = path.trim().ifEmpty { throw IOException(msg("Choose a download folder.")) }
         val file = (if (text.startsWith('/')) File(text) else File(Environment.getExternalStorageDirectory(), text)).canonicalFile
         val root = roots.firstOrNull { file.path == it.path || file.path.startsWith(it.path + File.separator) }
-            ?: throw IOException("Choose a folder on shared storage.")
+            ?: throw IOException(msg("Choose a folder on shared storage."))
         val relative = file.relativeTo(root).invariantSeparatorsPath
         check(relative != "Android/data" && !relative.startsWith("Android/data/") &&
-            relative != "Android/obb" && !relative.startsWith("Android/obb/")) { "Android protects this folder. Choose another." }
+            relative != "Android/obb" && !relative.startsWith("Android/obb/")) { msg("Android protects this folder. Choose another.") }
         return file
     }
 
@@ -96,7 +98,7 @@ object GrabFiles {
     /** What people call a storage volume's top: the phone's own is "Phone storage" (its folder is called 0), an SD card its name (2.1.0, 373). */
     internal fun storageNames(context: Context): Map<String, String> =
         context.getSystemService(StorageManager::class.java).storageVolumes.mapNotNull { v ->
-            v.directory?.canonicalFile?.let { it.path to if (v.isPrimary) "Phone storage" else v.getDescription(context).orEmpty().ifBlank { it.name } }
+            v.directory?.canonicalFile?.let { it.path to if (v.isPrimary) tr("Phone storage") else v.getDescription(context).orEmpty().ifBlank { it.name } }
         }.toMap()
 
     fun directFolders(context: Context, path: String): List<File> = lookupDirect(context, path).listFiles()?.filter { it.isDirectory && !it.name.startsWith('.') }
@@ -106,14 +108,14 @@ object GrabFiles {
         when (choice.kind) {
             "direct" -> {
                 val dir = lookupDirect(context, choice.path)
-                check(dir.isDirectory && dir.canWrite()) { "Choose a writable shared-storage folder." }
+                check(dir.isDirectory && dir.canWrite()) { msg("Choose a writable shared-storage folder.") }
             }
             "tree" -> {
                 val folder = DocumentFile.fromTreeUri(context, Uri.parse(choice.path))
-                check(folder != null && folder.isDirectory && folder.canWrite()) { "Choose the storage folder again to grant write access." }
+                check(folder != null && folder.isDirectory && folder.canWrite()) { msg("Choose the storage folder again to grant write access.") }
             }
             "downloads" -> Unit
-            else -> error("Unknown save location.")
+            else -> error(msg("Unknown save location."))
         }
     }
 
@@ -127,7 +129,7 @@ object GrabFiles {
     fun publish(context: Context, source: File, choice: Destination, requested: String = source.name, inside: List<String> = emptyList()): SavedFile =
         synchronized(publishLock) {
             validate(context, choice)
-            require(choice.section in setOf("", "Audio", "Video", "Received", "Images", "Subtitles", "Cloud", "Apps")) { "Unknown media folder." }
+            require(choice.section in setOf("", "Audio", "Video", "Received", "Images", "Subtitles", "Cloud", "Apps")) { msg("Unknown media folder.") }
             val name = sanitizeName(requested)
             val mime = mimeType(name)
             val parts = insideParts(inside)
@@ -147,7 +149,7 @@ object GrabFiles {
                 "tree" -> {
                     val folder = treeFolder(context, choice, parts)
                     val output = uniqueName(name) { folder.findFile(it) != null }
-                    val doc = folder.createFile(mime, output) ?: error("The folder couldn't create this file.")
+                    val doc = folder.createFile(mime, output) ?: error(msg("The folder couldn't create this file."))
                     try {
                         copyToUri(context, source, doc.uri)
                         SavedFile(doc.uri, doc.name ?: output)
@@ -168,22 +170,22 @@ object GrabFiles {
     private fun directFolder(context: Context, choice: Destination, parts: List<String>): File {
         val base = lookupDirect(context, choice.path)
         val top = if (choice.section.isEmpty()) base else File(base, choice.section).also {
-            check(it.canonicalFile.parentFile == base && (it.isDirectory || it.mkdir())) { "Cannot create the media folder." }
+            check(it.canonicalFile.parentFile == base && (it.isDirectory || it.mkdir())) { msg("Cannot create the media folder.") }
         }
         return parts.fold(top) { parent, part ->
-            File(parent, part).also { check(it.canonicalFile.parentFile == parent.canonicalFile && (it.isDirectory || it.mkdir())) { "Cannot create the folder $part." } }
+            File(parent, part).also { check(it.canonicalFile.parentFile == parent.canonicalFile && (it.isDirectory || it.mkdir())) { msg("Cannot create the folder {}.", part) } }
         }
     }
 
     private fun treeFolder(context: Context, choice: Destination, parts: List<String>): DocumentFile {
-        val base = DocumentFile.fromTreeUri(context, Uri.parse(choice.path)) ?: error("Folder access expired.")
+        val base = DocumentFile.fromTreeUri(context, Uri.parse(choice.path)) ?: error(msg("Folder access expired."))
         val top = if (choice.section.isEmpty()) base else base.findFile(choice.section)
-            ?: base.createDirectory(choice.section) ?: error("Cannot create the media folder.")
+            ?: base.createDirectory(choice.section) ?: error(msg("Cannot create the media folder."))
         val folder = parts.fold(top) { parent, part ->
-            check(parent.isDirectory) { "A file uses the folder name ${parent.name}." }
-            parent.findFile(part) ?: parent.createDirectory(part) ?: error("Cannot create the folder $part.")
+            check(parent.isDirectory) { msg("A file uses the folder name {}.", parent.name) }
+            parent.findFile(part) ?: parent.createDirectory(part) ?: error(msg("Cannot create the folder {}.", part))
         }
-        check(folder.isDirectory) { "A file uses the media folder name." }
+        check(folder.isDirectory) { msg("A file uses the media folder name.") }
         return folder
     }
 
@@ -196,7 +198,7 @@ object GrabFiles {
                 folderOf(choice), choice.section) + parts)
                 .filter(String::isNotBlank).joinToString("/", postfix = "/"))
             put(MediaStore.Downloads.IS_PENDING, 1)
-        }) ?: error("Downloads couldn't create this file.")
+        }) ?: error(msg("Downloads couldn't create this file."))
 
     /**
      * rc17: a file saved as it arrives, written at its offsets straight into [choice]'s folder, so a big file needs its
@@ -208,7 +210,7 @@ object GrabFiles {
     fun begin(context: Context, choice: Destination, requested: String, inside: List<String> = emptyList()): PendingSave? =
         synchronized(publishLock) {
             validate(context, choice)
-            require(choice.section in setOf("", "Audio", "Video", "Received", "Images", "Subtitles", "Cloud", "Apps")) { "Unknown media folder." }
+            require(choice.section in setOf("", "Audio", "Video", "Received", "Images", "Subtitles", "Cloud", "Apps")) { msg("Unknown media folder.") }
             val name = sanitizeName(requested)
             val mime = mimeType(name)
             val parts = insideParts(inside)
@@ -217,7 +219,7 @@ object GrabFiles {
                 "tree" -> {
                     val folder = treeFolder(context, choice, parts)
                     val output = uniqueName(name) { folder.findFile(it) != null }
-                    val doc = folder.createFile(mime, output) ?: error("The folder couldn't create this file.")
+                    val doc = folder.createFile(mime, output) ?: error(msg("The folder couldn't create this file."))
                     val channel = seekable(context, doc.uri) ?: run { doc.delete(); return null }
                     PendingSave("tree\t${doc.uri}", channel, done = { SavedFile(doc.uri, doc.name ?: output) }, drop = { doc.delete() })
                 }
@@ -312,12 +314,12 @@ object GrabFiles {
     }.getOrNull()
 
     fun copyToUri(context: Context, source: File, uri: Uri) {
-        val stream = context.contentResolver.openOutputStream(uri, "wt") ?: error("Can't write this file.")
+        val stream = context.contentResolver.openOutputStream(uri, "wt") ?: error(msg("Can't write this file."))
         stream.use { output -> source.inputStream().use { it.copyTo(output) } }
     }
 
     fun fromUri(context: Context, uri: Uri, file: File): File {
-        val input = context.contentResolver.openInputStream(uri) ?: error("Can't read this file.")
+        val input = context.contentResolver.openInputStream(uri) ?: error(msg("Can't read this file."))
         file.parentFile?.mkdirs()
         input.use { read -> file.outputStream().use { read.copyTo(it) } }
         return file
@@ -384,7 +386,7 @@ object GrabFiles {
             putExtra(Intent.EXTRA_STREAM, uri)
         } else Intent(Intent.ACTION_VIEW).setDataAndType(uri, mimeType(name))
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        if (share) context.startActivity(Intent.createChooser(intent, "Share file")) else context.startActivity(intent, options)
+        if (share) context.startActivity(Intent.createChooser(intent, tr("Share file"))) else context.startActivity(intent, options)
     }
 }
 
@@ -399,7 +401,7 @@ class PendingSave internal constructor(val location: String, private val channel
     @Volatile private var state = State.Writing
 
     override fun write(offset: Long, data: ByteArray) {
-        check(state == State.Writing) { "This file was stopped." }
+        check(state == State.Writing) { msg("This file was stopped.") }
         val buffer = ByteBuffer.wrap(data)
         var at = offset
         while (buffer.hasRemaining()) at += channel.write(buffer, at)
@@ -408,7 +410,7 @@ class PendingSave internal constructor(val location: String, private val channel
     /** Makes it visible under its name (a free one); if that fails it's removed, and the error goes on. */
     fun finish(): SavedFile {
         synchronized(this) {
-            check(state == State.Writing) { "This file was stopped." }
+            check(state == State.Writing) { msg("This file was stopped.") }
             state = State.Finished
         }
         try { channel.close(); return done() } catch (e: Exception) { runCatching(drop); throw e }

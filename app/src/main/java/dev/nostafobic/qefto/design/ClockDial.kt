@@ -99,8 +99,8 @@ fun ClockDial(minutes: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifi
                 val ha = h / 12.0 * 2 * PI
                 val p = Offset(c.x + (sin(ha) * r * 0.72f).toFloat(), c.y - (cos(ha) * r * 0.72f).toFloat())
                 val under = (p - tip).getDistance() < knob * 0.9f
-                val text = (if (h == 0) 12 else h).toString()
-                val layout = measurer.measure(text, TextStyle(fontSize = numbers.fontSize, fontWeight = numbers.fontWeight, color = if (under) onAccent else ink, fontFamily = numbers.fontFamily))
+                val text = num((if (h == 0) 12 else h).toString())
+                val layout = measurer.measure(text, TextStyle(fontSize = numbers.fontSize, fontWeight = numbers.fontWeight, color = if (under) onAccent else ink, fontFamily = numbers.fontFamily).forText(text))
                 drawText(layout, topLeft = Offset(p.x - layout.size.width / 2f, p.y - layout.size.height / 2f))
             }
         }
@@ -108,4 +108,4 @@ fun ClockDial(minutes: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifi
 }
 
 /** "2:35" for minute [m] of a half day. */
-internal fun clockText(m: Int): String = "${(m / 60).let { if (it == 0) 12 else it }}:${"%02d".format(m % 60)}"
+internal fun clockText(m: Int): String = num("${(m / 60).let { if (it == 0) 12 else it }}:${"%02d".format(m % 60)}")

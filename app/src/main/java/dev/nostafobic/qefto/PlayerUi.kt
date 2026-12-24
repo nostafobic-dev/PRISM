@@ -80,6 +80,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import dev.nostafobic.qefto.design.num
+import dev.nostafobic.qefto.design.timeText
+import dev.nostafobic.qefto.design.tr
+import dev.nostafobic.qefto.design.trAs
 import kotlin.math.roundToInt
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.draw.clip
@@ -209,9 +213,9 @@ internal data class PlayerView(
     /** N-352: every video opens as audio (⋯ › Always play videos as audio, kept in `qefto.player`). */
     val alwaysAudio: Boolean = false,
 ) {
-    val position get() = if (queue.size > 1) "${index + 1} of ${queue.size}" else ""
+    val position get() = if (queue.size > 1) tr("{} of {}", index + 1, queue.size) else ""
     val kind get() = queue.getOrNull(index)?.type.orEmpty().let { t ->
-        listOf(t, if (video) "Video" else if (asAudio) "Audio only" else "Audio").filter { it.isNotBlank() }.joinToString(" · ") }
+        listOf(t, if (video) tr("Video") else if (asAudio) tr("Audio only") else tr("Audio")).filter { it.isNotBlank() }.joinToString(" · ") }
 }
 
 /** Position, length and buffer, in milliseconds. */
@@ -281,11 +285,11 @@ private val LocalOpenTracks = androidx.compose.runtime.staticCompositionLocalOf<
 
 internal val PlayerSpeeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 
-internal fun speedText(speed: Float) = (if (speed % 1f == 0f) speed.toInt().toString() else speed.toString().trimEnd('0')) + "×"
+internal fun speedText(speed: Float) = num((if (speed % 1f == 0f) speed.toInt().toString() else speed.toString().trimEnd('0')) + "×")
 internal fun sleepText(sleep: PlaybackService.Sleep) = when {
-    sleep.endOfItem -> "End of item"
-    sleep.until > 0 -> "Until " + java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(sleep.until)
-    else -> "Sleep"
+    sleep.endOfItem -> tr("End of item")
+    sleep.until > 0 -> tr("Until {}", timeText(sleep.until))
+    else -> tr("Sleep")
 }
 
 @Composable
@@ -417,12 +421,12 @@ private fun ResumePill(at: Long, startOver: () -> Unit) {
     Row(Modifier.background(Color(0xB3000000), RoundedCornerShape(50)).padding(start = QeftoSpace.l, end = QeftoSpace.xs, top = QeftoSpace.xxs, bottom = QeftoSpace.xxs),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
         // Start over is laid out first, so on the narrowest row the words give way, never the button.
-        QeftoText("Resumed at ${mediaClock(at)}", Modifier.weight(1f, fill = false), style = Qefto.type.label, color = Color.White, maxLines = 1)
+        QeftoText(tr("Resumed at {}", mediaClock(at)), Modifier.weight(1f, fill = false), style = Qefto.type.label, color = Color.White, maxLines = 1)
         // 2.1.0 buttons (N-340): no squish. Its round ends stay: it sits inside the note's own round ends.
         Box(Modifier.background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(50))
-            .buttonClickable(RoundedCornerShape(50), label = "Start over from the beginning", ink = Color.White, onClick = startOver)
+            .buttonClickable(RoundedCornerShape(50), label = tr("Start over from the beginning"), ink = Color.White, onClick = startOver)
             .padding(horizontal = QeftoSpace.m, vertical = QeftoSpace.xs)) {
-            QeftoText("Start over", style = Qefto.type.label, color = Color.White, maxLines = 1)
+            QeftoText(tr("Start over"), style = Qefto.type.label, color = Color.White, maxLines = 1)
         }
     }
 }
@@ -460,10 +464,10 @@ private fun UpNextCard(card: UpNext.Card?, actions: PlayerActions, modifier: Mod
                     drawArc(ring, -90f, 360f * left, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round),
                         topLeft = Offset(stroke / 2, stroke / 2), size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke))
                 }, contentAlignment = Alignment.Center) {
-                    QeftoText("${kotlin.math.ceil(left * UpNext.COUNTDOWN_MS / 1000f).toInt()}", style = Qefto.type.label, color = Color.White)
+                    QeftoText(num("${kotlin.math.ceil(left * UpNext.COUNTDOWN_MS / 1000f).toInt()}"), style = Qefto.type.label, color = Color.White)
                 }
                 Column(Modifier.weight(1f, fill = false)) {
-                    QeftoText("Up next", style = Qefto.type.caption, color = Color.White.copy(alpha = 0.7f))
+                    QeftoText(tr("Up next"), style = Qefto.type.caption, color = Color.White.copy(alpha = 0.7f))
                     QeftoText(c.title, style = Qefto.type.label, color = Color.White, maxLines = 2)
                 }
             }
@@ -471,12 +475,12 @@ private fun UpNextCard(card: UpNext.Card?, actions: PlayerActions, modifier: Mod
                 // 2.1.0 buttons (N-340): pills that tint when pressed (they squished).
                 val key = RoundedCornerShape(QeftoRadius.button)
                 Box(Modifier.weight(1f).background(Color.White.copy(alpha = 0.14f), key)
-                    .buttonClickable(key, label = "Cancel up next", ink = Color.White) { actions.cancelNext() }
-                    .padding(vertical = QeftoSpace.s), contentAlignment = Alignment.Center) { QeftoText("Cancel", style = Qefto.type.label, color = Color.White) }
+                    .buttonClickable(key, label = tr("Cancel up next"), ink = Color.White) { actions.cancelNext() }
+                    .padding(vertical = QeftoSpace.s), contentAlignment = Alignment.Center) { QeftoText(tr("Cancel"), style = Qefto.type.label, color = Color.White) }
                 // 374: in the theme's colour, the one its ring counts down in (it was white in every theme).
                 Box(Modifier.weight(1f).background(dev.nostafobic.qefto.design.brightAccent(), key)
-                    .buttonClickable(key, label = "Play the next video now", ink = Color(0xFF0E0E10)) { actions.playNext() }
-                    .padding(vertical = QeftoSpace.s), contentAlignment = Alignment.Center) { QeftoText("Play now", style = Qefto.type.label, color = Color(0xFF0E0E10)) }
+                    .buttonClickable(key, label = tr("Play the next video now"), ink = Color(0xFF0E0E10)) { actions.playNext() }
+                    .padding(vertical = QeftoSpace.s), contentAlignment = Alignment.Center) { QeftoText(tr("Play now"), style = Qefto.type.label, color = Color(0xFF0E0E10)) }
             }
         }
     }
@@ -486,18 +490,18 @@ private fun UpNextCard(card: UpNext.Card?, actions: PlayerActions, modifier: Mod
 @Composable
 private fun TracksSheet(view: PlayerView, actions: PlayerActions, dismiss: () -> Unit) {
     // rc16: Audio and Subtitles each their own card (the owner's sectioned layout, N-282).
-    dev.nostafobic.qefto.design.GlassDialog(dismiss, "Audio and subtitles", actions = {
-        dev.nostafobic.qefto.design.GlassButton("Done", dismiss, kind = dev.nostafobic.qefto.design.ButtonKind.Primary)
+    dev.nostafobic.qefto.design.GlassDialog(dismiss, tr("Audio and subtitles"), actions = {
+        dev.nostafobic.qefto.design.GlassButton(tr("Done"), dismiss, kind = dev.nostafobic.qefto.design.ButtonKind.Primary)
     }, sectioned = true) {
-        dev.nostafobic.qefto.design.SectionCard("Audio", icon = R.drawable.ic_sound, value = view.audioTracks.firstOrNull { it.selected }?.label,
+        dev.nostafobic.qefto.design.SectionCard(tr("Audio"), icon = R.drawable.ic_sound, value = view.audioTracks.firstOrNull { it.selected }?.label,
             spacing = QeftoSpace.xs) {
-            if (view.audioTracks.isEmpty()) dev.nostafobic.qefto.design.Note("This file has no separate audio tracks.")
+            if (view.audioTracks.isEmpty()) dev.nostafobic.qefto.design.Note(tr("This file has no separate audio tracks."))
             view.audioTracks.forEach { track -> TrackRow(track.label, track.selected) { actions.selectAudio(track.id) } }
         }
-        dev.nostafobic.qefto.design.SectionCard("Subtitles", icon = R.drawable.ic_subtitles, spacing = QeftoSpace.xs) {
-            TrackRow("Off", view.textTracks.none { it.selected }) { actions.selectSubtitle(null) }
+        dev.nostafobic.qefto.design.SectionCard(tr("Subtitles"), icon = R.drawable.ic_subtitles, spacing = QeftoSpace.xs) {
+            TrackRow(tr("Off"), view.textTracks.none { it.selected }) { actions.selectSubtitle(null) }
             view.textTracks.forEach { track -> TrackRow(track.label, track.selected) { actions.selectSubtitle(track.id) } }
-            dev.nostafobic.qefto.design.GlassButton("Load a subtitle file", { dismiss(); actions.loadSubtitle() }, Modifier.fillMaxWidth(),
+            dev.nostafobic.qefto.design.GlassButton(tr("Load a subtitle file"), { dismiss(); actions.loadSubtitle() }, Modifier.fillMaxWidth(),
                 icon = R.drawable.ic_add, kind = dev.nostafobic.qefto.design.ButtonKind.Quiet)
         }
     }
@@ -599,7 +603,7 @@ private fun AudioLayout(view: PlayerView, clock: PlayerClock, actions: PlayerAct
     BoxWithConstraints(Modifier.fillMaxSize().then(drag).windowInsetsPadding(WindowInsets.safeDrawing)) {
         val artSize = minOf(maxWidth - QeftoSpace.xxl * 2, maxHeight * 0.44f, 400.dp)
         Column(Modifier.fillMaxSize().padding(horizontal = QeftoSpace.xl), horizontalAlignment = Alignment.CenterHorizontally) {
-            TopBar(view.position.ifBlank { "Now playing" }, actions::minimize, openOptions)
+            TopBar(view.position.ifBlank { tr("Now playing") }, actions::minimize, openOptions)
             Spacer(Modifier.weight(1f))
             SwipeArt(view, actions) { ArtCard(art, view.playing, artSize) }
             Spacer(Modifier.weight(1f))
@@ -611,7 +615,7 @@ private fun AudioLayout(view: PlayerView, clock: PlayerClock, actions: PlayerAct
                         (slideOutHorizontally(tween(200)) { w -> if (forward) -w / 4 else w / 4 } + fadeOut(tween(160)))
                 }) { (_, title) ->
                 Column(Modifier.fillMaxWidth()) {
-                    QeftoText(title.ifBlank { "Player" }, style = Qefto.type.title, maxLines = 2,
+                    QeftoText(title.ifBlank { tr("Player") }, style = Qefto.type.title, maxLines = 2,
                         modifier = Modifier.semantics { heading() })
                     QeftoText(view.kind, style = Qefto.type.callout, color = QeftoColors.Muted, maxLines = 1)
                 }
@@ -620,10 +624,10 @@ private fun AudioLayout(view: PlayerView, clock: PlayerClock, actions: PlayerAct
             Seek(clock, actions, remaining = true)
             Spacer(Modifier.height(QeftoSpace.s))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                MediaButton(R.drawable.ic_shuffle, "Shuffle", actions::toggleShuffle, active = view.shuffle)
-                MediaButton(R.drawable.ic_skip_prev, "Previous", actions::previous, size = 60.dp, iconSize = 34.dp)
+                MediaButton(R.drawable.ic_shuffle, tr("Shuffle"), actions::toggleShuffle, active = view.shuffle)
+                MediaButton(R.drawable.ic_skip_prev, tr("Previous"), actions::previous, size = 60.dp, iconSize = 34.dp)
                 TransportButton(view.playing, actions::playPause, size = 78.dp)
-                MediaButton(R.drawable.ic_skip_next, "Next", actions::next, size = 60.dp, iconSize = 34.dp)
+                MediaButton(R.drawable.ic_skip_next, tr("Next"), actions::next, size = 60.dp, iconSize = 34.dp)
                 MediaButton(if (view.repeat == Player.REPEAT_MODE_ONE) R.drawable.ic_repeat_one else R.drawable.ic_repeat,
                     repeatLabel(view.repeat), actions::cycleRepeat, active = view.repeat != Player.REPEAT_MODE_OFF)
             }
@@ -631,10 +635,10 @@ private fun AudioLayout(view: PlayerView, clock: PlayerClock, actions: PlayerAct
             FlowRow(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s, Alignment.CenterHorizontally),
                 verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
                 // 2.1.0 (N-352): a video playing as audio offers its picture back.
-                if (view.asAudio) PlayerChip(R.drawable.ic_video, "Play as video", false, { actions.playAsAudio(false) })
+                if (view.asAudio) PlayerChip(R.drawable.ic_video, tr("Play as video"), false, { actions.playAsAudio(false) })
                 PlayerChip(R.drawable.ic_speed, speedText(view.speed), view.speed != 1f, openOptions)
                 PlayerChip(R.drawable.ic_moon, sleepText(view.sleep), view.sleep.active, openOptions)
-                if (view.audioTracks.size > 1) PlayerChip(R.drawable.ic_sound, "Audio track", false, LocalOpenTracks.current)
+                if (view.audioTracks.size > 1) PlayerChip(R.drawable.ic_sound, tr("Audio track"), false, LocalOpenTracks.current)
             }
             if (view.error.isNotBlank()) ErrorNote(view.error, Modifier.padding(top = QeftoSpace.m))
             Spacer(Modifier.height(QeftoSpace.xl))
@@ -697,12 +701,12 @@ private fun SwipeArt(view: PlayerView, actions: PlayerActions, content: @Composa
 @Composable
 private fun TopBar(title: String, close: () -> Unit, more: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
-        dev.nostafobic.qefto.design.GlassIconButton(R.drawable.ic_expand, "Minimize player", close)
+        dev.nostafobic.qefto.design.GlassIconButton(R.drawable.ic_expand, tr("Minimize player"), close)
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            QeftoText("NOW PLAYING", style = Qefto.type.caption.copy(letterSpacing = 1.6.sp), color = QeftoColors.Muted)
+            QeftoText(tr("NOW PLAYING"), style = Qefto.type.caption.copy(letterSpacing = 1.6.sp), color = QeftoColors.Muted)
             QeftoText(title, style = Qefto.type.label, color = QeftoColors.White, maxLines = 1)
         }
-        dev.nostafobic.qefto.design.GlassIconButton(R.drawable.ic_more, "Playback options", more)
+        dev.nostafobic.qefto.design.GlassIconButton(R.drawable.ic_more, tr("Playback options"), more)
     }
 }
 
@@ -752,9 +756,9 @@ private fun Seek(clock: PlayerClock, actions: PlayerActions, remaining: Boolean,
 }
 
 internal fun repeatLabel(mode: Int) = when (mode) {
-    Player.REPEAT_MODE_ONE -> "Repeat one"
-    Player.REPEAT_MODE_ALL -> "Repeat all"
-    else -> "Repeat off"
+    Player.REPEAT_MODE_ONE -> tr("Repeat one")
+    Player.REPEAT_MODE_ALL -> tr("Repeat all")
+    else -> tr("Repeat off")
 }
 
 /**
@@ -800,7 +804,7 @@ private fun SkipBadge(side: Int, count: Int, alpha: () -> Float, modifier: Modif
                 })
             }
         }
-        QeftoText("${count * 10} seconds", style = Qefto.type.caption, color = Color.White)
+        QeftoText(tr("{} seconds", count * 10), style = Qefto.type.caption, color = Color.White)
     }
 }
 
@@ -971,7 +975,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
     LaunchedEffect(fill) {
         // Says what the picture now does, as YouTube does ("Zoomed to fill", "Original"); not when the player opens.
         if (!fillSeen[0]) { fillSeen[0] = true; return@LaunchedEffect }
-        zoomNote = if (fill) "Zoomed to fill" else "Original"
+        zoomNote = if (fill) tr("Zoomed to fill") else trAs("Original", tr("Original size"))
         delay(ZOOM_NOTE_MS); zoomNote = null
     }
 
@@ -1177,18 +1181,18 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // 2.1.0 (owner after rc10, N-352): × closes the player and stops the video (⌄ minimized it).
-                    MediaButton(R.drawable.ic_close, "Close player", actions::stop, iconSize = 24.dp, tint = Color.White)
+                    MediaButton(R.drawable.ic_close, tr("Close player"), actions::stop, iconSize = 24.dp, tint = Color.White)
                     Column(Modifier.weight(1f)) {
                         QeftoText(view.title, style = Qefto.type.headline, color = Color.White, maxLines = 1)
                         if (view.position.isNotBlank()) QeftoText(view.position, style = Qefto.type.caption, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
                     }
                     // beta43: lock the screen against stray touches (VLC, MX Player).
-                    MediaButton(R.drawable.ic_lock_line, "Lock screen", { locked = true; unlockShown = true; poke++ }, iconSize = 22.dp, tint = Color.White)
+                    MediaButton(R.drawable.ic_lock_line, tr("Lock screen"), { locked = true; unlockShown = true; poke++ }, iconSize = 22.dp, tint = Color.White)
                     // beta46: keep upright or full screen however the phone is turned.
-                    MediaButton(if (view.rotationLocked) R.drawable.ic_rotate_lock else R.drawable.ic_rotate_auto, "Rotate lock",
+                    MediaButton(if (view.rotationLocked) R.drawable.ic_rotate_lock else R.drawable.ic_rotate_auto, tr("Rotate lock"),
                         { actions.toggleRotationLock(); poke++ }, iconSize = 22.dp, active = view.rotationLocked, tint = Color.White)
-                    MediaButton(R.drawable.ic_pip, "Picture in picture", actions::pip, iconSize = 22.dp, tint = Color.White)
-                    MediaButton(R.drawable.ic_more, "Playback options", openOptions, iconSize = 22.dp, tint = Color.White)
+                    MediaButton(R.drawable.ic_pip, tr("Picture in picture"), actions::pip, iconSize = 22.dp, tint = Color.White)
+                    MediaButton(R.drawable.ic_more, tr("Playback options"), openOptions, iconSize = 22.dp, tint = Color.White)
                 }
                 // Middle: previous, play/pause, next. 2.1.0 rc3 list, part 2 (owner's item 12, N-332): previous and next
                 // took the ±10 s buttons' place, upright and in full screen; a double tap still skips 10 s.
@@ -1201,11 +1205,11 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                     val skipSize = 56.dp
                     // Previous starts this video over when it's more than a few seconds in, else goes to the one before
                     // (beta79); with nothing before it, it still starts over. Next is there when something follows.
-                    MediaButton(R.drawable.ic_skip_prev, "Previous", { actions.previous(); poke++ }, Modifier.underBadge(-1), size = skipSize,
+                    MediaButton(R.drawable.ic_skip_prev, tr("Previous"), { actions.previous(); poke++ }, Modifier.underBadge(-1), size = skipSize,
                         iconSize = 30.dp, scrim = true, tint = Color.White)
                     if (!view.buffering) TransportButton(view.playing, { actions.playPause(); poke++ }, size = if (fullscreen) 60.dp else 54.dp, glass = true)
                     else Spacer(Modifier.size(if (fullscreen) 76.dp else 66.dp))
-                    MediaButton(R.drawable.ic_skip_next, "Next", { actions.next(); poke++ }, Modifier.underBadge(1), size = skipSize,
+                    MediaButton(R.drawable.ic_skip_next, tr("Next"), { actions.next(); poke++ }, Modifier.underBadge(1), size = skipSize,
                         iconSize = 30.dp, enabled = view.hasNext, scrim = true, tint = Color.White, disabledTint = Color.White.copy(alpha = 0.38f))
                 }
                 // Bottom: time, seek, speed and full screen.
@@ -1241,14 +1245,14 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                             }
                         }
                         val aside = Modifier.graphicsLayer { alpha = 1f - buttonsAway }
-                        MediaButton(R.drawable.ic_subtitles, "Audio and subtitles", LocalOpenTracks.current, aside, iconSize = 22.dp,
+                        MediaButton(R.drawable.ic_subtitles, tr("Audio and subtitles"), LocalOpenTracks.current, aside, iconSize = 22.dp,
                             enabled = step < 2, tint = if (view.textTracks.any { it.selected }) QeftoColors.Cyan else Color.White, disabledTint = Color.White)
                         // Only a wide video can turn sideways; an upright one already fills the screen. beta60 (owner's
                         // recording: Next and 1x jumped left after Next): the next video's shape isn't known for a moment
                         // and used to count as wide, so this button popped in and out. It now follows known shapes only
                         // and keeps the last video's answer meanwhile. 2.1.0 (N-352): as in 2.0.0 again.
                         if (view.wide || fullscreen) MediaButton(if (fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
-                            if (fullscreen) "Upright" else "Full screen", { actions.fullscreen(!fullscreen); poke++ }, aside, iconSize = 22.dp,
+                            if (fullscreen) tr("Upright") else tr("Full screen"), { actions.fullscreen(!fullscreen); poke++ }, aside, iconSize = 22.dp,
                             enabled = step < 2, tint = Color.White, disabledTint = Color.White)
                     }
                     ResumeNote(resume, { actions.startOver(); resume = -1L; poke++ },
@@ -1291,7 +1295,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                         Spacer(Modifier.weight(1f))
                         MediaTime({ (clock.duration - clock.position).coerceAtLeast(0) }, { "−" + mediaClock(it) }, color = Color.White.copy(alpha = 0.7f))
                     }
-                    dev.nostafobic.qefto.design.MediaProgress({ clock.position }, { clock.duration }, Modifier.semantics { contentDescription = "Progress" },
+                    dev.nostafobic.qefto.design.MediaProgress({ clock.position }, { clock.duration }, Modifier.semantics { contentDescription = tr("Progress") },
                         buffered = { clock.buffered }, color = dev.nostafobic.qefto.design.brightAccent())
                     Spacer(Modifier.height(QeftoSpace.s))
                     dev.nostafobic.qefto.design.SwipeToUnlock(onUnlock = { locked = false; unlockShown = false; chrome = true; poke++ }, onTouch = { poke++ })
@@ -1307,14 +1311,14 @@ private fun SeekNotice(view: PlayerView, fix: (() -> Unit)?, modifier: Modifier)
     Row(modifier.background(Color(0xCC000000), RoundedCornerShape(18.dp)).padding(start = QeftoSpace.m, end = QeftoSpace.xs, top = QeftoSpace.xs, bottom = QeftoSpace.xs),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
         val text = when {
-            view.fixing != null -> "Adding an index… ${(view.fixing * 100).toInt()}%"
+            view.fixing != null -> tr("Adding an index… {}%", (view.fixing * 100).toInt())
             view.fixNote.isNotBlank() -> view.fixNote
-            fix != null -> "This video was saved without an index, so it can't jump. Fixing it takes a moment and changes nothing else."
-            else -> "This video was saved without an index, so it can't jump."
+            fix != null -> tr("This video was saved without an index, so it can't jump. Fixing it takes a moment and changes nothing else.")
+            else -> tr("This video was saved without an index, so it can't jump.")
         }
         QeftoText(text, Modifier.weight(1f, fill = false).padding(vertical = QeftoSpace.xs), style = Qefto.type.caption, color = Color.White)
         if (fix != null && view.fixing == null && view.fixNote.isBlank() && view.unseekable)
-            dev.nostafobic.qefto.design.GlassButton("Fix", fix, kind = dev.nostafobic.qefto.design.ButtonKind.Primary)
+            dev.nostafobic.qefto.design.GlassButton(tr("Fix"), fix, kind = dev.nostafobic.qefto.design.ButtonKind.Primary)
     }
 }
 
@@ -1341,55 +1345,55 @@ private val OPTION_SIDE = QeftoSpace.s + 2.dp
 private fun PlaybackOptions(view: PlayerView, actions: PlayerActions, where: PlayingFile?, dismiss: () -> Unit) {
     val openTracks = LocalOpenTracks.current
     // rc16: Speed, Sleep timer and Order each their own card (the owner's sectioned layout, N-282).
-    GlassDialog(dismiss, "Playback", actions = {
-        GlassButton("Close player", { dismiss(); actions.stop() }, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
-        GlassButton("Done", dismiss, kind = ButtonKind.Primary)
+    GlassDialog(dismiss, tr("Playback"), actions = {
+        GlassButton(tr("Close player"), { dismiss(); actions.stop() }, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton(tr("Done"), dismiss, kind = ButtonKind.Primary)
     }, sectioned = true) {
         // beta21: what used to sit under the video lives here, with speed, sleep and order. 2.1.0 (371): two by two (they
         // were as wide as their words, so nothing lined up); "Open in…" is the picture viewer's word for it.
         dev.nostafobic.qefto.design.PairGrid {
-            PlayerChip(R.drawable.ic_subtitles, if (view.video) "Audio & subtitles" else "Audio track", view.textTracks.any { it.selected }, { dismiss(); openTracks() },
+            PlayerChip(R.drawable.ic_subtitles, if (view.video) tr("Audio & subtitles") else tr("Audio track"), view.textTracks.any { it.selected }, { dismiss(); openTracks() },
                 side = OPTION_SIDE)
-            if (view.video) PlayerChip(R.drawable.ic_pip, "Pop out", false, { dismiss(); actions.pip() }, side = OPTION_SIDE)
-            actions.openElsewhere?.let { open -> PlayerChip(R.drawable.ic_link, "Open in…", false, { dismiss(); open() }, side = OPTION_SIDE, label = "Open in another app") }
+            if (view.video) PlayerChip(R.drawable.ic_pip, tr("Pop out"), false, { dismiss(); actions.pip() }, side = OPTION_SIDE)
+            actions.openElsewhere?.let { open -> PlayerChip(R.drawable.ic_link, tr("Open in…"), false, { dismiss(); open() }, side = OPTION_SIDE, label = tr("Open in another app")) }
             // rc23: ambient mode on or off. rc24 (owner: "remove the zoom to fill button from the three dot menu"): zoom to
             // fill is the pinch's alone.
-            if (view.video) PlayerChip(R.drawable.ic_sun, "Ambient mode", view.ambient, { actions.setAmbient(!view.ambient) },
-                Modifier.semantics { stateDescription = if (view.ambient) "On" else "Off" }, side = OPTION_SIDE)
+            if (view.video) PlayerChip(R.drawable.ic_sun, tr("Ambient mode"), view.ambient, { actions.setAmbient(!view.ambient) },
+                Modifier.semantics { stateDescription = if (view.ambient) tr("On") else tr("Off") }, side = OPTION_SIDE)
         }
         // 2.1.0 (owner after rc10: "An option to automatically play videos as audio. A button to play videos as audio";
         // N-352): the video's sound goes on like a song, its picture off (nothing decoded), and keeps playing with the
         // song bar and the notification once the player is left.
-        if (view.video || view.asAudio) dev.nostafobic.qefto.design.SectionCard("Audio only", icon = R.drawable.ic_music) {
-            GlassButton(if (view.asAudio) "Play as video" else "Play as audio", { dismiss(); actions.playAsAudio(!view.asAudio) },
+        if (view.video || view.asAudio) dev.nostafobic.qefto.design.SectionCard(tr("Audio only"), icon = R.drawable.ic_music) {
+            GlassButton(if (view.asAudio) tr("Play as video") else tr("Play as audio"), { dismiss(); actions.playAsAudio(!view.asAudio) },
                 Modifier.fillMaxWidth(), icon = if (view.asAudio) R.drawable.ic_video else R.drawable.ic_music, kind = ButtonKind.Secondary)
-            dev.nostafobic.qefto.design.ToggleRow("Always play videos as audio", "Videos you open start with their picture off, like songs.",
+            dev.nostafobic.qefto.design.ToggleRow(tr("Always play videos as audio"), tr("Videos you open start with their picture off, like songs."),
                 view.alwaysAudio, actions::setAlwaysAudio)
         }
-        dev.nostafobic.qefto.design.SectionCard("Speed", icon = R.drawable.ic_speed) {
+        dev.nostafobic.qefto.design.SectionCard(tr("Speed"), icon = R.drawable.ic_speed) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-                PlayerSpeeds.forEach { s -> GlassChoiceChip(if (s == 1f) "Normal" else speedText(s), view.speed == s, { actions.setSpeed(s) }) }
+                PlayerSpeeds.forEach { s -> GlassChoiceChip(if (s == 1f) tr("Normal") else speedText(s), view.speed == s, { actions.setSpeed(s) }) }
             }
         }
-        dev.nostafobic.qefto.design.SectionCard("Sleep timer", icon = R.drawable.ic_schedule) {
+        dev.nostafobic.qefto.design.SectionCard(tr("Sleep timer"), icon = R.drawable.ic_schedule) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
                 val sleep = view.sleep
-                GlassChoiceChip("Off", !sleep.active, { actions.setSleep(0) })
+                GlassChoiceChip(tr("Off"), !sleep.active, { actions.setSleep(0) })
                 // beta94 (owner's recording: picking a time dimmed Off but marked nothing): the time chosen is marked.
-                listOf(15, 30, 45, 60).forEach { m -> GlassChoiceChip("$m min", sleep.until > 0 && sleep.minutes == m, { actions.setSleep(m) }) }
-                GlassChoiceChip("End of item", sleep.endOfItem, { actions.setSleep(-1) })
+                listOf(15, 30, 45, 60).forEach { m -> GlassChoiceChip(tr("{} min", m), sleep.until > 0 && sleep.minutes == m, { actions.setSleep(m) }) }
+                GlassChoiceChip(tr("End of item"), sleep.endOfItem, { actions.setSleep(-1) })
             }
             if (view.sleep.active) {
                 // 2.0.1 part 5: a sleep timer set retires its tip.
                 val tipContext = androidx.compose.ui.platform.LocalContext.current
                 LaunchedEffect(Unit) { Tips.used(tipContext, "sleep") }
             }
-            if (view.sleep.until > 0) Note("Stops at ${java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(view.sleep.until)}, fading out over the last 10 seconds.")
+            if (view.sleep.until > 0) Note(tr("Stops at {}, fading out over the last 10 seconds.", timeText(view.sleep.until)))
         }
-        dev.nostafobic.qefto.design.SectionCard("Order", icon = R.drawable.ic_shuffle) {
+        dev.nostafobic.qefto.design.SectionCard(tr("Order"), icon = R.drawable.ic_shuffle) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
                 GlassChoiceChip(repeatLabel(view.repeat), view.repeat != Player.REPEAT_MODE_OFF, actions::cycleRepeat)
-                GlassChoiceChip("Shuffle", view.shuffle, actions::toggleShuffle)
+                GlassChoiceChip(tr("Shuffle"), view.shuffle, actions::toggleShuffle)
             }
         }
         // Part 2 (owner's item 8, N-332): the video's details moved here from its page.
@@ -1398,7 +1402,7 @@ private fun PlaybackOptions(view: PlayerView, actions: PlayerActions, where: Pla
 }
 
 /** A player position as m:ss or h:mm:ss (the broadcast timelines keep tenths; a player doesn't need them). */
-internal fun mediaClock(ms: Long): String = durationText(ms.coerceAtLeast(0) / 1000)
+internal fun mediaClock(ms: Long): String = num(durationText(ms.coerceAtLeast(0) / 1000))
 
 /**
  * Where the subtitles and the seek bar are laid out (beta79), so the subtitles rise just enough to clear the seek bar

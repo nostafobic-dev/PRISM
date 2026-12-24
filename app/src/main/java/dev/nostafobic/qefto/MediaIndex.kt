@@ -15,6 +15,7 @@ import androidx.media3.extractor.ExtractorOutput
 import androidx.media3.extractor.PositionHolder
 import androidx.media3.extractor.SeekMap
 import androidx.media3.extractor.TrackOutput
+import dev.nostafobic.qefto.design.msg
 import java.io.File
 
 /**
@@ -134,7 +135,7 @@ internal object SeekFix {
             val folder = original?.parentFile?.takeIf { it.canWrite() }
             val size = original?.length() ?: GrabFiles.size(context, uri) ?: 0L
             val room = (folder ?: work).usableSpace - (if (original == null) size else 0L)
-            if (room < size + (64L shl 20)) throw java.io.IOException("Not enough free space to fix this video (it needs about ${android.text.format.Formatter.formatShortFileSize(context, size)}).")
+            if (room < size + (64L shl 20)) throw java.io.IOException(msg("Not enough free space to fix this video (it needs about {}).", android.text.format.Formatter.formatShortFileSize(context, size)))
             val input = original ?: GrabFiles.fromUri(context, uri, File(work, "source"))
             val output = File(folder ?: work, (if (folder != null) ".qefto-index-$jobId" else "indexed") + ".$ext")
             try {

@@ -10,6 +10,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -175,13 +176,12 @@ class PlaybackService : MediaSessionService() {
  * only, for QEFTO's own player screens.
  */
 internal object SafeMedia {
-    const val TITLE = "From the Safe"
     private val names = java.util.concurrent.ConcurrentHashMap<String, String>()
     @Volatile private var mark: ByteArray? = null
 
     /** The details Android gets for every Safe item. */
     fun metadata(context: android.content.Context): androidx.media3.common.MediaMetadata = androidx.media3.common.MediaMetadata.Builder()
-        .setTitle(TITLE).setDisplayTitle(TITLE).setArtist("Qefto").setAlbumTitle("").setAlbumArtist("").setSubtitle("").setDescription("")
+        .setTitle(tr("From the Safe")).setDisplayTitle(tr("From the Safe")).setArtist("Qefto").setAlbumTitle("").setAlbumArtist("").setSubtitle("").setDescription("")
         .setGenre("").setComposer("").setWriter("").setConductor("")
         .setArtworkData(brand(context), androidx.media3.common.MediaMetadata.PICTURE_TYPE_FRONT_COVER)
         .build()

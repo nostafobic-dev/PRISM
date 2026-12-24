@@ -1,5 +1,9 @@
 package dev.nostafobic.qefto
 
+import dev.nostafobic.qefto.design.msg
+import dev.nostafobic.qefto.design.num
+import dev.nostafobic.qefto.design.told
+import dev.nostafobic.qefto.design.tr
 import java.util.Locale
 
 /** What one line of yt-dlp output says about a running download. */
@@ -8,7 +12,7 @@ internal sealed interface DownloadEvent {
     data class Progress(val percent: Float, val speed: String, val eta: Long,
         /** rc4: bytes done and in all (every part seen so far), -1 when the source didn't say. */
         val done: Long = -1, val size: Long = -1) : DownloadEvent {
-        val detail get() = listOfNotNull(speed.ifBlank { null }, eta.takeIf { it >= 0 }?.let { "${durationText(it)} left" }).joinToString(" · ")
+        val detail get() = listOfNotNull(speed.ifBlank { null }, eta.takeIf { it >= 0 }?.let { msg("{} left", durationText(it)) }).joinToString(" · ")
     }
 
     /** A post-processing step after the media has arrived: merging, converting, adding the cover or details. */
@@ -55,19 +59,19 @@ internal class DownloadTracker(private val format: String) {
         }
         val tag = TAG.find(text)?.groupValues?.get(1) ?: return null
         return when {
-            tag == "Merger" -> DownloadEvent.Phase("Merging video and audio")
-            tag == "ExtractAudio" -> DownloadEvent.Phase("Converting to ${format.uppercase(Locale.ROOT)}")
-            tag == "VideoRemuxer" || tag == "VideoConvertor" -> DownloadEvent.Phase("Converting to ${format.uppercase(Locale.ROOT)}")
+            tag == "Merger" -> DownloadEvent.Phase(msg("Merging video and audio"))
+            tag == "ExtractAudio" -> DownloadEvent.Phase(msg("Converting to {}", format.uppercase(Locale.ROOT)))
+            tag == "VideoRemuxer" || tag == "VideoConvertor" -> DownloadEvent.Phase(msg("Converting to {}", format.uppercase(Locale.ROOT)))
             tag == "ThumbnailsConvertor" || tag == "EmbedThumbnail" -> DownloadEvent.Phase(COVER)
             tag == "Metadata" -> DownloadEvent.Phase(DETAILS)
-            tag.startsWith("Fixup") -> DownloadEvent.Phase("Finishing file")
+            tag.startsWith("Fixup") -> DownloadEvent.Phase(msg("Finishing file"))
             else -> null
         }
     }
 
     companion object {
-        const val COVER = "Adding cover art"
-        const val DETAILS = "Adding title and details"
+        val COVER = msg("Adding cover art")
+        val DETAILS = msg("Adding title and details")
         private val FORMATS = Regex("""^\[info] .*Downloading \d+ format\(s\): (\S+)""")
         private val PERCENT = Regex("""^\[download]\s+(\d+(?:\.\d+)?)%(.*)$""")
         private val OF = Regex("""\bof\s+~?\s*(\d+(?:\.\d+)?)\s*([KMGT]?i?B)\b""")
@@ -120,29 +124,29 @@ internal data class DownloadNotice(
     /** Changes of job or state are shown at once; progress within one state is throttled. */
     val stage get() = if (percent != null) "$job/progress" else "$job/$text"
 
-    val subText get() = listOfNotNull(pace, if (waiting > 0) "$waiting more queued" else null).joinToString(" · ").ifBlank { null }
+    val subText get() = listOfNotNull(pace, if (waiting > 0) tr("{} more queued", waiting) else null).joinToString(" · ").ifBlank { null }
 
     /** The status bar chip's text when it's a Live Update. */
-    val chip get() = percent?.let { "$it%" }
+    val chip get() = percent?.let { num("$it%") }
 
     companion object {
         fun of(jobs: List<DownloadJob>, now: Long = System.currentTimeMillis()): DownloadNotice {
             val current = jobs.firstOrNull { it.state == JobState.DOWNLOADING || it.state == JobState.PROCESSING }
                 ?: jobs.firstOrNull { it.addingCaptions }
             val waiting = jobs.count { it.id != current?.id && it.state == JobState.QUEUED && it.plan.notBefore <= now }
-            if (current == null) return DownloadNotice(null, "Qefto", if (waiting > 0) "Starting the next download" else "Preparing downloads",
+            if (current == null) return DownloadNotice(null, "Qefto", if (waiting > 0) tr("Starting the next download") else tr("Preparing downloads"),
                 (waiting - 1).coerceAtLeast(0), null, false)
-            val title = current.plan.title.ifBlank { "Shared link" }
+            val title = current.plan.title.ifBlank { tr("Shared link") }
             return when {
-                current.addingCaptions -> DownloadNotice(current.id, title, "Adding subtitles", waiting, null, false)
+                current.addingCaptions -> DownloadNotice(current.id, title, tr("Adding subtitles"), waiting, null, false)
                 current.state == JobState.DOWNLOADING && current.percent > 0f -> {
                     // rc4 (owner: like Brave's): the title, "18 MB / 2.98 GB", and the speed and time left at the top.
                     val percent = current.percent.toInt().coerceIn(0, 100)
-                    val pace = listOfNotNull(current.speed.ifBlank { null }, current.eta.takeIf { it >= 0 }?.let(::shortLeft))
+                    val pace = listOfNotNull(current.speed.ifBlank { null }?.let(::num), current.eta.takeIf { it >= 0 }?.let(::shortLeft))
                         .joinToString(" · ").ifBlank { null }
-                    DownloadNotice(current.id, title, bytesLine(current.done, current.size) ?: "Downloading · $percent%", waiting, percent, true, pace)
+                    DownloadNotice(current.id, title, bytesLine(current.done, current.size) ?: tr("Downloading · {}", num("$percent%")), waiting, percent, true, pace)
                 }
-                else -> DownloadNotice(current.id, title, current.status.ifBlank { current.state.label }, waiting, null, true)
+                else -> DownloadNotice(current.id, title, told(current.status).ifBlank { current.state.label }, waiting, null, true)
             }
         }
 
@@ -152,12 +156,14 @@ internal data class DownloadNotice(
             val failed = finished.filter { it.state == JobState.FAILED }
             return when {
                 saved.isEmpty() && failed.isEmpty() -> null
-                saved.size == 1 && failed.isEmpty() -> DownloadResult(saved[0].id, "Saved", saved[0].plan.title.ifBlank { saved[0].fileName })
-                failed.size == 1 && saved.isEmpty() -> DownloadResult(failed[0].id, "Download failed",
-                    "${failed[0].plan.title.ifBlank { "Shared link" }} · ${failed[0].status}")
-                else -> DownloadResult(null, listOfNotNull(saved.size.takeIf { it > 0 }?.let { "$it saved" },
-                    failed.size.takeIf { it > 0 }?.let { "$it failed" }).joinToString(" · ").replaceFirstChar { it.uppercase() },
-                    "Open the Queue to see them.")
+                saved.size == 1 && failed.isEmpty() -> DownloadResult(saved[0].id, tr("Saved"), saved[0].plan.title.ifBlank { saved[0].fileName })
+                failed.size == 1 && saved.isEmpty() -> DownloadResult(failed[0].id, tr("Download failed"),
+                    "${failed[0].plan.title.ifBlank { tr("Shared link") }} · ${told(failed[0].status)}")
+                else -> DownloadResult(null, when {
+                    failed.isEmpty() -> tr("{} saved", saved.size)
+                    saved.isEmpty() -> tr("{} failed", failed.size)
+                    else -> tr("{} saved · {} failed", saved.size, failed.size)
+                }, tr("Open the Queue to see them."))
             }
         }
     }

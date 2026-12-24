@@ -10,6 +10,8 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import dev.nostafobic.qefto.design.TransferMeter
+import dev.nostafobic.qefto.design.num
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
@@ -52,21 +54,21 @@ internal fun shortBytes(bytes: Long): String {
 /** "18 MB / 2.98 GB", or the size alone when [done] isn't known. */
 internal fun bytesLine(done: Long, size: Long): String? = when {
     size <= 0 -> null
-    done < 0 -> shortBytes(size)
-    else -> "${shortBytes(done.coerceAtMost(size))} / ${shortBytes(size)}"
+    done < 0 -> num(shortBytes(size))
+    else -> num("${shortBytes(done.coerceAtMost(size))} / ${shortBytes(size)}")
 }
 
 /** "40 s left", "3 min left", "1 h 20 min left": short enough for the notification's header. */
 internal fun shortLeft(seconds: Long): String = when {
-    seconds < 60 -> "${seconds.coerceAtLeast(1)} s left"
-    seconds < 3600 -> "${(seconds + 30) / 60} min left"
-    else -> "${seconds / 3600} h ${(seconds % 3600 + 30) / 60} min left"
+    seconds < 60 -> tr("{} s left", seconds.coerceAtLeast(1))
+    seconds < 3600 -> tr("{} min left", (seconds + 30) / 60)
+    else -> tr("{} h {} min left", seconds / 3600, (seconds % 3600 + 30) / 60)
 }
 
 /** "9.8 MB/s · 3 min left" for the header, or null without a speed. */
 internal fun paceLine(rate: Float?, done: Long, size: Long): String? {
     if (rate == null || rate <= 0f) return null
-    val speed = shortBytes(rate.toLong()) + "/s"
+    val speed = num(shortBytes(rate.toLong()) + "/s")
     if (size <= 0 || done < 0 || done >= size) return speed
     return "$speed · ${shortLeft(((size - done) / rate).toLong())}"
 }

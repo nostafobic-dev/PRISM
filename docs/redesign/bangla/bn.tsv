@@ -54,7 +54,7 @@ Get started	শুরু করা যাক
 Allow	অনুমতি দিন
 Loading…	লোড হচ্ছে…
 Looking…	খোঁজা হচ্ছে…
-{n} of {n}	{2}টির মধ্যে {1}টি
+{n} of {n}	{} / {}
  of 	 / 
 {n}%	{}%
 # welcome tour
@@ -953,3 +953,284 @@ The folder you picked keeps files as they are: they won't be encrypted in {}'s c
 1 file, {}: it takes about as long as downloading and uploading it. It carries on if you leave this screen or Qefto.	১টি ফাইল, {}: ডাউনলোড আর আপলোডে যত সময় লাগে, প্রায় ততটাই লাগবে। এই স্ক্রিন বা Qefto থেকে বেরিয়ে গেলেও কাজ চলবে।
 {} files, {}: it takes about as long as downloading and uploading them. It carries on if you leave this screen or Qefto.	{}টি ফাইল, {}: ডাউনলোড আর আপলোডে যত সময় লাগে, প্রায় ততটাই লাগবে। এই স্ক্রিন বা Qefto থেকে বেরিয়ে গেলেও কাজ চলবে।
 A file that can't go stays where it was. Folders come along with what's inside.	যে ফাইল যেতে পারবে না, সেটি আগের জায়গাতেই থাকবে। ফোল্ডারের সঙ্গে ভেতরের সবকিছুও যাবে।
+# part 3 · written while building (2026-12-24): Download
+Paste a video or audio link	ভিডিও বা অডিওর লিংক পেস্ট করুন
+Paste a YouTube Shorts link	ইউটিউব শর্টসের লিংক পেস্ট করুন
+Paste a reel link	রিলসের লিংক পেস্ট করুন
+Paste a playlist or channel link	প্লেলিস্ট বা চ্যানেলের লিংক পেস্ট করুন
+{} scheduled · {}	{}টি শিডিউল করা হয়েছে · {}
+Open in Playlist tab	প্লেলিস্ট ট্যাবে খুলুন
+Save them as files alongside, or switch to Video to embed.	আলাদা ফাইল হিসেবে সেভ করুন, অথবা ভিডিওর ভেতরে রাখতে “ভিডিও” নির্বাচন করুন।
+{} · Auto	{} · অটো
+Saving subtitles…	সাবটাইটেল সেভ হচ্ছে…
+Saved 1 subtitle file in Subtitles	Subtitles ফোল্ডারে ১টি সাবটাইটেল ফাইল সেভ হয়েছে
+Saved {} subtitle files in Subtitles	Subtitles ফোল্ডারে {}টি সাবটাইটেল ফাইল সেভ হয়েছে
+{} so far…	এ পর্যন্ত {}টি…
+{} items (stopped early)	{}টি (আগেই থামানো)
+first {} items	প্রথম {}টি
+1 item	১টি
+{} chosen	{}টি নির্বাচিত
+Stop here	এখানেই থামুন
+Show {} more	আরও {}টি দেখান
+Showing {} of {}	{2}টির মধ্যে {1}টি দেখানো হচ্ছে
+Showing {} of {}. The other {} are chosen too.	{2}টির মধ্যে {1}টি দেখানো হচ্ছে। বাকি {3}টিও নির্বাচিত।
+Showing {} of {}. {} of the other {} are chosen too.	{2}টির মধ্যে {1}টি দেখানো হচ্ছে। বাকি {4}টির মধ্যে {3}টিও নির্বাচিত।
+{} more so far…	এ পর্যন্ত আরও {}টি…
+Reading the next {}…	পরের {}টি আনা হচ্ছে…
+Load the next {}	পরের {}টি আনুন
+best quality	সেরা কোয়ালিটি
+Clear the picks	সব নির্বাচন বাদ দিন
+Choose format and quality	ফরম্যাট ও কোয়ালিটি নির্বাচন করুন
+Reading the list…	তালিকা আনা হচ্ছে…
+Set	সেট করুন
+That time has passed. Pick a later one.	সময়টি পেরিয়ে গেছে। পরের কোনো সময় নির্বাচন করুন।
+Download time	ডাউনলোডের সময়
+This is a playlist or channel. Use the Playlist tab.	এটি প্লেলিস্ট বা চ্যানেলের লিংক। “প্লেলিস্ট” ট্যাব ব্যবহার করুন।
+Use a YouTube Shorts link or select Video.	ইউটিউব শর্টসের লিংক দিন, অথবা “ভিডিও” নির্বাচন করুন।
+Use an Instagram or Facebook reel link.	ইনস্টাগ্রাম বা ফেসবুক রিলসের লিংক দিন।
+In 1 hour	১ ঘণ্টা পর
+Tonight, 1 AM	আজ রাত ১টায়
+Tomorrow, 6 AM	আগামীকাল সকাল ৬টায়
+Pick a time…	সময় নির্বাচন করুন…
+Tomorrow	আগামীকাল
+in {} min	{} মিনিট পর
+in {} h	{} ঘণ্টা পর
+in {} h {} min	{} ঘণ্টা {} মিনিট পর
+Starts {}	শুরু হবে {}
+Best {}	সেরা {}
+# part 3 · the Queue, its notifications and what a download says
+Items matching this filter appear here.	এই ধরনের ডাউনলোড এখানে থাকবে।
+Removed from queue	সারি থেকে সরানো হয়েছে
+Undo	ফিরিয়ে আনুন
+Couldn't open the saved file.	সেভ করা ফাইলটি খোলা গেল না।
+Shared link	শেয়ার করা লিংক
+Dismiss {}	{} সরিয়ে দিন
+Share {}	{} শেয়ার করুন
+Subtitles in {}	সাবটাইটেল {} পর
+Retry subtitles	আবার সাবটাইটেল আনুন
+Retrying subtitles	আবার সাবটাইটেল আনা হচ্ছে
+Cancelling…	বাতিল হচ্ছে…
+Processing	প্রসেস হচ্ছে
+Cancelled	বাতিল হয়েছে
+Download interrupted. You can retry.	ডাউনলোড মাঝপথে থেমে গেছে। আবার চেষ্টা করতে পারেন।
+Android stopped this download before it finished. You can retry.	শেষ হওয়ার আগেই অ্যান্ড্রয়েড ডাউনলোডটি থামিয়ে দিয়েছে। আবার চেষ্টা করতে পারেন।
+Download progress	ডাউনলোডের অগ্রগতি
+Finished downloads	শেষ হওয়া ডাউনলোড
+Quick download	দ্রুত ডাউনলোড
+Add to queue	সারিতে যোগ করুন
+Queued in Qefto	Qefto-র সারিতে যোগ হয়েছে
+Share a video or audio link with Qefto.	Qefto-তে ভিডিও বা অডিওর লিংক শেয়ার করুন।
+Merging video and audio	ভিডিও ও অডিও জোড়া হচ্ছে
+Converting to {}	{} ফরম্যাটে কনভার্ট হচ্ছে
+Finishing file	ফাইলের শেষ কাজ চলছে
+Adding cover art	কভার যোগ হচ্ছে
+Adding title and details	নাম ও তথ্য যোগ হচ্ছে
+{} more queued	সারিতে আরও {}টি
+Starting the next download	পরের ডাউনলোড শুরু হচ্ছে
+Preparing downloads	ডাউনলোডের প্রস্তুতি চলছে
+Adding subtitles	সাবটাইটেল যোগ হচ্ছে
+Saved	সেভ হয়েছে
+Download failed	ডাউনলোড ব্যর্থ হয়েছে
+{} saved	{}টি সেভ হয়েছে
+{} failed	{}টি ব্যর্থ
+{} saved · {} failed	{}টি সেভ হয়েছে · {}টি ব্যর্থ
+Open the Queue to see them.	দেখতে সারি খুলুন।
+Downloading 1 item	১টি ডাউনলোড হচ্ছে
+Downloading {} items	{}টি ডাউনলোড হচ্ছে
+{} h {} min left	আর {} ঘণ্টা {} মিনিট
+{} min left	আর {} মিনিট
+Reading shared link	শেয়ার করা লিংক দেখা হচ্ছে
+Connecting to source	সাইটে যুক্ত হচ্ছে
+Downloading media	ডাউনলোড হচ্ছে
+Adding an index for seeking	এগিয়ে-পিছিয়ে দেখার ইনডেক্স যোগ হচ্ছে
+Checking cover art	কভার যাচাই হচ্ছে
+No cover art	কভার নেই
+Cover shown in Qefto only	কভার শুধু Qefto-তে দেখা যাবে
+Adding selected subtitles	নির্বাচিত সাবটাইটেল যোগ হচ্ছে
+Subtitles delayed	সাবটাইটেল পরে আসবে
+Subtitles unavailable	সাবটাইটেল পাওয়া যায়নি
+Saving file	ফাইল সেভ হচ্ছে
+Saved with subtitles	সাবটাইটেলসহ সেভ হয়েছে
+# part 3 · what can go wrong with a download, a folder or a video
+The operation couldn't finish. Try again.	কাজটি শেষ করা গেল না। আবার চেষ্টা করুন।
+The download engine couldn't start on this phone. Tap your photo at the top, then Share log, so it can be fixed.	এই ফোনে ডাউনলোডের ইঞ্জিন চালু হয়নি। ওপরে আপনার ছবিতে ট্যাপ করে “লগ শেয়ার” চাপুন, যাতে এটি ঠিক করা যায়।
+Enter a valid video or audio link.	ভিডিও বা অডিওর সঠিক লিংক দিন।
+No videos were found at this link.	এই লিংকে কোনো ভিডিও পাওয়া যায়নি।
+Choose at least one subtitle track.	অন্তত একটি সাবটাইটেল নির্বাচন করুন।
+The site returned no media details.	সাইটটি থেকে ভিডিও বা গানের কোনো তথ্য আসেনি।
+Paste a link to one video.	একটিমাত্র ভিডিওর লিংক পেস্ট করুন।
+Couldn't create space for the download.	ডাউনলোডের জন্য জায়গা তৈরি করা গেল না।
+The download produced no {} file.	ডাউনলোড শেষে কোনো {} ফাইল পাওয়া যায়নি।
+The site is rate-limiting subtitles.	সাইটটি আপাতত সাবটাইটেল দেওয়া সীমিত রেখেছে।
+One of the selected subtitle tracks is unavailable.	নির্বাচিত একটি সাবটাইটেল পাওয়া যায়নি।
+No subtitle tracks are available.	কোনো সাবটাইটেল নেই।
+Subtitle embedding didn't produce a file.	ভিডিওতে সাবটাইটেল যোগ করা গেল না।
+The subtitle source returned no lines.	সাবটাইটেলে কোনো লেখা পাওয়া যায়নি।
+This subtitle source uses an unsupported link.	সাবটাইটেলের এই লিংক Qefto-তে চলে না।
+The subtitle source returned HTTP {}.	সাবটাইটেলের সাইট থেকে HTTP {=} এসেছে।
+The subtitle file is too large.	সাবটাইটেল ফাইলটি অনেক বড়।
+The subtitle source returned an empty file.	সাবটাইটেলের ফাইলটি খালি এসেছে।
+FFmpeg produced an empty file.	FFmpeg থেকে একটি খালি ফাইল এসেছে।
+The copy still had no index.	কপিতেও ইনডেক্স যোগ হয়নি।
+The index couldn't be added.	ইনডেক্স যোগ করা গেল না।
+FFmpeg couldn't convert this file.	FFmpeg এই ফাইল কনভার্ট করতে পারেনি।
+Qefto can't read this file type. {}	Qefto এই ধরনের ফাইল পড়তে পারে না। {}
+Not enough free space to fix this video (it needs about {}).	এই ভিডিও ঠিক করার মতো খালি জায়গা নেই (প্রায় {} লাগবে)।
+This site could not be found.	সাইটটি খুঁজে পাওয়া যায়নি।
+Only public internet addresses are allowed.	শুধু ইন্টারনেটের উন্মুক্ত ঠিকানা থেকেই ডাউনলোড করা যায়।
+This link has no host.	লিংকটিতে কোনো সাইটের ঠিকানা নেই।
+Only http and https links are allowed.	শুধু http আর https লিংক চলে।
+Only standard web ports are allowed.	শুধু ওয়েবের সাধারণ পোর্ট চলে।
+Links with embedded credentials are not allowed.	ইউজারনেম বা পাসওয়ার্ড বসানো লিংক চলে না।
+Enter a public site address.	ইন্টারনেটের কোনো সাইটের ঠিকানা দিন।
+The site sent an empty redirect.	সাইটটি ফাঁকা একটি ঠিকানায় পাঠিয়েছে।
+The site redirected too many times.	সাইটটি বারবার অন্য ঠিকানায় পাঠাচ্ছে।
+Grant All files access in Android Settings to use this folder.	এই ফোল্ডার ব্যবহার করতে অ্যান্ড্রয়েড সেটিংসে “All files access” অনুমতি দিন।
+Choose a download folder.	ডাউনলোডের ফোল্ডার নির্বাচন করুন।
+Choose a folder on shared storage.	ফোনের স্টোরেজের কোনো ফোল্ডার নির্বাচন করুন।
+Android protects this folder. Choose another.	অ্যান্ড্রয়েড এই ফোল্ডার ব্যবহার করতে দেয় না। অন্য একটি নির্বাচন করুন।
+Choose a writable shared-storage folder.	ফাইল রাখা যায়, এমন একটি ফোল্ডার নির্বাচন করুন।
+Choose the storage folder again to grant write access.	ফাইল রাখার অনুমতি দিতে ফোল্ডারটি আবার নির্বাচন করুন।
+Unknown save location.	সেভ করার জায়গাটি চেনা যাচ্ছে না।
+Unknown media folder.	ফোল্ডারটি চেনা যাচ্ছে না।
+The folder couldn't create this file.	ফোল্ডারে ফাইলটি তৈরি করা গেল না।
+Cannot create the media folder.	ফোল্ডারটি তৈরি করা গেল না।
+Cannot create the folder {}.	{=} ফোল্ডারটি তৈরি করা গেল না।
+Folder access expired.	ফোল্ডার ব্যবহারের অনুমতি শেষ হয়ে গেছে।
+A file uses the folder name {}.	{=} নামে আগে থেকেই একটি ফাইল আছে।
+A file uses the media folder name.	ফোল্ডারটির নামে আগে থেকেই একটি ফাইল আছে।
+Downloads couldn't create this file.	Downloads ফোল্ডারে ফাইলটি তৈরি করা গেল না।
+Can't write this file.	ফাইলটিতে লেখা যাচ্ছে না।
+Can't read this file.	ফাইলটি পড়া যাচ্ছে না।
+This file was stopped.	ফাইলটি থামানো হয়েছে।
+Share file	ফাইল শেয়ার করুন
+# part 3 · Library
+They're removed from the phone for good.	ফোন থেকে একেবারে মুছে যাবে।
+Deleted	মুছে ফেলা হয়েছে
+Deleted {}	{}টি মুছে ফেলা হয়েছে
+Deleted {} of {}	{2}টির মধ্যে {1}টি মোছা গেছে
+{} videos · {}	{}টি ভিডিও · {}
+Play all	সব প্লে করুন
+Group series	সিরিজ একসঙ্গে
+No songs yet	এখনো কোনো গান নেই
+No matches	কিছু পাওয়া যায়নি
+Try another search.	অন্য কিছু লিখে খুঁজুন।
+Play {}	{} প্লে করুন
+{}, selected	{}, নির্বাচিত
+{}, not selected	{}, নির্বাচিত নয়
+Selected	নির্বাচিত
+Not selected	নির্বাচিত নয়
+Watched	দেখা হয়েছে
+{}% watched	{}% দেখা হয়েছে
+Backed up	ব্যাকআপ নেওয়া আছে
+Continue {}	{} চালিয়ে যান
+Part-watched	আধা দেখা
+Less than a minute left	এক মিনিটেরও কম বাকি
+{} hours ago	{} ঘণ্টা আগে
+{} days ago	{} দিন আগে
+# part 3 · Media's settings
+Choose a Netscape cookies text file under 4 MB.	৪ MB-এর কম সাইজের একটি Netscape কুকি ফাইল দিন।
+Choose a Netscape cookies text file.	একটি Netscape কুকি ফাইল দিন।
+Cookies imported	কুকি ফাইল যোগ হয়েছে
+Cookies removed	কুকি ফাইল সরানো হয়েছে
+Download folder updated	ডাউনলোডের ফোল্ডার বদলেছে
+Clean old temp files	পুরোনো অস্থায়ী ফাইল মুছুন
+No old temporary files	পুরোনো কোনো অস্থায়ী ফাইল নেই
+Removed {} old temporary folders	পুরোনো {}টি অস্থায়ী ফোল্ডার মোছা হয়েছে
+Free space {} MB	খালি জায়গা {} MB
+All files access granted	সব ফাইল দেখার অনুমতি আছে
+All files access off	সব ফাইল দেখার অনুমতি নেই
+Custom path	নিজের পছন্দের ফোল্ডার
+Save location	কোথায় সেভ হবে
+Use folder	এই ফোল্ডার নিন
+Couldn't create this folder.	ফোল্ডারটি তৈরি করা গেল না।
+Qefto's own folder in Downloads	Downloads-এ Qefto-র নিজস্ব ফোল্ডার
+Picked in Android's folder picker	অ্যান্ড্রয়েডের তালিকা থেকে নির্বাচিত
+A folder you type in shared storage. Uses Android's All files access.	ফোনের যেকোনো ফোল্ডার। অ্যান্ড্রয়েডের “All files access” অনুমতি লাগে।
+Open Android Settings to grant All files access.	অ্যান্ড্রয়েড সেটিংস খুলে “All files access” অনুমতি দিন।
+Saves in a new {} folder here: {}	এখানে নতুন একটি {} ফোল্ডারে সেভ হবে: {=}
+Shared-storage folder	ফোনের স্টোরেজের ফোল্ডার
+Back to all storage	সব স্টোরেজে ফিরে যান
+Back to {}	ফিরে যান: {}
+In {}	এখানে আছেন: {}
+No folders in here	এখানে কোনো ফোল্ডার নেই
+# part 3 · the player
+Couldn't reach your cloud. Check your connection; it tries again when you press play.	আপনার ক্লাউডে যুক্ত হওয়া গেল না। ইন্টারনেট সংযোগ দেখুন, প্লে চাপলে আবার চেষ্টা হবে।
+This file can't be played here. It may be damaged or use an unsupported codec.	ফাইলটি এখানে চলছে না। এটি নষ্ট হতে পারে, অথবা এর কোডেক Qefto-তে চলে না।
+Fixed. You can jump anywhere in this video now.	ঠিক হয়েছে। এখন এই ভিডিওর যেকোনো জায়গায় যেতে পারবেন।
+Couldn't fix this video: {}	ভিডিওটি ঠিক করা গেল না: {}
+Couldn't download it.	ডাউনলোড করা গেল না।
+Mono	মনো
+Stereo	স্টেরিও
+Audio {}	অডিও {}
+Subtitles {}	সাবটাইটেল {}
+{} · file	{} · ফাইল
+Previous	আগেরটি
+Next video	পরের ভিডিও
+End of item	এটি শেষ হলে
+Until {}	{} পর্যন্ত
+Resumed at {}	{} থেকে চলছে
+Start over from the beginning	শুরু থেকে আবার প্লে করুন
+Start over	শুরু থেকে
+Up next	এরপর
+Cancel up next	পরেরটি বাতিল করুন
+Play the next video now	পরের ভিডিও এখনই প্লে করুন
+Play now	এখনই প্লে করুন
+Audio and subtitles	অডিও ও সাবটাইটেল
+Audio & subtitles	অডিও ও সাবটাইটেল
+This file has no separate audio tracks.	এই ফাইলে আলাদা কোনো অডিও ট্র্যাক নেই।
+Load a subtitle file	সাবটাইটেল ফাইল যোগ করুন
+Now playing	এখন চলছে
+Player	প্লেয়ার
+Shuffle	শাফল
+Play as video	ভিডিও হিসেবে প্লে করুন
+Play as audio	অডিও হিসেবে প্লে করুন
+Audio track	অডিও ট্র্যাক
+Minimize player	প্লেয়ার ছোট করুন
+Playback options	প্লেয়ারের অপশন
+Repeat one	একটি রিপিট
+Repeat all	সব রিপিট
+Repeat off	রিপিট বন্ধ
+{} seconds	{} সেকেন্ড
+Zoomed to fill	পুরো স্ক্রিন জুড়ে
+Original size	মূল সাইজ
+Close player	প্লেয়ার বন্ধ করুন
+Lock screen	স্ক্রিন লক করুন
+Rotate lock	রোটেশন লক
+Picture in picture	পিকচার-ইন-পিকচার
+Upright	ফুল স্ক্রিন থেকে বেরোন
+Full screen	ফুল স্ক্রিন
+Progress	অগ্রগতি
+Adding an index… {}%	ইনডেক্স যোগ হচ্ছে… {}%
+This video was saved without an index, so it can't jump. Fixing it takes a moment and changes nothing else.	ভিডিওটি ইনডেক্স ছাড়া সেভ হয়েছে, তাই এগিয়ে-পিছিয়ে দেখা যাচ্ছে না। ঠিক করতে অল্প সময় লাগে, আর কিছুই বদলায় না।
+This video was saved without an index, so it can't jump.	ভিডিওটি ইনডেক্স ছাড়া সেভ হয়েছে, তাই এগিয়ে-পিছিয়ে দেখা যাচ্ছে না।
+Fix	ঠিক করুন
+Playback	প্লেব্যাক
+Pop out	পপ-আউট
+Open in…	অন্য অ্যাপে…
+Open in another app	অন্য অ্যাপে খুলুন
+Ambient mode	অ্যাম্বিয়েন্ট মোড
+Always play videos as audio	ভিডিও সব সময় অডিও হিসেবে চলবে
+Videos you open start with their picture off, like songs.	ভিডিও খুললে ছবি ছাড়াই শুরু হবে, গানের মতো।
+Speed	গতি
+Normal	স্বাভাবিক
+Stops at {}, fading out over the last 10 seconds.	{}-এ থামবে, শেষ ১০ সেকেন্ডে শব্দ ধীরে ধীরে কমে আসবে।
+Order	ক্রম
+Details	বিস্তারিত
+File	ফাইল
+Where	কোথায়
+Picture	ছবি
+Sound	শব্দ
+Added	যোগ হয়েছে
+{} channels	{}টি চ্যানেল
+{} tracks	{}টি ট্র্যাক
+Open the player: {}	প্লেয়ার খুলুন: {}
+Playing	চলছে
+Paused	থেমে আছে
+Stop and close	থামিয়ে বন্ধ করুন
+Stop and close the player	প্লেয়ার থামিয়ে বন্ধ করুন
+From the Safe	সেফ থেকে
+Jump\nswipe sideways	এগিয়ে-পিছিয়ে দেখুন\nপাশাপাশি টানুন
+Brightness\nswipe up or down	ব্রাইটনেস\nওপরে বা নিচে টানুন
+Volume\nswipe up or down	ভলিউম\nওপরে বা নিচে টানুন
+Qefto can't open this kind of file.	Qefto এই ধরনের ফাইল খুলতে পারে না।

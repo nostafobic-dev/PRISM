@@ -70,6 +70,7 @@ import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.design.qeftoClickable
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -227,7 +228,7 @@ internal fun MiniPlayer(modifier: Modifier = Modifier) {
                     scope.launch { drop.snapTo(if (down()) total.y else 0f) }
                 }
             }
-            .qeftoClickable(label = "Open the player: ${state.title}", shape = shape) { PlayerActivity.expand(context) }
+            .qeftoClickable(label = tr("Open the player: {}", state.title), shape = shape) { PlayerActivity.expand(context) }
             // rc11: floating chrome, so frosted like the tab bar under it (solid where there's no live blur).
             .chromeGlass(shape)
             .clip(shape)
@@ -250,13 +251,13 @@ internal fun MiniPlayer(modifier: Modifier = Modifier) {
                     ?: QeftoIcon(if (state.video) R.drawable.ic_video else R.drawable.ic_music, null, size = 22.dp, tint = Color.White.copy(alpha = 0.8f))
             }
             Column(Modifier.weight(1f)) {
-                QeftoText(state.title.ifBlank { "Playing" }, style = Qefto.type.label, maxLines = 1)
-                QeftoText(if (state.playing) "Playing" else "Paused", style = Qefto.type.caption, color = QeftoColors.Muted, maxLines = 1)
+                QeftoText(state.title.ifBlank { tr("Playing") }, style = Qefto.type.label, maxLines = 1)
+                QeftoText(if (state.playing) tr("Playing") else tr("Paused"), style = Qefto.type.caption, color = QeftoColors.Muted, maxLines = 1)
             }
-            GlassIconButton(if (state.playing) R.drawable.ic_pause else R.drawable.ic_play, if (state.playing) "Pause" else "Play",
+            GlassIconButton(if (state.playing) R.drawable.ic_pause else R.drawable.ic_play, if (state.playing) tr("Pause") else tr("Play"),
                 { c?.run { if (isPlaying) pause() else { if (playbackState == Player.STATE_ENDED) seekTo(0); play() } } })
-            GlassIconButton(R.drawable.ic_close, "Stop and close", { c?.run { stop(); clearMediaItems() } }, tint = QeftoColors.Muted,
-                modifier = Modifier.semantics { contentDescription = "Stop and close the player" })
+            GlassIconButton(R.drawable.ic_close, tr("Stop and close"), { c?.run { stop(); clearMediaItems() } }, tint = QeftoColors.Muted,
+                modifier = Modifier.semantics { contentDescription = tr("Stop and close the player") })
         }
     }
 }

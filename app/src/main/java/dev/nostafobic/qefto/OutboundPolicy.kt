@@ -1,5 +1,6 @@
 package dev.nostafobic.qefto
 
+import dev.nostafobic.qefto.design.msg
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.InetAddress
@@ -66,18 +67,18 @@ internal object OutboundPolicy {
 
     /** Resolves [host] and returns its addresses only if every one of them is public. */
     fun resolvePublic(host: String, resolver: (String) -> Array<InetAddress> = InetAddress::getAllByName): List<InetAddress> {
-        val addresses = try { resolver(host).toList() } catch (e: Exception) { throw Blocked("This site could not be found.") }
-        if (addresses.isEmpty() || !addresses.all(::isPublic)) throw Blocked("Only public internet addresses are allowed.")
+        val addresses = try { resolver(host).toList() } catch (e: Exception) { throw Blocked(msg("This site could not be found.")) }
+        if (addresses.isEmpty() || !addresses.all(::isPublic)) throw Blocked(msg("Only public internet addresses are allowed."))
         return addresses
     }
 
     /** Validates a full URL: scheme, port, a dotted host name, and public addresses. */
     fun check(uri: URI, resolver: (String) -> Array<InetAddress> = InetAddress::getAllByName) {
-        val host = uri.host ?: throw Blocked("This link has no host.")
-        if (uri.scheme?.lowercase() !in setOf("http", "https")) throw Blocked("Only http and https links are allowed.")
-        if (uri.port !in setOf(-1, 80, 443)) throw Blocked("Only standard web ports are allowed.")
-        if (uri.userInfo != null) throw Blocked("Links with embedded credentials are not allowed.")
-        if (!host.trim('[', ']').contains('.') && !host.contains(':')) throw Blocked("Enter a public site address.")
+        val host = uri.host ?: throw Blocked(msg("This link has no host."))
+        if (uri.scheme?.lowercase() !in setOf("http", "https")) throw Blocked(msg("Only http and https links are allowed."))
+        if (uri.port !in setOf(-1, 80, 443)) throw Blocked(msg("Only standard web ports are allowed."))
+        if (uri.userInfo != null) throw Blocked(msg("Links with embedded credentials are not allowed."))
+        if (!host.trim('[', ']').contains('.') && !host.contains(':')) throw Blocked(msg("Enter a public site address."))
         resolvePublic(host.trim('[', ']'), resolver)
     }
 
@@ -101,9 +102,9 @@ internal object OutboundPolicy {
             if (status !in redirects) return connection
             val location = connection.getHeaderField("Location")
             connection.disconnect()
-            if (location.isNullOrBlank()) throw Blocked("The site sent an empty redirect.")
+            if (location.isNullOrBlank()) throw Blocked(msg("The site sent an empty redirect."))
             current = current.resolve(location.trim())
         }
-        throw Blocked("The site redirected too many times.")
+        throw Blocked(msg("The site redirected too many times."))
     }
 }

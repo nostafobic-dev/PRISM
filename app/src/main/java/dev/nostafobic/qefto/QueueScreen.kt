@@ -7,6 +7,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -50,14 +52,21 @@ import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.StatusDot
 import dev.nostafobic.qefto.design.glass
+import dev.nostafobic.qefto.design.msg
+import dev.nostafobic.qefto.design.num
+import dev.nostafobic.qefto.design.told
+import dev.nostafobic.qefto.design.tr
+import dev.nostafobic.qefto.design.trAs
 import dev.nostafobic.qefto.ui.shell.LargeTitle
 import dev.nostafobic.qefto.ui.shell.PageIntro
 import dev.nostafobic.qefto.ui.shell.QeftoLazyPage
 import kotlinx.coroutines.delay
 
 /** The Queue's three views. rc7: a download the user stopped leaves the queue, so Failed holds only real failures. */
-internal enum class QueueFilter(val label: String) {
-    ACTIVE("Active"), DONE("Done"), FAILED("Failed");
+internal enum class QueueFilter(private val called: String) {
+    ACTIVE(msg("Active")), DONE(msg("Finished")), FAILED(msg("Failed"));
+
+    val label: String get() = if (this == DONE) trAs("Done", tr(called)) else tr(called)
 
     fun matches(job: DownloadJob) = when (this) {
         ACTIVE -> job.state.active
@@ -108,17 +117,17 @@ internal fun QueueScreen(jobs: List<DownloadJob>, store: GrabStore, requestNotif
 
     QeftoLazyPage(state = list) {
         item(key = "title", contentType = "title") {
-            LargeTitle("Queue", if (jobs.isEmpty()) null else "$count active · $completed done · $failed failed",
-                intro = if (jobs.isEmpty()) PageIntro("download.queue", "Track progress and open saved files.") else null)
+            LargeTitle(tr("Queue"), if (jobs.isEmpty()) null else tr("{} active · {} done · {} failed", count, completed, failed),
+                intro = if (jobs.isEmpty()) PageIntro("download.queue", tr("Track progress and open saved files.")) else null)
         }
         item(key = "filter", contentType = "filter") {
             GlassSegmented(QueueFilter.entries.map { it to it.label }, filter, { filterName = it.name }, Modifier.fillMaxWidth())
         }
         if (count > 0 && !notifying) item(key = "notifications", contentType = "note") {
             GlassPanel(Modifier.animateItem(), spacing = QeftoSpace.s, contentPadding = CardPadding) {
-                QeftoText("Notifications are off", style = Qefto.type.body)
-                Note("Downloads keep running. Their progress shows here instead of in the notification shade.")
-                GlassButton("Turn on", {
+                QeftoText(tr("Notifications are off"), style = Qefto.type.body)
+                Note(tr("Downloads keep running. Their progress shows here instead of in the notification shade."))
+                GlassButton(tr("Turn on"), {
                     runCatching { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                         .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }
                 }, icon = R.drawable.ic_settings, kind = ButtonKind.Secondary)
@@ -126,13 +135,13 @@ internal fun QueueScreen(jobs: List<DownloadJob>, store: GrabStore, requestNotif
         }
         if (visible.isEmpty()) item(key = "empty", contentType = "empty") {
             EmptyState(R.drawable.ic_queue, when (filter) {
-                QueueFilter.ACTIVE -> "Nothing downloading"
-                QueueFilter.DONE -> "No finished downloads"
-                QueueFilter.FAILED -> "No failed or cancelled downloads"
+                QueueFilter.ACTIVE -> tr("Nothing downloading")
+                QueueFilter.DONE -> tr("No finished downloads")
+                QueueFilter.FAILED -> tr("No failed or cancelled downloads")
             }, when {
-                jobs.isEmpty() -> "Analyze a link in Download to add your first item."
-                filter == QueueFilter.ACTIVE -> "Queued, scheduled and running downloads appear here."
-                else -> "Items matching this filter appear here."
+                jobs.isEmpty() -> tr("Analyze a link in Download to add your first item.")
+                filter == QueueFilter.ACTIVE -> tr("Queued, scheduled and running downloads appear here.")
+                else -> tr("Items matching this filter appear here.")
             }, Modifier.animateItem())
         }
         items(visible, key = { it.id }, contentType = { if (it.state.active) "active" else "finished" }) { job ->
@@ -140,7 +149,7 @@ internal fun QueueScreen(jobs: List<DownloadJob>, store: GrabStore, requestNotif
             Box(Modifier.animateItem()) {
             JobCard(job, highlighted == job.id,
                 onRemove = {
-                    store.dismiss(job.id)?.let { removed -> toast.show("Removed from queue", "Undo") { store.undo(removed) } }
+                    store.dismiss(job.id)?.let { removed -> toast.show(tr("Removed from queue"), tr("Undo")) { store.undo(removed) } }
                 },
                 onCancel = { DownloadService.cancelJob(context, job.id) },
                 onRetry = {
@@ -149,12 +158,12 @@ internal fun QueueScreen(jobs: List<DownloadJob>, store: GrabStore, requestNotif
                         DownloadService.start(context); requestNotifications(); filterName = QueueFilter.ACTIVE.name
                     } catch (e: Exception) { store.update(retry.id) { it.copy(state = JobState.FAILED, status = userError(e)) } }
                 },
-                onCaptions = { runCatching { DownloadService.retryCaptions(context, job.id) }.onFailure { toast.show(userError(it), error = true) } },
+                onCaptions = { runCatching { DownloadService.retryCaptions(context, job.id) }.onFailure { toast.show(told(userError(it)), error = true) } },
                 onFile = { share -> runCatching {
                     if (!share && GrabFiles.mimeType(job.fileName).let { it.startsWith("video/") || it.startsWith("audio/") })
                         onPlay(Uri.parse(job.uri), job.fileName)
                     else GrabFiles.open(context, Uri.parse(job.uri), job.fileName, share) }
-                    .onFailure { toast.show("Couldn't open the saved file.", error = true) } })
+                    .onFailure { toast.show(tr("Couldn't open the saved file."), error = true) } })
             }
         }
     }
@@ -170,6 +179,7 @@ private val Thumb = 44.dp
  * A compact queue card: thumbnail, title, state and one status line in a single row, then either the
  * progress bar (active) or the actions (finished). Touch targets stay 48 dp.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun JobCard(job: DownloadJob, highlighted: Boolean, onRemove: () -> Unit, onCancel: () -> Unit, onRetry: () -> Unit,
     onCaptions: () -> Unit, onFile: (Boolean) -> Unit) {
@@ -191,34 +201,36 @@ private fun JobCard(job: DownloadJob, highlighted: Boolean, onRemove: () -> Unit
         Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
             JobThumb(job)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
-                QeftoText(job.plan.title.ifBlank { "Shared link" }, style = Qefto.type.body, maxLines = 1)
+                QeftoText(job.plan.title.ifBlank { tr("Shared link") }, style = Qefto.type.body, maxLines = 1)
                 Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     StatusDot(stateColor)
                     QeftoText(listOf(job.state.label, job.plan.description).filter { it.isNotBlank() }.joinToString(" · "),
                         Modifier.weight(1f, fill = false), style = Qefto.type.caption, color = stateColor, maxLines = 1)
                     // beta78: the percentage rolls over as it climbs.
                     if (job.state == JobState.DOWNLOADING && job.percent > 0f)
-                        dev.nostafobic.qefto.design.RollingText("· ${job.percent.toInt()}%", style = Qefto.type.caption, color = stateColor)
+                        dev.nostafobic.qefto.design.RollingText("· " + num("${job.percent.toInt()}%"), style = Qefto.type.caption, color = stateColor)
                 }
-                if (job.status.isNotBlank()) QeftoText(job.status, style = Qefto.type.caption,
+                if (job.status.isNotBlank()) QeftoText(job.said, style = Qefto.type.caption,
                     color = if (job.state == JobState.FAILED) QeftoColors.Fault else QeftoColors.Muted,
-                    maxLines = if (job.state == JobState.FAILED) 2 else 1)
+                    maxLines = if (running) 1 else 2)
             }
             when {
-                job.state.active -> GlassIconButton(R.drawable.ic_close, "Cancel ${job.plan.title}", onCancel,
-                    enabled = job.status != "Cancelling…", tint = QeftoColors.Fault)
-                !job.addingCaptions -> GlassIconButton(R.drawable.ic_close, "Dismiss ${job.plan.title}", onRemove, tint = QeftoColors.Muted)
+                job.state.active -> GlassIconButton(R.drawable.ic_close, tr("Cancel {}", job.plan.title), onCancel,
+                    enabled = job.status != DownloadService.CANCELLING, tint = QeftoColors.Fault)
+                !job.addingCaptions -> GlassIconButton(R.drawable.ic_close, tr("Dismiss {}", job.plan.title), onRemove, tint = QeftoColors.Muted)
             }
         }
         if (running) GlassProgress(if (job.state == JobState.DOWNLOADING && job.percent > 0f) job.percent / 100f else null)
         when (job.state) {
-            JobState.DONE -> Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
-                GlassButton("Play", { onFile(false) }, icon = R.drawable.ic_play)
-                GlassIconButton(R.drawable.ic_link, "Share ${job.plan.title}", { onFile(true) })
-                if (job.missingCaptions) GlassButton(if (wait > 0) "Subtitles in ${durationText(wait)}" else "Retry subtitles",
+            // 2.1.1: the subtitles' button goes under the others where it doesn't fit beside them (it was cut).
+            JobState.DONE -> FlowRow(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs),
+                itemVerticalAlignment = Alignment.CenterVertically) {
+                GlassButton(tr("Play"), { onFile(false) }, icon = R.drawable.ic_play)
+                GlassIconButton(R.drawable.ic_link, tr("Share {}", job.plan.title), { onFile(true) })
+                if (job.missingCaptions) GlassButton(if (wait > 0) tr("Subtitles in {}", num(durationText(wait))) else tr("Retry subtitles"),
                     onCaptions, icon = R.drawable.ic_subtitles, kind = ButtonKind.Secondary, enabled = !job.addingCaptions && wait == 0L)
             }
-            JobState.FAILED, JobState.CANCELLED -> GlassButton("Retry", onRetry, icon = R.drawable.ic_history, kind = ButtonKind.Primary)
+            JobState.FAILED, JobState.CANCELLED -> GlassButton(tr("Retry"), onRetry, icon = R.drawable.ic_history, kind = ButtonKind.Primary)
             else -> Unit
         }
     }

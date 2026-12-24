@@ -25,3 +25,55 @@ guide:{}
 tab:{}
 No app icon for {}
 Effects({})
+MP4
+MKV
+AM
+PM
+KB
+MB
+GB
+TB
+Untitled
+Movies/Qefto
+Android {} · API {}
+yt-dlp · FFmpeg · QuickJS
+loading-{}
+HEVC
+AV1
+VP9
+VP8
+MPEG-4
+MPEG-2
+Dolby Vision
+AAC
+Dolby Digital
+Dolby Digital Plus
+Dolby TrueHD
+DTS
+Opus
+Vorbis
+MP3
+FLAC
+PCM
+index-{}
+%.2f fps
+subs-{}
+ba[language={}]
+[height<={}]
+bv*{}+{}/bv*{}+ba/b{}
+The thumbnail is too large.
+{} (subtitles).{}
+-metadata:s:s:{}
+{}-subs
+Retry-After
+LD_LIBRARY_PATH
+TMPDIR
+Dialogue:
+Location
+.qefto-index-{}
+{} (fixed).{}
+Grab
+tree\t{}
+media\t{}
+file\t{}
+{}.files

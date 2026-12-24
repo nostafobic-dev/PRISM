@@ -1,5 +1,6 @@
 package dev.nostafobic.qefto
 
+import dev.nostafobic.qefto.design.tr
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
@@ -65,7 +66,7 @@ object Playlists {
         }
         add(json.optJSONArray("entries"))
         val distinct = entries.distinctBy { it.url }
-        return PlaylistDetails(source, json.optString("title").ifBlank { "Playlist" },
+        return PlaylistDetails(source, json.optString("title").ifBlank { tr("Playlist") },
             json.optString("uploader").ifBlank { json.optString("channel") }, distinct.take(LIMIT), distinct.size > LIMIT)
     }
 
@@ -117,7 +118,7 @@ object Playlists {
 
         @Synchronized fun details(stopped: Boolean = false, trouble: String = ""): PlaylistDetails {
             val goesOn = last >= from + LIMIT
-            return PlaylistDetails(source, title.ifBlank { "Playlist" }, owner, if (goesOn) entries.values.take(LIMIT) else entries.values.toList(), goesOn, stopped, trouble,
+            return PlaylistDetails(source, title.ifBlank { tr("Playlist") }, owner, if (goesOn) entries.values.take(LIMIT) else entries.values.toList(), goesOn, stopped, trouble,
                 next = if (goesOn) from + LIMIT else if (stopped) last + 1 else 0)
         }
     }

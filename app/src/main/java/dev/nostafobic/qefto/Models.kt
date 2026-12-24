@@ -1,6 +1,10 @@
 package dev.nostafobic.qefto
 
 import android.content.Context
+import dev.nostafobic.qefto.design.msg
+import dev.nostafobic.qefto.design.num
+import dev.nostafobic.qefto.design.told
+import dev.nostafobic.qefto.design.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
@@ -8,12 +12,15 @@ import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 
-enum class MediaTab(val label: String, val example: String) {
-    VIDEO("Video", "Paste a video link"),
-    AUDIO("Audio", "Paste a video or audio link"),
-    SHORTS("Shorts", "Paste a YouTube Shorts link"),
-    REELS("Reels", "Paste a reel link"),
-    PLAYLIST("Playlist", "Paste a playlist or channel link")
+enum class MediaTab(private val called: String, private val shown: String) {
+    VIDEO(msg("Video"), msg("Paste a video link")),
+    AUDIO(msg("Audio"), msg("Paste a video or audio link")),
+    SHORTS(msg("Shorts"), msg("Paste a YouTube Shorts link")),
+    REELS(msg("Reels"), msg("Paste a reel link")),
+    PLAYLIST(msg("Playlist"), msg("Paste a playlist or channel link"));
+
+    val label: String get() = tr(called)
+    val example: String get() = tr(shown)
 }
 
 data class Destination(val kind: String = "downloads", val path: String = "", val label: String = "Downloads / Qefto", val section: String = "") {
@@ -48,7 +55,7 @@ data class DownloadPlan(
 ) {
     val scheduled get() = notBefore > 0 || wifiOnly
     val description get() = if (audio) format.uppercase()
-    else "${if (height > 0) "${height}p" else "Best"} ${format.uppercase()}"
+    else if (height > 0) num("${height}p") + " " + format.uppercase() else tr("Best {}", format.uppercase())
 
     fun json() = JSONObject().put("url", url).put("title", title).put("image", image)
         .put("audio", audio).put("format", format).put("height", height).put("bitrate", bitrate)
@@ -67,9 +74,10 @@ data class DownloadPlan(
     }
 }
 
-enum class JobState(val label: String) {
-    QUEUED("Queued"), DOWNLOADING("Downloading"), PROCESSING("Processing"),
-    DONE("Completed"), FAILED("Failed"), CANCELLED("Cancelled");
+enum class JobState(private val called: String) {
+    QUEUED(msg("Queued")), DOWNLOADING(msg("Downloading")), PROCESSING(msg("Processing")),
+    DONE(msg("Completed")), FAILED(msg("Failed")), CANCELLED(msg("Cancelled"));
+    val label: String get() = tr(called)
     val active get() = this == QUEUED || this == DOWNLOADING || this == PROCESSING
 }
 
@@ -77,7 +85,8 @@ data class DownloadJob(
     val id: String = UUID.randomUUID().toString(),
     val created: Long = System.currentTimeMillis(), val plan: DownloadPlan,
     val state: JobState = JobState.QUEUED, val percent: Float = 0f,
-    val status: String = "Waiting for a download slot",
+    /** Kept in English ([msg]); [said] is what's shown. */
+    val status: String = msg("Waiting for a download slot"),
     val uri: String = "", val fileName: String = "", val retryAt: Long = 0,
     val missingCaptions: Boolean = false, val addingCaptions: Boolean = false,
     /** Live transfer speed ("3.1 MB/s") and seconds left (-1 unknown) while downloading. Not saved. */
@@ -89,6 +98,9 @@ data class DownloadJob(
 ) {
     /** Cover shown in the Queue: the saved companion once there is one, otherwise the source's thumbnail. */
     val artwork: Any? get() = cover.takeIf { it.isNotBlank() }?.let(::File) ?: plan.image.takeIf { it.startsWith("http") }
+
+    /** [status] in the chosen language. A download waiting for its time says it anew, so its date is in that language too. */
+    val said: String get() = if (state == JobState.QUEUED && plan.notBefore > 0) DownloadScheduler.waitingShown(plan, status) else told(status)
 
     fun json() = JSONObject().put("id", id).put("created", created).put("plan", plan.json())
         .put("state", state.name).put("percent", percent.toDouble()).put("status", status)
@@ -102,7 +114,7 @@ data class DownloadJob(
             val interrupted = old == JobState.DOWNLOADING || old == JobState.PROCESSING
             return DownloadJob(json.getString("id"), json.getLong("created"), DownloadPlan.read(json.getJSONObject("plan")),
                 if (interrupted) JobState.FAILED else old, json.optDouble("percent", 0.0).toFloat(),
-                if (interrupted) "Download interrupted. You can retry." else json.optString("status"),
+                if (interrupted) msg("Download interrupted. You can retry.") else json.optString("status"),
                 json.optString("uri"), json.optString("fileName"), json.optLong("retryAt"),
                 json.optBoolean("missingCaptions"), false, cover = json.optString("cover"))
         }
@@ -237,7 +249,7 @@ class GrabStore private constructor(context: Context) {
     @Synchronized fun beginCaptionRetry(id: String): DownloadJob? {
         val job = get(id) ?: return null
         if (!job.missingCaptions || job.addingCaptions || job.state != JobState.DONE || job.retryAt > System.currentTimeMillis()) return null
-        update(id) { it.copy(addingCaptions = true, status = "Retrying subtitles") }
+        update(id) { it.copy(addingCaptions = true, status = msg("Retrying subtitles")) }
         return job
     }
 

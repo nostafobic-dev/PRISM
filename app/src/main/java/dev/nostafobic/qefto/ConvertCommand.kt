@@ -1,5 +1,6 @@
 package dev.nostafobic.qefto
 
+import dev.nostafobic.qefto.design.msg
 import org.json.JSONObject
 import java.io.IOException
 
@@ -42,8 +43,8 @@ data class MediaProbe(
 
 /** Problems that are known before FFmpeg runs, each with a message a person can act on (audit F-04). */
 sealed class ConvertProblem(message: String) : IOException(message) {
-    class Unsupported : ConvertProblem("Qefto can't read this file type. ${ConvertCommand.ACCEPTED_TEXT}")
-    class Failed(detail: String) : ConvertProblem(detail.ifBlank { "FFmpeg couldn't convert this file." })
+    class Unsupported : ConvertProblem(msg("Qefto can't read this file type. {}", ConvertCommand.ACCEPTED_TEXT))
+    class Failed(detail: String) : ConvertProblem(detail.ifBlank { msg("FFmpeg couldn't convert this file.") })
 }
 
 object ConvertCommand {

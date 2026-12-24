@@ -4,7 +4,10 @@ import dev.nostafobic.qefto.design.Lang
 import dev.nostafobic.qefto.design.QeftoLang
 import dev.nostafobic.qefto.design.ToastGlyph
 import dev.nostafobic.qefto.design.ToastMessage
+import dev.nostafobic.qefto.design.agoText
+import dev.nostafobic.qefto.design.languageName
 import dev.nostafobic.qefto.design.num
+import dev.nostafobic.qefto.design.told
 import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.ui.shell.Destination
 import dev.nostafobic.qefto.ui.shell.Side
@@ -42,6 +45,9 @@ class LangTest {
         assertTrue("found ${used.size} texts", used.size > 300)
         assertEquals("texts without Bangla (docs/redesign/bangla/tools/lang.py)", emptyList<String>(), used.filter { it !in lines })
         assertEquals("lines nothing uses", emptyList<String>(), lines.keys.filter { it !in used })
+        // What's kept in English with its parts filled in (msg with parts) is known by its words, so its line says so.
+        val kept = code.walk().filter { it.extension == "kt" && it.name != "Lang.kt" }.flatMap { file -> Regex("\\bmsg\\(\"((?:[^\"\\\\]|\\\\.)*)\"").findAll(file.readText()).map { it.groupValues[1] } }.filter { place.containsMatchIn(it) }.toSet()
+        assertEquals(kept, File("src/main/res/raw/lang_bn.tsv").readLines().filter { it.endsWith("\tkept") }.map { it.substringBefore('\t') }.toSet())
         lines.forEach { (en, bn) ->
             assertEquals(en, place.findAll(en).count(), place.findAll(bn).count())
             assertFalse("a unit in Bangla letters: $bn", Regex("এমবি|জিবি|কেবি").containsMatchIn(bn))
@@ -62,6 +68,55 @@ class LangTest {
         QeftoLang.set(app, Lang.English)
         assertEquals("Media", Side.Media.title)
         assertEquals("3.2 GB", num("3.2 GB"))
+    }
+
+    @Test fun `a status or an error kept in English is told in Bangla, its names as they are`() {
+        val job = DownloadJob(plan = DownloadPlan("https://example.com", "Trail", "", false, "mp4", 1080, "", "", emptyList(), Destination()), state = JobState.FAILED,
+            status = userError(java.io.IOException(dev.nostafobic.qefto.design.msg("Cannot create the folder {}.", "2024"))))
+        assertEquals("Cannot create the folder 2024.", job.said)
+        QeftoLang.set(app, Lang.Bangla)
+        assertEquals("kept in English", "Cannot create the folder 2024.", DownloadJob.read(job.json()).status)
+        assertEquals("2024 ফোল্ডারটি তৈরি করা গেল না।", job.said)
+        assertEquals("৩.১ MB/s · বাকি ০:৪৮", told(DownloadEvent.Progress(42f, "3.1 MB/s", 48).detail))
+        assertEquals("MP3 ফরম্যাটে কনভার্ট হচ্ছে", told((DownloadTracker("mp3").read("[ExtractAudio] Destination: x.mp3") as DownloadEvent.Phase).status))
+        assertEquals("সেভ হয়েছে · সাবটাইটেল পাওয়া যায়নি", told("Saved · Subtitles unavailable"))
+        val own = "ERROR: [youtube] x: Video unavailable · Saved by nobody"
+        assertEquals("a site's own words stay", own, told(own))
+        assertEquals(ToastGlyph.of("Removed from queue", false), ToastMessage(tr("Removed from queue")).mark)
+    }
+
+    @Test fun `a scheduled download says its day in Bangla`() {
+        val at = java.util.Calendar.getInstance().apply { set(2030, java.util.Calendar.DECEMBER, 24, 3, 0, 0) }.timeInMillis
+        val plan = DownloadPlan("https://example.com", "Trail", "", false, "mp4", 1080, "", "", emptyList(), Destination(), notBefore = at, wifiOnly = true)
+        val job = DownloadJob(plan = plan, status = DownloadScheduler.waitingText(plan))
+        assertTrue(job.said, job.said.startsWith("Starts ") && job.said == job.status)
+        QeftoLang.set(app, Lang.Bangla)
+        assertTrue(job.said, job.said.startsWith("শুরু হবে ২৪ ডিসেম্বর, ৩:০০") && job.said.endsWith(" · শুধু ওয়াই-ফাইয়ে"))
+        assertTrue("still English on disk", job.status.startsWith("Starts "))
+        assertEquals("১৭ ঘণ্টা ২০ মিনিট পর", DownloadScheduler.fromNow(1_000_000L + (17 * 60 + 20) * 60_000L, 1_000_000L))
+    }
+
+    @Test fun `the download notification in Bangla`() {
+        QeftoLang.set(app, Lang.Bangla)
+        fun job(title: String, state: JobState, status: String = "Waiting for a download slot") = DownloadJob(plan = DownloadPlan("https://example.com/$title", title, "", false, "mp4", 1080, "", "", emptyList(), Destination()), state = state, status = status)
+        val running = job("Trail", JobState.DOWNLOADING).copy(percent = 45f, done = 18_000_000, size = 40_000_000, speed = "3.1 MB/s", eta = 200)
+        val notice = DownloadNotice.of(listOf(running, job("Tide", JobState.QUEUED)))
+        assertEquals("Trail", notice.title); assertEquals("১৮ MB / ৪০ MB", notice.text)
+        assertEquals("৩.১ MB/s · আর ৩ মিনিট · সারিতে আরও ১টি", notice.subText); assertEquals("৪৫%", notice.chip)
+        assertEquals("ভিডিও ও অডিও জোড়া হচ্ছে", DownloadNotice.of(listOf(job("Trail", JobState.PROCESSING, "Merging video and audio"))).text)
+        val done = DownloadNotice.result(listOf(job("Trail", JobState.DONE), job("Tide", JobState.DONE), job("Rain", JobState.FAILED, "x")))!!
+        assertEquals("২টি সেভ হয়েছে · ১টি ব্যর্থ", done.title)
+    }
+
+    @Test fun `how long ago, and languages by name`() {
+        QeftoLang.set(app, Lang.Bangla)
+        val now = java.util.Calendar.getInstance().apply { set(2026, java.util.Calendar.DECEMBER, 24, 20, 0, 0) }.timeInMillis
+        val hour = 3_600_000L
+        assertEquals(listOf("এইমাত্র", "৫ মিনিট আগে", "৩ ঘণ্টা আগে", "গতকাল", "৩ দিন আগে", "১৪ ডিসেম্বর"),
+            listOf(20_000L, 5 * 60_000L, 3 * hour, 26 * hour, 72 * hour, 240 * hour).map { agoText(now - it, now) })
+        assertEquals("ইংরেজি", languageName("en", "English")); assertEquals("a site's own name for it", "English - Commentary", languageName("en", "English - Commentary"))
+        QeftoLang.set(app, Lang.English)
+        assertEquals("English", languageName("en")); assertEquals("English", languageName("en", "English"))
     }
 
     @Test fun `a first start follows the phone, an update keeps English`() {
