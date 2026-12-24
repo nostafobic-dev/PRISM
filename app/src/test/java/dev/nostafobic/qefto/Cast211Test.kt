@@ -81,7 +81,7 @@ class Cast211Test : List211Pages() {
         app(Page.HubBroadcast)
         assertTrue("no hub of its own needed", shows("New broadcast")); assertTrue(shows("Without one, every device connected to the hub can watch")); shoot("cast-golive")
         compose.onNode(SemanticsMatcher("the password") { n -> n.config.getOrNull(SemanticsProperties.Password) != null }).performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString("beach")) }
-        settle(600); assertTrue(shows("Qefto never sends it, not even to the hub")); assertFalse(drawnText("beach")); shoot("cast-golive-password")
+        settle(600); assertTrue(shows("Between Qefto phones it's never sent, not even to the hub")); assertFalse(drawnText("beach")); shoot("cast-golive-password")
         press("Show the password"); assertTrue(drawnText("beach"))
         runBlocking { place.prepare() }
         change { place.broadcast.start("Cousins", films(), 8, "beach") }; settle(1_500)

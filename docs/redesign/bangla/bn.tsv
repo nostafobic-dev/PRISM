@@ -2766,7 +2766,7 @@ Devices on the same hub can watch. Start one on this phone, or join another phon
 Password, if you want one	পাসওয়ার্ড, চাইলে দিন
 No password	পাসওয়ার্ড নেই
 Without one, every device connected to the hub can watch. You see who does and can remove them.	পাসওয়ার্ড না দিলে হাবে যুক্ত সব ডিভাইস দেখতে পারবে। কে দেখছেন তা দেখবেন, চাইলে সরাতেও পারবেন।
-Tell it to the people you invite. Qefto never sends it, not even to the hub.	যাঁদের দেখাতে চান তাঁদের বলে দিন। Qefto এটি কোথাও পাঠায় না, হাবেও নয়।
+Tell it to the people you invite. Between Qefto phones it's never sent, not even to the hub; a browser has to send it.	যাঁদের দেখাতে চান তাঁদের বলে দিন। Qefto ফোনগুলোর মধ্যে এটি কখনো পাঠানো হয় না, হাবের কাছেও নয়; ব্রাউজারকে এটি পাঠাতেই হয়।
 Devices on this hub see it in Watch and need the password to open it.	এই হাবের ডিভাইসগুলো “দেখুন”-এ এটি দেখবে, খুলতে পাসওয়ার্ড লাগবে।
 This broadcast asks for a password.	এই ব্রডকাস্টে পাসওয়ার্ড লাগে।
 Connect to the hub again.	হাবে আবার যুক্ত হোন।

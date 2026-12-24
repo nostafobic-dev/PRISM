@@ -328,7 +328,7 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                 // owner's point 4): with a password, only those who know it.
                 PasswordField(password, { password = it }, tr("Password, if you want one"), placeholder = trAs("None", tr("No password")))
                 Note(if (password.isBlank()) tr("Without one, every device connected to the hub can watch. You see who does and can remove them.")
-                    else tr("Tell it to the people you invite. Qefto never sends it, not even to the hub."))
+                    else tr("Tell it to the people you invite. Between Qefto phones it's never sent, not even to the hub; a browser has to send it."))
                 GlassSelect(tr("Viewers at once"), maxViewers, listOf("2", "4", "8", "16", "32").map { it to tr("Up to {}", it.toInt()) }, { maxViewers = it })
                 if (mode == MODE_SCREEN) {
                     GlassSelect(tr("Quality"), quality, CastQuality.entries.map { it.name to tr(it.label) }, { quality = it })
