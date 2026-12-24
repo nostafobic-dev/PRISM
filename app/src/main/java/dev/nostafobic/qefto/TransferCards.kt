@@ -299,7 +299,9 @@ internal fun SendCardView(card: SendCard, open: (() -> Unit)?) {
     val size = rememberSize()
     GlassPanel(spacing = 0.dp, contentPadding = if (card.quiet) QUIET_PADDING else CARD_PADDING) {
         Unfold(!card.quiet, gap = QeftoSpace.s, above = {
-            Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs), verticalAlignment = Alignment.CenterVertically) {
+            // Without a button at its end, a long title keeps to the card's own edge.
+            val button = !card.asks && (if (card.active) card.stop else card.retry || card.quiet)
+            Row(Modifier.padding(end = if (button) 0.dp else QeftoSpace.s), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs), verticalAlignment = Alignment.CenterVertically) {
                 Row(
                     Modifier.weight(1f).heightIn(min = 48.dp)
                         .then(if (open != null) Modifier.qeftoClickable(label = tr("Show its files"), shape = RoundedCornerShape(QeftoRadius.media), onClick = open) else Modifier),
@@ -315,7 +317,7 @@ internal fun SendCardView(card: SendCard, open: (() -> Unit)?) {
                         }
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
-                        QeftoText(card.title, style = Qefto.type.headline, maxLines = if (card.quiet) 1 else 2)
+                        QeftoText(card.title, style = Qefto.type.headline, maxLines = if (card.quiet) 1 else 3)
                         Note(cardLine(card, size, ::overAt))
                     }
                 }

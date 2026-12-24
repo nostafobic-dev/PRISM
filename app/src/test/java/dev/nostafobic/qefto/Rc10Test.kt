@@ -369,7 +369,7 @@ class Rc10Test {
     }
 
     /** The owner's Share shot: the incoming card sat as wide as the page; now it sits further in, centred. */
-    @Test fun theIncomingCardIsNarrowerAndCentred() {
+    @Test fun theIncomingCardIsCentredAndItsLongNameWraps() {
         fill("roomFlow", object : ShareRoom {
             override val me = "me"
             override suspend fun look(): RoomState = kotlinx.coroutines.awaitCancellation()
@@ -391,13 +391,13 @@ class Rc10Test {
         shoot("rc10-share-incoming")
         val decline = compose.onNodeWithText("Decline").getBoundsInRoot()
         val accept = compose.onNodeWithText("Accept").getBoundsInRoot()
-        val file = compose.onNodeWithText(name).getBoundsInRoot()
+        val file = compose.onNodeWithText(name, useUnmergedTree = true).getBoundsInRoot()
         println("rc10 share: decline $decline accept $accept file $file")
         val screen = 411f
         assertEquals("centred", decline.left.value, screen - accept.right.value, 4f)
-        // The page's 16 dp, the card's new 16 dp and its own 16 dp padding (it was 32 dp in before).
-        assertEquals("the card sits 16 dp further in than the page's edges", 48f, file.left.value, 2f)
-        assertTrue("both buttons fit side by side", accept.left > decline.right && accept.right.value < screen - 32f)
+        // The page's 16 dp and the card's own 16 dp: as wide as every card since 2.1.1 (N-407; from rc10 until then 16 dp narrower on each side).
+        assertEquals("the card reaches the page's edges", 32f, decline.left.value, 2f)
+        assertTrue("both buttons fit side by side", accept.left > decline.right && accept.right.value <= screen - 32f + 1f)
         assertTrue("a long name wraps onto more lines inside the card", file.right <= accept.right + 1.dp && (file.bottom - file.top).value > 30f)
     }
 }
