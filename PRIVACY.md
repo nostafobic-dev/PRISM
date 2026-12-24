@@ -136,4 +136,4 @@ Qefto isn't directed at children and doesn't knowingly collect anything from any
 
 ## Changes and contact
 
-If this policy changes, Qefto shows the new version once before you continue. Questions or reports: open an issue on the project's GitHub page (github.com/nostafobic-dev/Qefto). Security problems: report them privately, as the project's SECURITY.md explains, not in a public issue. Never post codes, passwords, passphrases or recovery keys anywhere.
+If something important in this policy changes, Qefto shows the new version once before you continue. Smaller changes aren't shown; the current text is always in the app (You → About Qefto → Privacy) and on the project's GitHub page. Questions or reports: open an issue on the project's GitHub page (github.com/nostafobic-dev/Qefto). Security problems: report them privately, as the project's SECURITY.md explains, not in a public issue. Never post codes, passwords, passphrases or recovery keys anywhere.

@@ -51,7 +51,7 @@ class BanglaPolicyTest : BanglaPages() {
         page { PrivacyAgreement({}, {}) }
         assertTrue(shows("শুরুর আগে")); assertTrue(shows("Qefto-র কোনো সার্ভার নেই"))
         tap(androidx.compose.ui.test.hasText("পুরো গোপনীয়তা নীতি পড়ুন")); settle(1_500)
-        for (line in listOf("Qefto কোথায়, কখন যুক্ত হয়", "কোন অনুমতি কেন লাগে", "এই নীতি বদলালে")) assertTrue(line, shows(line))
+        for (line in listOf("Qefto কোথায়, কখন যুক্ত হয়", "কোন অনুমতি কেন লাগে", "এই নীতিতে গুরুত্বপূর্ণ কিছু বদলালে")) assertTrue(line, shows(line))
         assertTrue("the links to the other language stay on GitHub", !shows("English ·"))
         shoot("policy-$name", "yt-dlp", "NewPipe Extractor")
         assertTrue("a translation asks nobody again", PrivacyPolicy.accepted(compose.activity))
