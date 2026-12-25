@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2.1.1 · not built yet
+
+What comes after the test build below.
+
+- **The privacy policy says what happens when a browser broadcasts:** its videos or screen, names, small pictures and password pass through the hub's phone, in memory only. The one exception is a temporary copy, made when someone watching in a browser picks another audio track or subtitles inside a video, and deleted after the broadcast. The policy isn't shown again.
+
+**Test this**
+- You → About Qefto → Privacy: find "Broadcasting from a browser", in English and in Bangla.
+
 ## 2.1.1-rc2 (378) · 2026-12-25 · test build
 
 Your list after 2.1.1-rc1, all three parts in one build: Transfers, every phone and browser can broadcast, and the fixes. Each part has its own **Test this**.
