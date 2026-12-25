@@ -3,6 +3,8 @@ package dev.nostafobic.qefto.watch
 import android.content.Context
 import dev.nostafobic.qefto.design.msg
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.IOException
@@ -204,6 +206,20 @@ class WatchClient(val link: WatchLink) {
     /** The broadcast now; [watching] tells the host which file this viewer plays. */
     suspend fun state(watching: String = ""): JSONObject = call("GET", "$api/state" + if (watching.isBlank()) "" else "?watching=${watching.encode()}")
     suspend fun leave() { runCatching { call("POST", "$api/leave", JSONObject()) } }
+    private val pictures = Semaphore(PICTURES)
+    /**
+     * [item]'s small picture; null without one. 2.1.1 (N-409): a few at a time, as the other phone gives each device only so
+     * many connections ([dev.nostafobic.qefto.HubHttp]): a long list let fly opened one for every picture it passed. One
+     * that left the screen before its turn isn't asked for.
+     */
+    internal suspend fun picture(item: String): ByteArray? = pictures.withPermit { withContext(Dispatchers.IO) {
+        runCatching {
+            (URL(thumb(item)).openConnection() as HttpsURLConnection).run {
+                connectTimeout = 6000; readTimeout = 8000
+                try { if (responseCode == 200) inputStream.use { it.readBytes() } else null } finally { disconnect() }
+            }
+        }.getOrNull()
+    } }
 
     private suspend fun call(method: String, url: String, body: JSONObject? = null, seen: (HttpsURLConnection) -> Unit = {}): JSONObject = withContext(Dispatchers.IO) {
         val connection = URL(url).openConnection() as HttpsURLConnection
@@ -230,6 +246,8 @@ class WatchClient(val link: WatchLink) {
             json
         } finally { connection.disconnect() }
     }
+
+    internal companion object { const val PICTURES = 4 }
 }
 
 class WatchException(val status: Int, message: String) : IOException(message)

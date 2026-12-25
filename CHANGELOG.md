@@ -7,9 +7,16 @@ Newest first.
 What comes after the test build below.
 
 - **The privacy policy says what happens when a browser broadcasts:** its videos or screen, names, small pictures and password pass through the hub's phone, in memory only. The one exception is a temporary copy, made when someone watching in a browser picks another audio track or subtitles inside a video, and deleted after the broadcast. The policy isn't shown again.
+- **A safer hub, two of four points.** Not tried on a phone yet.
+  - **One device can't fill the hub any more.** The hub takes 64 connections in all, and one device could hold every one of them, so nobody else got in. Now a device gets half at most. A browser needs 6 to 12, a Qefto phone about a dozen.
+  - **A long list of videos on the Watch page loads its pictures four at a time.** A fast scroll used to ask for all of them at once.
+  - **The warning about http:// says others could "see or change" what you send,** not only see it: on the page in the browser and in Hub › Browser setup, in English and in Bangla.
 
 **Test this**
 - You → About Qefto → Privacy: find "Broadcasting from a browser", in English and in Bangla.
+- **The hub under load:** from a computer's browser send 40 files or more, and watch a broadcast in a second tab while they go. Both should run as before, and another phone should still connect.
+- **A long broadcast:** put 50 or more videos on air, open Watch on another phone and scroll fast to the end and back. Every picture should come, in small groups.
+- **The warning:** open the hub's `http://` address in a browser and read the note at the bottom; it goes after 5 seconds. Then Hub › Browser setup, the yellow text.
 
 ## 2.1.1-rc2 (378) · 2026-12-25 · test build
 

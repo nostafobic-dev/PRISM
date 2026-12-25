@@ -4,6 +4,9 @@ import dev.nostafobic.qefto.watch.WatchClient
 import dev.nostafobic.qefto.watch.WatchException
 import dev.nostafobic.qefto.watch.WatchLink
 import dev.nostafobic.qefto.watch.WatchTrust
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
@@ -121,6 +124,21 @@ class CastNetTest {
         assertEquals(403, status { runBlocking { client.state() } }.let { if (it == 401) 403 else it }); assertEquals(403, status { tablet.join(cast) })
         // The broadcast ends: it's off the list once the phone says so.
         pixel.ask(obj("op" to "castEnd")); assertTrue(tablet.casts().isEmpty())
+    }
+
+    /** 2.1.1 (N-409): a phone has a share of the hub's connections, and a fast scroll through a long list keeps far below it. */
+    @Test fun `the pictures of a long list come a few at a time, and all of them come`() {
+        val pixel = Phone("Pixel"); val tablet = Phone("Tablet"); val server = pixel.broadcast("Movie night")
+        val atOnce = java.util.concurrent.atomic.AtomicInteger(); val most = java.util.concurrent.atomic.AtomicInteger()
+        server.broadcast.start("Trip", List(40) { i -> BroadcastItem("v$i", "v$i.mp4", "video/mp4", 1, thumbnailer = {
+            most.accumulateAndGet(atOnce.incrementAndGet(), ::maxOf); Thread.sleep(20); atOnce.decrementAndGet(); byteArrayOf(i.toByte())
+        }) }, 4)
+        pixel.ask(server.told()!!)
+        val (client, _) = tablet.join(tablet.casts().single())
+        val got = runBlocking { List(40) { i -> async(Dispatchers.IO) { client.picture("v$i") } }.awaitAll() }
+        assertEquals(List(40) { listOf(it.toByte()) }, got.map { it?.toList() })
+        assertTrue("${most.get()} at once", most.get() in 2..WatchClient.PICTURES)
+        assertNull("none for a file that isn't there", runBlocking { client.picture("gone") })
     }
 
     @Test fun `it serves that broadcast and nothing else`() {

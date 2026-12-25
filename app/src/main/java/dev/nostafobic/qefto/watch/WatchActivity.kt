@@ -122,8 +122,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.net.URL
-import javax.net.ssl.HttpsURLConnection
 
 /** Where the viewer is: joining through this phone's hub connection, watching, or done. */
 private sealed interface Step {
@@ -301,7 +299,7 @@ class WatchActivity : ComponentActivity() {
         val context = LocalContext.current
         val items = remember(step.state) { step.state.optJSONArray("items")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty() }
         // What plays next follows the list as it's shown, searched and sorted, as in the browser.
-        WatchFiles(step.state.optString("title"), who, items, thumb = { loadThumb(step.client.thumb(it)) }) { items, i ->
+        WatchFiles(step.state.optString("title"), who, items, thumb = { loadThumb(step.client, it) }) { items, i ->
             PlayerActivity.open(context, items.map { Uri.parse(step.client.file(it.optString("id"))) }, items.map { it.optString("name") }, i,
                 subtitles = items.map { if (it.optBoolean("subtitles")) step.client.sub(it.optString("id")) else "" },
                 wide = items[i].let { if (it.has("wide") && !it.isNull("wide")) it.optBoolean("wide") else null })
@@ -419,13 +417,8 @@ class WatchActivity : ComponentActivity() {
         }
     }
 
-    private suspend fun loadThumb(url: String): Bitmap? = withContext(Dispatchers.IO) {
-        runCatching {
-            (URL(url).openConnection() as HttpsURLConnection).run {
-                connectTimeout = 6000; readTimeout = 8000
-                try { if (responseCode == 200) inputStream.use { BitmapFactory.decodeStream(it) } else null } finally { disconnect() }
-            }
-        }.getOrNull()
+    private suspend fun loadThumb(client: WatchClient, item: String): Bitmap? = client.picture(item)?.let { jpeg ->
+        withContext(Dispatchers.IO) { BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size) }
     }
 
     companion object {

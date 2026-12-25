@@ -85,7 +85,8 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
      * address allows it or the browser is sent to the https:// address.
      */
     override fun createClientHandler(connection: Socket, stream: InputStream): ClientHandler {
-        if (connections.size >= MAX_CONNECTIONS) return busy(connection, stream)
+        // 2.1.1 (N-409): and one address can't take them all, whoever it is: what it opens past its share is turned away.
+        if (connections.size >= MAX_CONNECTIONS || connections.count { it.inetAddress == connection.inetAddress } >= MOST_EACH) return busy(connection, stream)
         connections.add(connection)
         return object : ClientHandler(stream, connection) {
             override fun run() {
@@ -629,7 +630,13 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         /** Cookies for browsers on plain HTTP (beta71, N-161). */
         const val PLAIN_COOKIE = "qefto"
         const val PLAIN_VIEWER_COOKIE = "qefto-b"
-        private const val MAX_CONNECTIONS = 64
+        internal const val MAX_CONNECTIONS = 64
+        /**
+         * The most from one address: half, so there's always room for the others. A browser opens 6 whatever it does (counted
+         * in Chromium: 40 files going up, a film playing, a third tab), 12 with a private window beside it; a Qefto phone about
+         * a dozen. The rest is for devices that share an address, behind one router or VPN.
+         */
+        internal const val MOST_EACH = 32
         /** What a page sends of its screen at a time. */
         private const val MAX_FRAMES = 4 * 1024 * 1024
         private const val HANDSHAKE_TIMEOUT_MS = 20_000

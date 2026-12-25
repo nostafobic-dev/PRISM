@@ -29,7 +29,7 @@ internal object HubTrust {
 
     /** beta71 (N-161): what browsers on plain http:// should know. */
     val PLAIN get() = tr("On Wi-Fi and the hotspot, browsers connect without encryption, so there's no warning page. Others on " +
-        "the same network could see what you send. For private files, use the Qefto app: it always encrypts. Tailscale " +
+        "the same network could see or change what you send. For private files, use the Qefto app: it always encrypts. Tailscale " +
         "and other VPNs encrypt it too.")
 
     /** The https:// form of the hub's plain local addresses (same port: the hub answers both). */
