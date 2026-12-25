@@ -160,6 +160,8 @@ cd QEFTO
 ./gradlew :app:assembleDebug
 ```
 
+**How it's made:** Qefto is written with AI coding agents, mostly [Claude Code](https://claude.com/claude-code). nostafobic-dev decides what gets built and how it should work, and tests it on real phones. Every change is in the public commit history. If you use an AI agent on this code, start it at [AGENTS.md](AGENTS.md).
+
 [Contributing](CONTRIBUTING.md) · [Code map](docs/SKELETON.md) · [Architecture](docs/ARCHITECTURE.md) · [Release builds](GUIDE.md#build-it-yourself) · [Report a security problem](SECURITY.md)
 
 <details>

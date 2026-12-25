@@ -14,7 +14,7 @@ Paths below are relative to `app/src/main/java/dev/nostafobic/qefto/` unless the
 
 ## 0. How to use it
 
-[AGENTS.md](../AGENTS.md) directs Codex to the session handoff (in the private notes), [shared project rules](../CLAUDE.md) and [skills](../.claude/skills/).
+[AGENTS.md](../AGENTS.md) directs any AI agent to the session handoff (in the private notes), [shared project rules](../CLAUDE.md) and [skills](../.claude/skills/).
 
 1. Name the side from what the owner saw: the side button in the top bar shows **Media**, **Hub**, **Cloud** or
    **Files**. The player, the design kit and the app frame are shared parts (sections 6 to 8).
