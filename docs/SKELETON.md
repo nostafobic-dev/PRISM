@@ -14,7 +14,7 @@ Paths below are relative to `app/src/main/java/dev/nostafobic/qefto/` unless the
 
 ## 0. How to use it
 
-[AGENTS.md](../AGENTS.md) directs Codex to the [session handoff](NEXT_SESSION.md), [shared project rules](../CLAUDE.md) and [skills](../.claude/skills/).
+[AGENTS.md](../AGENTS.md) directs Codex to the session handoff (in the private notes), [shared project rules](../CLAUDE.md) and [skills](../.claude/skills/).
 
 1. Name the side from what the owner saw: the side button in the top bar shows **Media**, **Hub**, **Cloud** or
    **Files**. The player, the design kit and the app frame are shared parts (sections 6 to 8).
@@ -24,7 +24,8 @@ Paths below are relative to `app/src/main/java/dev/nostafobic/qefto/` unless the
    sides' files for that link only.
 4. Run the side's tests (`--tests` filters below) while working; the full suite once before the commit.
 5. Owner decisions that must not be undone are in `docs/NEXT_SESSION.md` › "How the owner works" and
-   `docs/DECISIONS.md` (N-numbers). Grep DECISIONS for the feature before changing behaviour.
+   `docs/DECISIONS.md` (N-numbers). Grep DECISIONS for the feature before changing behaviour. Both are in the owner's
+   private notes, like every path named here that isn't in this repo (CLAUDE.md › The private notes).
 
 ```
 QeftoActivity (launcher aliases .MainActivity / .Icon<Theme>)
