@@ -72,6 +72,8 @@ internal class PageCasts(private val access: HubAccess, private val clock: () ->
     private fun end(cast: PageCast) { synchronized(this) { casts.values.remove(cast) }; cast.end() }
     /** The hub let this device go. */
     fun gone(peerId: String) { synchronized(this) { casts.remove(peerId) }?.end() }
+    /** The same device as someone who watches the others' ([BroadcastHub.gone]). */
+    fun left(peerId: String, over: java.io.Closeable? = null) = all().forEach { it.hub.gone(peerId, over) }
     fun expire() { val now = clock(); all().filter { now - it.seen > QUIET_MS }.forEach(::end) }
     fun clear() { all().forEach(::end) }
 

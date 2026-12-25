@@ -161,11 +161,14 @@ abstract class List211Pages {
         return b
     }
 
+    /** Last night at nine: the newest few are always of one day, whatever the time it is now (they stand under their day). */
+    private val evening = java.time.LocalDate.now().minusDays(1).atTime(21, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+
     protected fun photo(name: String, seed: Int, hours: Int, size: Long) {
         val file = File(PhoneFiles.root, "DCIM/Camera/$name").apply { parentFile!!.mkdirs() }
         file.outputStream().use { scene(seed).compress(Bitmap.CompressFormat.JPEG, 90, it) }
         RandomAccessFile(file, "rw").use { it.setLength(size) }
-        FakeMedia.rows += FakeMedia.Row(file, "image/jpeg", System.currentTimeMillis() - hours * 3_600_000L)
+        FakeMedia.rows += FakeMedia.Row(file, "image/jpeg", evening - hours * 3_600_000L)
     }
 
     private val cards = mutableListOf<Pair<String, Int>>()
@@ -185,7 +188,7 @@ abstract class List211Pages {
     protected fun video(name: String, seed: Int, hours: Int, size: Long) {
         val file = File(PhoneFiles.root, "Movies/$name").apply { parentFile!!.mkdirs() }
         RandomAccessFile(file, "rw").use { it.setLength(size) }
-        FakeMedia.rows += FakeMedia.Row(file, "video/mp4", System.currentTimeMillis() - hours * 3_600_000L)
+        FakeMedia.rows += FakeMedia.Row(file, "video/mp4", evening - hours * 3_600_000L)
         val cache = PhoneFiles::class.java.getDeclaredMethod("thumbs", android.content.Context::class.java).apply { isAccessible = true }.invoke(PhoneFiles, context) as PreviewCache
         cache.put(file.path, scene(seed, 640, 360), Int.MAX_VALUE)
         cards += name to seed

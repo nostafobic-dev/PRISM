@@ -243,6 +243,9 @@ class HubService : Service() {
             runtime.awaitClosed(CLOSE_LIMIT_MS)
         }.also { closing = it }
 
+        /** Ends the session of device [peerId], off the main thread: from the notice that it joined, or the pairing window. */
+        internal fun remove(peerId: String) { val hub = current.value ?: return; process.launch { hub.access.revoke(peerId) } }
+
         /** On the main thread, as [stop]. While the hub closes, it opens again once that's done. */
         fun start(c: Context) {
             val now = switch.value

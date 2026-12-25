@@ -181,6 +181,9 @@ internal fun vpnName(interfaceName: String, address: InetAddress): String {
     }
 }
 
+/** This phone's addresses that are on a VPN and on nothing else. */
+internal fun vpnAddresses(): Set<String> = lanAddresses(true) - lanAddresses()
+
 internal fun lanAddresses(vpn: Boolean = false): Set<String> {
     val found = linkedSetOf("127.0.0.1")
     val devices = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()

@@ -53,6 +53,7 @@ internal interface HubRoutes {
  * from the address that paired. HTTPS keeps working on the same port: QEFTO apps always use it (with the pinned
  * certificate), and so does anyone who comes through a public tunnel (the loopback listener, or a tunnel's host name).
  * beta82 (N-189): QEFTO apps say [HubHello] first; browsers get HTTPS only with [browserTls].
+ * 2.1.1 (N-410): with [encryptedOnly] on, plain HTTP isn't served and leads to HTTPS, but for a [vpn]'s address.
  */
 internal class HubHttp(private val address: String, port: Int, private val tls: SSLContext, private val routes: HubRoutes,
     /** Extra Host values the user set up for remote access (N-35); everything else is refused, as before. */
@@ -68,7 +69,11 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
      * 2.0.1 part 4 (item 18): the hub's name with its port ("qefto.local:31125", [NameResponder]), served like this
      * listener's own address where browsers may use plain HTTP.
      */
-    private val localNames: () -> Set<String> = { emptySet() }) :
+    private val localNames: () -> Set<String> = { emptySet() },
+    /** 2.1.1 (N-410): Browser setup › Encrypted browsers only. Asked at every request, so it works from the tap. */
+    private val encryptedOnly: () -> Boolean = { false },
+    /** This address is on a VPN, which encrypts the way here: plain HTTP stays there with [encryptedOnly] on. */
+    private val vpn: Boolean = false) :
     NanoHTTPD(address, port) {
     private val socket = ThreadLocal<Socket>()
     /** True while this thread serves a plain-HTTP connection. */
@@ -276,8 +281,15 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         insist(local || (claimed != null && claimed in aliases()), 403, msg("Use the local address shown on the phone."))
         val host = claimed!!
         val plain = plainWire.get() == true
+        val shut = encryptedOnly() && !vpn
         // beta82: with browsers' https turned off there's nothing to send them to on loopback or an alias.
-        if (plain && !(plainHttp && local)) {
+        if (plain && !(plainHttp && local && !shut)) {
+            // N-410: a page that was open can't follow its own questions to https:// (another origin), so it's told where to go.
+            if (plainHttp && shut && path.startsWith("/api/")) {
+                if (path.startsWith("/api/b/") || routes.admit != null) throw HubError(401, msg("Open the broadcast again from the hub."))
+                val there = "https://$host"
+                return json(401, obj("error" to msg("The hub now takes only encrypted browsers. Open {} and pair again.", there), "secure" to there))
+            }
             insist(browserTls(), 403, msg("Open the address shown on the phone, http://{}.", own))
             return upgrade(host, path)
         }
@@ -322,7 +334,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
                 throw HubError(409, msg("Install Qefto on this phone to connect: the other phone runs Qefto, PRISM's new name, which pairs phones a safer way."))
             }
             // beta59: a QEFTO phone says so ("app"), so senders know it takes their files itself.
-            val key = routes.access.pair(data.optString("name"), data.optString("code"), req.remoteIpAddress, app = false, plain = plain)
+            val key = routes.access.pair(data.optString("name"), data.optString("code"), req.remoteIpAddress, app = false, plain = plain, vpn = vpn)
             return json(200, obj("ok" to true)).also {
                 it.addHeader("Set-Cookie", "${sessionCookie(plain)}=$key; ${cookieRules(plain)}; Max-Age=14400")
             }

@@ -283,6 +283,13 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
     /** [over]: the connection the goodbye came on, kept for its answer. */
     @Synchronized fun leave(key: String, over: java.io.Closeable? = null) { viewers.remove(key)?.let { closeWires(listOf(it.id), over); changed() } }
 
+    /** 2.1.1 (N-410): the hub let device [peerId] go, so what it's watching stops now, not at its next question. */
+    @Synchronized fun gone(peerId: String, over: java.io.Closeable? = null) {
+        val left = viewers.filterValues { it.peerId == peerId }
+        if (left.isEmpty()) return
+        left.keys.forEach(viewers::remove); closeWires(left.values.map { it.id }, over); changed()
+    }
+
     /** Host removes a viewer: its cookie stops working and its open streams are closed. */
     @Synchronized fun remove(viewerId: String) {
         viewers.values.filter { it.id == viewerId }.forEach { if (it.peerId.isNotEmpty()) blocked += it.peerId }

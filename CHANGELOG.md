@@ -7,7 +7,11 @@ Newest first.
 What comes after the test build below.
 
 - **The privacy policy says what happens when a browser broadcasts:** its videos or screen, names, small pictures and password pass through the hub's phone, in memory only. The one exception is a temporary copy, made when someone watching in a browser picks another audio track or subtitles inside a video, and deleted after the broadcast. The policy isn't shown again.
-- **A safer hub, two of four points.** Not tried on a phone yet.
+- **The policy also says** that others on the same network could "see or change" what a browser on http:// sends and receives, and what the new switch does. It isn't shown again for this either.
+- **A safer hub, all four points.** Not tried on a phone yet.
+  - **A switch, "Encrypted browsers only",** in Hub › Browser setup, off at first. While it's on, browsers get only https://, which is encrypted. A typed http:// address leads to https://, and the addresses and the QR code say https:// too. Turning it on asks first if browsers are connected over http://, then disconnects them; they come back with a new pairing code. Qefto phones connect as before, and a phone that broadcasts on your hub follows the switch. On a VPN's address http:// stays, because the VPN encrypts it.
+  - **You see who joins your hub, and can remove them there.** "Windows PC joined your hub", with what it is ("Browser · not encrypted", "Browser · encrypted" or "Qefto phone · encrypted") and Remove. In Qefto it comes down from the top for 3 seconds. Outside Qefto it's a notification that stays. The pairing window says it itself, with Remove, instead of "1 paired".
+  - **What a device you remove was watching stops at once.** It used to play on until its page next asked the hub something.
   - **One device can't fill the hub any more.** The hub takes 64 connections in all, and one device could hold every one of them, so nobody else got in. Now a device gets half at most. A browser needs 6 to 12, a Qefto phone about a dozen.
   - **A long list of videos on the Watch page loads its pictures four at a time.** A fast scroll used to ask for all of them at once.
   - **The warning about http:// says others could "see or change" what you send,** not only see it: on the page in the browser and in Hub › Browser setup, in English and in Bangla.
@@ -17,6 +21,11 @@ What comes after the test build below.
 - **The hub under load:** from a computer's browser send 40 files or more, and watch a broadcast in a second tab while they go. Both should run as before, and another phone should still connect.
 - **A long broadcast:** put 50 or more videos on air, open Watch on another phone and scroll fast to the end and back. Every picture should come, in small groups.
 - **The warning:** open the hub's `http://` address in a browser and read the note at the bottom; it goes after 5 seconds. Then Hub › Browser setup, the yellow text.
+- **Encrypted browsers only:** pair a computer's browser over `http://`, then turn the switch on in Hub › Browser setup. It should name that browser and ask; after Turn on, the open page says where to go, with a link. Open the link, pass the browser's warning (or install the certificate first) and pair again. Then type the `http://` address: it should lead to `https://`. A Qefto phone on the hub should stay connected all along. Turn "Let browsers use https://" off: both go off and `http://` works again.
+- **The switch and a broadcast:** let a second Qefto phone broadcast on the hub while the switch is on, and watch it in a browser: the page should be `https://` (that phone's address gets a warning of its own unless the certificate is installed).
+- **With Tailscale:** the switch on, open the hub at its Tailscale address over `http://`. It should still open.
+- **Who joined:** pair a browser with the pairing window open (a row with Remove), with Qefto open on another page (the notice from the top, 3 seconds) and with Qefto in the background (a notification that stays). Try Remove in each. Then stop the hub: its notifications should go.
+- **Bangla:** the same in Bangla, above all "এনক্রিপশন নেই · ব্রাউজার" on the notice.
 
 ## 2.1.1-rc2 (378) · 2026-12-25 · test build
 

@@ -25,7 +25,8 @@ import kotlin.coroutines.cancellation.CancellationException
  * address, the fingerprint of that phone's own certificate authority, and its current pairing code. Typed by hand,
  * the address (or the hub's name, `qefto.local`) and the code are enough: since 2.0.1 part 4 the code itself proves the
  * other phone ([HubPake]), so there's no fingerprint to compare by eye. Since beta71 the QR code says http:// so a
- * browser that scans it opens the hub without a certificate warning (N-161); QEFTO itself always connects with https://
+ * browser that scans it opens the hub without a certificate warning (N-161), or https:// with "Encrypted browsers only" on
+ * (N-410); QEFTO itself always connects with https://
  * and the pinned certificate, whatever the code says.
  */
 internal data class PhoneLink(val base: String, val ca: String?, val code: String?) {

@@ -87,6 +87,35 @@ class BanglaHubScreensTest : BanglaPages() {
     @Test @Config(sdk = [36], qualifiers = "w411dp-h2600dp-xhdpi") fun `The hub, on, night`() = running("night", "cobalt")
     @Test @Config(sdk = [36], qualifiers = "w320dp-h4200dp-hdpi", fontScale = 1.3f) fun `The hub, on, narrow`() = running("narrow")
 
+    /** 2.1.1, a safer hub: "Encrypted browsers only" (N-410), and who joined, in Qefto and in the pairing window (N-411). */
+    private fun safer(name: String, look: String = "light") {
+        start()
+        fun join(who: String, app: Boolean = false) = hub!!.access.run { pair(who, issue("pair").code, "192.168.1.5${peers().size}", app = app, plain = !app) }
+        join("Windows PC"); RoomNotices.reset()
+        app(Page.Hub, look); tap(hasText("ব্রাউজার সেটআপ"))
+        change { hub!!.access.revoke(hub!!.access.peers().first { it.name == "Laptop" }.id); join("Mac") }; settle(4_000)
+        val switches = androidx.compose.ui.test.isToggleable() and hasClickAction()
+        compose.onAllNodes(switches).let { all -> all[1] }.performSemanticsAction(SemanticsActions.OnClick); settle(1_200)
+        assertTrue(shows("২টি ব্রাউজার বিচ্ছিন্ন করবেন?")); pic("safe-ask-$name", "Windows PC")
+        tapLast("চালু করুন")
+        // Nobody listens here, so the addresses are given; SafeHub211ScreensTest sees them follow.
+        hub!!.urls = listOf("https://192.168.1.23:31125"); hub!!.encryptedOnly = true
+        settle(3_000); assertTrue(shows("https://192.168.1.23:31125")); assertTrue(shows(HubTrust.ONLY)); pic("safe-on-$name", "Windows PC")
+        change { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        IncomingAlert.onScreen(true); RoomNotices.reset()
+        change { join("Windows PC") }
+        assertTrue(shows("Windows PC হাবে যুক্ত হয়েছে")); assertTrue(shows("এনক্রিপশন নেই · ব্রাউজার"))
+        // Narrow and in large words they give way to the arrow. "Not encrypted" comes first in Bangla: cut after "encrypted", it said the opposite.
+        if (name == "narrow") giving = linkedSetOf("Windows PC হাবে যুক্ত হয়েছে (…)", "এনক্রিপশন নেই · ব্রাউজার (…)")
+        pic("safe-joined-$name", "Windows PC"); giving = emptySet()
+        RoomNotices.reset(); settle(1_500)
+        tap(hasText("পেয়ারিং কোড")); change { join("Pixel 8", app = true) }; settle(3_000)
+        assertTrue(shows("Pixel 8 যুক্ত হয়েছে")); assertTrue(shows("এনক্রিপ্ট করা · Qefto ফোন")); pic("safe-pair-$name", "Windows PC")
+        RoomNotices.reset(); IncomingAlert.onScreen(false)
+    }
+    @Test @Config(sdk = [36], qualifiers = "w411dp-h2600dp-xhdpi") fun `A safer hub`() = safer("day")
+    @Test @Config(sdk = [36], qualifiers = "w320dp-h4200dp-hdpi", fontScale = 1.3f) fun `A safer hub, narrow`() = safer("narrow", "cobalt")
+
     @Test @Config(sdk = [36], qualifiers = "w411dp-h1500dp-xhdpi") fun `The hub's settings`() { app(Page.HubSettings); pic("settings") }
     @Test @Config(sdk = [36], qualifiers = "w320dp-h2200dp-xhdpi", fontScale = 1.3f) fun `The hub's settings, narrow`() { start(); app(Page.HubSettings, "orchid"); pic("settings-narrow") }
 

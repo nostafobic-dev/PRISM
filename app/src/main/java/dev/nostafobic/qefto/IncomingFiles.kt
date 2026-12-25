@@ -91,7 +91,8 @@ internal fun IncomingFiles(framed: Boolean = true) {
     val count = request?.files?.size ?: 0
     // beta91 (owner): a text from another device, or a broadcast starting, comes the same way, after any files.
     val notices by RoomNotices.shown.collectAsStateWithLifecycle()
-    val notice = if (request == null) notices.firstOrNull() else null
+    val pairing by RoomNotices.pairing.collectAsStateWithLifecycle()
+    val notice = if (request == null) notices.firstOrNull { !pairing || it !is RoomNotices.Joined } else null
     val context = LocalContext.current
     // beta98 (owner: the accept notice was "too big … make a compact version … minimalistic"): one line saying who and
     // what, a short detail, and the answers at its side; swipe it away for later.
@@ -108,15 +109,18 @@ internal fun IncomingFiles(framed: Boolean = true) {
     }
     TopBanner(
         key = shownKey,
-        icon = when (notice) { is RoomNotices.Text -> R.drawable.ic_clipboard; is RoomNotices.Live -> R.drawable.ic_cast; null -> R.drawable.ic_download },
+        icon = when (notice) { is RoomNotices.Text -> R.drawable.ic_clipboard; is RoomNotices.Live -> R.drawable.ic_cast
+            is RoomNotices.Joined -> if (notice.peer.app) R.drawable.ic_phone else R.drawable.ic_devices; null -> R.drawable.ic_download },
         title = when (notice) {
             is RoomNotices.Text -> tr("Text from {}", notice.fromName)
             is RoomNotices.Live -> tr("{} is live", notice.who)
+            is RoomNotices.Joined -> tr("{} joined your hub", notice.peer.name)
             null -> if (count == 1) tr("{} sends a file", sender) else tr("{} sends {} files", sender, count)
         },
         detail = when (notice) {
             is RoomNotices.Text -> notice.text
             is RoomNotices.Live -> "${notice.title} · ${notice.detail}"
+            is RoomNotices.Joined -> joinWords(notice.peer)
             null -> request?.let { r ->
                 listOfNotNull(
                     r.files.take(2).joinToString(", ") { it.name }.let { if (count > 2) tr("{} and {} more", it, count - 2) else it },
@@ -138,7 +142,7 @@ internal fun IncomingFiles(framed: Boolean = true) {
     )
 }
 
-/** A text's answers (Copy, and Open for a link) or a broadcast's (Watch) on the compact banner (beta98). */
+/** A text's answers (Copy, and Open for a link), a broadcast's (Watch) or a new device's (Remove) on the compact banner (beta98). */
 @Composable
 private fun noticeActions(notice: RoomNotices.Notice): List<BannerAction> {
     val context = LocalContext.current
@@ -162,6 +166,12 @@ private fun noticeActions(notice: RoomNotices.Notice): List<BannerAction> {
         )
         is RoomNotices.Live -> listOf(BannerAction(R.drawable.ic_play, tr("Watch"), primary = true) {
             dev.nostafobic.qefto.watch.WatchActivity.open(context, notice.broadcast)
+            RoomNotices.dismiss(notice.key)
+        })
+        is RoomNotices.Joined -> listOf(BannerAction(R.drawable.ic_close, tr("Remove"), danger = true) {
+            HubService.remove(notice.peer.id)
+            dev.nostafobic.qefto.design.QeftoHaptics.tick(view)
+            toast.show(tr("{} disconnected", notice.peer.name))
             RoomNotices.dismiss(notice.key)
         })
     }

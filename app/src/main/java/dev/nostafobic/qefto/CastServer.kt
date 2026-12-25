@@ -57,20 +57,29 @@ internal class CastServer(private val pages: Pages, override val tracks: Broadca
             used.entries.removeAll { it.value <= now }
             insist(used.put(once, now + CastTicket.LIFE_MS + 2 * CastTicket.CLOCKS_MS) == null, 403, OVER)
         }
-        access.admit(guest, address, plain)
+        access.admit(guest, address, plain, vpn)
     }
 
+    init { access.cut = broadcast::gone }
+
+    @Volatile private var encryptedOnly = false
+    /** 2.1.1 (N-410): the hub's "Encrypted browsers only" counts here too; who watches over http:// is let go. */
+    fun encrypt(on: Boolean) { encryptedOnly = on; if (on) access.letGoExposed() }
+
     private var http: HubHttp? = null
+    /** [address] is on a VPN. */
+    @Volatile private var vpn = false
     /** "192.168.1.40:41234" while it's open. */
     @Volatile var address = ""
         private set
     val port get() = address.substringAfterLast(':').toIntOrNull() ?: 0
 
-    /** Opens on [host], this phone's address as the hub sees it, with the certificate the hub signed for [key]. */
-    @Synchronized fun open(host: String, key: KeyPair, chain: List<X509Certificate>) {
+    /** Opens on [host], this phone's address as the hub sees it ([vpn]: on a VPN), with the certificate the hub signed for [key]. */
+    @Synchronized fun open(host: String, key: KeyPair, chain: List<X509Certificate>, vpn: Boolean = false) {
         shut()
+        this.vpn = vpn
         // Any free port: this phone's own hub may have the usual one. The hub tells everyone which.
-        http = HubHttp(host, 0, tls(key, chain), this, plainHttp = true).also { it.start(20_000, true); address = "$host:${it.listeningPort}" }
+        http = HubHttp(host, 0, tls(key, chain), this, plainHttp = true, encryptedOnly = { encryptedOnly }, vpn = vpn).also { it.start(20_000, true); address = "$host:${it.listeningPort}" }
     }
 
     @Synchronized private fun shut() { http?.stop(); http = null; address = "" }

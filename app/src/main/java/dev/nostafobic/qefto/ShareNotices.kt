@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.update
  *  - A text or link put on the hub's clipboard by another device, and a broadcast starting on the hub this phone joined,
  *    are announced like files, with nothing to accept: in QEFTO a notice slides down from the top (Copy, or Watch);
  *    elsewhere a notification says it ("Text from …" with Copy; "… is live" with Watch).
+ *  - 2.1.1 (N-411): a device that joins this phone's hub is announced the same way, with Remove.
  *  - A received file, once saved: "Saved to Received" with Open.
  */
 
@@ -70,11 +71,21 @@ internal val TopMarkExit = androidx.compose.animation.shrinkHorizontally(
     spring(dampingRatio = 1f, stiffness = 380f, visibilityThreshold = androidx.compose.ui.unit.IntSize(1, 1)),
     shrinkTowards = Alignment.Start, clip = false) + androidx.compose.animation.fadeOut(tween(140))
 
-/** What QEFTO announces from the hub besides files (beta91): a text or link, or a broadcast that started. */
+/** What a device that joined is, and whether others on the network could read what goes between it and this phone (N-411). */
+internal fun joinWords(peer: HubPeer) = when {
+    peer.app -> tr("Qefto phone · encrypted")
+    peer.exposed -> tr("Browser · not encrypted")
+    else -> tr("Browser · encrypted")
+}
+
+/** What QEFTO announces from the hub besides files (beta91): a text or link, a broadcast that started, or a device that joined this phone's hub. */
 internal object RoomNotices {
     sealed interface Notice { val key: String }
     data class Text(override val key: String, val fromName: String, val text: String) : Notice
     data class Live(override val key: String, val who: String, val title: String, val detail: String, val broadcast: String) : Notice
+
+    data class Joined(override val key: String, val peer: HubPeer) : Notice
+    fun joinKey(peerId: String) = "join:$peerId"
 
     private val shownFlow = MutableStateFlow<List<Notice>>(emptyList())
     /** The notices for QEFTO's top banner, oldest first (only while QEFTO is on screen; otherwise they're notifications). */
@@ -104,8 +115,40 @@ internal object RoomNotices {
         val notices = texts.map { Text("clip:${it.id}", senderName(it.from, it.fromName), it.text) } +
             started.map { Live("live:${it.id}", if (it.by == "host") hub else senderName(it.by, it.byName), it.title.ifBlank { tr("Broadcast") }, liveDetail(it), it.id) }
         if (notices.isEmpty()) return
-        if (IncomingAlert.visible || context == null) shownFlow.update { all -> (all + notices).takeLast(MAX_SHOWN) }
+        announce(context, notices)
+    }
+
+    private fun announce(context: Context?, notices: List<Notice>) {
+        if (IncomingAlert.visible || context == null) shownFlow.update { all -> kept(all + notices) }
         else notices.forEach { runCatching { notify(context, it) } }
+    }
+
+    /** The last few; never without one about a device that joined, however many texts it sent since. */
+    private fun kept(all: List<Notice>): List<Notice> {
+        var over = all.count { it !is Joined } - MAX_SHOWN
+        return all.filter { it is Joined || over-- <= 0 }
+    }
+
+    /** The pairing window is open: it says itself who joined, so the notice waits ([dismiss]ed there once it's said). */
+    val pairing = MutableStateFlow(false)
+
+    /**
+     * 2.1.1 (N-411, the owner: "yes to all four"): a device paired with this phone's hub. The code should only ever reach
+     * someone who was meant to have it, so the owner sees at once who used it, and can end it there.
+     */
+    fun joined(context: Context, peer: HubPeer) = announce(context, listOf(Joined(joinKey(peer.id), peer)))
+
+    /** This phone let [peerId] go: there's nothing to remove any more. One that left by itself keeps its notice, or it could hide that it was here. */
+    fun removed(context: Context, peerId: String) {
+        dismiss(joinKey(peerId))
+        context.getSystemService(NotificationManager::class.java)?.cancel(joinKey(peerId), JOIN_ID)
+    }
+
+    /** The hub stopped (or an earlier one ended with Qefto): nobody is joined. */
+    fun hubOver(context: Context) {
+        shownFlow.update { all -> all.filterNot { it is Joined } }
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        manager.activeNotifications.filter { it.id == JOIN_ID }.forEach { manager.cancel(it.tag, it.id) }
     }
 
     fun dismiss(key: String) = shownFlow.update { all -> all.filterNot { it.key == key } }
@@ -121,8 +164,10 @@ internal object RoomNotices {
 
     private const val MAX_SHOWN = 6
     private const val CHANNEL = "qefto_shared"
+    private const val JOIN_CHANNEL = "qefto_joined"
     const val TEXT_ID = 775
     const val LIVE_ID = 776
+    const val JOIN_ID = 782
 
     /**
      * The notification. On the lock screen only who sent a text shows, never the text (a public version without it).
@@ -160,6 +205,21 @@ internal object RoomNotices {
                     .setPublicVersion(Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_cast).setContentTitle(tr("{} is live", notice.who)).build())
                     .addAction(Notification.Action.Builder(null, tr("Watch"), watch).build()).build())
             }
+            is Joined -> {
+                // Its own channel, so it can stay on with the texts turned off.
+                manager.createNotificationChannel(NotificationChannel(JOIN_CHANNEL, tr("Devices joining your hub"), NotificationManager.IMPORTANCE_HIGH))
+                val title = tr("{} joined your hub", notice.peer.name)
+                val hub = PendingIntent.getActivity(context, JOIN_ID, Intent(context, QeftoActivity::class.java).putExtra("hub", true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                val remove = PendingIntent.getBroadcast(context, notice.key.hashCode(), ShareActionReceiver.remove(context, notice.peer.id),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                val text = tr("{}. Remove it if you don't know it.", joinWords(notice.peer))
+                fun builder() = Notification.Builder(context, JOIN_CHANNEL).setSmallIcon(if (notice.peer.app) R.drawable.ic_phone else R.drawable.ic_devices).setContentTitle(title)
+                manager.notify(notice.key, JOIN_ID, builder().setContentText(text).setStyle(Notification.BigTextStyle().bigText(text))
+                    .setContentIntent(hub).setAutoCancel(true).setCategory(Notification.CATEGORY_STATUS)
+                    .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(builder().build())
+                    .addAction(Notification.Action.Builder(null, tr("Remove"), remove).build()).build())
+            }
         }
     }
 
@@ -167,13 +227,19 @@ internal object RoomNotices {
     fun link(text: String): Uri? = text.trim().takeIf { Regex("^https?://\\S+$", RegexOption.IGNORE_CASE).matches(it) }?.let(Uri::parse)
 }
 
-/** Copies a text sent from the hub, from its notification's Copy button (beta91). Not exported: only QEFTO can call it. */
+/** A hub notification's button: Copy on a text (beta91), Cancel on a transfer, Remove on a device that joined. Not exported: only QEFTO can call it. */
 class ShareActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         // rc4: Cancel on the sending or receiving notification.
         when (intent.action) {
             STOP_SENDING -> { Sharing.stop(); return }
             STOP_RECEIVING -> { Sharing.incoming.value.filter { it.phase.active && it.phase != Sharing.InPhase.Asking }.forEach { Sharing.stopReceiving(it.id) }; return }
+        }
+        if (intent.action == REMOVE_DEVICE) {
+            val peer = intent.getStringExtra(EXTRA_TAG) ?: return
+            HubService.remove(peer)
+            RoomNotices.removed(context, peer)
+            return
         }
         if (intent.action != COPY) return
         val text = intent.getStringExtra(EXTRA_TEXT) ?: return
@@ -187,10 +253,12 @@ class ShareActionReceiver : BroadcastReceiver() {
         const val COPY = "dev.nostafobic.qefto.COPY_TEXT"
         const val STOP_SENDING = "dev.nostafobic.qefto.STOP_SENDING"
         const val STOP_RECEIVING = "dev.nostafobic.qefto.STOP_RECEIVING"
+        const val REMOVE_DEVICE = "dev.nostafobic.qefto.REMOVE_DEVICE"
         private const val EXTRA_TEXT = "text"
         private const val EXTRA_TAG = "tag"
         fun copy(context: Context, text: String, tag: String) = Intent(context, ShareActionReceiver::class.java).setAction(COPY)
             .putExtra(EXTRA_TEXT, text).putExtra(EXTRA_TAG, tag)
+        fun remove(context: Context, peerId: String) = Intent(context, ShareActionReceiver::class.java).setAction(REMOVE_DEVICE).putExtra(EXTRA_TAG, peerId)
     }
 }
 

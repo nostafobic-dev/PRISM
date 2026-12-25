@@ -108,7 +108,8 @@ internal class JoinedCast(context: Context, private val link: PhoneLink,
         val answer = try { ask(CastServer.certRequest(key)) } catch (e: PhoneSend.HttpFailure) {
             throw if (e.status == 404) IOException(OLD_HUB) else e
         }
-        withContext(Dispatchers.IO) { CastServer.certificate(answer, key, link.ca).let { (host, chain) -> server.open(host, key, chain) } }
+        encrypt(answer.optBoolean("encryptedOnly"))
+        withContext(Dispatchers.IO) { CastServer.certificate(answer, key, link.ca).let { (host, chain) -> server.open(host, key, chain, vpn = host in vpnAddresses()) } }
         QeftoLog.i("cast", "This phone can broadcast on the hub it joined")
     }
 
@@ -151,6 +152,9 @@ internal class JoinedCast(context: Context, private val link: PhoneLink,
 
     /** The devices still on the hub, as it says with every look ([Sharing]). */
     fun keep(ids: Set<String>) = server.keep(ids)
+
+    /** 2.1.1 (N-410): whether the hub takes only encrypted browsers, as it says with its certificate and with every look. */
+    fun encrypt(on: Boolean) = server.encrypt(on)
 
     /** This phone left the hub: whoever watched is told the broadcast is over. */
     fun close() { scope.cancel(); CoroutineScope(Dispatchers.IO).launch { runCatching { server.close() } } }

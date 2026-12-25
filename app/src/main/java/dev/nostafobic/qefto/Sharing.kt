@@ -82,7 +82,9 @@ internal data class RoomState(val me: String, val devices: List<ShareDevice>, va
     /** Whether the hub lets every phone broadcast (an older one doesn't). */
     val everyone: Boolean = true,
     /** The devices still on the hub, told to a phone that broadcasts; null for the others. */
-    val castPeers: Set<String>? = null)
+    val castPeers: Set<String>? = null,
+    /** 2.1.1 (N-410): the hub takes only encrypted browsers, and so does a broadcast from this phone. */
+    val encryptedOnly: Boolean = false)
 
 /** The room this phone is in: its own hub ([HostRoom]) or another phone's that it joined ([JoinedRoom]). */
 internal interface ShareRoom {
@@ -211,7 +213,8 @@ internal data class JoinedRoom(val link: PhoneLink) : ShareRoom {
                     .map { RoomClip(it.optString("id"), it.optString("from"), it.optString("fromName"), it.optString("text"), it.optString("audience")) }
             },
             everyone = state.has("casts"),
-            castPeers = state.optJSONArray("castPeers")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() })
+            castPeers = state.optJSONArray("castPeers")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() },
+            encryptedOnly = state.optBoolean("encryptedOnly"))
     }
 
     override suspend fun ticket(id: String) = PhoneSend.call(link, "POST", "/api/action", JSONObject().put("op", "castTicket").put("id", id))
@@ -783,6 +786,7 @@ internal object Sharing {
         castsFlow.value = state.casts.filter { it.by != state.me }
         everyoneFlow.value = state.everyone
         state.castPeers?.let { Casting.joined.value?.keep(it) }
+        Casting.joined.value?.encrypt(state.encryptedOnly)
         clipsFlow.value = state.clips
         me = state.me
         // beta91 (owner): texts and a broadcast starting are announced like files, with nothing to accept.

@@ -38,6 +38,11 @@ function resetSession(ended) {
   sessionState(t("Awaiting pairing"));
   if (ended) {message(by("pair-message"),t("Your session ended. Get a new pairing code from the host.")); by("pair-code").focus();}
 }
+/** 2.1.1 (N-410): the hub stopped taking http:// while this page was open. Its answer says where to go; the address in it is a link. */
+function leadOn(words, address) {
+  const target = by("pair-message"), [before, after = ""] = words.split(address), link = node("a", address);
+  link.href = address; message(target, before, true); target.append(link, after);
+}
 async function request(path, options = {}) {
   if (!path.startsWith("/api/")) throw Error("Invalid host request.");
   const method = options.method || "GET";
@@ -63,7 +68,9 @@ async function request(path, options = {}) {
       const invalid = response.status === 401 && path !== "/api/pair";
       if (invalid && current) resetSession(true);
       const error = Error(typeof data?.error === "string" ? told(data.error) : (response.status === 401 ? t("Pair this device to continue.") : t("The host could not complete the request.")));
-      error.status = response.status; throw error;
+      error.status = response.status;
+      if (/^https:\/\/[0-9a-z.:[\]-]+$/i.test(data?.secure)) { error.secure = data.secure; if (invalid) leadOn(error.message, error.secure); }
+      throw error;
     }
     return data || {};
   } catch (error) {
@@ -162,7 +169,7 @@ by("pair-form").addEventListener("submit",event=>{
     await post("/api/pair",{name,code}); sessionEpoch++;
     by("pair-code").value = ""; await refresh();
     message(by("pair-message")); selectView(view,true);
-  },error=>message(by("pair-message"),error.message,true));
+  },error=>error.secure ? leadOn(error.message,error.secure) : message(by("pair-message"),error.message,true));
 });
 
 by("credential-close").addEventListener("click",()=>by("credential-dialog").close());

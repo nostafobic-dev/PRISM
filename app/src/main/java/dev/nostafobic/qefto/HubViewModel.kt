@@ -36,6 +36,8 @@ internal data class HubSnapshot(
     val nameUrl: String = "",
     /** The addresses in [urls] that are on a VPN (373). */
     val vpnUrls: Set<String> = emptySet(),
+    /** 2.1.1 (N-410): browsers get only https://, but on a VPN's address. */
+    val encryptedOnly: Boolean = false,
     val peers: List<HubPeer> = emptyList(),
     val files: List<HubItem> = emptyList(),
     val offers: List<OfferRow> = emptyList(),
@@ -88,6 +90,7 @@ internal class HubViewModel(app: Application, private val saved: SavedStateHandl
             urls = hub.urls,
             nameUrl = hub.nameUrl.orEmpty(),
             vpnUrls = hub.vpnUrls,
+            encryptedOnly = hub.encryptedOnly,
             peers = hub.access.peers().filter { it.id != "host" }.sortedBy { !it.here },
             files = hub.library.list("host").filter { it.owner == null },
             offers = hub.library.offered("host").map {

@@ -32,6 +32,9 @@ internal object HubTrust {
         "the same network could see or change what you send. For private files, use the Qefto app: it always encrypts. Tailscale " +
         "and other VPNs encrypt it too.")
 
+    /** 2.1.1 (N-410): in its place with "Encrypted browsers only" on. */
+    val ONLY get() = tr("The browser warns about the certificate until it trusts this phone. The steps are below.")
+
     /** The https:// form of the hub's plain local addresses (same port: the hub answers both). */
     fun secureAddresses(urls: List<String>): List<String> = urls.filter { it.startsWith("http://") }.map { "https://" + it.removePrefix("http://") }
 

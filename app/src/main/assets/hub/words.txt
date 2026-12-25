@@ -285,11 +285,12 @@ That item is gone.
 Only the sender or the host phone can remove this.
 That device left the hub. Choose who to send to.
 Use the local address shown on the phone.
+Open the broadcast again from the hub.
+The hub now takes only encrypted browsers. Open {} and pair again.	kept
 Open the address shown on the phone, http://{}.	kept
 Open Qefto on its local address.
 Pair over an encrypted connection.
 Install Qefto on this phone to connect: the other phone runs Qefto, PRISM's new name, which pairs phones a safer way.
-Open the broadcast again from the hub.
 This file is not in the broadcast.
 This audio track isn't ready yet.
 Track choice isn't available.

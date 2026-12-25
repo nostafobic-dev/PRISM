@@ -6,6 +6,7 @@ import android.provider.OpenableColumns
 import dev.nostafobic.qefto.design.msg
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import org.json.JSONObject
 import java.io.File
@@ -38,22 +39,30 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
     private val servers = linkedMapOf<String,HubHttp>()
     @Volatile var tls: HubTls? = null
     @Volatile var urls: List<String> = emptyList()
-    /** The addresses in [urls] that are on a VPN, for the devices away from home (2.1.0, 373). */
+    /** The addresses in [urls] that are on a VPN, for the devices away from home (2.1.0, 373). They keep http:// (N-410): the VPN encrypts it. */
     @Volatile var vpnUrls: Set<String> = emptySet()
+    /** 2.1.1 (N-410): Browser setup › Encrypted browsers only, as [urls] says it; every request asks the setting itself ([shut]). */
+    @Volatile var encryptedOnly = false
+    private fun shut() = store.settings.value.encryptedOnly
     @Volatile var startingError = ""
     override val ready get() = tls != null
     override val reachable get() = urls.isNotEmpty()
     @Volatile var onRevoke: ((String) -> Unit)? = null
     @Volatile private var closed = false
-    /** beta71 (N-161): browsers reach the hub on Wi-Fi, hotspot and VPN addresses over plain HTTP. */
-    private fun localUrls(hosts: Set<String>) = hosts.filter { it != "127.0.0.1" }.map { "http://$it:$port" }
+    /** beta71 (N-161): browsers reach the hub on Wi-Fi, hotspot and VPN addresses over plain HTTP. N-410: or only over HTTPS, but for a VPN's. */
+    private fun tell(hosts: Set<String>, vpn: Set<String>) {
+        val only = shut()
+        vpnUrls = vpn.map { "http://$it:$port" }.toSet()
+        urls = hosts.filter { it != "127.0.0.1" }.map { "${if (only && it !in vpn) "https" else "http"}://$it:$port" }
+        encryptedOnly = only
+    }
     /**
      * 2.0.1 part 4 (item 18, N-320): the hub's name on the network (`qefto.local`), answered by multicast DNS on the
      * phone only (not in the tests, which give it their own [NameResponder]).
      */
     private val names = (names ?: if (onAndroid && android.os.Build.FINGERPRINT != "robolectric") NameResponder(context) else null)?.also { it.start() }
-    /** "http://qefto.local:31125" once the name is the hub's and it has a network; null otherwise. A VPN alone doesn't carry the name (373). */
-    val nameUrl: String? get() = names?.name?.takeIf { urls.any { it !in vpnUrls } }?.let { "http://$it:$port" }
+    /** "http://qefto.local:31125" (https:// with [encryptedOnly]) once the name is the hub's and it has a network; null otherwise. A VPN alone doesn't carry the name (373). */
+    val nameUrl: String? get() = names?.name?.takeIf { urls.any { it !in vpnUrls } }?.let { "${if (encryptedOnly) "https" else "http"}://$it:$port" }
     /** True once it's known whether the hub has its name on the network it's on (373). */
     val nameSettled: kotlinx.coroutines.flow.StateFlow<Boolean> = this.names?.settled ?: kotlinx.coroutines.flow.MutableStateFlow(true)
 
@@ -64,14 +73,22 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
             pageCasts.gone(who)
             onRevoke?.invoke(who)
         }
+        access.cut = { who, over -> broadcast.gone(who, over); pageCasts.left(who, over); if (over == null) runCatching { RoomNotices.removed(context, who) } }
+        // Whatever an earlier hub left in the notification shade, if Android ended Qefto with it.
+        runCatching { RoomNotices.hubOver(context) }
+        access.joined = { runCatching { RoomNotices.joined(context, it) } }
+        // From the tap; [refresh] sees it with its next look anyway.
+        workers.launch { store.settings.map { it.encryptedOnly }.distinctUntilChanged().drop(1).collect { runCatching { refresh() } } }
     }
     @Synchronized fun refresh() {
         if (closed) return
         val remote = RemoteAccess.load(context)
         val hosts = lanAddresses(remote.vpn)
-        vpnUrls = if (remote.vpn) localUrls(hosts - lanAddresses()).toSet() else emptySet()
+        val vpn = if (remote.vpn) hosts - lanAddresses() else emptySet()
+        // Each time, not only at the tap: one could be pairing just then.
+        if (shut()) access.letGoExposed()
         if (servers.keys == hosts && tls != null) {
-            urls = localUrls(hosts)
+            tell(hosts, vpn)
             return
         }
         // The names it may take go in the certificate too, for browsers on https:// (Browser setup).
@@ -82,12 +99,13 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
                 // Loopback (this phone itself, and where a tunnel would arrive, N-167): HTTPS only there.
                 val lan = ip != "127.0.0.1"
                 val listener = HubHttp(ip, port, certs.ssl, this, plainHttp = lan, browserTls = { store.settings.value.browserTls },
-                    localNames = { if (lan) setOfNotNull(names?.name?.let { "$it:$port" }) else emptySet() })
+                    localNames = { if (lan) setOfNotNull(names?.name?.let { "$it:$port" }) else emptySet() },
+                    encryptedOnly = ::shut, vpn = ip in vpn)
                 listener.start(20_000, true)
                 servers[ip] = listener
             }
             tls = certs
-            urls = localUrls(hosts)
+            tell(hosts, vpn)
             startingError = ""
         } catch (e: Exception) {
             servers.values.forEach { it.stop() }; servers.clear(); tls = null
@@ -103,6 +121,7 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
         val handles = synchronized(this) {
             if (closed) return
             closed = true; broadcast.stop(); casts.clear(); pageCasts.clear(); tracks.close(); board.clear(); access.close(); names?.close()
+            runCatching { RoomNotices.hubOver(context) }
             servers.values.forEach { it.stop() }; servers.clear()
             urls = emptyList(); tls = null; onRevoke = null
             running.values.snapshot() // beta42: safe while tasks end meanwhile
@@ -157,7 +176,7 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
     /** A certificate or a place on the list for a joined phone's broadcast; [address] is where it asks from, never this phone's own. */
     override fun cast(peer: HubPeer, data: JSONObject, address: String): JSONObject {
         insist(address !in synchronized(this) { servers.keys.toSet() }, 403, "Not this address.")
-        return if (data.optString("op") == "castCert") casts.certify(peer, data, address) else casts.put(peer, data, address)
+        return if (data.optString("op") == "castCert") casts.certify(peer, data, address).put("encryptedOnly", shut()) else casts.put(peer, data, address)
     }
 
     override fun castPicture(id: String): ByteArray? = broadcast.current?.takeIf { it.id == id }?.let { b -> if (b.locked) null else b.items.firstOrNull()?.thumbnail() }
@@ -172,7 +191,9 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
             // N-407: a send's files can be offered and answered together ("offers", "ids").
             "clipTo" to true, "sends" to true, "casts" to array(castList()),
             // N-406: a page on http:// says where to share the computer's screen, or what to turn on first.
-            "https" to store.settings.value.browserTls)
+            "https" to store.settings.value.browserTls,
+            // N-410: a phone that broadcasts here serves browsers the same way.
+            "encryptedOnly" to shut())
             // The one that broadcasts lets go of whoever this hub let go of.
             .also { if (casts.has(who)) it.put("castPeers", array(access.peers().map { p -> p.id })) }
     }

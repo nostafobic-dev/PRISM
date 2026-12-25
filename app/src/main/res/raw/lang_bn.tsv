@@ -1283,6 +1283,7 @@ That device left the hub. Choose who to send to.	ডিভাইসটি আর
 This address uses a secure connection.	এই ঠিকানা নিরাপদ সংযোগ ব্যবহার করে।
 Continue to {}	{}-এ যান
 Use the local address shown on the phone.	ফোনে দেখানো ঠিকানাটি ব্যবহার করুন।
+The hub now takes only encrypted browsers. Open {} and pair again.	হাবে এখন শুধু এনক্রিপ্ট করা ব্রাউজার যুক্ত হতে পারে। {=} খুলে আবার যুক্ত হোন।	kept
 Open the address shown on the phone, http://{}.	ফোনে দেখানো ঠিকানাটি খুলুন: http://{}	kept
 Open Qefto on its local address.	Qefto-র লোকাল ঠিকানা থেকে খুলুন।
 Pair over an encrypted connection.	এনক্রিপ্ট করা সংযোগ দিয়ে যুক্ত হোন।
@@ -1383,6 +1384,7 @@ Go live	লাইভ করুন
 Browsers	ব্রাউজার
 How the hub listens and shares.	হাব কীভাবে চলবে আর কীভাবে শেয়ার করবে।
 Port	পোর্ট
+Browsers open https://this-phone:{}	ব্রাউজারে খুলবে https://this-phone:{=}
 Browsers open http://this-phone:{}	ব্রাউজারে খুলবে http://this-phone:{=}
 Change it if another app already uses {}, or your network blocks it. Any number from 1024 to 65535.	অন্য অ্যাপ {=} পোর্টটি ব্যবহার করলে বা নেটওয়ার্কে আটকে গেলে এটি বদলান। 1024 থেকে 65535-এর মধ্যে যেকোনো সংখ্যা দিন।
 Restarting the hub on port {}	হাব আবার চালু হচ্ছে, পোর্ট {=}
@@ -1439,7 +1441,7 @@ Qefto phone: Hub › Scan QR code, or type {} and the code. Browser: open {} and
 Network	নেটওয়ার্ক
 Copy code	কপি করুন
 Works once · {}s · a new code appears when it's used or runs out	একবারই চলবে · {} সেকেন্ড বাকি · ব্যবহার হলে বা সময় শেষ হলে নতুন কোড আসবে
-{} paired	{}টি যুক্ত হয়েছে
+{} joined	{} যুক্ত হয়েছে
 That QR code isn't a Qefto hub's pairing code.	এই QR কোড কোনো Qefto হাবের পেয়ারিং কোড নয়।
 Join a hub	অন্য হাবে যুক্ত হোন
 Connect once to the phone that runs the hub: same Wi-Fi, its hotspot, or a VPN.	যে ফোনে হাব চলছে, তার সঙ্গে একবার যুক্ত হোন: একই ওয়াই-ফাই, হটস্পট বা VPN দিয়ে।
@@ -1459,6 +1461,8 @@ Nobody is live	এখন কেউ লাইভ নেই
 When a device on this hub goes live, it shows here.	এই হাবের কোনো ডিভাইস লাইভ হলেই এখানে দেখা যাবে।
 Any device connected to the hub can go live, one broadcast each. A phone's videos come straight from that phone, not through the hub's.	হাবে যুক্ত যেকোনো ডিভাইস লাইভ হতে পারে, প্রতিটি একটি করে ব্রডকাস্ট। ফোনের ভিডিও সরাসরি ওই ফোন থেকেই আসে, হাবের ফোন হয়ে নয়।
 Scan to open	স্ক্যান করে খুলুন
+{} is connected over http://. It can come back over https:// with a new pairing code.	{} যুক্ত আছে http:// দিয়ে। নতুন পেয়ারিং কোড দিয়ে https://-এ আবার যুক্ত হতে পারবে।
+{} are connected over http://. They can come back over https:// with a new pairing code.	{} যুক্ত আছে http:// দিয়ে। নতুন পেয়ারিং কোড দিয়ে এগুলো https://-এ আবার যুক্ত হতে পারবে।
 Certificate saved. Install it as a trusted CA on the other device.	সার্টিফিকেট সেভ হয়েছে। অন্য ডিভাইসে এটি trusted CA হিসেবে ইনস্টল করুন।
 Connect a computer or any browser on the same network.	একই নেটওয়ার্কের কম্পিউটার বা যেকোনো ব্রাউজার যুক্ত করুন।
 1 · Open the address	১ · ঠিকানাটি খুলুন
@@ -1466,10 +1470,17 @@ On the other device, open one of these in a browser.	অন্য ডিভা�
 2 · Enter a pairing code	২ · পেয়ারিং কোড লিখুন
 Codes work once and last two minutes.	একটি কোড একবারই চলে, মেয়াদ দুই মিনিট।
 Encrypted in a browser	ব্রাউজারেও এনক্রিপ্ট
+Once on each device.	প্রতি ডিভাইসে একবার।
 Optional. Once on each device.	না করলেও চলে। প্রতি ডিভাইসে একবার।
 Let browsers use https://	ব্রাউজারে https:// চালু
 On: browsers that trust this phone's certificate can use https://. Others may show a warning when they try https:// first.	চালু: যেসব ব্রাউজার এই ফোনের সার্টিফিকেট বিশ্বাস করে, সেগুলোতে https:// চলবে। বাকিগুলো আগে https:// খুলতে গিয়ে সতর্কবার্তা দেখাতে পারে।
 Off: browsers always get http://, even when the address is typed without it, so there's no warning. Qefto apps always encrypt.	বন্ধ: ব্রাউজার সব সময় http:// পায়, ঠিকানায় তা না লিখলেও, তাই সতর্কবার্তা আসে না। Qefto অ্যাপ সব সময় এনক্রিপ্ট করে।
+Encrypted browsers only	শুধু এনক্রিপ্ট করা ব্রাউজার
+On: browsers can only use https://, which is encrypted. Qefto phones connect as before.	চালু: ব্রাউজারে শুধু https:// চলবে, যা এনক্রিপ্ট করা। Qefto আছে এমন ফোন আগের মতোই যুক্ত হবে।
+Off: browsers can connect without encryption, over http://.	বন্ধ: ব্রাউজার এনক্রিপশন ছাড়াই http:// দিয়ে যুক্ত হতে পারে।
+Disconnect 1 browser?	১টি ব্রাউজার বিচ্ছিন্ন করবেন?
+Disconnect {} browsers?	{}টি ব্রাউজার বিচ্ছিন্ন করবেন?
+Turn on	চালু করুন
 Share public certificate	পাবলিক সার্টিফিকেট শেয়ার করুন
 Save .cer	.cer সেভ করুন
 SHA-256 fingerprint: check it matches on the other device	SHA-256 ফিঙ্গারপ্রিন্ট: অন্য ডিভাইসেরটির সঙ্গে মিলিয়ে নিন
@@ -1531,6 +1542,7 @@ On https:// addresses, browsers say “Your connection is not private” until t
 Qefto phones don't need this: their pairing code also proves it's this phone. A browser can't check that, so the certificate is how it knows.	Qefto আছে এমন ফোনে এটি লাগে না: পেয়ারিং কোডই প্রমাণ করে যে এটি এই ফোন। ব্রাউজার তা যাচাই করতে পারে না, তাই সার্টিফিকেট দেখে বোঝে।
 If the name doesn't open, use the address with numbers: some networks and older phones (Android 11 and earlier) can't look names up.	নামে না খুললে সংখ্যার ঠিকানাটি ব্যবহার করুন: কিছু নেটওয়ার্ক ও পুরোনো ফোন (অ্যান্ড্রয়েড ১১ বা আগের) নাম খুঁজে পায় না।
 On Wi-Fi and the hotspot, browsers connect without encryption, so there's no warning page. Others on the same network could see or change what you send. For private files, use the Qefto app: it always encrypts. Tailscale and other VPNs encrypt it too.	ওয়াই-ফাই ও হটস্পটে ব্রাউজার এনক্রিপশন ছাড়াই যুক্ত হয়, তাই সতর্কবার্তার পেজ আসে না। একই নেটওয়ার্কের অন্যরা আপনার পাঠানো জিনিস দেখে ফেলতে বা বদলে দিতে পারে। গোপন ফাইলের জন্য Qefto অ্যাপ ব্যবহার করুন, সেটি সব সময় এনক্রিপ্ট করে। Tailscale ও অন্য VPN-ও এনক্রিপ্ট করে।
+The browser warns about the certificate until it trusts this phone. The steps are below.	এই ফোনকে বিশ্বাস না করা পর্যন্ত ব্রাউজার সার্টিফিকেট নিয়ে সতর্ক করবে। কী করতে হবে, তা নিচে আছে।
 Send {} to the other phone with Share certificate, or copy it over USB.	{} ফাইলটি “শেয়ার” দিয়ে অন্য ফোনে পাঠান, অথবা USB দিয়ে কপি করুন।
 On that phone open Settings and search for “CA certificate” (usually Security › More security settings › Encryption & credentials › Install a certificate › CA certificate).	ওই ফোনে Settings খুলে “CA certificate” খুঁজুন (সাধারণত Security › More security settings › Encryption & credentials › Install a certificate › CA certificate)।
 Tap Install anyway, unlock, and pick {}. Android only allows this in Settings; no app can do it for you.	Install anyway-তে ট্যাপ করে আনলক করুন, তারপর {} নির্বাচন করুন। অ্যান্ড্রয়েড এটি শুধু Settings থেকেই করতে দেয়, কোনো অ্যাপ করে দিতে পারে না।
@@ -1569,6 +1581,7 @@ Receiving {} files. They're saved in Received.	{}টি ফাইল আসছ�
 Declined	নেওয়া হয়নি
 Text from {}	{} থেকে লেখা এসেছে
 {} is live	{} এখন লাইভ
+{} joined your hub	{} হাবে যুক্ত হয়েছে
 {} sends a file	{} একটি ফাইল পাঠাচ্ছে
 {} sends {} files	{} {}টি ফাইল পাঠাচ্ছে
 {} more waiting	আরও {}টি অপেক্ষায়
@@ -1862,7 +1875,6 @@ Queue	সারি
 Track progress and open saved files.	ডাউনলোড কতদূর এগোল দেখুন, সেভ হওয়া ফাইল খুলুন।
 Notifications are off	নোটিফিকেশন বন্ধ আছে
 Downloads keep running. Their progress shows here instead of in the notification shade.	ডাউনলোড চলতে থাকবে। তবে অগ্রগতি নোটিফিকেশনে নয়, এখানে দেখা যাবে।
-Turn on	চালু করুন
 Nothing downloading	এখন কিছু ডাউনলোড হচ্ছে না
 No finished downloads	এখনো কোনো ডাউনলোড শেষ হয়নি
 No failed or cancelled downloads	ব্যর্থ বা বাতিল কিছু নেই
@@ -1962,10 +1974,15 @@ Quick download	দ্রুত ডাউনলোড
 Add to queue	সারিতে যোগ করুন
 Queued in Qefto	Qefto-র সারিতে যোগ হয়েছে
 # ShareNotices
+Qefto phone · encrypted	এনক্রিপ্ট করা · Qefto ফোন
+Browser · not encrypted	এনক্রিপশন নেই · ব্রাউজার
+Browser · encrypted	এনক্রিপ্ট করা · ব্রাউজার
 The hub phone	হাবের ফোন
 1 video to watch	দেখার জন্য ১টি ভিডিও
 {} videos to watch	দেখার জন্য {}টি ভিডিও
 Texts and broadcasts from the hub	হাবের লেখা ও ব্রডকাস্ট
+Devices joining your hub	আপনার হাবে যুক্ত হওয়া ডিভাইস
+{}. Remove it if you don't know it.	{}। চিনতে না পারলে সরিয়ে দিন।
 Received files	প্রাপ্ত ফাইল
 {} and more	{} ও আরও কিছু
 Saved to Received	Received ফোল্ডারে সেভ হয়েছে

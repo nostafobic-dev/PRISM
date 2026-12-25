@@ -206,7 +206,7 @@ private fun HubSettingsPage(store: GrabStore, prefs: Preferences, snapshot: HubS
     val valid = number != null && number in 1024..65535
     QeftoPage {
         LargeTitle(tr("Settings"), intro = PageIntro("hub.settings", tr("How the hub listens and shares.")))
-        SectionCard(tr("Port"), detail = tr("Browsers open http://this-phone:{}", prefs.hubPort), icon = R.drawable.ic_wifi) {
+        SectionCard(tr("Port"), detail = if (prefs.encryptedOnly) tr("Browsers open https://this-phone:{}", prefs.hubPort) else tr("Browsers open http://this-phone:{}", prefs.hubPort), icon = R.drawable.ic_wifi) {
             Note(tr("Change it if another app already uses {}, or your network blocks it. Any number from 1024 to 65535.", Preferences.HUB_PORT))
             Unfold(prefs.hubPort != Preferences.HUB_PORT, above = {
                 Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
@@ -447,14 +447,17 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
 /**
  * The pairing code (beta59, owner: pairing happens once, here). A QEFTO phone scans the QR code, which carries this
  * phone's address, its certificate's fingerprint and the code; a browser types the code. While it's open, a fresh code
- * appears when one is used or runs out, so several devices can pair in a row. Done only hides it.
+ * appears when one is used or runs out, so several devices can pair in a row. Done only hides it. 2.1.1 (N-411): who
+ * joined while it's open stands under the time, each with Remove, as the notice at the top would be behind this window.
  */
 @Composable
 internal fun PairSheet(snapshot: HubSnapshot, onClose: () -> Unit) {
     val hub by HubService.current.collectAsStateWithLifecycle()
     var code by remember(hub) { mutableStateOf<Ticket?>(null) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var paired by remember { mutableStateOf(0) }
+    val before = remember(hub) { hub?.access?.peers().orEmpty().map { it.id }.toSet() }
+    var joined by remember(hub) { mutableStateOf(emptyList<HubPeer>()) }
+    androidx.compose.runtime.DisposableEffect(Unit) { RoomNotices.pairing.value = true; onDispose { RoomNotices.pairing.value = false } }
     // 2.0.1 part 4: a phone's attempt that didn't prove the code ends it (owner), and a phone on PRISM 2.0.0 or older
     // can't pair any more; both are said here.
     var refused by remember { mutableStateOf(false) }
@@ -467,7 +470,9 @@ internal fun PairSheet(snapshot: HubSnapshot, onClose: () -> Unit) {
             now = System.currentTimeMillis()
             val current = code
             val status = current?.let { access.status("pair", it.code) }
-            if (status == CodeStatus.Used) { paired++; refused = false; oldPhone = false; fx.confirm() }
+            if (status == CodeStatus.Used) { refused = false; oldPhone = false; fx.confirm() }
+            joined = access.peers().filter { it.id !in before }.reversed()
+            joined.forEach { RoomNotices.dismiss(RoomNotices.joinKey(it.id)) }
             if (status == CodeStatus.Refused) refused = true
             if (access.oldPhoneAt >= opened) oldPhone = true
             if (current == null || status != CodeStatus.Active) code = access.issue("pair")
@@ -488,16 +493,35 @@ internal fun PairSheet(snapshot: HubSnapshot, onClose: () -> Unit) {
                 refused -> tr("A phone tried a code that didn't match, so this is a new one.")
                 else -> ""
             }, StatusTone.Warning) {
-                Note(snapshot.nameUrl.ifBlank { url }.let { tr("Qefto phone: Hub › Scan QR code, or type {} and the code. Browser: open {} and type the code.", it.removePrefix("http://"), it) })
+                Note(snapshot.nameUrl.ifBlank { url }.let { tr("Qefto phone: Hub › Scan QR code, or type {} and the code. Browser: open {} and type the code.", it.substringAfter("://"), it) })
             }
             if (snapshot.urls.size > 1) GlassSelect(tr("Network"), url, snapshot.urls.map { it to it }, { chosen = it })
             dev.nostafobic.qefto.design.CodeBoxes(ticket.code, Modifier.qeftoFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.qefto.design.QeftoRadius.control)))
             // beta62 (owner): the code can be copied, as on the broadcast's viewer code.
             dev.nostafobic.qefto.design.CopyButton(ticket.code, Modifier.fillMaxWidth(), label = tr("Copy code"))
             val left = ((ticket.until - now) / 1000).coerceAtLeast(0)
-            Note(tr("Works once · {}s · a new code appears when it's used or runs out", left) + if (paired > 0) " · " + tr("{} paired", paired) else "", QeftoColors.Mint)
-            GlassProgress(((ticket.until - now).toFloat() / ticket.ttlMs).coerceIn(0f, 1f))
+            Note(tr("Works once · {}s · a new code appears when it's used or runs out", left), QeftoColors.Mint)
+            Unfold(joined.isNotEmpty(), gap = QeftoSpace.m, above = { GlassProgress(((ticket.until - now).toFloat() / ticket.ttlMs).coerceIn(0f, 1f)) }) {
+                val rows = rememberLast(joined.takeIf { it.isNotEmpty() }).orEmpty()
+                Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
+                    GlassDivider()
+                    ComingRows(rows, key = { it.id }) { peer -> JoinedRow(peer) { HubService.remove(peer.id); joined = joined - peer } }
+                }
+            }
         }
+    }
+}
+
+/** A device that joined while the pairing window is open. */
+@Composable
+internal fun JoinedRow(peer: HubPeer, remove: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
+        dev.nostafobic.qefto.design.StateDot(if (peer.here) QeftoColors.Mint else QeftoColors.Faint, peer.here)
+        Column(Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+            QeftoText(tr("{} joined", peer.name), style = Qefto.type.headline)
+            Note(joinWords(peer))
+        }
+        GlassButton(tr("Remove"), remove, icon = R.drawable.ic_close, kind = ButtonKind.Danger)
     }
 }
 
@@ -679,6 +703,13 @@ internal fun QrImage(text: String, description: String, modifier: Modifier = Mod
 // Connect + Trust
 // ---------------------------------------------------------------------------------------------
 
+/** Who "Encrypted browsers only" disconnects, by [names]. */
+internal fun leavingWords(names: List<String>): String = when (names.size) {
+    1 -> tr("{} is connected over http://. It can come back over https:// with a new pairing code.", names[0])
+    2 -> tr("{} are connected over http://. They can come back over https:// with a new pairing code.", tr("{} and {}", names[0], names[1]))
+    else -> tr("{} are connected over http://. They can come back over https:// with a new pairing code.", tr("{} and {} more", names.take(2).joinToString(", "), names.size - 2))
+}
+
 /** Hub › Browser setup: trusting this phone's certificate in a browser, its addresses, and the pairing code. */
 @Composable
 internal fun BrowserSetupPage(snapshot: HubSnapshot, model: HubViewModel, back: () -> Unit) {
@@ -710,21 +741,38 @@ internal fun BrowserSetupPage(snapshot: HubSnapshot, model: HubViewModel, back: 
                 }
             }
             if (snapshot.nameUrl.isNotBlank()) Note(HubTrust.NAME)
-            if (snapshot.urls.any { it.startsWith("http://") }) WarningNote(HubTrust.PLAIN)
+            // 2.1.1 (N-410): the warning is about http://; with the switch below on, what's left of it is on a VPN, which encrypts it.
+            if (snapshot.urls.any { it.startsWith(if (snapshot.encryptedOnly) "https://" else "http://") })
+                ViewSwitch(snapshot.encryptedOnly, label = "What browsers get") { only -> if (only) Note(HubTrust.ONLY) else WarningNote(HubTrust.PLAIN) }
             GlassDivider()
             SectionTitle(tr("2 · Enter a pairing code"), tr("Codes work once and last two minutes."))
             GlassButton(tr("Pairing code"), { pairing = true }, icon = R.drawable.ic_shield, kind = ButtonKind.Primary, enabled = snapshot.ready)
         }
         GlassPanel {
-            SectionTitle(tr("Encrypted in a browser"), tr("Optional. Once on each device."))
-            // beta82 (owner, N-189): off by default, so a browser that tries https:// first (Brave, Chrome when the address
-            // is typed without http://) is turned away and opens the http:// page with no warning.
             val store = remember { GrabStore.get(context) }
             val prefs by store.settings.collectAsStateWithLifecycle()
+            SectionTitle(tr("Encrypted in a browser"), if (prefs.encryptedOnly) tr("Once on each device.") else tr("Optional. Once on each device."))
+            // beta82 (owner, N-189): off by default, so a browser that tries https:// first (Brave, Chrome when the address
+            // is typed without http://) is turned away and opens the http:// page with no warning.
             ToggleRow(tr("Let browsers use https://"),
                 if (prefs.browserTls) tr("On: browsers that trust this phone's certificate can use https://. Others may show a warning when they try https:// first.")
                 else tr("Off: browsers always get http://, even when the address is typed without it, so there's no warning. Qefto apps always encrypt."),
                 prefs.browserTls, { on -> store.setPreferences { it.copy(browserTls = on) } })
+            // 2.1.1 (N-410, the owner: "yes to all four"): turning it on needs the one above, and turning that off ends it.
+            var leaving by remember { mutableStateOf(emptyList<HubPeer>()) }
+            fun only(on: Boolean) = store.setPreferences { it.copy(encryptedOnly = on, browserTls = it.browserTls || on) }
+            ToggleRow(tr("Encrypted browsers only"),
+                if (prefs.encryptedOnly) tr("On: browsers can only use https://, which is encrypted. Qefto phones connect as before.")
+                else tr("Off: browsers can connect without encryption, over http://."),
+                prefs.encryptedOnly, { on ->
+                    val exposed = if (on) snapshot.peers.filter { it.exposed } else emptyList()
+                    if (exposed.isEmpty()) only(on) else leaving = exposed
+                })
+            if (leaving.isNotEmpty()) GlassDialog(onDismiss = { leaving = emptyList() },
+                title = if (leaving.size == 1) tr("Disconnect 1 browser?") else tr("Disconnect {} browsers?", leaving.size), actions = {
+                    GlassButton(tr("Keep"), { leaving = emptyList() }, icon = R.drawable.ic_check, kind = ButtonKind.Quiet)
+                    GlassButton(tr("Turn on"), { only(true); leaving = emptyList() }, icon = R.drawable.ic_shield, kind = ButtonKind.Primary)
+                }) { Note(leavingWords(leaving.map { it.name })) }
             Note(HubTrust.WHY)
             Note(HubTrust.PHONES)
             // beta55 (owner): button rows share the width equally instead of wrapping at different widths.
@@ -770,7 +818,7 @@ internal fun BrowserSetupPage(snapshot: HubSnapshot, model: HubViewModel, back: 
                     QeftoText(step, Modifier.weight(1f), style = Qefto.type.callout)
                 }
             }
-            HubTrust.secureAddresses(snapshot.urls).takeIf { it.isNotEmpty() }?.let { secure ->
+            HubTrust.secureAddresses(snapshot.urls).takeIf { it.isNotEmpty() && !snapshot.encryptedOnly }?.let { secure ->
                 Note(tr("Then open the https:// address instead: {}.", secure.joinToString(", ")))
             }
             WarningNote(tr("Never tap through the browser warning on a network you don't trust. If the fingerprint doesn't match, don't install the file."))

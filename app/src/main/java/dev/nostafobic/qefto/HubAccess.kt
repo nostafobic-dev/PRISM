@@ -22,9 +22,13 @@ internal fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".for
  */
 internal data class HubPeer(val id: String, val name: String, val until: Long, val app: Boolean = false,
     val address: String = "", val plain: Boolean = false,
+    /** 2.1.1 (N-410): it came by a VPN's address of this phone; the VPN encrypts what a [plain] browser sends. */
+    val vpn: Boolean = false,
     /** 2.1.1 (N-399): when it last answered, once it has stopped answering; 0 while it's here. */
     val away: Long = 0) {
     val here get() = away == 0L
+    /** Others on the network could read what goes between it and this phone. */
+    val exposed get() = plain && !vpn
     fun json() = obj("id" to id, "name" to name, "host" to (id == "host"), "app" to (app || id == "host"))
 }
 /** A one-time code. [ttlMs] is relative so browsers never depend on the host's clock (F-02 §2.9). */
@@ -66,6 +70,10 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
     private val seen = mutableMapOf<String, Pair<Long, Long>>()
     val host = HubPeer("host", "Qefto phone", Long.MAX_VALUE)
     var removed: (String) -> Unit = {}
+    /** Before [removed], with the connection the device said goodbye on; null when it didn't leave by itself. */
+    var cut: (String, Closeable?) -> Unit = { _, _ -> }
+    /** 2.1.1 (N-411): a device paired; asked on its own connection's thread, before it has its answer. */
+    var joined: (HubPeer) -> Unit = {}
     /** 2.0.1 part 4: phones pair by EC J-PAKE ([HubPake]); the runs in progress. */
     val pake = PakeDesk(object : PakeBook {
         override fun secret(client: String) = pairingSecret(client)
@@ -180,25 +188,30 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
         if (graced["pair"]?.code == code) graced.remove("pair")
     }
 
-    @Synchronized fun pair(name: String, code: String, address: String, app: Boolean = false, plain: Boolean = false): String {
-        val label = name.filter { !it.isISOControl() }.trim().take(48)
-        insist(label.isNotBlank(), 400, msg("Enter a device name."))
-        insist(peers().size <= 32, 409, msg("Disconnect a device before pairing another."))
-        consume("pair", code, address)
-        return token().also { key -> sessions[key] = HubPeer(id(), label, now() + 4 * 3_600_000L, app, address, plain).also { saw(it.id) } }
+    fun pair(name: String, code: String, address: String, app: Boolean = false, plain: Boolean = false, vpn: Boolean = false): String {
+        val key = token()
+        val peer = synchronized(this) {
+            val label = name.filter { !it.isISOControl() }.trim().take(48)
+            insist(label.isNotBlank(), 400, msg("Enter a device name."))
+            insist(peers().size <= 32, 409, msg("Disconnect a device before pairing another."))
+            consume("pair", code, address)
+            HubPeer(id(), label, now() + 4 * 3_600_000L, app, address, plain, vpn).also { sessions[key] = it; saw(it.id) }
+        }
+        joined(peer)
+        return key
     }
 
     /**
      * 2.1.1 (N-404): a device another hub vouched for ([CastTicket]), under the id it has there: a broadcasting phone's
      * viewers. A new ticket takes the place of the device's last session of the same kind.
      */
-    @Synchronized fun admit(guest: CastGuest, address: String, plain: Boolean): String {
+    @Synchronized fun admit(guest: CastGuest, address: String, plain: Boolean, vpn: Boolean = false): String {
         insist(guest.id.isNotBlank() && guest.name.isNotBlank(), 400, msg("Enter a device name."))
         sessions.entries.removeAll { it.value.id == guest.id && it.value.plain == plain || it.value.until <= now() }
         insist(sessions.size < 128, 429, msg("Too many devices. Try again later."))
         // The hub's own phone is "host" there; here that name is this phone's.
         val id = if (guest.id == "host") HUB_PHONE else guest.id
-        return token().also { key -> sessions[key] = HubPeer(id, guest.name.take(48), now() + 4 * 3_600_000L, guest.app, address, plain).also { saw(it.id) } }
+        return token().also { key -> sessions[key] = HubPeer(id, guest.name.take(48), now() + 4 * 3_600_000L, guest.app, address, plain, vpn).also { saw(it.id) } }
     }
 
     /** 2.1.1 (N-406): a session for the hub's own phone at its own server, where it watches the browsers' broadcasts. */
@@ -248,6 +261,8 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
         val expired = synchronized(this) { sessions.values.filter { it.until <= now() }.map { it.id } }
         expired.forEach(::revoke)
     }
+    /** 2.1.1 (N-410): ends the sessions of the browsers that came over http://, where others on the network could read along. */
+    fun letGoExposed() = peers().filter { it.exposed }.forEach { revoke(it.id) }
     /** Ends [peerId]'s session and cuts what it has open, but not [over]: the connection it said goodbye on, kept for the answer. */
     fun revoke(peerId: String, over: Closeable? = null) {
         if (peerId == "host") return
@@ -257,6 +272,7 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
             wires.remove(peerId)?.toList().orEmpty()
         }
         connections.forEach { if (it !== over) runCatching { it.close() } }
+        cut(peerId, over)
         removed(peerId)
     }
     @Synchronized fun close() {

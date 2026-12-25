@@ -2110,7 +2110,6 @@ Join Wi-Fi or turn on this phone's hotspot first, so other devices can reach it.
 QR code to connect a phone to this hub	এই হাবে ফোন যুক্ত করার QR কোড
 A phone with PRISM, Qefto's old name, tried to connect. Install Qefto on that phone.	PRISM (Qefto-র পুরোনো নাম) আছে এমন একটি ফোন যুক্ত হতে চেয়েছিল। ওই ফোনে Qefto ইনস্টল করুন।
 A phone tried a code that didn't match, so this is a new one.	একটি ফোন থেকে ভুল কোড এসেছিল, তাই এটি নতুন কোড।
-{} paired	{}টি যুক্ত হয়েছে
 That QR code isn't a Qefto hub's pairing code.	এই QR কোড কোনো Qefto হাবের পেয়ারিং কোড নয়।
 {} or 192.168.1.5	{} বা 192.168.1.5
 Connecting…	যুক্ত হচ্ছে…
@@ -2901,3 +2900,23 @@ Saving {} in this device's Downloads.	{} এই ডিভাইসের Downloa
 Saving {} files in this device's Downloads.	{}টি ফাইল এই ডিভাইসের Downloads ফোল্ডারে সেভ হচ্ছে।
 Those aren't the files of this send.	এগুলো ওই ফাইলগুলো নয়।
 {} wants to send you {} files · open Receive to accept them.	{} আপনাকে {}টি ফাইল পাঠাতে চায় · নিতে “রিসিভ” খুলুন।
+
+# 2.1.1 · a safer hub: Encrypted browsers only (N-410), who joined (N-411)
+Encrypted browsers only	শুধু এনক্রিপ্ট করা ব্রাউজার
+On: browsers can only use https://, which is encrypted. Qefto phones connect as before.	চালু: ব্রাউজারে শুধু https:// চলবে, যা এনক্রিপ্ট করা। Qefto আছে এমন ফোন আগের মতোই যুক্ত হবে।
+Off: browsers can connect without encryption, over http://.	বন্ধ: ব্রাউজার এনক্রিপশন ছাড়াই http:// দিয়ে যুক্ত হতে পারে।
+Once on each device.	প্রতি ডিভাইসে একবার।
+Disconnect 1 browser?	১টি ব্রাউজার বিচ্ছিন্ন করবেন?
+Disconnect {} browsers?	{}টি ব্রাউজার বিচ্ছিন্ন করবেন?
+{} is connected over http://. It can come back over https:// with a new pairing code.	{} যুক্ত আছে http:// দিয়ে। নতুন পেয়ারিং কোড দিয়ে https://-এ আবার যুক্ত হতে পারবে।
+{} are connected over http://. They can come back over https:// with a new pairing code.	{} যুক্ত আছে http:// দিয়ে। নতুন পেয়ারিং কোড দিয়ে এগুলো https://-এ আবার যুক্ত হতে পারবে।
+The browser warns about the certificate until it trusts this phone. The steps are below.	এই ফোনকে বিশ্বাস না করা পর্যন্ত ব্রাউজার সার্টিফিকেট নিয়ে সতর্ক করবে। কী করতে হবে, তা নিচে আছে।
+Browsers open https://this-phone:{}	ব্রাউজারে খুলবে https://this-phone:{=}
+The hub now takes only encrypted browsers. Open {} and pair again.	হাবে এখন শুধু এনক্রিপ্ট করা ব্রাউজার যুক্ত হতে পারে। {=} খুলে আবার যুক্ত হোন।
+{} joined your hub	{} হাবে যুক্ত হয়েছে
+{} joined	{} যুক্ত হয়েছে
+Qefto phone · encrypted	এনক্রিপ্ট করা · Qefto ফোন
+Browser · encrypted	এনক্রিপ্ট করা · ব্রাউজার
+Browser · not encrypted	এনক্রিপশন নেই · ব্রাউজার
+{}. Remove it if you don't know it.	{}। চিনতে না পারলে সরিয়ে দিন।
+Devices joining your hub	আপনার হাবে যুক্ত হওয়া ডিভাইস

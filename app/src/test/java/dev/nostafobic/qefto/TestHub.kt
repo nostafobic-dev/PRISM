@@ -12,7 +12,8 @@ import javax.net.ssl.TrustManagerFactory
 
 /** A real HubHttp over TLS with a private CA, for end-to-end tests; [plainHttp] also serves browsers over plain HTTP (beta71). */
 internal class TestHub(routes: HubRoutes, plainHttp: Boolean = false, aliases: () -> Set<String> = { emptySet() },
-    browserTls: () -> Boolean = { true }, localNames: () -> Set<String> = { emptySet() }) : AutoCloseable {
+    browserTls: () -> Boolean = { true }, localNames: () -> Set<String> = { emptySet() },
+    encryptedOnly: () -> Boolean = { false }, vpn: Boolean = false) : AutoCloseable {
     val client: SSLContext
     /** How a QEFTO app connects (beta82): [client]'s TLS after QEFTO's hello. */
     val app get() = HubHello.factory(client.socketFactory) { true }
@@ -32,7 +33,7 @@ internal class TestHub(routes: HubRoutes, plainHttp: Boolean = false, aliases: (
         val trusted = KeyStore.getInstance("PKCS12").apply { load(null); setCertificateEntry("qefto", ca) }
         val tm = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(trusted) }
         client = SSLContext.getInstance("TLS").apply { init(null, tm.trustManagers, null) }
-        http = HubHttp("127.0.0.1", 0, ssl, routes, aliases, plainHttp, browserTls, localNames)
+        http = HubHttp("127.0.0.1", 0, ssl, routes, aliases, plainHttp, browserTls, localNames, encryptedOnly, vpn)
         http.start(3000, true)
     }
 

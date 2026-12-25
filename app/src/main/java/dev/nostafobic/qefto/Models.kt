@@ -154,6 +154,8 @@ data class Preferences(
     val bar: String = "glass",
     /** beta82 (N-189): browsers may use https:// on the hub (Browser setup › Encrypted in a browser); off, they get http://. */
     val browserTls: Boolean = false,
+    /** 2.1.1 (N-410): Browser setup › Encrypted browsers only: http:// isn't served, but on a VPN's address. Never on without [browserTls]. */
+    val encryptedOnly: Boolean = false,
     /** 2.1.0 (N-341): You → Style → Effects: "auto", or "high", "balanced" or "basic" to lock it ([EffectsChoice]). */
     val effects: String = "auto",
     /** 2.1.1 (N-387): the language's tag, "en" or "bn" (You → Language, the welcome tour). */
@@ -192,7 +194,7 @@ class GrabStore private constructor(context: Context) {
         dev.nostafobic.qefto.design.QeftoLooks.kept(prefs.getString("dayLook", "light") ?: "light", "light"),
         dev.nostafobic.qefto.design.QeftoLooks.kept(prefs.getString("nightLook", "dark") ?: "dark", "dark"),
         prefs.getString("motion", "classic") ?: "classic", prefs.getString("bar", "glass") ?: "glass",
-        prefs.getBoolean("browserTls", false),
+        prefs.getBoolean("browserTls", false), prefs.getBoolean("browserTls", false) && prefs.getBoolean("encryptedOnly", false),
         EffectsChoice.of(prefs.getString("effects", null)).key,
         dev.nostafobic.qefto.design.QeftoLang.current.tag,
     ))
@@ -207,7 +209,8 @@ class GrabStore private constructor(context: Context) {
     }
 
     @Synchronized fun setPreferences(update: (Preferences) -> Preferences) {
-        val next = update(config.value)
+        // Without https:// for browsers there would be no way in for them at all.
+        val next = update(config.value).let { if (it.encryptedOnly && !it.browserTls) it.copy(encryptedOnly = false) else it }
         prefs.edit().putBoolean("rgb", next.rgb).putString("destination", next.destination.json().toString())
             .putString("videoFormat", next.videoFormat).putString("audioFormat", next.audioFormat)
             .putInt("videoHeight", next.videoHeight).putString("audioBitrate", next.audioBitrate)
@@ -218,7 +221,7 @@ class GrabStore private constructor(context: Context) {
             .putInt("largeMb", next.largeMb).putBoolean("toured", next.toured).putBoolean("sideHoldHint", next.sideHint)
             .putString("dayLook", next.dayLook).putString("nightLook", next.nightLook)
             .putString("motion", next.motion).putString("bar", next.bar).remove("icons")
-            .putBoolean("browserTls", next.browserTls).putString("effects", next.effects)
+            .putBoolean("browserTls", next.browserTls).putBoolean("encryptedOnly", next.encryptedOnly).putString("effects", next.effects)
             .putString("language", next.language).apply()
         config.value = next
         dev.nostafobic.qefto.design.QeftoStyle.set(next.motion, next.bar)
