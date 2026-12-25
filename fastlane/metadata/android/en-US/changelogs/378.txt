@@ -1,0 +1,8 @@
+Qefto now speaks Bangla: the whole app, its notifications, and the pages a browser opens on the hub. Switch in You.
+
+• Any phone or browser on a hub can go live, with a password if you want
+• Transfers: one card for each send, with all its files
+• Take only some of what you're offered
+• A broadcast's videos have a page of their own, with search
+• Long films open again from Continue watching
+• Swiping through a video follows your finger

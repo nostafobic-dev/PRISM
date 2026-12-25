@@ -2,9 +2,12 @@
 
 Newest first.
 
-## 2.1.1 · not built yet
+## 2.1.1-rc2 (378) · 2026-12-25 · test build
 
-What comes after the test build below.
+Your list after 2.1.1-rc1, all three parts in one build: Transfers, every phone and browser can broadcast, and the fixes. Each part has its own **Test this**.
+
+- **It updates your own Qefto** (it's signed with your release key, as 2.1.0's test builds were) and keeps its files, settings and accounts. Android doesn't go back to an older version without uninstalling, so 2.1.0 can't be put back over it. 2.1.1-rc1 was an app of its own beside it: it stays, and can be uninstalled.
+- **Put it on every phone you test with.** Going live from a joined phone needs it on the hub's phone too.
 
 **The list after 2.1.1-rc1, part 3 of 3: Transfers**
 
