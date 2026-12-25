@@ -10,6 +10,7 @@
 - **See who joins your hub.** You're told at once, with **Remove** beside it.
 - **Encrypted browsers only.** A switch in **Hub → Browser setup** for networks you don't trust. Qefto phones are always encrypted.
 - **The Safe opens with your phone's PIN, pattern or password** if you turn it on.
+- **A stronger Safe.** With fingerprint unlock on, the key on your phone is locked by the fingerprint itself. Nothing to do: it changes over when you update.
 
 ## Better and fixed
 
@@ -34,15 +35,15 @@ Download **`QEFTO-2.2.0-arm64-v8a.apk`**; it fits almost every phone. Not sure, 
 <details>
 <summary>SHA-256 of each APK, and the signing certificate</summary>
 
-**2.2.0** (versionCode 380)
+**2.2.0** (versionCode 381)
 
 | File | SHA-256 |
 |---|---|
-| `QEFTO-2.2.0-arm64-v8a.apk` | `615ce2670f5fc4997c334a0b0f92de6e3b7a684037782c034c2630a9a1e393bf` |
-| `QEFTO-2.2.0-armeabi-v7a.apk` | `8f5294ce42ac7fae10a19e062eca107888645a8f0c70018e1b49501fcd258e2e` |
-| `QEFTO-2.2.0-x86.apk` | `5b39d33a2f026412031fa2e4c885910fe63e8ce5cd5ab602c2302be0f357741f` |
-| `QEFTO-2.2.0-x86_64.apk` | `8f80e65df4c660977239eccb2e29448e5a5e2534c055f88f3dfc24e2aa5e7580` |
-| `QEFTO-2.2.0-universal.apk` | `24cbafee9afc1366b26e34bdc6b3ca77b3fc81380c66722eb629f7d1f5d2d1e7` |
+| `QEFTO-2.2.0-arm64-v8a.apk` | `00ea125012ff73c15eca281e76c19694ed8162c52614be6dbdadbd1ad88eab9f` |
+| `QEFTO-2.2.0-armeabi-v7a.apk` | `f1bc47e3190046177ac5510daf4cfd3bfec458a7de64f88a16ed0241ba0ac925` |
+| `QEFTO-2.2.0-x86.apk` | `0107602da813439ed2b7172b3227df93b32cc752c61cc757af76c262f188b7a9` |
+| `QEFTO-2.2.0-x86_64.apk` | `93b86d7a024c569a72066dadc994a9cb3a198408788803315fb053d74b901c3f` |
+| `QEFTO-2.2.0-universal.apk` | `8ce3402917f3cb874057e9705202ba90da34302ba1f550a03963c281ad3b8881` |
 
 Every APK is signed with the same key as PRISM 2.0.0. Its certificate's SHA-256:
 

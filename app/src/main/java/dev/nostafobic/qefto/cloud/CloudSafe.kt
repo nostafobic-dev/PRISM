@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import dev.nostafobic.qefto.cloud.Cloud.Companion.SAFE_KEYCHAIN
@@ -45,21 +46,55 @@ val Cloud.fingerprintOn get() = secrets.plain(SAFE_BIO) != null
 /** Whether the Safe asks for both the fingerprint and the passphrase. */
 val Cloud.strict get() = secrets.plain(SAFE_STRICT) == "1"
 /** Whether this phone keeps the Safe's key (sealed by the Keystore), so the passphrase is asked only once per phone. */
-val Cloud.safeRemembered get() = (fingerOn || safeScreenLock) && secrets.plain(SAFE_KEY) != null && !strict
+val Cloud.safeRemembered get() = (fingerOn || safeScreenLock) && safeKept && !strict
+private val Cloud.safeKept get() = secrets.plain(SAFE_KEY) != null || safeKeeping
 
 /**
  * Opens the Safe with the key this phone keeps, after a fingerprint, or the phone's screen lock where the person turned
  * that on (N-401); the Safe's own PIN or password is the other way in.
  */
 fun Cloud.openRememberedSafe(context: Context) {
-    val key = secrets.get(SAFE_KEY) ?: run { safeState.value = SafePhase.Locked(); return }
-    SafeLock.openSafe(context, finger = fingerOn, screenLock = safeScreenLock, other = if (safeUsesPin) tr("Use PIN") else tr("Use password")) { ok, error ->
-        if (ok) scope.launch { openSafe(key) } else safeState.value = SafePhase.Locked(error.orEmpty())
+    scope.launch {
+        // One being sealed right now is waited for.
+        sealOldSafeKey()
+        withContext(Dispatchers.Main) {
+            val kept = secrets.plain(SAFE_KEY) ?: run { safeState.value = SafePhase.Locked(); return@withContext }
+            SafeLock.openKept(context, place, kept, finger = fingerOn, screenLock = safeScreenLock, other = if (safeUsesPin) tr("Use PIN") else tr("Use password"),
+                lost = { forgetSafeKey() }) { key, error ->
+                if (key == null) { safeState.value = SafePhase.Locked(error.orEmpty()); return@openKept }
+                // A fingerprint set up since it was sealed: from now on that opens it too.
+                if (!SafeLock.madeFor(kept, SafeLock.waysIn(context, fingerOn, safeScreenLock))) keepSafeKey(key)
+                scope.launch { openSafe(key) }
+            }
+        }
     }
 }
 
 /** Stops keeping the Safe's key on this phone: the passphrase is asked next time. */
-fun Cloud.forgetSafeKey() = secrets.clear(SAFE_KEY)
+fun Cloud.forgetSafeKey() {
+    safeKeepRound.incrementAndGet(); safeKeeping = false
+    secrets.clear(SAFE_KEY)
+    SafeLock.forgetKept(place)
+}
+
+/** Every key of the Safe that this phone has, for good: signed out, or the Safe is gone. */
+internal fun Cloud.forgetSafeKeys() { forgetSafeKey(); SafeLock.forgetBoth(place) }
+
+/**
+ * 2.2.0 (N-413): a key kept before then was sealed so that QEFTO could open it without Android having asked anybody. It's
+ * sealed again the new way, with nothing to ask for, and the old one is gone. Also waits for a sealing under way.
+ */
+internal suspend fun Cloud.sealOldSafeKey() = safeKeep.withLock {
+    val round = safeKeepRound.get()
+    val old = secrets.plain(SAFE_KEY)?.takeUnless(SafeLock::isKept) ?: return@withLock
+    val key = secrets.open(old)
+    val ways = if (strict) 0 else SafeLock.waysIn(context, fingerOn, safeScreenLock)
+    val sealed = if (key == null || ways == 0) null else runCatching { SafeLock.keep(place, ways, key) }
+        .onFailure { QeftoLog.w("safe", "This phone can't seal the Safe's key: ${it.javaClass.simpleName}") }.getOrNull()
+    key?.fill(0)
+    // Turned off, sealed anew or signed out meanwhile: that counts.
+    if (round == safeKeepRound.get()) secrets.putPlain(SAFE_KEY, sealed) else SafeLock.forgetKept(place)
+}
 
 /**
  * Whether the person turned fingerprint unlock on. 2.1.0 (the owner after rc10: "after I open the safe, the
@@ -77,31 +112,54 @@ private val Cloud.fingerOn get() = when (secrets.plain(SAFE_FINGER_ON)) { "1" ->
 val Cloud.safeScreenLock get() = secrets.plain(SAFE_SCREEN_LOCK) == "1" && !strict
 
 /** The phone's screen lock as a way into the Safe, on or off (the Safe must be open for on: its key is kept from here). */
-fun Cloud.setSafeScreenLock(on: Boolean) {
+fun Cloud.setSafeScreenLock(on: Boolean, failed: (String) -> Unit = {}) {
     if (on && strict) return
     secrets.putPlain(SAFE_SCREEN_LOCK, if (on) "1" else null)
-    if (on) safeKey?.let { secrets.put(SAFE_KEY, it) } else if (!fingerOn) secrets.clear(SAFE_KEY)
+    // Off with the fingerprint still on: sealed again, for the fingerprint alone.
+    if (on || fingerOn) safeKey?.let { keepSafeKey(it, failed) } else forgetSafeKey()
 }
 
-/** Keeps the Safe's key after an unlock while a fingerprint or the screen lock may open it; otherwise forgets any kept before (up to rc10). */
-private fun Cloud.keepSafeKey(key: ByteArray) {
-    if (!fingerOn && !safeScreenLock) secrets.clear(SAFE_KEY) else if (!strict) secrets.put(SAFE_KEY, key)
+/**
+ * Keeps the Safe's key after an unlock while a fingerprint or the screen lock may open it; otherwise forgets any kept before
+ * (up to rc10). It's sealed for just those ways ([SafeLock.keep]), off the main thread; [failed] says so when this phone can't.
+ */
+private fun Cloud.keepSafeKey(key: ByteArray, failed: (String) -> Unit = {}) {
+    if (!fingerOn && !safeScreenLock) { forgetSafeKey(); return }
+    if (strict) return
+    val mine = safeKeepRound.incrementAndGet()
+    val copy = key.copyOf()
+    safeKeeping = true
+    scope.launch {
+        safeKeep.withLock {
+            if (mine != safeKeepRound.get()) { copy.fill(0); return@withLock }
+            val ways = SafeLock.waysIn(context, fingerOn, safeScreenLock)
+            val sealed = if (ways == 0) Result.success(null) else runCatching { SafeLock.keep(place, ways, copy) }
+            copy.fill(0)
+            // Turned off, or signed out, meanwhile: the pair just made goes too.
+            if (mine != safeKeepRound.get()) { SafeLock.forgetKept(place); return@withLock }
+            secrets.putPlain(SAFE_KEY, sealed.getOrNull())
+            safeKeeping = false
+            sealed.exceptionOrNull()?.let { e ->
+                QeftoLog.w("safe", "This phone can't seal the Safe's key: ${e.javaClass.simpleName}")
+                withContext(Dispatchers.Main) { failed(msg("This phone can't keep a fingerprint key ({}).", e.javaClass.simpleName)) }
+            }
+        }
+    }
 }
 
 /** Whether the Safe opens with a fingerprint on this phone, either way (the kept key or the fingerprint key). */
-val Cloud.safeFingerprint get() = fingerOn && (secrets.plain(SAFE_KEY) != null || fingerprintOn)
+val Cloud.safeFingerprint get() = fingerOn && (safeKept || fingerprintOn)
 
 /**
  * Fingerprint unlock on or off (beta21: one switch). On keeps the open Safe's key, opened by a fingerprint; off
  * forgets every key on this phone, so the PIN or password is asked each time (unless the screen lock may open it too).
  */
-fun Cloud.setSafeFingerprint(on: Boolean) {
+fun Cloud.setSafeFingerprint(on: Boolean, failed: (String) -> Unit = {}) {
     secrets.putPlain(SAFE_FINGER_OFF, null)
-    if (on) { secrets.putPlain(SAFE_FINGER_ON, "1"); safeKey?.let { secrets.put(SAFE_KEY, it) } }
-    else {
-        secrets.putPlain(SAFE_FINGER_ON, "0"); secrets.clear(SAFE_BIO, SAFE_STRICT); SafeLock.forget(place)
-        if (!safeScreenLock) secrets.clear(SAFE_KEY)
-    }
+    if (on) secrets.putPlain(SAFE_FINGER_ON, "1")
+    else { secrets.putPlain(SAFE_FINGER_ON, "0"); secrets.clear(SAFE_BIO, SAFE_STRICT); SafeLock.forgetBoth(place) }
+    // Off with the screen lock still on: sealed again, for the screen lock alone.
+    if (on || safeScreenLock) safeKey?.let { keepSafeKey(it, failed) } else forgetSafeKey()
 }
 
 /** Stops keeping the cloud's key on this phone: the passphrase or recovery key is asked at the next start. */
@@ -203,7 +261,7 @@ fun Cloud.unlockSafeWithFingerprint(context: Context) {
 
 /** Turns fingerprint unlock on (the Safe must be open) or off. */
 fun Cloud.setFingerprint(context: Context, on: Boolean, done: (String?) -> Unit) {
-    if (!on) { secrets.clear(SAFE_BIO, SAFE_STRICT); SafeLock.forget(place); done(null); return }
+    if (!on) { secrets.clear(SAFE_BIO, SAFE_STRICT); SafeLock.forgetBoth(place); done(null); return }
     val key = safeKey ?: return done(msg("Unlock the Safe first."))
     SafeLock.seal(context, place, key) { sealed, error ->
         if (sealed != null) secrets.putPlain(SAFE_BIO, CloudCrypto.b64(sealed))
@@ -237,7 +295,7 @@ fun Cloud.setStrict(on: Boolean) {
     if (fingerOn) secrets.putPlain(SAFE_FINGER_ON, "1")
     secrets.putPlain(SAFE_STRICT, if (on) "1" else null)
     // N-401: "both" means the Safe's own code and a finger, so the screen lock is no way in any more.
-    if (on) secrets.clear(SAFE_KEY, SAFE_SCREEN_LOCK) else safeKey?.let(::keepSafeKey)
+    if (on) { forgetSafeKey(); secrets.clear(SAFE_SCREEN_LOCK) } else safeKey?.let { keepSafeKey(it) }
 }
 
 private suspend fun Cloud.openSafe(key: ByteArray) {
@@ -276,7 +334,7 @@ internal fun Cloud.forgetSafe() {
     safeKeychain = null
     secrets.clear(SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT, SAFE_KEY, SAFE_TYPE, SAFE_FINGER_OFF, SAFE_FINGER_ON, SAFE_SCREEN_LOCK)
     safeIndexFile.delete()
-    runCatching { SafeLock.forget(place) }
+    forgetSafeKeys()
     safeThumbs.clear()
     place.cache(context, "safe-open").deleteRecursively()
     safeState.value = SafePhase.NotSetUp

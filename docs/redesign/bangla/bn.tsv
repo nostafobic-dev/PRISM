@@ -1642,6 +1642,7 @@ Turn on fingerprint unlock	আঙুলের ছাপে খোলা চা�
 Confirm it's you to unlock the Safe with your fingerprint	আঙুলের ছাপে সেফ খুলতে নিশ্চিত করুন, আপনিই এটি করছেন
 Fingerprint unlock was turned off. Use your passphrase.	আঙুলের ছাপে খোলা বন্ধ করা হয়েছে। পাসফ্রেজ দিন।
 A fingerprint was added or removed on this phone, so fingerprint unlock was reset. Use your passphrase, then turn it on again.	এই ফোনে আঙুলের ছাপ যোগ করা বা মোছা হয়েছে, তাই আঙুলের ছাপে খোলা রিসেট হয়ে গেছে। পাসফ্রেজ দিয়ে খুলে আবার চালু করুন।
+The fingerprints or the screen lock on this phone changed. Enter the Safe's passphrase once, and they open it again.	এই ফোনের আঙুলের ছাপ বা স্ক্রিন লক বদলেছে। একবার সেফ-এর পাসফ্রেজ দিন, তারপর আগের মতোই খুলবে।
 Fingerprint unlock isn't available right now. Use your passphrase.	এই মুহূর্তে আঙুলের ছাপে খোলা যাচ্ছে না। পাসফ্রেজ দিন।
 Unlock Safe	সেফ খুলুন
 Use your fingerprint	আঙুলের ছাপ দিন

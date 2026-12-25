@@ -1,7 +1,7 @@
 import {createRequire} from 'module'; const require=createRequire(import.meta.url); const {chromium}=require('playwright'); import fs from 'fs'; import http from 'http'; import path from 'path';
 const S='/tmp/claude-0/s/878759448097/scratchpad/',O=S+'page/out/',F=fs.readdirSync(S,{recursive:true}).filter(f=>/artifact-files\/.*\/fonts\/anek-400\.woff2$/.test(f))[0]; const L=F?S+F.replace('fonts/anek-400.woff2',''):O;
 const types={'.html':'text/html','.js':'text/javascript','.webp':'image/webp','.woff2':'font/woff2'};
-const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/index.html';for(const d of [O,L]){const f=path.join(d,p);if(fs.existsSync(f)){r.setHeader('content-type',types[path.extname(f)]||'');return r.end(fs.readFileSync(f))}}r.statusCode=404;r.end()}).listen(0);
+const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/index.html';for(const d of [O,L]){const top=path.resolve(d)+path.sep,f=path.resolve(top,'.'+p);if(f.startsWith(top)&&fs.existsSync(f)){r.setHeader('content-type',types[path.extname(f)]||'');return r.end(fs.readFileSync(f))}}r.statusCode=404;r.end()}).listen(0);
 const base='http://localhost:'+srv.address().port;
 const J='/root/.claude/projects/-home-user-QEFTO/93dd9bed-c5e1-5a1c-a405-caa3e48f8d4c/tool-results/';
 const docs={picks:{},fixes:{},notes:{}};for(const f of fs.readdirSync(J).filter(f=>f.startsWith('mcp-claude-artifacts-blob'))){const d=fs.readFileSync(J+f,'utf8').trim().split('\n').map(x=>JSON.parse(x));const k=d.length==40?'picks':'fixes';for(const x of d)docs[k][x.id]=x.data}

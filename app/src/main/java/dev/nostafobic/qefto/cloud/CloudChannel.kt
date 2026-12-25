@@ -423,6 +423,8 @@ private suspend fun Cloud.open(master: ByteArray) {
     phaseState.value = CloudPhase.Ready(account)
     versionState.value = engine.version + 1
     val known = secrets.text(SAFE_KEYCHAIN)?.let { runCatching { Keychain.read(it) }.getOrNull() }
+    // 2.2.0 (N-413): a key an older build kept is sealed the new way, once.
+    scope.launch { sealOldSafeKey() }
     if (known != null) foundSafe(known) else safeState.value = SafePhase.Checking
     scope.launch {
         runCatching { if (engine.sync()) changed(CloudSpace.Cloud) }

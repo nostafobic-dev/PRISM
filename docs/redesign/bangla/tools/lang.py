@@ -35,7 +35,7 @@ def keys(src):
 
 def page(html):
     """The texts of a page, as WebWords.kt finds them: between tags, and read out or shown in an empty field."""
-    html = re.sub(r'<svg.*?</svg>|<kbd>.*?</kbd>|<!--.*?-->|<script.*?</script>', '', html, flags=re.S)
+    html = re.sub(r'<svg.*?</svg>|<kbd>.*?</kbd>|<!--.*?--!?>|<script\b.*?</script\b[^>]*>', '', html, flags=re.S | re.I)
     plain_html = lambda t: t.replace('&lt;', '<').replace('&gt;', '>').replace('&quot;', '"').replace('&amp;', '&')
     found = [m.group().strip() for m in re.finditer(r'(?<=>)[^<>]*[A-Za-z][^<>]*(?=<)', html)] + [m.group(2) for m in re.finditer(r'\b(aria-label|placeholder|title|alt)="([^"]*[A-Za-z][^"]*)"', html)]
     return [plain_html(t) for t in found if t not in SAME]

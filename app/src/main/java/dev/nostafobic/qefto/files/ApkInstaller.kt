@@ -106,17 +106,27 @@ object ApkInstaller {
     private fun copyObb(zip: ZipFile) {
         val manifest = zip.getEntry("manifest.json")?.let { e -> runCatching { JSONObject(zip.getInputStream(e).bufferedReader().readText()) }.getOrNull() }
         val pkg = manifest?.optString("package_name").orEmpty()
+        val obb = File(Environment.getExternalStorageDirectory(), "Android/obb")
         zip.entries().asSequence().filter { !it.isDirectory && it.name.lowercase(Locale.US).endsWith(".obb") && !it.name.contains("..") }.forEach { entry ->
             runCatching {
-                val folder = entry.name.substringBeforeLast('/', "").substringAfterLast('/').ifBlank { pkg }
-                // rc28 (security check): the folder is a package name; the .xapk's own manifest said where, unchecked
-                // ("../../DCIM" put the file outside Android/obb).
-                if (!obbFolder(folder)) return@runCatching
-                val target = File(Environment.getExternalStorageDirectory(), "Android/obb/$folder/${entry.name.substringAfterLast('/')}")
+                val target = obbFile(obb, entry.name, pkg) ?: return@runCatching
                 target.parentFile?.mkdirs()
                 zip.getInputStream(entry).use { input -> target.outputStream().use { input.copyTo(it) } }
             }
         }
+    }
+
+    /**
+     * Where the game data [entry] of an .xapk goes under [obb]: in the folder of the package it names, or of [pkg]. Null for
+     * anywhere else. rc28 (security check): the folder is a package name; the .xapk's own manifest said where, unchecked
+     * ("../../DCIM" put the file outside Android/obb). 2.2.0: and wherever that leads, it's under [obb] or nowhere.
+     */
+    internal fun obbFile(obb: File, entry: String, pkg: String): File? {
+        val folder = entry.substringBeforeLast('/', "").substringAfterLast('/').ifBlank { pkg }
+        if (!obbFolder(folder)) return null
+        val top = obb.toPath().normalize()
+        val target = top.resolve(folder).resolve(entry.substringAfterLast('/')).normalize()
+        return if (target.startsWith(top) && target.parent == top.resolve(folder)) target.toFile() else null
     }
 
     /** rc28: an app's package name, the only folder an .xapk's game data may go into under Android/obb. */

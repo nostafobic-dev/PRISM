@@ -584,6 +584,9 @@
             android:theme="@style/Theme.Qefto" />
         <receiver android:name=".files.InstallReceiver" android:exported="false" />
         <receiver android:name=".ShareActionReceiver" android:exported="false" />
+        <!-- 2.2.0: Open on a notification (a received file, a link): shows nothing, passes on and is gone. -->
+        <activity android:name=".OpenActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true"
+            android:taskAffinity="" android:theme="@android:style/Theme.NoDisplay" />
         <!-- rc20: Stop on the folder backup notification. -->
         <receiver android:name=".cloud.CameraBackupStopReceiver" android:exported="false" />
     </application>

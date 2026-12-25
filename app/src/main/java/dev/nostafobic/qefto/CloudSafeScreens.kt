@@ -318,7 +318,8 @@ internal fun SafeSettingsDialog(cloud: Cloud, close: () -> Unit) {
         // N-401: the phone's own lock is a second switch, off until turned on. "Ask for both" leaves no room for it.
         val lockRow: @Composable () -> Unit = {
             ToggleRow(tr("Unlock with the phone's screen lock"), tr("Your phone's PIN, pattern or password. Anyone who knows it can open the Safe."), screenLock, { on ->
-                cloud.setSafeScreenLock(on); screenLock = cloud.safeScreenLock
+                cloud.setSafeScreenLock(on) { error -> cloud.setSafeScreenLock(false); screenLock = false; toast.show(told(error), error = true) }
+                screenLock = cloud.safeScreenLock
                 toast.show(when {
                     screenLock -> tr("The phone's screen lock opens the Safe too")
                     finger -> tr("The phone's screen lock no longer opens the Safe")
@@ -330,7 +331,8 @@ internal fun SafeSettingsDialog(cloud: Cloud, close: () -> Unit) {
             dev.nostafobic.qefto.design.Unfold(canLock && !strict, above = {
             dev.nostafobic.qefto.design.Unfold(finger, above = {
                 ToggleRow(tr("Unlock with fingerprint"), tr("On this phone only. The {} always works too.", word), finger, { on ->
-                    cloud.setSafeFingerprint(on); finger = cloud.safeFingerprint; strict = cloud.strict
+                    cloud.setSafeFingerprint(on) { error -> cloud.setSafeFingerprint(false); finger = false; toast.show(told(error), error = true) }
+                    finger = cloud.safeFingerprint; strict = cloud.strict
                     toast.show(when {
                         on -> tr("The Safe opens with your fingerprint on this phone")
                         screenLock -> tr("The Safe asks for the {} or the phone's screen lock", word)

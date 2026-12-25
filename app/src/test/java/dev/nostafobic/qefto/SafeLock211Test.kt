@@ -114,9 +114,9 @@ class SafeLock211Test {
     /** The app lock opens by itself on a phone without a screen lock. The Safe never may. */
     @Test fun aPhoneWithoutAScreenLockNeverOpensTheSafe() {
         context.screenLocked(false); context.fingerprint(false)
-        var answer: Boolean? = null
-        SafeLock.openSafe(context, finger = true, screenLock = true, other = "Use PIN") { ok, _ -> answer = ok }
-        assertEquals(false, answer)
+        var answer: ByteArray? = byteArrayOf(1)
+        SafeLock.openKept(context, cloud.place, "kept1:${BIOMETRIC_STRONG or DEVICE_CREDENTIAL}:AAAA", finger = true, screenLock = true, other = "Use PIN", lost = {}) { key, _ -> answer = key }
+        assertNull(answer)
         cloud.secrets.putPlain(Cloud.SAFE_KEY, "sealed"); cloud.setSafeScreenLock(true)
         cloud.openRememberedSafe(context)
         assertTrue(cloud.safeState.value !is SafePhase.Open)

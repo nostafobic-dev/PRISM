@@ -2,7 +2,9 @@
 
 Newest first.
 
-## 2.2.0 (380) · 2026-12-25 · for the owner's last test before the release
+## 2.2.0 (381) · 2026-12-25 · for the owner's last test before the release
+
+**380 is replaced by this one:** the same, with the points under Security.
 
 What was going to be 2.1.1 is **2.2.0** (the owner: with this many new features and security fixes, "the version jump should be v2.1.0→v2.2.0"). It holds everything in the test builds 2.1.1-rc1 to rc3 below, and these:
 
@@ -13,10 +15,19 @@ What was going to be 2.1.1 is **2.2.0** (the owner: with this many new features 
 - **✕ on the floating window stops the video,** as ✕ in the player does. Its sound used to go on in the app's bar. For sound only, there's Play as audio.
 - **A sideways swipe changes the view in Settings** (Media, Hub, Cloud, Files) **and in Transfers** (All, Sending, Receiving, Backup). It only pulled the page a little.
 
+**Security** (after GitHub's code scan of the project)
+- **The Safe's key on this phone is locked by your fingerprint itself.** With fingerprint or screen-lock unlock on, Android now opens that key, and only right after your fingerprint (or the phone's screen lock, if you turned that on). A phone that already has it on changes over by itself, with nothing to do. The Safe's PIN, password and recovery key work as always.
+- **A new fingerprint added to the phone doesn't open the Safe,** when only the fingerprint is turned on. The Safe asks for its PIN or password once and says why; after that every fingerprint on the phone opens it again.
+- **Open on a notification** (a received file, a link) goes through Qefto itself, and says so when no app can open it. Nothing used to happen then.
+- Two checks are stricter where the scan asked for it: where an .xapk's game data may go, and what a chosen video's address may stand for on the hub's page.
+
 **Changed**
 - **Transfers has an icon of its own,** two arrows, down and up, in place of Share's. What you send has an arrow up, as what you receive has one down.
 
 **Test this**
+- **The Safe first:** if fingerprint unlock is on, just open the Safe with your finger after updating. Lock it and open it again. Then in the Safe's settings turn "Unlock with fingerprint" off and on, and try the screen-lock switch too: each way should open it, and the PIN or password always.
+- With only the fingerprint on, add another fingerprint in Android's settings: the Safe should ask for its PIN or password once and say that the fingerprints changed. After that a finger opens it again.
+- Receive one file with Qefto in the background and tap the notification: it should open as before. The same with Open on a link from the hub's clipboard.
 - Play a video from the Library and tap the picture-in-picture button. Only the floating window should show, no bar above the tabs. Try its Pause, Next and full-screen buttons.
 - While it floats, tap another video in the Library: that one should open and play.
 - Float a video again and close it with the window's own ✕: the sound should stop and no bar should come.

@@ -284,6 +284,10 @@ class Cloud private constructor(internal val context: Context, val accountId: St
         internal set
     internal var safeKeychain: Keychain? = null
     @Volatile internal var safeKey: ByteArray? = null
+    /** 2.2.0 (N-413): the Safe's key is being sealed for this phone ([keepSafeKey]), one at a time; only the last asking counts. */
+    internal val safeKeep = kotlinx.coroutines.sync.Mutex()
+    @Volatile internal var safeKeeping = false
+    internal val safeKeepRound = java.util.concurrent.atomic.AtomicInteger()
     internal var pendingSafe: ByteArray? = null
     /** beta72 (N-163): this phone's last tidy of the cloud's log, for Settings. */
     data class TidyState(val at: Long = 0, val removed: Int = 0, val running: Boolean = false)

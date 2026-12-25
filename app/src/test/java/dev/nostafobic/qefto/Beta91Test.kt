@@ -279,6 +279,8 @@ class Beta91Test {
         RoomNotices.look(context, room, state(listOf(RoomClip("c10", "d1", "Laptop", "https://example.com")), cast("b2", "Screen", 0, true, false)))
         val linkNote = shadowOf(manager).allNotifications.first { it.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() == "Text from Laptop" }
         assertEquals(listOf("Copy", "Open"), linkNote.actions.map { it.title.toString() })
+        val open = shadowOf(linkNote.actions[1].actionIntent)
+        assertTrue(open.isImmutable); assertEquals(OpenActivity::class.java.name, open.savedIntent.component?.className); assertEquals("https://example.com", open.savedIntent.dataString)
     }
 
     @Test fun theHubPhoneHearsTextsFromItsDevicesAndShowsThemOnReceive() = runBlocking<Unit> {
@@ -310,9 +312,9 @@ class Beta91Test {
         assertEquals("Holiday.jpg", one.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
         assertEquals(listOf("Open"), one.actions.map { it.title.toString() })
         val open = shadowOf(one.contentIntent).savedIntent
-        assertEquals(Intent.ACTION_VIEW, open.action)
-        assertEquals("image/jpeg", open.type)
-        assertTrue(open.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+        // 2.2.0: through QEFTO's own screen, which passes the file on (SafeKey220Test).
+        assertEquals(OpenActivity::class.java.name, open.component?.className)
+        assertEquals("image/jpeg", open.type); assertEquals("content://media/external/downloads/7", open.dataString)
         assertNull("no names on the lock screen", one.publicVersion.extras.getCharSequence(Notification.EXTRA_TEXT))
         ReceivedNotice.saved(context, SavedFile(Uri.parse("content://media/external/downloads/8"), "Notes.pdf"))
         val two = shadowOf(manager).allNotifications.single()

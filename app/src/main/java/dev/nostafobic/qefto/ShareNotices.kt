@@ -189,7 +189,7 @@ internal object RoomNotices {
                     .setPublicVersion(Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_clipboard).setContentTitle(title).build())
                     .addAction(Notification.Action.Builder(null, tr("Copy"), copy).build())
                 link(notice.text)?.let { url ->
-                    val open = PendingIntent.getActivity(context, notice.key.hashCode() + 1, Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    val open = PendingIntent.getActivity(context, notice.key.hashCode() + 1, OpenActivity.intent(context, url, null, url.toString()),
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                     builder.addAction(Notification.Action.Builder(null, tr("Open"), open).build())
                 }
@@ -225,6 +225,31 @@ internal object RoomNotices {
 
     /** The text as a web link to open, if that's all it is. */
     fun link(text: String): Uri? = text.trim().takeIf { Regex("^https?://\\S+$", RegexOption.IGNORE_CASE).matches(it) }?.let(Uri::parse)
+}
+
+/**
+ * Open on a notification: a received file, or a link someone sent. 2.2.0: the notification names this screen of QEFTO's, which
+ * shows nothing and passes on to the app the person opens such things with; it used to leave the bare request with Android,
+ * where nothing at all happened when no app could open it. Not exported: only QEFTO's own notifications come here.
+ */
+class OpenActivity : android.app.Activity() {
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        val uri = intent.data
+        if (uri != null) try {
+            startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, intent.type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Exception) {
+            android.widget.Toast.makeText(applicationContext, tr("No app here opens {}.", intent.getStringExtra(NAME).orEmpty()), android.widget.Toast.LENGTH_LONG).show()
+        }
+        finish()
+    }
+
+    companion object {
+        private const val NAME = "name"
+        /** Opens [uri], a [type] of file (null: a link), called [name]. */
+        fun intent(context: Context, uri: Uri, type: String?, name: String) = Intent(context, OpenActivity::class.java).setDataAndType(uri, type).putExtra(NAME, name)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
 }
 
 /** A hub notification's button: Copy on a text (beta91), Cancel on a transfer, Remove on a device that joined. Not exported: only QEFTO can call it. */
@@ -289,8 +314,7 @@ internal object ReceivedNotice {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return false
         manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("Received files"), NotificationManager.IMPORTANCE_DEFAULT))
         val open = if (count == 1) PendingIntent.getActivity(context, ID,
-            Intent(Intent.ACTION_VIEW).setDataAndType(file.uri, GrabFiles.mimeType(file.name))
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
+            OpenActivity.intent(context, file.uri, GrabFiles.mimeType(file.name), file.name),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         else PendingIntent.getActivity(context, ID, Intent(context, QeftoActivity::class.java).putExtra("share", "receive")
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)

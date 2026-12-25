@@ -164,7 +164,9 @@ export function createGoLive(api) {
     }
   }
   async function look(file) {
-    const video = node("video"), url = URL.createObjectURL(file);
+    // Its address stands for a video or for nothing said, whatever the file calls itself: never for a page.
+    const type = file.type.startsWith("video/") ? file.type : "";
+    const video = node("video"), url = URL.createObjectURL(new Blob([file], {type}));
     const come = event => new Promise((good, bad) => {
       const timer = setTimeout(() => bad(Error("slow")), 8000);
       video.addEventListener(event, () => { clearTimeout(timer); good(); }, {once: true}); video.addEventListener("error", () => { clearTimeout(timer); bad(Error("unplayable")); }, {once: true});
