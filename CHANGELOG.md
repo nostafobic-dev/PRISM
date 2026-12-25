@@ -2,9 +2,12 @@
 
 Newest first.
 
-## 2.1.1 · not built yet
+## 2.1.1-rc3 (379) · 2026-12-25 · test build
 
-What comes after the test build below.
+A safer hub, and what the privacy policy says about it. Everything else is as in the test build below.
+
+- **It updates your own Qefto** (signed with your release key, as rc2 was) and keeps its files, settings and accounts.
+- **Put it on every phone you test with.** A phone with rc2 that broadcasts on the hub doesn't know the new switch.
 
 - **The privacy policy says what happens when a browser broadcasts:** its videos or screen, names, small pictures and password pass through the hub's phone, in memory only. The one exception is a temporary copy, made when someone watching in a browser picks another audio track or subtitles inside a video, and deleted after the broadcast. The policy isn't shown again.
 - **The policy also says** that others on the same network could "see or change" what a browser on http:// sends and receives, and what the new switch does. It isn't shown again for this either.
