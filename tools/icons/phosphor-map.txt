@@ -94,6 +94,8 @@ swap arrows-left-right
 subtitles subtitles
 sun sun
 theme_auto circle-half-tilt
+transfers arrows-down-up
+upload upload-simple
 trash trash
 video video-camera
 volume speaker-high

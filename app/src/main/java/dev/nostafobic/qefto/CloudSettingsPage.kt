@@ -74,7 +74,7 @@ internal fun CloudSettingsPage(cloud: Cloud, adding: () -> Unit) {
     var choosing by rememberSaveable { mutableStateOf(false) }
     dev.nostafobic.qefto.design.PageSwitch(choosing, label = "Backup folder page", forward = { _, to -> to }) { open ->
         // N-367: a page of its own, without the Settings page's switch under its title.
-        if (open) androidx.compose.runtime.CompositionLocalProvider(dev.nostafobic.qefto.ui.shell.LocalPageHeader provides null) { BackupFolderPage(close = { choosing = false }) { folder ->
+        if (open) dev.nostafobic.qefto.ui.shell.InnerPage { BackupFolderPage(close = { choosing = false }) { folder ->
             choosing = false
             val now = CameraBackup.settings(context)
             // rc34 (N-308): to the account on screen.

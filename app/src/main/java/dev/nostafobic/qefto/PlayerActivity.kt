@@ -86,6 +86,8 @@ class PlayerActivity : ComponentActivity() {
     private var secure = false
     /** 2.1.0 (owner after rc13): stopped and closing; nothing the stopped player says reaches the screen. */
     private var leaving = false
+    /** 2.2.0: the pop-up window has just gone: opened large again ([onResume] follows) or closed ([onStop] does). */
+    private var leftPip = false
     /** The item whose own shape (wide or upright) the screen was last turned to. */
     private var fitted: String? = null
     /** 2.1.1 (N-395): the shape the first video was opened in, known before it was read ([VideoShape]), until it's read. */
@@ -108,11 +110,16 @@ class PlayerActivity : ComponentActivity() {
     private var whereFor: String? = null
 
     override fun onStart() { super.onStart(); if (secure) secureShowing = true }
+    override fun onResume() { super.onResume(); leftPip = false }
     override fun onStop() {
         if (secure) secureShowing = false
         // A swipe the screen left under the finger doesn't hold the video (N-390).
         PlaybackService.letGo(null)
         super.onStop()
+        // 2.2.0: the pop-up window's own ✕ (or dragging it away) closes the video, as ✕ on the player does; its sound
+        // doesn't go on without it.
+        if (leftPip) { leftPip = false; actions.stop() }
+        else if (!isInPictureInPictureMode) floatingState.value = false
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -143,24 +150,17 @@ class PlayerActivity : ComponentActivity() {
             if (wide != landscape) lockOrientation(wide)
             turning = wide && !landscape
         }
-        val uris = IntentCompat.getParcelableArrayListExtra(intent, "uris", Uri::class.java).orEmpty()
-        val names = intent.getStringArrayListExtra("names").orEmpty()
-        val subtitles = intent.getStringArrayListExtra("subtitles").orEmpty()
-        val start = intent.getIntExtra("start", 0)
+        val asked = hasFiles(intent)
         // beta27: the app's one shared connection (see PlayerLink), so the mini player can't blank this picture.
         PlayerLink.acquire(this) { c ->
             if (isDestroyed) return@acquire
             controller = c
-            if (savedInstanceState == null && uris.isNotEmpty()) {
-                PlaybackService.markSecure(secure)
-                // N-352: what's opened plays as video, or as audio while Always play videos as audio is on.
-                c.trackSelectionParameters = audioOnly(c.trackSelectionParameters, view.alwaysAudio)
-                c.setMediaItems(uris.mapIndexed { i, uri -> mediaItem(uri, names.getOrNull(i), subtitles.getOrNull(i)) }, start.coerceIn(0, uris.size - 1), 0)
-                c.prepare(); c.play()
-            }
+            if (savedInstanceState == null && asked) play(c, intent)
+            // 2.2.0: nothing to show (closed meanwhile): not an empty song screen.
+            if (c.mediaItemCount == 0) { close(); return@acquire }
             c.addListener(listener)
             // beta38: joining a player that's already playing (mini player, turned screen): what it reports is real.
-            if (savedInstanceState != null || uris.isEmpty()) kind.trustAll(c.currentMediaItem?.mediaId)
+            if (savedInstanceState != null || !asked) kind.trustAll(c.currentMediaItem?.mediaId)
             refresh(c, null)
             tick(c)
         }
@@ -203,6 +203,44 @@ class PlayerActivity : ComponentActivity() {
         } }
         androidx.core.content.ContextCompat.registerReceiver(this, pipReceiver, android.content.IntentFilter(PIP_ACTION),
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
+    private fun hasFiles(intent: Intent) = !IntentCompat.getParcelableArrayListExtra(intent, "uris", Uri::class.java).isNullOrEmpty()
+
+    /** Plays the files [intent] asks for ([open]). */
+    private fun play(c: MediaController, intent: Intent) {
+        val uris = IntentCompat.getParcelableArrayListExtra(intent, "uris", Uri::class.java).orEmpty()
+        val names = intent.getStringArrayListExtra("names").orEmpty()
+        val subtitles = intent.getStringArrayListExtra("subtitles").orEmpty()
+        PlaybackService.markSecure(secure)
+        // N-352: what's opened plays as video, or as audio while Always play videos as audio is on.
+        c.trackSelectionParameters = audioOnly(c.trackSelectionParameters, view.alwaysAudio)
+        c.setMediaItems(uris.mapIndexed { i, uri -> mediaItem(uri, names.getOrNull(i), subtitles.getOrNull(i)) }, intent.getIntExtra("start", 0).coerceIn(0, uris.size - 1), 0)
+        c.prepare(); c.play()
+    }
+
+    /**
+     * 2.2.0: a file opened while this screen floats in its pop-up window: Android hands it here (there's only one player)
+     * and makes the window large. It used to be passed over, so the old video came back instead of the one tapped.
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // Only opened again ([expand]): what's playing.
+        if (leaving || !hasFiles(intent)) return
+        setIntent(intent)
+        secure = intent.getBooleanExtra("secure", false)
+        if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        secureShowing = secure && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        fitted = null; openedWide = null
+        controller?.let { play(it, intent) }
+    }
+
+    /** Leaves with nothing more to show; what plays, if anything, is left alone. */
+    private fun close() {
+        leaving = true
+        controller?.removeListener(listener)
+        finish()
+        leave(R.anim.player_minimize)
     }
 
     /** Copies what the screen shows out of the player; the queue is rebuilt only when the playlist changes. */
@@ -429,6 +467,7 @@ class PlayerActivity : ComponentActivity() {
             // Safe files never play outside the Safe: leaving the player closes them instead. 2.1.0 (owner after rc10:
             // "remove the minimize option too"; N-352): so does a video; a song (or a video as audio) carries on in the bar.
             if (secure || view.video) { stop(); return }
+            floatingState.value = false
             finish(); leave(R.anim.player_minimize)
         }
         override fun stop() {
@@ -437,8 +476,7 @@ class PlayerActivity : ComponentActivity() {
             // what it shows until it's gone: no more refreshes from here.
             leaving = true
             controller?.run { removeListener(listener); stop(); clearMediaItems() }
-            finish()
-            leave(R.anim.player_minimize)
+            close()
         }
         override fun jump(index: Int) { c?.run { seekTo(index, 0); play() } }
         override fun cycleRepeat() { c?.run { repeatMode = (repeatMode + 1) % 3 } }
@@ -738,7 +776,8 @@ class PlayerActivity : ComponentActivity() {
 
     private fun enterPip() {
         if (!view.video) return
-        runCatching { enterPictureInPictureMode(pipParams()) }
+        // Said before the app's page comes back under it, so its bar doesn't show for a moment.
+        floatingState.value = runCatching { enterPictureInPictureMode(pipParams()) }.getOrDefault(false)
     }
 
     /** Leaving the app while a video plays drops it into picture-in-picture (Android 11; 12+ enters on its own). */
@@ -750,9 +789,17 @@ class PlayerActivity : ComponentActivity() {
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         pip = isInPictureInPictureMode
+        if (pip) { floatingState.value = true; return }
+        // Closed, the screen has stopped by now; on some phones that comes a moment later ([onStop]).
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) actions.stop()
+        // Large again: a file opened meanwhile takes its own shape.
+        else { leftPip = true; controller?.let { refresh(it, null) } }
     }
 
     override fun onDestroy() {
+        // Taken away in its pop-up window without a word: closed all the same.
+        if (pip && isFinishing && !leaving) controller?.run { stop(); clearMediaItems() }
+        floatingState.value = false
         runCatching { unregisterReceiver(pipReceiver) }
         orientationWatch?.disable()
         controller?.removeListener(listener)
@@ -763,6 +810,9 @@ class PlayerActivity : ComponentActivity() {
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
+            // 2.2.0 (the owner's recording): emptied from elsewhere (the notification, the app's bar), there's nothing
+            // left to play here; it used to stay as a song screen that did nothing.
+            if (player.mediaItemCount == 0) { close(); return }
             if (events.contains(Player.EVENT_TRACKS_CHANGED)) chooseLoadedSubtitle(player)
             refresh(player, events)
         }
@@ -814,6 +864,10 @@ class PlayerActivity : ComponentActivity() {
 
         private fun rise(context: Context): Bundle? =
             runCatching { android.app.ActivityOptions.makeCustomAnimation(context, R.anim.player_open, R.anim.player_stay).toBundle() }.getOrNull()
+
+        private val floatingState = kotlinx.coroutines.flow.MutableStateFlow(false)
+        /** 2.2.0: a video floats in its pop-up window, with buttons of its own: the app's bar doesn't show it a second time. */
+        val floating: kotlinx.coroutines.flow.StateFlow<Boolean> = floatingState
 
         /** True while the player shows a file from the Safe, so the Safe doesn't lock (and delete it) underneath. */
         @Volatile var secureShowing = false

@@ -104,6 +104,8 @@ internal object PhosphorIcons {
         R.drawable.ic_subtitles to intArrayOf(R.drawable.ph_light_subtitles, R.drawable.ph_fill_subtitles),
         R.drawable.ic_sun to intArrayOf(R.drawable.ph_light_sun, R.drawable.ph_fill_sun),
         R.drawable.ic_theme_auto to intArrayOf(R.drawable.ph_light_theme_auto, R.drawable.ph_fill_theme_auto),
+        R.drawable.ic_transfers to intArrayOf(R.drawable.ph_light_transfers, R.drawable.ph_fill_transfers),
+        R.drawable.ic_upload to intArrayOf(R.drawable.ph_light_upload, R.drawable.ph_fill_upload),
         R.drawable.ic_trash to intArrayOf(R.drawable.ph_light_trash, R.drawable.ph_fill_trash),
         R.drawable.ic_video to intArrayOf(R.drawable.ph_light_video, R.drawable.ph_fill_video),
         R.drawable.ic_volume to intArrayOf(R.drawable.ph_light_volume, R.drawable.ph_fill_volume),

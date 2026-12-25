@@ -88,13 +88,13 @@ import kotlin.math.roundToInt
 /**
  * The one Settings page (the checkup's E11, N-367): the four sides' settings behind one switch, opened from You over the
  * tab you were on ([back] returns there). [section] is the side whose settings show; choosing another doesn't turn the
- * app to that side. Cloud's still ask to connect first when it isn't, as its tab did.
+ * app to that side, and neither does a sideways swipe, which goes to the next one (2.2.0). Cloud's still ask to connect first when it isn't, as its tab did.
  */
 @Composable
 internal fun SettingsPage(store: GrabStore, prefs: Preferences, section: Side, onSection: (Side) -> Unit, go: (dev.nostafobic.qefto.ui.shell.Destination) -> Unit,
     back: () -> Unit, notifications: () -> Unit) {
     CompositionLocalProvider(LocalPageBack provides back) {
-        SubTabs(Side.entries.map { it to it.title }, section, onSection) { side ->
+        SubTabs(Side.entries.map { it to it.title }, section, onSection, swipe = true) { side ->
             when (side) {
                 Side.Media -> MediaSettingsScreen(store, prefs)
                 Side.Hub -> HubScreen(store, prefs, side.settings, go, notifications)

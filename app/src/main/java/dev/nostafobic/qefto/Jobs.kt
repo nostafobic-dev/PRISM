@@ -34,7 +34,7 @@ import java.util.concurrent.atomic.AtomicLong
 
 /** What a job does, and the icon that says it. */
 internal enum class JobKind(@param:DrawableRes val icon: Int) {
-    Send(R.drawable.ic_share), Receive(R.drawable.ic_download), Download(R.drawable.ic_download), Upload(R.drawable.ic_cloud_upload),
+    Send(R.drawable.ic_upload), Receive(R.drawable.ic_download), Download(R.drawable.ic_download), Upload(R.drawable.ic_cloud_upload),
     CloudDownload(R.drawable.ic_download), Backup(R.drawable.ic_backup), Copy(R.drawable.ic_copy), Move(R.drawable.ic_move),
     Zip(R.drawable.ic_archive), Delete(R.drawable.ic_trash)
 }

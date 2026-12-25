@@ -195,11 +195,13 @@ fun LargeTitle(title: String, summary: String? = null, onBack: (() -> Unit)? = n
  * the switch stay where they are, without the whole page fading out and in; the highlight's place lives here
  * ([SegmentLens]), so it slides across even though each view draws its own switch. beta64: the view below slides in
  * from its side (the page motion). beta78 (owner chose "change the tab"): a sideways swipe on the page goes to the next
- * tab, like on every other tab; the views change by tapping the switch or dragging its highlight.
+ * tab, like on every other tab; the views change by tapping the switch or dragging its highlight. 2.2.0 (the owner:
+ * "Swipe to switch feature doesn't work on settings and transfer section"): with [swipe] the swipe changes the view
+ * instead, for a page over the tabs, which has no tab to go to. A page opened inside a view, without the switch, keeps still.
  */
 @Composable
 fun <T> SubTabs(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, dots: Set<T> = emptySet(),
-    content: @Composable (T) -> Unit) {
+    swipe: Boolean = false, content: @Composable (T) -> Unit) {
     val index = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
     val lens = dev.nostafobic.qefto.design.rememberSegmentLens(index)
     CompositionLocalProvider(LocalPageHeader provides {
@@ -208,7 +210,22 @@ fun <T> SubTabs(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Un
         // beta63 (owner): the view opens with QEFTO's page motion, from the switch you tapped; the title and switch,
         // the same on both views, stay still.
         val order = options.map { it.first }
-        dev.nostafobic.qefto.design.PageSwitch(selected, label = "Sub tab", pinHeader = true,
-            forward = { from, to -> order.indexOf(to) >= order.indexOf(from) }) { shown -> content(shown) }
+        fun beside(forward: Boolean) = order.getOrNull(index + if (forward) 1 else -1)
+        val inner = androidx.compose.runtime.remember { InnerPages() }
+        val swiped = if (!swipe) null else dev.nostafobic.qefto.design.PageSwipe(can = { inner.open == 0 && beside(it) != null }, go = { forward -> beside(forward)?.let(onSelect) })
+        dev.nostafobic.qefto.design.PageSwitch(selected, label = "Sub tab", pinHeader = true, swipe = swiped,
+            forward = { from, to -> order.indexOf(to) >= order.indexOf(from) }) { shown -> CompositionLocalProvider(LocalInnerPages provides inner) { content(shown) } }
     }
+}
+
+/** The pages open inside the views of a [SubTabs] now ([InnerPage]). */
+private class InnerPages { var open = 0 }
+private val LocalInnerPages = compositionLocalOf<InnerPages?> { null }
+
+/** A page of its own opened inside a view of [SubTabs] (a backup folder's, in Settings): no switch under its title, and a swipe stays on it. */
+@Composable
+fun InnerPage(content: @Composable () -> Unit) {
+    val pages = LocalInnerPages.current
+    androidx.compose.runtime.DisposableEffect(pages) { pages?.let { it.open++ }; onDispose { pages?.let { it.open-- } } }
+    CompositionLocalProvider(LocalPageHeader provides null, content = content)
 }

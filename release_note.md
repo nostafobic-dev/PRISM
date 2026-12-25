@@ -1,50 +1,48 @@
-# Qefto 2.1.0
+# Qefto 2.2.0
 
-**PRISM is now Qefto.** Same maker, same signing key, new name and look. Download videos, keep your files in your own encrypted Telegram cloud, manage your phone's files, and share or stream to the devices around you.
+**Qefto speaks Bangla now,** every phone and browser on your hub can go live, and the hub is safer.
 
 ## What's new
 
-- **A new look.** Twelve themes, six for the day and six for the night, with calmer colours, clearer text and smoother motion.
-- **Play as audio.** Any video can carry on like a song, with its picture off.
-- **A simpler player.** Previous and Next beside play, swipes that follow the video's length, and Back closes a video.
-- **Big playlists and channels.** 300 videos at a time without slowing down, with **Queue** always in reach.
-- **An easier hub.** One address to remember, `qefto.local`, safer pairing by code, and texts you can send to just the devices you pick.
-- **Free up space** lists every file it can remove from your phone because a copy is in your cloud. You untick what should stay.
-- **One Settings page,** one progress mark for everything that's running, and short tips that show you around.
-- **Clear copies after I leave.** Opened cloud files don't have to stay on your phone. Off until you turn it on.
-- **Forgot your Telegram password?** You can reset it with a code sent to your recovery email.
+- **বাংলা.** The whole app, its notifications and the pages a browser opens on your hub. Switch in **You → Language**, or in the welcome tour.
+- **Anyone on the hub can broadcast.** Every phone that joined can go live, with a password if you like, and a browser can share videos or its screen. A broadcast's videos have a page of their own, with search.
+- **Transfers.** One card for each send, with all its files. Tap it to see what went, what's next and what didn't go. Take only some of what you're offered, and send several files at once from a browser.
+- **See who joins your hub.** You're told at once, with **Remove** beside it.
+- **Encrypted browsers only.** A switch in **Hub → Browser setup** for networks you don't trust. Qefto phones are always encrypted.
+- **The Safe opens with your phone's PIN, pattern or password** if you turn it on.
 
 ## Better and fixed
 
-- Lighter on memory, with large clouds and on small phones too.
-- Transfers and folder backup are more reliable in the background, also with two Telegram accounts.
-- Broadcasts in a browser: joining again works at the first tap, and stopping a screen share no longer freezes the page.
-- App lock, the Safe and TalkBack support are more solid.
+- Long films open again from Continue watching, and swiping through a video follows your finger.
+- Picture-in-picture: no second bar for the same video, and tapping another video plays it.
+- Sending photos and videos: a grid by day, with sorting and search.
+- The hub's list shows who is really there, and one device can't take all its connections.
+- Settings and Transfers change view with a sideways swipe.
 
-And many more small fixes and improvements all over the app.
+And many smaller fixes. Everything is in the [changelog](https://github.com/nostafobic-dev/QEFTO/blob/main/CHANGELOG.md).
 
-## Coming from PRISM?
+**Update every phone on your hub.** Some of this needs 2.2.0 on both sides, broadcasting from a joined phone above all.
 
-Qefto installs **next to** PRISM, as a new app. Sign in to Telegram again and unlock your cloud with the same passphrase: your files are all there. Update every phone that uses your cloud or hub, because PRISM can't join a Qefto hub or read what Qefto adds to your cloud. Then uninstall PRISM. [Step by step](https://github.com/nostafobic-dev/QEFTO/blob/main/INSTALL.md#coming-from-prism)
+Coming from PRISM? Qefto installs next to it, as a new app. [Step by step](https://github.com/nostafobic-dev/QEFTO/blob/main/INSTALL.md#coming-from-prism)
 
 ## Install
 
-Download **`QEFTO-2.1.0-arm64-v8a.apk`**; it fits almost every phone. Not sure, or it won't install? Take the universal one. You need Android 11 or newer. [Install guide](https://github.com/nostafobic-dev/QEFTO/blob/main/INSTALL.md)
+Download **`QEFTO-2.2.0-arm64-v8a.apk`**; it fits almost every phone. Not sure, or it won't install? Take the universal one. You need Android 11 or newer. [Install guide](https://github.com/nostafobic-dev/QEFTO/blob/main/INSTALL.md)
 
 ## Check your download
 
 <details>
 <summary>SHA-256 of each APK, and the signing certificate</summary>
 
-**2.1.0** (versionCode 376)
+**2.2.0** (versionCode 380)
 
 | File | SHA-256 |
 |---|---|
-| `QEFTO-2.1.0-arm64-v8a.apk` | `06f6c3390e1a5177514ee0845f8975795532d7dff06625786d935f7e196fc9a6` |
-| `QEFTO-2.1.0-armeabi-v7a.apk` | `43e586874a4a9ddbe664d3ae42a8eaaf79a0b6978042c67fcdfb1fa688dbecfe` |
-| `QEFTO-2.1.0-x86.apk` | `d4ae85599dbfa897dbfdeb6335296a3e74633d9f4b003a1613a5f51e0df850e7` |
-| `QEFTO-2.1.0-x86_64.apk` | `3fb3abd2174fc05a37eab328611ee80d62319c1193a6d767147d59a859165f50` |
-| `QEFTO-2.1.0-universal.apk` | `ceec0fd48b0c40cbf942a65a64552f0a7f2c3721d7a2bf8e5040af33190b4c88` |
+| `QEFTO-2.2.0-arm64-v8a.apk` | `615ce2670f5fc4997c334a0b0f92de6e3b7a684037782c034c2630a9a1e393bf` |
+| `QEFTO-2.2.0-armeabi-v7a.apk` | `8f5294ce42ac7fae10a19e062eca107888645a8f0c70018e1b49501fcd258e2e` |
+| `QEFTO-2.2.0-x86.apk` | `5b39d33a2f026412031fa2e4c885910fe63e8ce5cd5ab602c2302be0f357741f` |
+| `QEFTO-2.2.0-x86_64.apk` | `8f80e65df4c660977239eccb2e29448e5a5e2534c055f88f3dfc24e2aa5e7580` |
+| `QEFTO-2.2.0-universal.apk` | `24cbafee9afc1366b26e34bdc6b3ca77b3fc81380c66722eb629f7d1f5d2d1e7` |
 
 Every APK is signed with the same key as PRISM 2.0.0. Its certificate's SHA-256:
 

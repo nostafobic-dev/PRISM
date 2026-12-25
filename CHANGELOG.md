@@ -2,6 +2,29 @@
 
 Newest first.
 
+## 2.2.0 (380) · 2026-12-25 · for the owner's last test before the release
+
+What was going to be 2.1.1 is **2.2.0** (the owner: with this many new features and security fixes, "the version jump should be v2.1.0→v2.2.0"). It holds everything in the test builds 2.1.1-rc1 to rc3 below, and these:
+
+**Fixed**
+- **A video in picture-in-picture no longer shows a second time in the app's bar.** The bar stood under the floating window with the same video, and closing the bar emptied the player: the window froze, and opened as a song screen where nothing worked.
+- **Whatever ends the video, its window or its player screen closes too,** instead of staying behind with nothing to play.
+- **Tapping another video while one floats plays the new one.** It used to bring the old one back.
+- **✕ on the floating window stops the video,** as ✕ in the player does. Its sound used to go on in the app's bar. For sound only, there's Play as audio.
+- **A sideways swipe changes the view in Settings** (Media, Hub, Cloud, Files) **and in Transfers** (All, Sending, Receiving, Backup). It only pulled the page a little.
+
+**Changed**
+- **Transfers has an icon of its own,** two arrows, down and up, in place of Share's. What you send has an arrow up, as what you receive has one down.
+
+**Test this**
+- Play a video from the Library and tap the picture-in-picture button. Only the floating window should show, no bar above the tabs. Try its Pause, Next and full-screen buttons.
+- While it floats, tap another video in the Library: that one should open and play.
+- Float a video again and close it with the window's own ✕: the sound should stop and no bar should come.
+- Play a video, go to the home screen (it floats), then open Qefto again: no bar either.
+- Play a song and leave the player: its bar should be there as always. The same for a video with ⋯ › Play as audio.
+- You → Settings: swipe left and right across the page. Then the same in Transfers (tap the mark at the top while something is sent, or right after).
+- In Settings › Cloud › Folder backup, open a folder to pick: a swipe there should not leave the page.
+
 ## 2.1.1-rc3 (379) · 2026-12-25 · test build
 
 A safer hub, and what the privacy policy says about it. Everything else is as in the test build below.

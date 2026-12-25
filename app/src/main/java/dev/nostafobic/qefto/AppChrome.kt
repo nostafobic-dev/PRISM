@@ -254,6 +254,7 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
 
     // beta21: something playing outside the player shows in the mini player above the tab bar (never a Safe file).
     val playing by PlaybackService.active.collectAsState()
+    val floating by PlayerActivity.floating.collectAsState()
     val safePlaying by PlaybackService.secure.collectAsState()
     // beta26: QEFTO's own picture viewer, opened from any page.
     val viewer = remember { ImageViewerState() }
@@ -409,7 +410,7 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
                         else YouButton(profile, problem) { you = true }
                     }
                 },
-                mini = if (playing && !safePlaying) ({ modifier -> MiniPlayer(modifier) }) else null,
+                mini = if (playing && !safePlaying && !floating) ({ modifier -> MiniPlayer(modifier) }) else null,
                 // rc11: a side picked in the sides menu arrives under the grown piece, with no qefto turn.
                 instantTurn = { sides.instant },
                 // Off the page while a tip that points at a spot is on it.

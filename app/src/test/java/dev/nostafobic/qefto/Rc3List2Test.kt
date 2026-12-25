@@ -114,7 +114,7 @@ class Rc3List2Test {
         assertEquals(listOf(IconStyle.Qefto, IconStyle.Light, IconStyle.Fill), IconStyle.entries.toList())
         val res = File("src/main/res/drawable").takeIf { it.isDirectory } ?: File("app/src/main/res/drawable")
         val ph = res.list().orEmpty().filter { it.startsWith("ph_") }
-        assertEquals("light and fill for each mapped icon", 2 * 108, ph.size)
+        assertEquals("light and fill for each mapped icon", 2 * 110, ph.size)
         assertTrue(ph.all { it.startsWith("ph_light_") || it.startsWith("ph_fill_") })
         val tools = File("../tools/icons/phosphor.py").takeIf { it.isFile } ?: File("tools/icons/phosphor.py")
         assertTrue("the generator makes only those", tools.readText().contains("styles = [\"light\", \"fill\"]"))
