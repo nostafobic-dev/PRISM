@@ -1,10 +1,10 @@
 Fixes from using 2.2.0, and a faster app.
 
-• Photos and videos from the cloud open at once, on their preview
-• A broadcast's password and videos can change while it's on, also in a browser
+• Photos and videos from the cloud open at once, and photos from a search stay in Qefto
+• A broadcast's password and videos can change while it's on, also in browsers
 • Files saved from the Safe arrive even if it locks meanwhile
 • App files open in the installer you use
-• Swipe to unlock from anywhere on the bar, right under your finger
+• Swipe to unlock from anywhere on the bar
 • Stop just the file that's going now
 • Progress counts the whole send
 • Page tabs sit beside the title

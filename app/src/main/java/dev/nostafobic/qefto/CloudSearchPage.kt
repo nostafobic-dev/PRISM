@@ -32,6 +32,7 @@ import dev.nostafobic.qefto.cloud.cover
 import dev.nostafobic.qefto.cloud.engineFor
 import dev.nostafobic.qefto.cloud.fetchToCache
 import dev.nostafobic.qefto.cloud.location
+import dev.nostafobic.qefto.cloud.saveAll
 import dev.nostafobic.qefto.cloud.search
 import dev.nostafobic.qefto.design.EmptyState
 import dev.nostafobic.qefto.design.GlassChoiceChip
@@ -83,6 +84,22 @@ internal fun CloudSearchPage(cloud: Cloud, prefs: Preferences, openFolder: (acco
     // The other accounts still opening (the one on screen is first in the list).
     val waking = remember(changed, clouds) { clouds.drop(1).count { it.phase.value !is CloudPhase.Ready } }
     val install = rememberInstaller()
+    val viewer = rememberImageViewer()
+    val page = dev.nostafobic.qefto.design.LocalPagePlace.current
+    val fly = dev.nostafobic.qefto.design.LocalFlyFx.current
+    val bounds = remember { HashMap<String, androidx.compose.ui.geometry.Rect>() }
+    fun keyOf(owner: Cloud, node: CloudNode) = owner.accountId + ":" + node.id
+    /** 2.2.1: a photo opens in Qefto's viewer, as in the explorer, swiping through the others it found; it went to another app. */
+    fun showPictures(owner: Cloud, node: CloudNode) {
+        val pictures = results.filter { it.second.kind == CloudNode.Kind.Image }
+        viewer.show(pictures.map { (from, n) ->
+            cloudPhoto(context, scope, from, n, CloudSpace.Cloud, keyOf(from, n)) {
+                fly.fly(R.drawable.ic_download, "tab:cloud-backup")
+                val where = prefs.destination.label
+                from.saveAll(listOf(n to emptyList()), prefs.destination, CloudSpace.Cloud) { r -> savedNote(r, where)?.let { (text, error) -> toast.show(text, error = error) } }
+            }
+        }, pictures.indexOfFirst { keyOf(it.first, it.second) == keyOf(owner, node) }.coerceAtLeast(0), boundsOf = { bounds[it] }, page = page)
+    }
 
     // rc38 (N-312): hold to select. [selected] holds node ids of [account]'s cloud ([selCloud]; null: none picked yet,
     // so the account on screen's results can be swept).
@@ -154,6 +171,7 @@ internal fun CloudSearchPage(cloud: Cloud, prefs: Preferences, openFolder: (acco
                     thumb = if (node.thumb != null || node.kind == CloudNode.Kind.Audio) ({ owner.cover(node, CloudSpace.Cloud) }) else null, onClick = {
                         if (selecting) pick(owner, node)
                         else if (node.folder) openFolder(owner.accountId, node.id)
+                        else if (node.kind == CloudNode.Kind.Image) showPictures(owner, node)
                         // beta32: a song found by search streams too (beta33: and a video).
                         else if (node.kind == CloudNode.Kind.Audio || node.kind == CloudNode.Kind.Video)
                             PlayerActivity.open(context, listOf(dev.nostafobic.qefto.cloud.CloudStreams.uri(CloudSpace.Cloud, node, owner.accountId)), listOf(node.name))
@@ -166,7 +184,7 @@ internal fun CloudSearchPage(cloud: Cloud, prefs: Preferences, openFolder: (acco
                                 else GrabFiles.open(context, GrabFiles.uriFor(context, file), node.name)
                             }.onFailure { if (it !is kotlinx.coroutines.CancellationException) toast.show(it.message?.let(::told) ?: tr("Couldn't open {}.", node.name), error = true) }
                         }
-                    }, onLongClick = { hold(owner, node) })
+                    }, onLongClick = { hold(owner, node) }, bounds = { bounds[keyOf(owner, node)] = it })
                 }
             }
             }

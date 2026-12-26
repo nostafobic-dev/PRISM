@@ -98,7 +98,9 @@ class OpenWithActivity : ComponentActivity() {
                 LaunchedEffect(Unit) {
                     viewer.show(listOf(ViewerItem(uri.toString(), name, System.currentTimeMillis(),
                         load = { max -> withContext(Dispatchers.IO) { OpenWith.decode(this@OpenWithActivity, uri, max) } },
-                        share = { runCatching { GrabFiles.open(this@OpenWithActivity, uri, name, share = true) } })), 0, { null })
+                        share = { runCatching { GrabFiles.open(this@OpenWithActivity, uri, name, share = true) } },
+                        // 2.2.1: a file this phone received; one that another app opened here has just come from there.
+                        openElsewhere = if (intent.getBooleanExtra(RECEIVED, false)) ({ openElsewhere(this@OpenWithActivity, uri, name) }) else null)), 0, { null })
                 }
                 // Closing the viewer closes this screen.
                 var seen by remember { mutableStateOf(false) }
@@ -106,6 +108,11 @@ class OpenWithActivity : ComponentActivity() {
                 ImageViewer(viewer)
             }
         }
+    }
+
+    companion object {
+        /** From Open on Qefto's own notification for a received file ([OpenActivity]). */
+        internal const val RECEIVED = "received"
     }
 }
 

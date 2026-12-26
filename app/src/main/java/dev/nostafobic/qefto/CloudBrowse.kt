@@ -39,13 +39,10 @@ import dev.nostafobic.qefto.cloud.CloudIndex
 import dev.nostafobic.qefto.cloud.CloudNode
 import dev.nostafobic.qefto.cloud.CloudSpace
 import dev.nostafobic.qefto.cloud.cover
-import dev.nostafobic.qefto.cloud.delete
 import dev.nostafobic.qefto.cloud.engineFor
 import dev.nostafobic.qefto.cloud.fetchToCache
-import dev.nostafobic.qefto.cloud.keepSharpPreview
 import dev.nostafobic.qefto.cloud.makeFolder
 import dev.nostafobic.qefto.cloud.refresh
-import dev.nostafobic.qefto.cloud.safeImage
 import dev.nostafobic.qefto.cloud.save
 import dev.nostafobic.qefto.cloud.saveAll
 import dev.nostafobic.qefto.cloud.thumbnail
@@ -204,25 +201,11 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
     fun showPictures(node: CloudNode) {
         val pictures = entries.filter { it.kind == CloudNode.Kind.Image }
         viewer.show(pictures.map { n ->
-            ViewerItem(n.id, n.name, cloudDate(n),
-                load = { max ->
-                    if (safe) cloud.safeImage(n)
-                    else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        val file = cloud.fetchToCache(n, space)
-                        // beta91: a photo with an old, small preview gets a sharp one kept on this phone. 2.2.1: once the
-                        // photo is on screen; it was made first, and the photo waited for it.
-                        decodePicture(file, max).also { cloud.scope.launch { cloud.keepSharpPreview(n, file) } }
-                    }
-                },
-                preview = { cloud.thumbnail(n, space) },
-                openElsewhere = if (safe) null else ({ scope.launch { runCatching { openElsewhere(context, GrabFiles.uriFor(context, cloud.fetchToCache(n, space)), n.name) } } }),
-                save = if (safe) null else ({
-                    fly.fly(R.drawable.ic_download, "tab:cloud-backup")
-                    val where = prefs.destination.label
-                    cloud.saveAll(listOf(n to emptyList()), prefs.destination, space) { r -> savedNote(r, where)?.let { (text, error) -> toast.show(text, error = error) } }
-                }),
-                delete = { cloud.delete(n.id, space); true },
-            )
+            cloudPhoto(context, scope, cloud, n, space) {
+                fly.fly(R.drawable.ic_download, "tab:cloud-backup")
+                val where = prefs.destination.label
+                cloud.saveAll(listOf(n to emptyList()), prefs.destination, space) { r -> savedNote(r, where)?.let { (text, error) -> toast.show(text, error = error) } }
+            }
         }, pictures.indexOfFirst { it.id == node.id }.coerceAtLeast(0), boundsOf = { key -> gridTouch?.boundsOf(key) ?: bounds[key] }, page = page)
     }
     fun openNode(node: CloudNode) {

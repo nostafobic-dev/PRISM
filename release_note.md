@@ -12,6 +12,7 @@
 ## Fixed
 
 - **The Safe:** a file you save from it arrives, also when the Safe locks before it's done. The Safe still locks at once.
+- **Photos stay in Qefto:** one found with Cloud → Search, or received over the hub, opens in Qefto's own viewer, not in another app. Received videos and songs play in Qefto too.
 - **App files** open in the installer you use. Qefto asks once if there's more than one, and you can change it in **You → Settings → Files**.
 - **Player:** swipe to unlock from anywhere on the bar. The lock stays under your finger, and the controls come right in.
 - **Transfers:** stop just the file that's going now, for backups, sending and receiving. The progress at the top and in notifications counts the whole send.
@@ -36,7 +37,7 @@ Download **`QEFTO-2.2.1-arm64-v8a.apk`**; it fits almost every phone. Not sure, 
 <details>
 <summary>SHA-256 of each APK, and the signing certificate</summary>
 
-**2.2.1** (versionCode 383)
+**2.2.1** (versionCode 384)
 
 | File | SHA-256 |
 |---|---|

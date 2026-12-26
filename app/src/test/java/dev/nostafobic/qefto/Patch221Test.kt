@@ -14,6 +14,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import dev.nostafobic.qefto.design.LocalToast
+import dev.nostafobic.qefto.design.ToastState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -228,6 +239,45 @@ class Patch221Test {
         assertEquals("filmed upright", ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, opened(upright))
         assertEquals("the one tapped, not the first", ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE, opened(upright, film, start = 1))
         assertNull("once", VideoShape.read(film))
+    }
+
+    // --- Photos stay in Qefto -----------------------------------------------------------------------------------------
+
+    private fun photo(color: Int) = java.io.ByteArrayOutputStream().also { out ->
+        android.graphics.Bitmap.createBitmap(64, 48, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(color) }.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out)
+    }.toByteArray()
+
+    /** A photo found by Cloud › Search went to another app, once it was down and with nothing to say so. */
+    @Test fun aPhotoFoundInTheCloudOpensInQeftosViewer() {
+        val engine = CloudEngine(Channel(), CloudCrypto.randomKey(), temp.newFolder())
+        cloud.secrets.putPlain(Cloud.CONNECTED, "1")
+        cloud.openForTest(engine, null, null)
+        val named = listOf("Harbour dawn.jpg" to photo(0xFF2E7D32.toInt()), "Harbour notes.pdf" to ByteArray(500) { 3 }, "Harbour night.jpg" to photo(0xFF1565C0.toInt()), "Market.jpg" to photo(0xFF6A2C70.toInt()))
+        val nodes = runBlocking { named.map { (name, bytes) -> engine.upload(CloudSource(name, bytes.size.toLong(), GrabFiles.mimeType(name), 1_700_000_000_000, { ByteArrayInputStream(bytes) }), CloudIndex.ROOT) } }
+        val viewer = ImageViewerState()
+        compose.setContent {
+            CompositionLocalProvider(LocalImageViewer provides viewer, LocalToast provides remember { ToastState() }) {
+                QeftoTheme(dark = true) { Box { CloudSearchPage(cloud, Preferences(), openFolder = { _, _ -> }, moveToSafe = { _, _ -> }); ImageViewer(viewer) } }
+            }
+        }
+        val field = compose.onNode(hasSetTextAction())
+        field.performTextInput("harbour")
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("3 matches").fetchSemanticsNodes().isNotEmpty() }
+        field.assertIsFocused()
+        compose.onNodeWithText("Harbour night.jpg").performClick()
+        compose.waitUntil(10_000) { viewer.open || shadowOf(context).peekNextStartedActivity() != null }
+        assertTrue("in Qefto's viewer", viewer.open)
+        assertNull("and nowhere else", shadowOf(context).nextStartedActivity)
+        assertEquals("the photos it found, not the document", setOf("Harbour dawn.jpg", "Harbour night.jpg"), viewer.items.map { it.name }.toSet())
+        assertEquals("the one tapped", "Harbour night.jpg", viewer.items[viewer.start].name)
+        assertEquals("the photo itself", 64, runBlocking { viewer.items[viewer.start].load(2_000) }?.width)
+        compose.waitForIdle()
+        field.assertIsNotFocused()
+        // What Cloud's own viewer offers: save it, delete it, and another app when it's asked for.
+        val item = viewer.items[viewer.start]
+        assertTrue(item.save != null && item.openElsewhere != null)
+        assertTrue(runBlocking { item.delete!!() })
+        until { nodes.count { engine.index.get(it.id) != null } == 3 }
     }
 
     // --- The lock over a video ---------------------------------------------------------------------------------------

@@ -2,7 +2,7 @@
 
 Newest first.
 
-## 2.2.1 (383) · 2026-12-26
+## 2.2.1 (384) · 2026-12-26
 
 A round of fixes from using 2.2.0, and a Broadcast page that fits more. Not tried on a phone yet.
 
@@ -15,6 +15,8 @@ A round of fixes from using 2.2.0, and a Broadcast page that fits more. Not trie
 - **App files go to the installer you use.** With another installer on the phone, Qefto asks once which one to use and remembers it (You → Settings → Files → Installing apps). If Android already has it as the default, Qefto uses it without asking. App files in the Safe always use Android's own.
 - **Swipe to unlock in the player starts anywhere on the bar.** The lock goes to your finger as it lands and stays right under it, and it unlocks the moment you reach the end, without letting go; a quick swipe is enough. A touch near the end alone doesn't unlock.
 - **Unlocking a video is one smooth step.** The lock jumped back to the start and stood there for a moment while the controls came in over it. Now it stays where your finger took it, the bar goes, and the controls come in. While you swipe, the player no longer rebuilds itself with every movement, which made the lock trail behind.
+- **Photos stay in Qefto.** A photo you found with Cloud → Search was downloaded without a sign and then opened in another app. It opens in Qefto's own viewer now, like everywhere else: at once, with a swipe to the other photos the search found, and with Save, Delete and **Open in another app** on hand. The keyboard makes way for it, in Files' search too.
+- **Open on "Received a file"** shows a picture, and plays a video or song, in Qefto. Other files still go to the app you open them with.
 - **Stop for the file going now,** in Transfers and on the hub's page in a browser: for a backup, a send and what you're receiving. The rest goes on. Before, only files still waiting could be taken out.
 - **The hub's mark and the transfer notifications count the whole send.** They showed the file going right now and began again at 0 with each one, while the card beside them counted all of it.
 - **The hub's notification no longer says that sharing is on when no device can reach it.** Without Wi-Fi, hotspot or VPN it says so. If you then close Qefto from recents, the hub stops and the notification goes. A phone that broadcasts on someone else's hub does the same.
@@ -38,6 +40,8 @@ A round of fixes from using 2.2.0, and a Broadcast page that fits more. Not trie
 - **The order button:** Broadcast → Videos, bottom left. Also while watching someone's broadcast, and on the page a browser watches on.
 - **From a browser:** open the hub's page on a computer → Broadcast → pick a few videos. Add a password, show it, copy it, change it and remove it while another device watches: that device should go on. Open the videos, search, change the order, add one, then tick two and remove them. Tick all of them: it should ask before it stops.
 - **First opening from the cloud:** a photo, a video and a song you haven't opened on this phone before, on Wi-Fi and on mobile data. The photo should grow from its tile at once and turn sharp by itself. Swipe to the next one before it's sharp. The video should show its preview, then play without a black moment between. The same in the Safe. Then a photo with the internet off: its preview, and that it couldn't be opened.
+- **A photo from a search:** Cloud → Search, type part of a photo's name and tap it: it should open in Qefto, and a swipe should bring the next one found. Close it and the search should be as you left it. The same in Files → Search.
+- **A received file:** send one photo to this phone over the hub and tap the notification; then one video, and one PDF. The first two should open in Qefto, the PDF in your usual app.
 - **A phone video:** open a wide one and an upright one from Files and from the Library: each in its own shape from the start, as before, and sooner after the tap.
 - **Picking:** hold a photo in a full grid, tick a few and leave with ✕: the circles should come and go without a stutter. The same with videos.
 - **The Safe:** save a big file from it, go to Cloud → Backup while it downloads, and wait: it should end under Done and be in Downloads/Qefto/Cloud. Then the same with three files at once.

@@ -42,8 +42,12 @@ import dev.nostafobic.qefto.design.softEdges
 import dev.nostafobic.qefto.design.ErrorNote
 import dev.nostafobic.qefto.cloud.CloudNode
 import dev.nostafobic.qefto.cloud.CloudSpace
+import dev.nostafobic.qefto.cloud.delete
 import dev.nostafobic.qefto.cloud.engineFor
+import dev.nostafobic.qefto.cloud.fetchToCache
+import dev.nostafobic.qefto.cloud.keepSharpPreview
 import dev.nostafobic.qefto.cloud.makeFolder
+import dev.nostafobic.qefto.cloud.safeImage
 import dev.nostafobic.qefto.cloud.thumbnail
 import dev.nostafobic.qefto.design.ButtonKind
 import dev.nostafobic.qefto.design.GlassButton
@@ -62,6 +66,9 @@ import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.StatusTone
 import dev.nostafobic.qefto.design.ToggleRow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The date a cloud file shows and sorts by: when the file itself last changed, else when it was uploaded. */
 internal fun cloudDate(node: CloudNode) = if (node.modified > 0) node.modified else node.at
@@ -122,6 +129,31 @@ internal fun CloudEntryRow(node: CloudNode, items: Int, space: CloudSpace, selec
         thumbKey = node.id to node.thumb, thumb = thumb, bounds = bounds, description = described, opening = opening) {
         if (space == CloudSpace.Cloud && !node.encrypted) QeftoIcon(R.drawable.ic_lock_open_rot, tr("Not encrypted"), size = 14.dp, tint = QeftoColors.Caution)
     }
+}
+
+/**
+ * A cloud photo for Qefto's own viewer, the same from the explorer and from Search (2.2.1: Search handed it to another
+ * app). It opens on its preview and gets sharp once it's down. [save]: what Save does there; the Safe has none, nor
+ * another app.
+ */
+internal fun cloudPhoto(context: android.content.Context, scope: kotlinx.coroutines.CoroutineScope, cloud: Cloud, node: CloudNode, space: CloudSpace,
+    key: String = node.id, save: () -> Unit): ViewerItem {
+    val safe = space == CloudSpace.Safe
+    return ViewerItem(key, node.name, cloudDate(node),
+        load = { max ->
+            if (safe) cloud.safeImage(node)
+            else withContext(Dispatchers.IO) {
+                val file = cloud.fetchToCache(node, space)
+                // beta91: a photo with an old, small preview gets a sharp one kept on this phone. 2.2.1: once the
+                // photo is on screen; it was made first, and the photo waited for it.
+                decodePicture(file, max).also { cloud.scope.launch { cloud.keepSharpPreview(node, file) } }
+            }
+        },
+        preview = { cloud.thumbnail(node, space) },
+        openElsewhere = if (safe) null else ({ scope.launch { runCatching { openElsewhere(context, GrabFiles.uriFor(context, cloud.fetchToCache(node, space)), node.name) } } }),
+        save = save.takeIf { !safe },
+        delete = { cloud.delete(node.id, space); true },
+    )
 }
 
 /** Picks a cloud folder to move into (beta34), like the Files side's: open folders, go up, make a new one. */

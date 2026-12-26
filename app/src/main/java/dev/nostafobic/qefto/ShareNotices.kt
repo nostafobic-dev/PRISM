@@ -249,15 +249,18 @@ internal object RoomNotices {
 
 /**
  * Open on a notification: a received file, or a link someone sent. 2.2.0: the notification names this screen of QEFTO's, which
- * shows nothing and passes on to the app the person opens such things with; it used to leave the bare request with Android,
- * where nothing at all happened when no app could open it. Not exported: only QEFTO's own notifications come here.
+ * shows nothing and passes on; it used to leave the bare request with Android, where nothing at all happened when no app
+ * could open it. 2.2.1: a picture, video or song stays in Qefto ([OpenWithActivity]), as everywhere else in it; the rest
+ * goes to the app the person opens such things with. Not exported: only QEFTO's own notifications come here.
  */
 class OpenActivity : android.app.Activity() {
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
         val uri = intent.data
         if (uri != null) try {
-            startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, intent.type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+            val own = uri.scheme == "content" && listOf("image/", "video/", "audio/").any { intent.type.orEmpty().startsWith(it) }
+            startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, intent.type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                .apply { if (own) setClass(this@OpenActivity, OpenWithActivity::class.java).putExtra(OpenWithActivity.RECEIVED, true) })
         } catch (_: Exception) {
             android.widget.Toast.makeText(applicationContext, tr("No app here opens {}.", intent.getStringExtra(NAME).orEmpty()), android.widget.Toast.LENGTH_LONG).show()
         }

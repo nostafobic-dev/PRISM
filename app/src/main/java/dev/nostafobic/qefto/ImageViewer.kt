@@ -218,8 +218,12 @@ internal fun ImageViewer(state: ImageViewerState) {
     // 2.2.1: the ones that are whole (or can't be had): the pictures beside the one on screen are fetched only then, so a
     // photo from the cloud has the connection to itself.
     val whole = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     LaunchedEffect(state.open, state.session) {
         if (state.open) {
+            // 2.2.1: opened from a search, the keyboard stood over the lower half of the picture.
+            focus.clearFocus(); keyboard?.hide()
             // After rc10: a page zoomed when the last opening closed (Back closes while zoomed) no longer stops the swipe.
             chrome = true; drop.snapTo(0f); closingTo = null; closedAt = null; pageGone = false; zoomedPage = -1
             appear.snapTo(0f)

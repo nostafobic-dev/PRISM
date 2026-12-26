@@ -293,13 +293,21 @@ class SafeKey220Test {
 
     @Test fun `Open on a notification goes through Qefto's own screen`() {
         val file = android.net.Uri.parse("content://media/external/downloads/7")
-        val ask = OpenActivity.intent(context, file, "image/jpeg", "Holiday.jpg")
+        val ask = OpenActivity.intent(context, file, "application/pdf", "Ticket.pdf")
         assertEquals("it names who gets it", android.content.ComponentName(context, OpenActivity::class.java), ask.component)
         val app = shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>())
         val screen = org.robolectric.Robolectric.buildActivity(OpenActivity::class.java, ask).create().get()
         val passed = app.nextStartedActivity
-        assertEquals(android.content.Intent.ACTION_VIEW, passed.action); assertEquals(file, passed.data); assertEquals("image/jpeg", passed.type)
+        assertEquals(android.content.Intent.ACTION_VIEW, passed.action); assertEquals(file, passed.data); assertEquals("application/pdf", passed.type)
+        assertNull("whichever app opens such files", passed.component)
         assertTrue("the file may be read", passed.flags and android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION != 0); assertTrue(screen.isFinishing)
+        // 2.2.1: what Qefto shows and plays itself stays here; a received photo went to another app.
+        for (type in listOf("image/jpeg", "video/mp4", "audio/mpeg")) {
+            org.robolectric.Robolectric.buildActivity(OpenActivity::class.java, OpenActivity.intent(context, file, type, "Holiday")).create()
+            val own = app.nextStartedActivity
+            assertEquals(type, android.content.ComponentName(context, OpenWithActivity::class.java), own.component)
+            assertEquals(android.content.Intent.ACTION_VIEW, own.action); assertEquals(file, own.data); assertEquals(type, own.type)
+        }
         // Nothing opens it: that's said, where nothing used to happen.
         app.checkActivities(true)
         val other = org.robolectric.Robolectric.buildActivity(OpenActivity::class.java, OpenActivity.intent(context, file, "x/y", "notes.xyz")).create().get()
