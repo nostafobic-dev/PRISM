@@ -1,0 +1,10 @@
+Fixes from using 2.2.0, and more room on every page.
+
+• See, change or add a broadcast's password while it's on
+• Files saved from the Safe arrive even if it locks meanwhile
+• App files open in the installer you use
+• Swipe to unlock from anywhere on the bar
+• Stop just the file that's going now
+• Progress counts the whole send
+• The hub's notification goes when no device can reach it
+• Page tabs sit beside the title

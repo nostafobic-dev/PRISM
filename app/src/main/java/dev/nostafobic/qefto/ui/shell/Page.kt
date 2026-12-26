@@ -3,6 +3,7 @@ package dev.nostafobic.qefto.ui.shell
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -24,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,21 +34,29 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.qefto.R
 import dev.nostafobic.qefto.design.GlassIconButton
-import dev.nostafobic.qefto.design.GlassSegmented
+import dev.nostafobic.qefto.design.MinTouch
+import dev.nostafobic.qefto.design.PageViews
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
+import dev.nostafobic.qefto.design.ViewTabs
+import dev.nostafobic.qefto.design.forText
+import dev.nostafobic.qefto.design.pageViews
 import dev.nostafobic.qefto.design.tr
+import dev.nostafobic.qefto.design.viewTabsWidth
 
 /** Padding that keeps page content clear of the floating top bar and tab bar. */
 val LocalPagePadding = compositionLocalOf { PaddingValues(16.dp) }
 
-/** Something a tab shows right under its page title, such as the switch between a tab's two views. */
-val LocalPageHeader = compositionLocalOf<(@Composable () -> Unit)?> { null }
+/** The views of the tab a page is in ([SubTabs]): its title carries the switch between them. */
+val LocalPageViews = compositionLocalOf<PageViews?> { null }
 
 /** N-367: where a page opened over a tab goes back to (Settings): its title gets the back button unless it has its own. */
 val LocalPageBack = compositionLocalOf<(() -> Unit)?> { null }
@@ -158,40 +168,60 @@ private fun ReportCollapse(state: LazyListState) {
 }
 
 /**
- * Large title at the top of a page, with an optional back button for nested pages and the tab's header below it.
+ * Large title at the top of a page, with an optional back button for nested pages and the switch between the page's
+ * [views]. 2.2.1: the switch is slim and stands beside the title, so the page starts a row higher; where the two don't fit
+ * beside each other (many or long names, larger text, a [trailing] of its own) it's a slim row under the title.
  * [summary] is live information about the page (counts, a folder's path, the account) and always shows; [intro] is the
  * page's explanation, shown until the page has been left once (2.1.0 part 3, N7: [PageIntros]). With both, the
  * explanation follows the summary on the same line.
  */
 @Composable
 fun LargeTitle(title: String, summary: String? = null, onBack: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null,
-    intro: PageIntro? = null) {
-    // beta64: in a tab with views, the title and the switch stay still while the view moves (the page motion's pin).
-    // beta78 (owner's recordings, chose "control under title"): the switch comes right under the title, so the two are
-    // one still band in the same place on every view; each view's own line comes under the switch and moves with it.
+    intro: PageIntro? = null, views: PageViews? = LocalPageViews.current) {
+    // beta64: in a tab with views, the title and the switch stay still while the view moves (the page motion's pin). The
+    // two are one still band in the same place on every view (beta78); each view's own line comes under it and moves with it.
     val pin = dev.nostafobic.qefto.design.LocalHeaderPin.current
-    val header = LocalPageHeader.current
-    Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp)) {
+    val back = onBack ?: LocalPageBack.current
+    // 2.1.0 part 3 (N4, N-330): sentence case and the text colour in every theme (beta65 set some in capitals and
+    // in the theme's second colour, `palette.title`, which the opening still uses).
+    val large = Qefto.type.largeTitle
+    val small = large.copy(fontSize = large.fontSize * 0.8f, lineHeight = large.lineHeight * 0.8f)
+    val usual = if (shortScreen()) small else large
+    @Composable
+    fun Line(style: TextStyle, lines: Int = Int.MAX_VALUE, end: (@Composable () -> Unit)? = trailing) =
         Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
-            val back = onBack ?: LocalPageBack.current
             if (back != null) GlassIconButton(R.drawable.ic_chevron_back, tr("Back"), back)
-            // 2.1.0 part 3 (N4, N-330): sentence case and the text colour in every theme (beta65 set some in capitals and
-            // in the theme's second colour, `palette.title`, which the opening still uses).
-            QeftoText(title, style = Qefto.type.largeTitle.let { if (shortScreen()) it.copy(fontSize = it.fontSize * 0.8f, lineHeight = it.lineHeight * 0.8f) else it }, color = Qefto.palette.ink,
-                modifier = Modifier.weight(1f).semantics { heading() })
-            trailing?.invoke()
+            QeftoText(title, style = style, color = Qefto.palette.ink, maxLines = lines, modifier = Modifier.weight(1f).semantics { heading() })
+            end?.invoke()
         }
-        if (header != null) Column(Modifier.padding(top = QeftoSpace.s, bottom = QeftoSpace.xs)
-            .then(if (pin == null) Modifier else Modifier.onGloballyPositioned { pin.header = it })) { header() }
+    Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp)) {
+        if (views == null) Line(usual)
+        else BoxWithConstraints(if (pin == null) Modifier else Modifier.onGloballyPositioned { pin.header = it }) {
+            val room = maxWidth - viewTabsWidth(views) - QeftoSpace.m - if (back != null) MinTouch + QeftoSpace.m else 0.dp
+            val fits = if (trailing != null) null else titleThatFits(title, listOf(usual, small), room)
+            if (fits != null) Line(fits, lines = 1) { ViewTabs(views) }
+            else Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) { Line(small); ViewTabs(views, wide = true) }
+        }
         val explains = intro != null && (LocalPageVisit.current ?: rememberPageVisit()).shows(intro.key)
         val line = listOfNotNull(summary?.takeIf { it.isNotBlank() }, intro?.text?.takeIf { explains }).joinToString(" ")
         if (line.isNotEmpty()) QeftoText(line, style = Qefto.type.callout, color = QeftoColors.Muted)
     }
 }
 
+/** The first of [styles] in which [title] stands on one line in [room]; null where it fits in none. */
+@Composable
+private fun titleThatFits(title: String, styles: List<TextStyle>, room: Dp): TextStyle? {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(title, styles, room, density) {
+        val wide = with(density) { room.toPx() }
+        styles.firstOrNull { measurer.measure(title, it.forText(title), maxLines = 1).size.width <= wide }
+    }
+}
+
 /**
- * A tab with two or more views (Share: Send and Receive). The switch sits right under the page title of whichever view
- * is showing, so the page keeps one heading and one place to change view. beta60 (owner's recordings): the title and
+ * A tab with two or more views (Share: Send and Receive). The switch sits by the page title of whichever view
+ * is showing ([LargeTitle]), so the page keeps one heading and one place to change view. beta60 (owner's recordings): the title and
  * the switch stay where they are, without the whole page fading out and in; the highlight's place lives here
  * ([SegmentLens]), so it slides across even though each view draws its own switch. beta64: the view below slides in
  * from its side (the page motion). beta78 (owner chose "change the tab"): a sideways swipe on the page goes to the next
@@ -203,10 +233,7 @@ fun LargeTitle(title: String, summary: String? = null, onBack: (() -> Unit)? = n
 fun <T> SubTabs(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, dots: Set<T> = emptySet(),
     swipe: Boolean = false, content: @Composable (T) -> Unit) {
     val index = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
-    val lens = dev.nostafobic.qefto.design.rememberSegmentLens(index)
-    CompositionLocalProvider(LocalPageHeader provides {
-        GlassSegmented(options, selected, onSelect, Modifier.fillMaxWidth(), lens = lens, dots = dots)
-    }) {
+    CompositionLocalProvider(LocalPageViews provides pageViews(options, selected, onSelect, dots)) {
         // beta63 (owner): the view opens with QEFTO's page motion, from the switch you tapped; the title and switch,
         // the same on both views, stay still.
         val order = options.map { it.first }
@@ -222,10 +249,10 @@ fun <T> SubTabs(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Un
 private class InnerPages { var open = 0 }
 private val LocalInnerPages = compositionLocalOf<InnerPages?> { null }
 
-/** A page of its own opened inside a view of [SubTabs] (a backup folder's, in Settings): no switch under its title, and a swipe stays on it. */
+/** A page of its own opened inside a view of [SubTabs] (a backup folder's, in Settings): no switch by its title, and a swipe stays on it. */
 @Composable
 fun InnerPage(content: @Composable () -> Unit) {
     val pages = LocalInnerPages.current
     androidx.compose.runtime.DisposableEffect(pages) { pages?.let { it.open++ }; onDispose { pages?.let { it.open-- } } }
-    CompositionLocalProvider(LocalPageHeader provides null, content = content)
+    CompositionLocalProvider(LocalPageViews provides null, content = content)
 }

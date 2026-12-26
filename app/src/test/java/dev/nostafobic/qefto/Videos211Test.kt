@@ -91,7 +91,13 @@ class Videos211ScreensTest : List211Pages() {
         press("Pick Holiday 3"); find("birth"); assertTrue("a tick stays while searching for the next", shows("1 picked")); press("Pick Birthday"); assertTrue(shows("2 picked")); shoot("videos-search")
         find("nothing like it"); assertTrue(shows("No matches")); press("Clear"); settle(600); assertTrue(shows("Garden in spring"))
         press("Clear the picks"); assertEquals(0, picks())
-        tap(SemanticsMatcher("the order") { n -> n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { it.startsWith("Sorted by") } }); tap(hasText("Name A–Z"))
+        val order = SemanticsMatcher("the order") { n -> n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { it.startsWith("Sorted by") } }
+        // 2.2.1: at the bottom left, across from +, as high as it; the search has its row for itself.
+        val at = compose.onNode(order).fetchSemanticsNode().boundsInRoot
+        val plus = compose.onNode(SemanticsMatcher("+") { n -> n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().contains("Add videos") }).fetchSemanticsNode().boundsInRoot
+        val search = compose.onNode(hasSetTextAction()).fetchSemanticsNode().boundsInRoot
+        assertEquals(plus.center.y, at.center.y, 2f); assertTrue("left of +", at.right < plus.left); assertTrue("under the search", at.top > search.bottom)
+        tap(order); tap(hasText("Name A–Z"))
         assertTrue(shows("Name ↑")); assertTrue(shows("Birthday")); assertFalse("the last by name is further down", shows("River walk"))
     }
 

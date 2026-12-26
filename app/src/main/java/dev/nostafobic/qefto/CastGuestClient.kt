@@ -43,7 +43,11 @@ internal object CastGuestClient {
     }
 
     /** Joins at [link], with the pass from before when there is one. 412 ([CastDoor.LOCKED]) asks for the password. */
-    suspend fun join(client: WatchClient): JSONObject = client.join(passes[client.link.id]?.pass.orEmpty())
+    suspend fun join(client: WatchClient): JSONObject = try { client.join(passes[client.link.id]?.pass.orEmpty()) } catch (e: WatchException) {
+        // 2.2.1: the password is another one now, so the pass from before is no use.
+        if (e.status == CastDoor.LOCKED) passes.remove(client.link.id)
+        throw e
+    }
 
     /**
      * Proves [password] to the phone behind [client] without sending it: pairing's three steps ([HubPake]), which also show

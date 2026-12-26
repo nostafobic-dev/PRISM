@@ -90,7 +90,7 @@ import dev.nostafobic.qefto.design.trAs
 import dev.nostafobic.qefto.files.PhoneFiles
 import dev.nostafobic.qefto.ui.shell.Destination
 import dev.nostafobic.qefto.ui.shell.LargeTitle
-import dev.nostafobic.qefto.ui.shell.LocalPageHeader
+import dev.nostafobic.qefto.ui.shell.LocalPageViews
 import dev.nostafobic.qefto.ui.shell.QeftoLazyPage
 
 /*
@@ -426,7 +426,7 @@ internal fun CardPages(cards: List<SendCard>, go: (Destination) -> Unit, list: @
             val home = one.home
             if (home != null) ({ go(home) }) else if (one.legs.any { it.files.isNotEmpty() }) ({ opened = one.id }) else null
         }
-        else CompositionLocalProvider(LocalPageHeader provides null) { OpenedSend(shown) { opened = null } }
+        else CompositionLocalProvider(LocalPageViews provides null) { OpenedSend(shown) { opened = null } }
     }
 }
 

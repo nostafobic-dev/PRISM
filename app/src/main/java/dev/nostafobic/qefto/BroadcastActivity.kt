@@ -82,7 +82,7 @@ import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.design.trAs
 import dev.nostafobic.qefto.ui.shell.LargeTitle
 import dev.nostafobic.qefto.ui.shell.PageIntro
-import dev.nostafobic.qefto.ui.shell.LocalPageHeader
+import dev.nostafobic.qefto.ui.shell.LocalPageViews
 import dev.nostafobic.qefto.ui.shell.LocalPagePadding
 import dev.nostafobic.qefto.ui.shell.LocalShellBars
 import dev.nostafobic.qefto.ui.shell.ShellBars
@@ -282,7 +282,7 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
     val files = rememberLast(broadcast?.takeIf { !it.live })
     LaunchedEffect(broadcast == null) { if (broadcast == null) listing = false }
     dev.nostafobic.qefto.design.PageSwitch(listing && broadcast?.live == false, label = "Broadcast's videos", forward = { _, to -> to }) { list ->
-    if (list && files != null) CompositionLocalProvider(LocalPageHeader provides null) {
+    if (list && files != null) CompositionLocalProvider(LocalPageViews provides null) {
         OnAirVideos(remember(tick, files) { files.items }, viewers, adding, { pickFiles.launch(arrayOf("video/*")) }, { pickFolder.launch(null) }, ::take) { listing = false }
     } else QeftoPage {
         LargeTitle(tr("Broadcast"), onBack = onClose, intro = PageIntro("hub.broadcast", tr("Stream your videos or screen to the devices connected to this hub.")))
@@ -311,8 +311,8 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
         val line = remember { arrayOfNulls<CastTurn>(1) }
         if (shown == stage) line[0] = turn
         val busy = line[0]
-        // Its password, shown to tell someone.
-        var wordShown by rememberSaveable(broadcast?.id) { mutableStateOf(false) }
+        // Its password was changed here.
+        var renewed by remember { mutableIntStateOf(0) }
         Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.l)) {
         when {
             shown == 0 && !everyone -> EmptyState(R.drawable.ic_hub, tr("Update the hub's phone"), told(JoinedCast.OLD_HUB))
@@ -357,17 +357,15 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
                             if (broadcast.live) LiveBadge() else StatusDot(QeftoColors.Mint)
                             QeftoText(broadcast.title, Modifier.weight(1f), style = Qefto.type.title, maxLines = 2)
-                            if (broadcast.locked) PasswordMark(wordShown) { wordShown = !wordShown }
+                            GlassButton(tr("Stop"), { confirmStop = true }, kind = ButtonKind.Danger, icon = R.drawable.ic_stop)
                         }
                     }
                     Column(Modifier.resting(busy != null), verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
                     broadcast.screen?.let { feed -> CastStats(feed, air.cast, air.tick) }
                     NoteUnder(if (!runtime.reachable) tr("Connect to Wi-Fi or turn on this phone's hotspot so connected devices can reach this phone.") else "", StatusTone.Warning) {
-                        Unfold(wordShown && broadcast.locked, gap = QeftoSpace.xs, above = {
-                            Note(if (broadcast.locked) tr("Devices on this hub see it in Watch and need the password to open it.") else tr("Devices connected to this hub see it in their Broadcast tab and can join from there."))
-                        }) { QeftoText(broadcast.password, style = Qefto.type.headline) }
+                        // Read as often as the page looks at the broadcast, so a new one shows at once.
+                        PasswordRow(broadcast.id, remember(air.tick, broadcast, renewed) { broadcast.password }) { word -> runtime.broadcast.lock(word); renewed++; runtime.changed() }
                     }
-                    GlassButton(tr("Stop"), { confirmStop = true }, Modifier.fillMaxWidth(), kind = ButtonKind.Danger, icon = R.drawable.ic_stop)
                     }
                 }
                 if (!broadcast.live) Box(Modifier.resting(busy != null)) { OnAirCard(remember(air.tick, broadcast) { broadcast.items }, air.viewers) { listing = true } }

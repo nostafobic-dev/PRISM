@@ -2,9 +2,12 @@
 
 Newest first.
 
-## 2.2.1 · not built yet
+## 2.2.1 (382) · 2026-12-26
 
-A round of fixes from using 2.2.0. Not tried on a phone yet. The Broadcast page's part (the view tabs, seeing and changing the password, the order button) waits for a look at the demo.
+A round of fixes from using 2.2.0, and a Broadcast page that fits more. Not tried on a phone yet.
+
+**New**
+- **A broadcast's password while it's on.** It has a row of its own: the eye shows it, and it can be copied or changed. A broadcast without one can get one, and it can be taken away again. Who is watching stays; everyone who comes after needs the new one. It works for files and for a shared screen, on your own hub and on one you joined.
 
 **Fixed**
 - **A file saved from the Safe arrives, also when the Safe locks on the way.** Leaving the Safe locked it, and that deleted the half-downloaded file, so the save failed once everything was down. Saves you started now finish. The Safe still locks at once: its key is wiped from memory, nothing in it can be opened, and the copy made on the way goes as soon as the file is saved.
@@ -16,10 +19,16 @@ A round of fixes from using 2.2.0. Not tried on a phone yet. The Broadcast page'
 - **In Bangla, the Wi-Fi button keeps its icon** when the hub's phone isn't on Wi-Fi. Any row of buttons now shares its room so that no icon is lost where all of them fit.
 
 **Changed**
+- **The switch between a page's views is slim and stands beside the title,** so the page starts about a row higher: Broadcast, Share, Clean, Library, Queue and Backup. Where the names don't fit there (Transfers, Settings, larger text, a small phone) it's a slim row under the title. It slides and can be dragged as before, and takes a tap a little above and below it.
+- **Stop stands beside the broadcast's title,** which leaves more of the page for the videos and viewers.
+- **The order of a broadcast's videos is at the bottom left,** across from +, and the search has its row for itself. The page you watch on has it there too.
 - **The hub's addresses have a copy button and no QR code.** The pairing code's QR carries the address too: a phone's camera opens the page with the code filled in.
 - **Remote access stands above the devices** on the Hub page, so a long list of them doesn't push it down.
 
 **Test this**
+- **The view switch:** on Broadcast, Share, Clean, Library, Queue and Backup it should stand beside the title; on Transfers and Settings in a row under it. Tap it, drag its highlight, and try it in Bangla.
+- **The password:** go live without one, watch from a second device, then add one with **Add**. The second device should go on watching; a third should be asked. Show it with the eye, copy it, change it: the third device, if it leaves and comes back, should be asked again. Then remove it. The same with a shared screen.
+- **The order button:** Broadcast → Videos, bottom left. Also while watching someone's broadcast.
 - **The Safe:** save a big file from it, go to Cloud → Backup while it downloads, and wait: it should end under Done and be in Downloads/Qefto/Cloud. Then the same with three files at once.
 - **An app file:** tap an APK in Files and one in your Cloud. Qefto should ask once which installer to use, then open that one each time. Change it in You → Settings → Files. An `.apks` or `.xapk` too.
 - **Unlock:** lock a video, then swipe from the middle of the bar to its end; from the lock itself; and let go half way. Try it upright and in full screen.

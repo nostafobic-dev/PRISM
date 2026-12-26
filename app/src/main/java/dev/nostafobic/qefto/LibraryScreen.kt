@@ -387,6 +387,7 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
             else if (asked.size < left.size) toast.show(tr("Deleted {} of {}", targets.size - left.size, targets.size), error = true)
         }
     }
+    val kinds = dev.nostafobic.qefto.design.pageViews(listOf(LibraryKind.Video to tr("Videos"), LibraryKind.Audio to tr("Audio")), kind, { kindName = it.name })
     // Pull down to look for new files (beta11).
     dev.nostafobic.qefto.design.PullToRefresh({ model.rescan(prefs.destination) }) {
     QeftoLazyPage(Modifier.partSlide(slide).dragSelect(drag, listState), state = listState) {
@@ -412,10 +413,7 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
                 return@QeftoLazyPage
             }
             item(key = "title", contentType = "title") {
-                LargeTitle(tr("Library"), intro = PageIntro("media.library", tr("Videos and songs Qefto downloaded to {}. Tap to play.", prefs.destination.label)))
-            }
-            item(key = "kind", contentType = "kind") {
-                GlassSegmented(listOf(LibraryKind.Video to tr("Videos"), LibraryKind.Audio to tr("Audio")), kind, { kindName = it.name }, Modifier.fillMaxWidth())
+                LargeTitle(tr("Library"), intro = PageIntro("media.library", tr("Videos and songs Qefto downloaded to {}. Tap to play.", prefs.destination.label)), views = kinds)
             }
             item(key = "search", contentType = "search") {
                 Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {

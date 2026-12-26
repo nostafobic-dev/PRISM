@@ -97,9 +97,9 @@ class Beta78Test {
         val title = compose.onAllNodes(isHeading()).fetchSemanticsNodes().first().boundsInRoot
         val switch = boundsOf("Go live").single()
         val settled = frame()
-        // The switch comes right under the title, above the view's own line.
+        // 2.2.1: the switch stands beside the title (it was a row under it), above the view's own line.
         val line = boundsOf("Stream your videos or screen to the devices connected to this hub.").single()
-        assertTrue("switch under the title", switch.top > title.bottom && switch.bottom < line.top)
+        assertTrue("switch beside the title", switch.left >= title.right && switch.center.y in title.top..title.bottom && switch.bottom < line.top)
         val frames = mutableListOf(settled)
         compose.onNodeWithText("Watch").performClick()
         val band = Rect(0f, title.top - 8f, settled.width.toFloat(), switch.bottom + 6f)
@@ -112,7 +112,7 @@ class Beta78Test {
             frames += now
             // The band (title and switch) is whole: apart from the highlight sliding, it looks as it did. Before beta78 the
             // leaving and arriving switches were each cut at their page's edge.
-            val titleArea = Rect(0f, title.top - 4f, settled.width.toFloat(), title.bottom + 4f)
+            val titleArea = Rect(0f, title.top - 4f, title.right, title.bottom + 4f)
             assertTrue("title changed at step $step", difference(settled, now, titleArea) < 0.01f)
         }
         settle()
@@ -147,8 +147,8 @@ class Beta78Test {
         val frames = mutableListOf(frame())
         compose.onRoot().performTouchInput {
             val y = (switch.top + switch.bottom) / 2f
-            down(Offset(width * 0.25f, y))
-            repeat(8) { moveBy(Offset(width * 0.06f, 0f), 30) }
+            down(Offset(switch.center.x, y))
+            repeat(8) { moveBy(Offset(switch.width / 8f, 0f), 30) }
         }
         compose.mainClock.advanceTimeBy(60); compose.waitForIdle()
         frames += frame()
@@ -163,7 +163,7 @@ class Beta78Test {
         // A short drag that doesn't reach the other half springs back.
         compose.onRoot().performTouchInput {
             val y = (switch.top + switch.bottom) / 2f
-            down(Offset(width * 0.75f, y)); moveBy(Offset(-width * 0.12f, 0f), 60); up()
+            down(Offset(boundsOf("Watch").single().center.x, y)); moveBy(Offset(-switch.width * 0.25f, 0f), 60); up()
         }
         settle()
         assertTrue("still Watch", shows("Connect to a hub first"))

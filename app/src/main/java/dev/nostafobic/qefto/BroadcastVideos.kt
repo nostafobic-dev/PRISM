@@ -51,12 +51,12 @@ import dev.nostafobic.qefto.design.ChoiceSheet
 import dev.nostafobic.qefto.design.EmptyState
 import dev.nostafobic.qefto.design.FadeInImage
 import dev.nostafobic.qefto.design.GlassButton
-import dev.nostafobic.qefto.design.GlassChoiceChip
 import dev.nostafobic.qefto.design.GlassFab
 import dev.nostafobic.qefto.design.GlassField
 import dev.nostafobic.qefto.design.GlassIconButton
 import dev.nostafobic.qefto.design.GlassProgress
 import dev.nostafobic.qefto.design.LocalPullBottomInset
+import dev.nostafobic.qefto.design.MinTouch
 import dev.nostafobic.qefto.design.Note
 import dev.nostafobic.qefto.design.PlainIconButton
 import dev.nostafobic.qefto.design.Qefto
@@ -94,7 +94,7 @@ import kotlinx.coroutines.withContext
  * search for videos with their names", then "Build it" to the demo):
  *  - [OnAirCard]: what the Broadcast page keeps of them, one card that opens the list;
  *  - [OnAirVideos]: the host's list, where videos are ticked and removed together (as Share › Send picks them) and added;
- *  - [VideoFinder], [VideoSort] and [found]: the search and the order, the app's Watch page has the same.
+ *  - [VideoFinder], [OrderButton], [VideoSort] and [found]: the search and the order, the app's Watch page has the same.
  */
 
 /** The orders of a broadcast's videos: [chip] what the button says, [label] the choice in its list. */
@@ -152,14 +152,23 @@ internal fun takenWords(count: Int, watching: Int, party: Boolean): String = if 
     else -> tr("{} videos removed", count)
 }
 
-/** The search by name, always on show since finding is what the page is for, and the order beside it. */
+/** The search by name, always on show since finding is what the page is for. */
 @Composable
-internal fun VideoFinder(words: String, onWords: (String) -> Unit, sort: VideoSort, onSort: (VideoSort) -> Unit, modifier: Modifier = Modifier) {
+internal fun VideoFinder(words: String, onWords: (String) -> Unit) =
+    GlassField(words, { onWords(it.take(80)) }, Modifier.fillMaxWidth(), placeholder = tr("Search by name"), leading = R.drawable.ic_search,
+        trailing = if (words.isNotEmpty()) ({ PlainIconButton(R.drawable.ic_close, tr("Clear"), { onWords("") }) }) else null)
+
+/** The videos' order and what changes it: a pill over the page's bottom left (2.2.1; it stood beside the search), across from +. */
+@Composable
+internal fun OrderButton(sort: VideoSort, modifier: Modifier = Modifier, onSort: (VideoSort) -> Unit) {
     var choosing by rememberSaveable { mutableStateOf(false) }
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
-        GlassField(words, { onWords(it.take(80)) }, Modifier.weight(1f), placeholder = tr("Search by name"), leading = R.drawable.ic_search,
-            trailing = if (words.isNotEmpty()) ({ PlainIconButton(R.drawable.ic_close, tr("Clear"), { onWords("") }) }) else null)
-        GlassChoiceChip(sort.chip, false, { choosing = true }, Modifier.semantics { contentDescription = tr("Sorted by {}, {}. Change", sort.by, tr(sort.label)) })
+    val shape = RoundedCornerShape(QeftoRadius.button)
+    val says = tr("Sorted by {}, {}. Change", sort.by, tr(sort.label))
+    Row(modifier.height(MinTouch).qeftoClickable(label = tr("Sort by"), shape = shape, onClick = { choosing = true }).glass(shape, Qefto.glass, button = true)
+        .padding(horizontal = QeftoSpace.l).semantics { contentDescription = says },
+        horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
+        QeftoIcon(R.drawable.ic_sort, null, size = 18.dp, tint = QeftoColors.Silver)
+        QeftoText(sort.chip, style = Qefto.type.label, maxLines = 1)
     }
     if (choosing) ChoiceSheet(tr("Sort by"), sort.name, VideoSort.entries.map { it.name to tr(it.label) }, { choosing = false }) { onSort(VideoSort.of(it)) }
 }
@@ -253,7 +262,7 @@ internal fun OnAirVideos(items: List<BroadcastItem>, viewers: List<BroadcastView
                 }
             }
             item(key = "find", span = { GridItemSpan(maxLineSpan) }) {
-                Unfold(adding, above = { VideoFinder(words, { words = it }, sort, { sorted = it.name }) }) { GlassProgress(null); Note(tr("Adding videos…")) }
+                Unfold(adding, above = { VideoFinder(words) { words = it } }) { GlassProgress(null); Note(tr("Adding videos…")) }
             }
             if (shown.isEmpty()) item(key = "none", span = { GridItemSpan(maxLineSpan) }) { NoVideoFound(words) }
             items(shown, key = { it.id }) { item ->
@@ -264,13 +273,18 @@ internal fun OnAirVideos(items: List<BroadcastItem>, viewers: List<BroadcastView
                     label = tr("Pick {}", name), watching = viewers.count { it.watching == item.id }, icon = if (item.audio) R.drawable.ic_music else R.drawable.ic_video,
                     onClick = { if (ticked.remove(item.id)) QeftoHaptics.tick(view) else { ticked.add(item.id); QeftoHaptics.select(view) } }, onHold = null)
             }
-            // Room under the last row, so + never stands on it.
+            // Room under the last row, so + and the order never stand on it.
             item(key = "end", span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(56.dp)) }
         }
         val still = rememberReducedMotion()
         AnimatedVisibility(!picking && !adding, Modifier.align(Alignment.BottomEnd).padding(end = QeftoSpace.l, bottom = LocalPullBottomInset.current),
             enter = if (still) EnterTransition.None else fadeIn() + scaleIn(initialScale = 0.8f), exit = if (still) ExitTransition.None else fadeOut() + scaleOut(targetScale = 0.8f)) {
             GlassFab(R.drawable.ic_add, tr("Add videos"), { choosing = true })
+        }
+        // As high as +, in its middle.
+        AnimatedVisibility(!picking && items.size > 1, Modifier.align(Alignment.BottomStart).padding(start = QeftoSpace.l, bottom = LocalPullBottomInset.current + (56.dp - MinTouch) / 2),
+            enter = if (still) EnterTransition.None else fadeIn(), exit = if (still) ExitTransition.None else fadeOut()) {
+            OrderButton(sort) { sorted = it.name }
         }
     }
     if (choosing) QeftoSheet({ choosing = false }, tr("Add to the broadcast")) {

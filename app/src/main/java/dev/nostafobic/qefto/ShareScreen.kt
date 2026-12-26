@@ -87,7 +87,7 @@ import dev.nostafobic.qefto.files.PhoneFiles
 import dev.nostafobic.qefto.ui.shell.Destination
 import dev.nostafobic.qefto.ui.shell.LargeTitle
 import dev.nostafobic.qefto.ui.shell.PageIntro
-import dev.nostafobic.qefto.ui.shell.LocalPageHeader
+import dev.nostafobic.qefto.ui.shell.LocalPageViews
 import dev.nostafobic.qefto.ui.shell.QeftoLazyPage
 import dev.nostafobic.qefto.ui.shell.QeftoPage
 import dev.nostafobic.qefto.ui.shell.ShellBarPill
@@ -530,7 +530,7 @@ private fun ReceivePage(go: (Destination) -> Unit) {
     // beta64: the explorer comes in from the right; back, the received list comes back from the left.
     dev.nostafobic.qefto.design.PageSwitch(adding, label = "Send back", forward = { _, to -> to }) { picking ->
         // The + opens the same explorer as Send, over the received list, without Send and Receive's switch.
-        if (picking) CompositionLocalProvider(LocalPageHeader provides null) { SendPage(onBack = { adding = false }, go) }
+        if (picking) CompositionLocalProvider(LocalPageViews provides null) { SendPage(onBack = { adding = false }, go) }
         else ReceivedList(go, onAdd = { adding = true })
     }
 }

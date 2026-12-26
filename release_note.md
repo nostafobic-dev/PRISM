@@ -1,59 +1,48 @@
-# Qefto 2.2.0
+# Qefto 2.2.1
 
-**Qefto speaks Bangla, everyone on your hub can go live, and the Safe and the hub are safer.**
+**Fixes from using 2.2.0, and more room on every page.**
 
-> Qefto এখন বাংলায়: পুরো অ্যাপ, তার নোটিফিকেশন, আর হাবের যে পেজ ব্রাউজারে খোলে। [বাংলায় পড়ুন](https://github.com/nostafobic-dev/QEFTO/blob/main/README.bn.md)
+## New
 
-## What's new
+- **A broadcast's password while it's on.** See it, copy it, change it, or add one to a broadcast that's already live. Who is watching stays; everyone else needs it from then on.
+- **More of each page on the screen.** The switch between a page's views is slim and stands beside the title. A broadcast's Stop is beside its title, and the order of its videos is at the bottom, by your thumb.
 
-- **বাংলা.** The whole app, its notifications, and the pages a browser opens on your hub. Switch any time in **You → Language**.
-- **Everyone can go live.** Any phone or browser on your hub can broadcast videos, and phones and computers can share their screen, with a password if you want one. A broadcast's videos have their own page, with search.
-- **Transfers.** One card for each send, with all its files. Tap it to see what went, what's next and what didn't go.
-- **Take only what you want** from the files someone offers you, and send many files at once from a browser.
-- **See who joins your hub,** the moment they do, with **Remove** beside it.
+## Fixed
 
-## Safer
+- **The Safe:** a file you save from it arrives, also when the Safe locks before it's done. The Safe still locks at once.
+- **App files** open in the installer you use. Qefto asks once if there's more than one, and you can change it in **You → Settings → Files**.
+- **Player:** swipe to unlock from anywhere on the bar, not only from the lock.
+- **Transfers:** stop just the file that's going now, for backups, sending and receiving. The progress at the top and in notifications counts the whole send.
+- **Hub:** its notification no longer says that sharing is on when no device can reach it, and goes when you close Qefto then.
+- **Hub:** addresses have a copy button, and one QR code is left: the pairing code's, which opens the page with the code filled in. Remote access is above the devices.
+- **Bangla:** the Wi-Fi button on the Hub page keeps its icon.
 
-- **The Safe's fingerprint unlock is stronger.** Android itself now opens the Safe's key, only right after your fingerprint. It changes over when you update, with nothing to do. If only the fingerprint is on and a new one is added to your phone, the Safe asks for its PIN or password once.
-- **Your phone's PIN, pattern or password can open the Safe too,** if you turn it on.
-- **Encrypted browsers only:** a new switch in **Hub → Browser setup** for networks you don't trust. Qefto phones are always encrypted.
-- One device can no longer take all of the hub's connections.
-
-## Better and fixed
-
-- **Player:** long films open again from Continue watching, MKV films jump straight to their place, and the picture follows your finger as you swipe.
-- **Picture-in-picture:** the same video no longer shows twice, and tapping another video plays that one.
-- **Sending:** photos and videos are shown as a grid, with sorting and search. A short gap in the Wi-Fi no longer fails a send.
-- **Hub:** a phone's shared screen opens in browsers again, and devices that have left no longer show as connected.
-- **Settings and Transfers** change view with a sideways swipe.
-- Small phones and large text: words and buttons are no longer cut.
-
-And many smaller fixes, all in the [changelog](https://github.com/nostafobic-dev/QEFTO/blob/main/CHANGELOG.md).
+All of it is in the [changelog](https://github.com/nostafobic-dev/QEFTO/blob/main/CHANGELOG.md).
 
 ## Updating
 
-Install it over the Qefto you have. Your files, settings and accounts stay. **Update every phone on your hub,** since going live from a joined phone needs 2.2.0 on the hub's phone too.
+Install it over the Qefto you have. Your files, settings and accounts stay. Phones with 2.2.0 and 2.2.1 work together on one hub.
 
 Coming from PRISM? Qefto installs next to it, as a new app. [Step by step](https://github.com/nostafobic-dev/QEFTO/blob/main/INSTALL.md#coming-from-prism)
 
 ## Install
 
-Download **`QEFTO-2.2.0-arm64-v8a.apk`**; it fits almost every phone. Not sure, or it won't install? Take the universal one. You need Android 11 or newer. [Install guide](https://github.com/nostafobic-dev/QEFTO/blob/main/INSTALL.md)
+Download **`QEFTO-2.2.1-arm64-v8a.apk`**; it fits almost every phone. Not sure, or it won't install? Take the universal one. You need Android 11 or newer. [Install guide](https://github.com/nostafobic-dev/QEFTO/blob/main/INSTALL.md)
 
 ## Check your download
 
 <details>
 <summary>SHA-256 of each APK, and the signing certificate</summary>
 
-**2.2.0** (versionCode 381)
+**2.2.1** (versionCode 382)
 
 | File | SHA-256 |
 |---|---|
-| `QEFTO-2.2.0-arm64-v8a.apk` | `00ea125012ff73c15eca281e76c19694ed8162c52614be6dbdadbd1ad88eab9f` |
-| `QEFTO-2.2.0-armeabi-v7a.apk` | `f1bc47e3190046177ac5510daf4cfd3bfec458a7de64f88a16ed0241ba0ac925` |
-| `QEFTO-2.2.0-x86.apk` | `0107602da813439ed2b7172b3227df93b32cc752c61cc757af76c262f188b7a9` |
-| `QEFTO-2.2.0-x86_64.apk` | `93b86d7a024c569a72066dadc994a9cb3a198408788803315fb053d74b901c3f` |
-| `QEFTO-2.2.0-universal.apk` | `8ce3402917f3cb874057e9705202ba90da34302ba1f550a03963c281ad3b8881` |
+| `QEFTO-2.2.1-arm64-v8a.apk` | `SHA` |
+| `QEFTO-2.2.1-armeabi-v7a.apk` | `SHA` |
+| `QEFTO-2.2.1-x86.apk` | `SHA` |
+| `QEFTO-2.2.1-x86_64.apk` | `SHA` |
+| `QEFTO-2.2.1-universal.apk` | `SHA` |
 
 Every APK is signed with the same key as PRISM 2.0.0. Its certificate's SHA-256:
 

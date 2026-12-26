@@ -84,8 +84,21 @@ class Cast211Test : List211Pages() {
         press("Show the password"); assertTrue(drawnText("beach"))
         runBlocking { place.prepare() }
         change { place.broadcast.start("Cousins", films(), 8, "beach") }; settle(1_500)
-        assertTrue(shows("need the password to open it")); assertFalse(drawnText("beach")); shoot("cast-onair")
+        assertFalse(drawnText("beach")); shoot("cast-onair")
         press("Show the password"); assertTrue(drawnText("beach")); shoot("cast-onair-password")
+        // 2.2.1: changed while it's on: the hub's list hears of it, never the word.
+        until("on the list, locked") { place.changed(); desk.list().singleOrNull()?.locked == true }
+        tap(hasText("Change")); type("dunes"); assertFalse(drawnText("dunes")); tap(hasText("Save"))
+        assertEquals("dunes", place.broadcast.current!!.password); assertTrue(shows("Password changed")); assertFalse("hidden again", drawnText("dunes"))
+        tap(hasText("Change")); tap(hasText("Remove") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isDialog()))
+        assertFalse(place.broadcast.current!!.locked); assertTrue(shows("No password")); assertTrue(shows("Everyone on the hub can watch"))
+        until("open on the hub's list") { desk.list().single().locked.not() }
+        tap(hasText("Add")); type("beach again"); tap(hasText("Save")); assertEquals("beach again", place.broadcast.current!!.password)
+        until("locked on the hub's list") { desk.list().single().locked }
+    }
+    private fun type(word: String) {
+        compose.onNode(SemanticsMatcher("the password") { n -> n.config.getOrNull(SemanticsProperties.Password) != null }).performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString(word)) }
+        settle(600)
     }
 
     private val some = listOf(

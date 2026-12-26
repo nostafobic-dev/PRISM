@@ -464,7 +464,8 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
                 val peer = session(req, plain)
                 // N-404: a browser types the password here; a phone proves it first ("pake") and brings its pass.
                 val typed = data.optString("password")
-                val pass = if (typed.isNotEmpty()) hub.door(id, peer).type(peer.id, typed) else data.optString("pass")
+                // 2.2.1: typed just as the password was taken away, it isn't needed any more.
+                val pass = if (typed.isNotEmpty() && hub.current?.locked != false) hub.door(id, peer).type(peer.id, typed) else data.optString("pass")
                 val key = hub.join(id, peer, req.remoteIpAddress, socket.get(), pass)
                 val (b, v) = hub.viewer(id, key)
                 return json(200, hub.state(b, v).put("pass", pass)).also {

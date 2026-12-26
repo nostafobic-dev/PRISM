@@ -2226,7 +2226,6 @@ Closing the broadcast	ব্রডকাস্ট বন্ধ হচ্ছে
 Disconnecting 1 viewer	১ জন দর্শক বিচ্ছিন্ন হচ্ছেন
 Disconnecting {} viewers	{} জন দর্শক বিচ্ছিন্ন হচ্ছেন
 Connect to Wi-Fi or turn on this phone's hotspot so connected devices can reach this phone.	ওয়াই-ফাইয়ে যুক্ত হোন বা এই ফোনের হটস্পট চালু করুন, তাহলে যুক্ত ডিভাইস এই ফোন খুঁজে পাবে।
-Devices connected to this hub see it in their Broadcast tab and can join from there.	এই হাবে যুক্ত ডিভাইসের ব্রডকাস্ট ট্যাবে এটি দেখা যায়, সেখান থেকেই ঢোকা যায়।
 Add videos	ভিডিও যোগ করুন
 Add folder	ফোল্ডার যোগ করুন
 Adding videos…	ভিডিও যোগ হচ্ছে…
@@ -2766,8 +2765,16 @@ Devices on the same hub can watch. Start one on this phone, or join another phon
 Password, if you want one	পাসওয়ার্ড, চাইলে দিন
 No password	পাসওয়ার্ড নেই
 Without one, every device connected to the hub can watch. You see who does and can remove them.	পাসওয়ার্ড না দিলে হাবে যুক্ত সব ডিভাইস দেখতে পারবে। কে দেখছেন তা দেখবেন, চাইলে সরাতেও পারবেন।
+Everyone on the hub can watch	হাবের সবাই দেখতে পারবে
+Change	বদলান
+Change the password	পাসওয়ার্ড বদলান
+Add a password	পাসওয়ার্ড দিন
+Copy the password	পাসওয়ার্ড কপি করুন
+Password added	পাসওয়ার্ড দেওয়া হয়েছে
+Password changed	পাসওয়ার্ড বদলানো হয়েছে
+Password removed. Everyone on the hub can watch	পাসওয়ার্ড সরানো হয়েছে। হাবের সবাই দেখতে পারবে
+Whoever is watching now can stay. Everyone else needs it from now on.	এখন যারা দেখছে, তারা দেখতে পারবে। বাকি সবার এখন থেকে পাসওয়ার্ড লাগবে।
 Tell it to the people you invite. Between Qefto phones it's never sent, not even to the hub; a browser has to send it.	যাঁদের দেখাতে চান তাঁদের বলে দিন। Qefto ফোনগুলোর মধ্যে এটি কখনো পাঠানো হয় না, হাবের কাছেও নয়; ব্রাউজারকে এটি পাঠাতেই হয়।
-Devices on this hub see it in Watch and need the password to open it.	এই হাবের ডিভাইসগুলো “দেখুন”-এ এটি দেখবে, খুলতে পাসওয়ার্ড লাগবে।
 This broadcast asks for a password.	এই ব্রডকাস্টে পাসওয়ার্ড লাগে।
 Connect to the hub again.	হাবে আবার যুক্ত হোন।
 That phone couldn't prove it's the one that broadcasts. Check that you're on your own network and try again.	ওই ফোনটিই ব্রডকাস্ট করছে কি না, নিশ্চিত হওয়া যায়নি। নিজের নেটওয়ার্কে আছেন কি না দেখে আবার চেষ্টা করুন।

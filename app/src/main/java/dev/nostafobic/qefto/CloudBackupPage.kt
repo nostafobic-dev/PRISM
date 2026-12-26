@@ -147,7 +147,7 @@ internal fun BackupPage(go: (dev.nostafobic.qefto.ui.shell.Destination) -> Unit)
     val cards by remember { Transfers.cloud(context) }.collectAsState(initial = remember { Transfers.cloudNow(context) })
     val status by CameraBackup.status.collectAsState()
     LaunchedEffect(Unit) { CameraBackup.loadStatus(context) }
-    // rc3 (owner: "make three sections, Active, Done, Failed like the media → queue"): one view at a time, picked under
+    // rc3 (owner: "make three sections, Active, Done, Failed like the media → queue"): one view at a time, picked by
     // the title as on Queue.
     var viewName by rememberSaveable { mutableStateOf(BackupView.Active.name) }
     val view = BackupView.valueOf(viewName)
@@ -155,13 +155,11 @@ internal fun BackupPage(go: (dev.nostafobic.qefto.ui.shell.Destination) -> Unit)
     val failed = cards.filter { !it.active && it.trouble }
     val done = cards.filter { !it.active && !it.trouble }
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    // 2.0.1 part 2 (item 11): no red dot on Active any more; the top bar's progress mark shows transfers.
+    val views = dev.nostafobic.qefto.design.pageViews(BackupView.entries.map { it to it.shown }, view, { viewName = it.name })
     CardPages(cards, go) { open -> QeftoLazyPage(state = list) {
         item(key = "title") {
-            LargeTitle(tr("Backup"), trailing = accountChip(), intro = if (cards.isEmpty()) PageIntro("cloud.backup", tr("What's uploading and downloading right now.")) else null)
-        }
-        item(key = "views") {
-            // 2.0.1 part 2 (item 11): no red dot on Active any more; the top bar's progress mark shows transfers.
-            dev.nostafobic.qefto.design.GlassSegmented(BackupView.entries.map { it to it.shown }, view, { viewName = it.name }, Modifier.fillMaxWidth())
+            LargeTitle(tr("Backup"), trailing = accountChip(), intro = if (cards.isEmpty()) PageIntro("cloud.backup", tr("What's uploading and downloading right now.")) else null, views = views)
         }
         when (view) {
             BackupView.Active -> {

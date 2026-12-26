@@ -96,6 +96,7 @@ import dev.nostafobic.qefto.GrabStore
 import dev.nostafobic.qefto.PlayerActivity
 import dev.nostafobic.qefto.R
 import dev.nostafobic.qefto.NoVideoFound
+import dev.nostafobic.qefto.OrderButton
 import dev.nostafobic.qefto.VideoFinder
 import dev.nostafobic.qefto.VideoSort
 import dev.nostafobic.qefto.VideoTile
@@ -107,6 +108,7 @@ import dev.nostafobic.qefto.design.GlassButton
 import dev.nostafobic.qefto.design.GlassIconButton
 import dev.nostafobic.qefto.design.GlassPanel
 import dev.nostafobic.qefto.design.GlassProgress
+import dev.nostafobic.qefto.design.MinTouch
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoIcon
@@ -213,7 +215,8 @@ class WatchActivity : ComponentActivity() {
             step = at.copy(error = "", busy = true)
             scope.launch {
                 step = try {
-                    CastGuestClient.prove(at.client, watchName(context), word)
+                    // 2.2.1 (409): its password was taken away meanwhile, so there's nothing to prove.
+                    try { CastGuestClient.prove(at.client, watchName(context), word) } catch (e: WatchException) { if (e.status != 409) throw e }
                     Step.Watching(at.client, CastGuestClient.join(at.client))
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
                     if (e is WatchException && e.status in setOf(CastDoor.LOCKED, 429)) at.copy(error = told(e.message.orEmpty()), busy = false) else ended(e)
@@ -485,9 +488,11 @@ internal fun WatchFiles(title: String, who: String, items: List<JSONObject>, thu
     var sorted by rememberSaveable { mutableStateOf(VideoSort.Added.name) }
     val sort = VideoSort.of(sorted)
     val shown = remember(items, words, sorted) { items.found(words, sort, { it.optString("name") }, { it.optString("folder") }, { it.optLong("size") }, { it.optLong("durationMs") }) }
+    val below = QeftoSpace.l + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    Box(Modifier.fillMaxSize()) {
     LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize().imePadding().softEdges(state), state,
-        contentPadding = PaddingValues(start = QeftoSpace.l, end = QeftoSpace.l, top = QeftoSpace.l,
-            bottom = QeftoSpace.l + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+        // With the order button there's room under the last row, so it never stands on a video's name.
+        contentPadding = PaddingValues(start = QeftoSpace.l, end = QeftoSpace.l, top = QeftoSpace.l, bottom = below + if (items.size > 1) MinTouch + QeftoSpace.m else 0.dp),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
         item(key = "title", span = { GridItemSpan(maxLineSpan) }) {
             Column {
@@ -498,10 +503,12 @@ internal fun WatchFiles(title: String, who: String, items: List<JSONObject>, thu
         if (items.isEmpty()) item(key = "none", span = { GridItemSpan(maxLineSpan) }) {
             EmptyState(R.drawable.ic_play, tr("Nothing to play yet"), tr("Files the host adds appear here."))
         }
-        else item(key = "find", span = { GridItemSpan(maxLineSpan) }) { VideoFinder(words, { words = it }, sort, { sorted = it.name }) }
+        else item(key = "find", span = { GridItemSpan(maxLineSpan) }) { VideoFinder(words) { words = it } }
         if (items.isNotEmpty() && shown.isEmpty()) item(key = "nothing", span = { GridItemSpan(maxLineSpan) }) { NoVideoFound(words) }
         // One the host adds or takes out: the others move up or make room.
         itemsIndexed(shown, key = { i, item -> item.optString("id").ifBlank { "$i" } }) { i, item -> FileCard(item, Modifier.animateItem(), thumb) { play(shown, i) } }
+    }
+    if (items.size > 1) OrderButton(sort, Modifier.align(Alignment.BottomStart).padding(start = QeftoSpace.l, bottom = below)) { sorted = it.name }
     }
 }
 

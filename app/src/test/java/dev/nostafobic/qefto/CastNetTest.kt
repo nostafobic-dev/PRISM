@@ -259,6 +259,28 @@ class CastNetTest {
         val key = server.admit(ticket, "127.0.0.1", false); server.keep(ids()); assertEquals(HubAccess.HUB_PHONE, server.access.session(key).id)
     }
 
+    @Test fun `a password given, changed and taken away while it's on`() {
+        val pixel = Phone("Pixel"); val server = pixel.broadcast("Trip videos"); val hub = server.broadcast
+        val early = Phone("Tablet"); val (watching, _) = early.join(early.casts().single())
+        hub.lock(" beach "); pixel.ask(server.told()!!)
+        assertEquals("beach", hub.current!!.password); assertTrue("everyone's list says so", early.casts().single().locked)
+        runBlocking { watching.state() }; assertEquals("who's watching goes on", "0123456789", read(watching.file("film")))
+        val late = Phone("Laptop phone"); assertEquals("who comes now is asked", CastDoor.LOCKED, status { late.join(late.casts().single()) })
+        val client = WatchClient(late.way(late.casts().single())); runBlocking { CastGuestClient.prove(client, "Laptop phone", "beach"); CastGuestClient.join(client) }
+        // Another one: the pass from before opens nothing, and it isn't taken for open any more.
+        hub.lock("dunes"); runBlocking { client.state() }; val id = hub.current!!.id; assertTrue(CastGuestClient.open(id))
+        assertEquals(CastDoor.LOCKED, status { runBlocking { CastGuestClient.join(client) } }); assertFalse(CastGuestClient.open(id))
+        assertEquals("nor does the old word", CastDoor.LOCKED, status { runBlocking { CastGuestClient.prove(client, "Laptop phone", "beach") } })
+        runBlocking { CastGuestClient.prove(client, "Laptop phone", "dunes"); CastGuestClient.join(client) }
+        // The same again changes nothing: passes stay good.
+        hub.lock("dunes "); runBlocking { CastGuestClient.join(client) }
+        // Taken away: open to everyone; one who was typing it has nothing to prove (409), and then simply joins.
+        hub.lock(""); pixel.ask(server.told()!!); assertFalse(early.casts().single().locked)
+        val typing = Phone("Old phone"); val other = WatchClient(typing.way(typing.casts().single()))
+        assertEquals(409, status { runBlocking { CastGuestClient.prove(other, "Old phone", "dunes") } }); runBlocking { CastGuestClient.join(other); other.state() }
+        hub.stop(); hub.lock("late"); assertNull("nothing on, nothing to lock", hub.current)
+    }
+
     @Test fun `a browser types the password, and a picture shows only without one`() {
         val pixel = Phone("Pixel"); val server = pixel.broadcast("Trip videos", "beach"); val b = server.broadcast.current!!
         val base = "http://" + server.address
@@ -276,6 +298,7 @@ class CastNetTest {
         val (joined, viewer, text) = post("/api/b/${b.id}/join", obj("password" to "beach"), session)
         assertEquals(200, joined); assertTrue(viewer.startsWith("qefto-b="))
         assertEquals("a reload brings its pass", 200, post("/api/b/${b.id}/join", obj("pass" to JSONObject(text).getString("pass")), session).first)
+        server.broadcast.lock(""); assertEquals("typed just as it was taken away", 200, post("/api/b/${b.id}/join", obj("password" to "beach"), session).first); server.broadcast.lock("beach")
         val picture = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1, 2, 3)
         assertNull("nothing of a locked one shows", server.told(picture)!!.opt("picture"))
         pixel.ask(server.told()!!); assertNull(desk.list().single().picture)

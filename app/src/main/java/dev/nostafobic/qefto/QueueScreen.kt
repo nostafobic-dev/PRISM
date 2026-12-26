@@ -115,13 +115,11 @@ internal fun QueueScreen(jobs: List<DownloadJob>, store: GrabStore, requestNotif
         highlighted = null
     }
 
+    val views = dev.nostafobic.qefto.design.pageViews(QueueFilter.entries.map { it to it.label }, filter, { filterName = it.name })
     QeftoLazyPage(state = list) {
         item(key = "title", contentType = "title") {
             LargeTitle(tr("Queue"), if (jobs.isEmpty()) null else tr("{} active · {} done · {} failed", count, completed, failed),
-                intro = if (jobs.isEmpty()) PageIntro("download.queue", tr("Track progress and open saved files.")) else null)
-        }
-        item(key = "filter", contentType = "filter") {
-            GlassSegmented(QueueFilter.entries.map { it to it.label }, filter, { filterName = it.name }, Modifier.fillMaxWidth())
+                intro = if (jobs.isEmpty()) PageIntro("download.queue", tr("Track progress and open saved files.")) else null, views = views)
         }
         if (count > 0 && !notifying) item(key = "notifications", contentType = "note") {
             GlassPanel(Modifier.animateItem(), spacing = QeftoSpace.s, contentPadding = CardPadding) {
@@ -170,7 +168,7 @@ internal fun QueueScreen(jobs: List<DownloadJob>, store: GrabStore, requestNotif
 }
 
 /** Rows above the first job in the Queue list (title and filter), not counting the notifications note. */
-private const val HEADER_ROWS = 2
+private const val HEADER_ROWS = 1
 
 private val CardPadding = PaddingValues(start = QeftoSpace.m, end = QeftoSpace.s, top = QeftoSpace.s + 2.dp, bottom = QeftoSpace.s + 2.dp)
 private val Thumb = 44.dp

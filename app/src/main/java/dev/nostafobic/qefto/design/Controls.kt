@@ -687,86 +687,159 @@ fun <T> GlassSegmented(
     dots: Set<T> = emptySet(),
 ) {
     val shape = RoundedCornerShape(QeftoRadius.button)
-    val lit = RoundedCornerShape(QeftoRadius.button - SEGMENT_INSET)
-    val view = LocalView.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val reduced = rememberReducedMotion()
-    val index = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
-    val own = rememberSegmentLens(index)
-    val l = lens ?: own
-    val latestSelected = androidx.compose.runtime.rememberUpdatedState(selected)
-    val latestSelect = androidx.compose.runtime.rememberUpdatedState(onSelect)
-    val latestOptions = androidx.compose.runtime.rememberUpdatedState(options)
-    // The calmer night (N-359, N-361): at night the highlight is the selection's toned bold colour with its dark words,
-    // flat (the card's colour would sit a step below the well it slides in).
-    val night = Qefto.palette.dark
+    val own = rememberSegmentLens(options.indexOfFirst { it.first == selected }.coerceAtLeast(0))
     BoxWithConstraints(modifier.height(44.dp).glass(shape, GlassStyle.Tinted).padding(SEGMENT_INSET)) {
         val slot = maxWidth / options.size.coerceAtLeast(1)
         // 2.1.1: words wider than their share (five of them, a narrow phone, larger text) are all set a little smaller
         // together; the last one was cut ("Playl…").
         val said = fitted(options.map { it.second }, Qefto.type.label, slot - if (dots.isEmpty()) SEGMENT_GAP else SEGMENT_DOT)
-        Box(Modifier.offset { IntOffset((slot * l.at.value).roundToPx(), 0) }.width(slot).fillMaxHeight()
-            .then(if (night) Modifier else Modifier.shadow(1.dp, lit, clip = false))
-            .background(if (night) QeftoColors.Accent else QeftoColors.Surface, lit))
-        Row(Modifier.fillMaxSize().selectableGroup().pointerInput(options.size, enabled) {
-            if (!enabled) return@pointerInput
-            val n = latestOptions.value.size
-            if (n < 2) return@pointerInput
-            val slotPx = size.width.toFloat() / n
-            var near = -1
-            fun settle(to: Int) {
-                l.dragging = false
-                scope.launch { l.at.animateTo(to.toFloat(), if (reduced) androidx.compose.animation.core.snap() else SegmentSpring) }
-            }
-            detectHorizontalDragGestures(
-                onDragStart = {
-                    l.dragging = true
-                    near = kotlin.math.round(l.at.value).toInt()
-                    scope.launch { l.at.stop() }
-                },
-                onDragEnd = {
-                    val now = latestOptions.value
-                    val to = kotlin.math.round(l.at.value).toInt().coerceIn(0, now.lastIndex)
-                    settle(to)
-                    if (now[to].first != latestSelected.value) { QeftoHaptics.select(view); latestSelect.value(now[to].first) }
-                },
-                onDragCancel = {
-                    settle(latestOptions.value.indexOfFirst { it.first == latestSelected.value }.coerceAtLeast(0))
-                },
-            ) { change, dx ->
-                change.consume()
-                val next = (l.at.value + dx / slotPx).coerceIn(0f, (n - 1).toFloat())
-                scope.launch { l.at.snapTo(next) }
-                val nearest = kotlin.math.round(next).toInt()
-                if (nearest != near) { QeftoHaptics.tick(view); near = nearest }
-            }
-        }) {
-            options.forEachIndexed { i, (key, label) ->
-                val active = key == selected
-                // rc6 (owner's item 10): a tap on the chosen one still ticks. 2.1.0 (N-340): no squish; the owner's rc5
-                // list (item 6, Q4): no press tint (beside the highlight it touched it), only a keyboard focus ring.
-                val press = remember { MutableInteractionSource() }
-                val feedback = rememberButtonPress(press)
-                Box(
-                    Modifier.weight(1f).fillMaxHeight()
-                        .buttonFeedback(feedback, lit, QeftoColors.White, touch = false)
-                        .selectable(active, enabled = enabled, role = Role.Tab, interactionSource = press, indication = null) {
-                            if (!active) QeftoHaptics.select(view) else QeftoHaptics.tap(view)
-                            onSelect(key)
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box {
-                            // beta78: the label lights up as the highlight comes over it (dragged or sliding), read when drawn.
-                            QeftoText(label, style = said, color = QeftoColors.Muted, maxLines = 1)
-                            QeftoText(label, Modifier.graphicsLayer { alpha = (1f - kotlin.math.abs(l.at.value - i)).coerceIn(0f, 1f) },
-                                style = said, color = if (night) QeftoColors.OnAccent else Qefto.palette.ink, maxLines = 1)
-                        }
-                        if (key in dots) Box(Modifier.padding(start = 5.dp).size(7.dp)
-                            .semantics { contentDescription = tr("something new") }
-                            .background(QeftoColors.Critical, androidx.compose.foundation.shape.CircleShape))
+        Segments(options, selected, onSelect, List(options.size) { slot }, 44.dp - SEGMENT_INSET * 2, said, enabled, lens ?: own, dots)
+    }
+}
+
+/**
+ * 2.2.1: a page's views ([PageViews]) as a slim switch, [TABS_TALL] tall and [MinTouch] to the finger, which takes no more
+ * room than it draws. As wide as its words, for a place beside the title; or [wide], the whole row in equal parts, where
+ * they don't fit there. The highlight slides and can be dragged as [GlassSegmented]'s.
+ */
+@Composable
+internal fun ViewTabs(views: PageViews, modifier: Modifier = Modifier, wide: Boolean = false) {
+    val shape = RoundedCornerShape(TABS_TALL / 2)
+    val options = views.names.mapIndexed { i, name -> i to name }
+    Box(modifier.then(if (wide) Modifier.fillMaxWidth() else Modifier.width(viewTabsWidth(views))).layout { part, c ->
+        val over = (MinTouch - TABS_TALL).roundToPx()
+        val p = part.measure(c.copy(minHeight = MinTouch.roundToPx(), maxHeight = MinTouch.roundToPx()))
+        layout(p.width, p.height - over) { p.place(0, -over / 2) }
+    }, contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().height(TABS_TALL).glass(shape, GlassStyle.Tinted))
+        BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = TABS_INSET)) {
+            val widths = if (wide) List(options.size) { maxWidth / options.size } else tabWidths(views)
+            val said = if (wide) fitted(views.names, Qefto.type.label, maxWidth / options.size - if (views.dots.isEmpty()) SEGMENT_GAP else SEGMENT_DOT) else Qefto.type.label
+            Segments(options, views.index, views.pick, widths, TABS_TALL - TABS_INSET * 2, said, true, views.lens, views.dots)
+        }
+    }
+}
+
+/** A page's views, for the switch in its title ([ViewTabs]): their [names], the one that shows, and [pick] for another. */
+@androidx.compose.runtime.Stable
+class PageViews internal constructor(internal val names: List<String>, internal val index: Int, internal val lens: SegmentLens, internal val dots: Set<Int>, internal val pick: (Int) -> Unit)
+
+@Composable
+fun <T> pageViews(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, dots: Set<T> = emptySet()): PageViews {
+    val index = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
+    val lens = rememberSegmentLens(index)
+    val names = options.map { it.second }
+    val marked = options.indices.filterTo(HashSet()) { options[it].first in dots }
+    val pick by androidx.compose.runtime.rememberUpdatedState { i: Int -> onSelect(options[i].first) }
+    // The same one until something of it changes, so a page that's drawn often (a queue's progress) leaves its title alone.
+    return remember(names, index, marked, lens) { PageViews(names, index, lens, marked) { pick(it) } }
+}
+
+/** How wide each view's part is: its word and [TABS_SIDE] beside it, with room for a dot where there can be one. */
+@Composable
+private fun tabWidths(views: PageViews): List<Dp> {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val style = Qefto.type.label
+    return remember(views.names, views.dots, style, density) {
+        views.names.mapIndexed { i, name ->
+            with(density) { measurer.measure(name, style.forText(name), maxLines = 1).size.width.toDp() } + TABS_SIDE * 2 + if (i in views.dots) SEGMENT_DOT else 0.dp
+        }
+    }
+}
+
+/** How wide [ViewTabs] is beside a title. */
+@Composable
+internal fun viewTabsWidth(views: PageViews): Dp = tabWidths(views).fold(TABS_INSET * 2) { all, one -> all + one }
+
+private val TABS_TALL = 36.dp
+private val TABS_INSET = 3.dp
+private val TABS_SIDE = 12.dp
+
+/**
+ * What [GlassSegmented] and [ViewTabs] share: the options side by side, each as wide as its [widths], [tall] to the eye and
+ * as tall as the place to the finger, and the highlight that goes from one to the next, growing or narrowing on the way.
+ */
+@Composable
+private fun <T> androidx.compose.foundation.layout.BoxScope.Segments(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, widths: List<Dp>, tall: Dp,
+    said: androidx.compose.ui.text.TextStyle, enabled: Boolean, l: SegmentLens, dots: Set<T>) {
+    val lit = RoundedCornerShape(tall / 2)
+    val view = LocalView.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val reduced = rememberReducedMotion()
+    val latestSelected = androidx.compose.runtime.rememberUpdatedState(selected)
+    val latestSelect = androidx.compose.runtime.rememberUpdatedState(onSelect)
+    val latestOptions = androidx.compose.runtime.rememberUpdatedState(options)
+    val latestWidths = androidx.compose.runtime.rememberUpdatedState(widths)
+    /** Between option [at] and the next: how wide the highlight is, and where it starts. */
+    fun wide(at: Float): Dp { val w = latestWidths.value; val i = at.toInt().coerceIn(0, w.lastIndex); return w[i] + (w[(i + 1).coerceAtMost(w.lastIndex)] - w[i]) * (at - i).coerceIn(0f, 1f) }
+    fun start(at: Float): Dp { val w = latestWidths.value; val i = at.toInt().coerceIn(0, w.lastIndex); return w.take(i).fold(0.dp) { a, b -> a + b } + w[i] * (at - i).coerceIn(0f, 1f) }
+    // The calmer night (N-359, N-361): at night the highlight is the selection's toned bold colour with its dark words,
+    // flat (the card's colour would sit a step below the well it slides in).
+    val night = Qefto.palette.dark
+    Box(Modifier.align(Alignment.CenterStart).layout { part, _ ->
+        val at = l.at.value
+        val p = part.measure(androidx.compose.ui.unit.Constraints.fixed(wide(at).roundToPx(), tall.roundToPx()))
+        layout(p.width, p.height) { p.place(start(at).roundToPx(), 0) }
+    }.then(if (night) Modifier else Modifier.shadow(1.dp, lit, clip = false))
+        .background(if (night) QeftoColors.Accent else QeftoColors.Surface, lit))
+    Row(Modifier.fillMaxSize().selectableGroup().pointerInput(options.size, enabled) {
+        if (!enabled) return@pointerInput
+        val n = latestOptions.value.size
+        if (n < 2) return@pointerInput
+        var near = -1
+        fun settle(to: Int) {
+            l.dragging = false
+            scope.launch { l.at.animateTo(to.toFloat(), if (reduced) androidx.compose.animation.core.snap() else SegmentSpring) }
+        }
+        detectHorizontalDragGestures(
+            onDragStart = {
+                l.dragging = true
+                near = kotlin.math.round(l.at.value).toInt()
+                scope.launch { l.at.stop() }
+            },
+            onDragEnd = {
+                val now = latestOptions.value
+                val to = kotlin.math.round(l.at.value).toInt().coerceIn(0, now.lastIndex)
+                settle(to)
+                if (now[to].first != latestSelected.value) { QeftoHaptics.select(view); latestSelect.value(now[to].first) }
+            },
+            onDragCancel = {
+                settle(latestOptions.value.indexOfFirst { it.first == latestSelected.value }.coerceAtLeast(0))
+            },
+        ) { change, dx ->
+            change.consume()
+            val next = (l.at.value + dx / wide(l.at.value).toPx().coerceAtLeast(1f)).coerceIn(0f, (n - 1).toFloat())
+            scope.launch { l.at.snapTo(next) }
+            val nearest = kotlin.math.round(next).toInt()
+            if (nearest != near) { QeftoHaptics.tick(view); near = nearest }
+        }
+    }) {
+        options.forEachIndexed { i, (key, label) ->
+            val active = key == selected
+            // rc6 (owner's item 10): a tap on the chosen one still ticks. 2.1.0 (N-340): no squish; the owner's rc5
+            // list (item 6, Q4): no press tint (beside the highlight it touched it), only a keyboard focus ring.
+            val press = remember { MutableInteractionSource() }
+            val feedback = rememberButtonPress(press)
+            Box(
+                Modifier.weight(widths[i].value.coerceAtLeast(1f)).fillMaxHeight()
+                    .selectable(active, enabled = enabled, role = Role.Tab, interactionSource = press, indication = null) {
+                        if (!active) QeftoHaptics.select(view) else QeftoHaptics.tap(view)
+                        onSelect(key)
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.fillMaxWidth().height(tall).buttonFeedback(feedback, lit, QeftoColors.White, touch = false))
+                androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box {
+                        // beta78: the label lights up as the highlight comes over it (dragged or sliding), read when drawn.
+                        QeftoText(label, style = said, color = QeftoColors.Muted, maxLines = 1)
+                        QeftoText(label, Modifier.graphicsLayer { alpha = (1f - kotlin.math.abs(l.at.value - i)).coerceIn(0f, 1f) },
+                            style = said, color = if (night) QeftoColors.OnAccent else Qefto.palette.ink, maxLines = 1)
                     }
+                    if (key in dots) Box(Modifier.padding(start = 5.dp).size(7.dp)
+                        .semantics { contentDescription = tr("something new") }
+                        .background(QeftoColors.Critical, androidx.compose.foundation.shape.CircleShape))
                 }
             }
         }

@@ -107,9 +107,11 @@ internal class Broadcast(
     val maxViewers: Int,
     /** Set for a live screen cast (N-28): viewers watch [screen] instead of browsing files. */
     val screen: ScreenFeed? = null,
-    /** 2.1.1 (N-404): what a viewer has to know to join; empty lets every device on the hub in. */
-    val password: String = "",
+    password: String = "",
 ) {
+    /** 2.1.1 (N-404): what a viewer has to know to join; empty lets every device on the hub in. 2.2.1: it can change while it's on ([BroadcastHub.lock]). */
+    @Volatile var password: String = password
+        internal set
     val locked get() = password.isNotEmpty()
     val live get() = screen != null
     /** beta53 (owner): files can be added while the broadcast is on; viewers see them at their next refresh. */
@@ -187,6 +189,19 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
 
     /** The current broadcast's door, when it has a password (N-404). */
     private var door: CastDoor? = null
+
+    /**
+     * 2.2.1: gives the broadcast that's on the password [word], another one than it had, or with an empty one none. Who's
+     * watching stays; whoever comes from now on needs the new one, also a device that proved the old one and left.
+     */
+    @Synchronized fun lock(word: String) {
+        val b = current ?: return
+        val clean = CastPassword.clean(word)
+        if (clean == b.password) return
+        b.password = clean
+        door = if (b.locked) CastDoor(clean, clock) else null
+        changed()
+    }
 
     /** The door of broadcast [id] for [peer]; none where there's no password. A device the host removed doesn't get to try. */
     @Synchronized fun door(id: String, peer: HubPeer): CastDoor {

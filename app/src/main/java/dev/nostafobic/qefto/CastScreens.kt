@@ -1,9 +1,11 @@
 package dev.nostafobic.qefto
 
 import android.graphics.BitmapFactory
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -31,6 +33,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -42,9 +45,11 @@ import dev.nostafobic.qefto.design.ButtonKind
 import dev.nostafobic.qefto.design.ButtonRow
 import dev.nostafobic.qefto.design.FadeInImage
 import dev.nostafobic.qefto.design.GlassButton
+import dev.nostafobic.qefto.design.GlassDialog
 import dev.nostafobic.qefto.design.GlassField
 import dev.nostafobic.qefto.design.GlassStyle
 import dev.nostafobic.qefto.design.LiveBadge
+import dev.nostafobic.qefto.design.LocalToast
 import dev.nostafobic.qefto.design.Note
 import dev.nostafobic.qefto.design.NoteUnder
 import dev.nostafobic.qefto.design.PlainIconButton
@@ -55,7 +60,7 @@ import dev.nostafobic.qefto.design.QeftoRadius
 import dev.nostafobic.qefto.design.QeftoSheet
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
-import dev.nostafobic.qefto.design.buttonClickable
+import dev.nostafobic.qefto.design.copyText
 import dev.nostafobic.qefto.design.entrance
 import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.design.qeftoClickable
@@ -82,14 +87,59 @@ internal fun PasswordField(value: String, onValue: (String) -> Unit, label: Stri
         keyboardActions = KeyboardActions(onGo = { done?.invoke() }))
 }
 
-/** On the studio's panel: this broadcast has a password; a tap shows it, to tell someone. */
+/**
+ * On the studio's panel (2.2.1): the password of the broadcast [id] that's on, hidden until the eye is tapped, to copy and to
+ * change; without one, what adds it. [change] gets the new one, empty to take it away. It was a small "Password" label that
+ * showed it on a tap, which nobody could tell.
+ */
 @Composable
-internal fun PasswordMark(shown: Boolean, onClick: () -> Unit) {
-    val pill = RoundedCornerShape(QeftoRadius.buttonCompact)
-    Row(Modifier.heightIn(min = 36.dp).buttonClickable(pill, label = if (shown) tr("Hide the password") else tr("Show the password"), onClick = onClick).glass(pill, GlassStyle.Tinted)
-        .padding(horizontal = QeftoSpace.m, vertical = QeftoSpace.xs), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        QeftoIcon(R.drawable.ic_lock, null, size = 14.dp, tint = QeftoColors.Silver)
-        QeftoText(tr("Password"), style = Qefto.type.label, color = QeftoColors.Silver, maxLines = 1)
+internal fun PasswordRow(id: String, word: String, change: (String) -> Unit) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    var shown by rememberSaveable(id) { mutableStateOf(false) }
+    var asking by rememberSaveable(id) { mutableStateOf(false) }
+    val has = word.isNotEmpty()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // On a narrower phone Change is its pencil alone, so the password keeps its place.
+        val tight = maxWidth < 330.dp || tightScreen()
+        Row(Modifier.fillMaxWidth().glass(RoundedCornerShape(QeftoRadius.media), GlassStyle.Tinted).heightIn(min = 60.dp)
+            .padding(start = QeftoSpace.m, end = QeftoSpace.xs, top = QeftoSpace.xs, bottom = QeftoSpace.xs), verticalAlignment = Alignment.CenterVertically) {
+            QeftoIcon(R.drawable.ic_lock, null, size = 18.dp, tint = if (has) QeftoColors.Silver else QeftoColors.Faint)
+            Column(Modifier.weight(1f).padding(horizontal = QeftoSpace.m)) {
+                if (has) {
+                    Note(tr("Password"))
+                    // As many dots for every password: they don't tell how long it is.
+                    if (shown) QeftoText(word, style = Qefto.type.headline)
+                    else QeftoText("•".repeat(8), Modifier.semantics { contentDescription = tr("Hidden") }, style = Qefto.type.headline, maxLines = 1)
+                } else { QeftoText(tr("No password"), style = Qefto.type.label); Note(tr("Everyone on the hub can watch")) }
+            }
+            if (!has) GlassButton(tr("Add"), { asking = true }, Modifier.padding(end = QeftoSpace.xs))
+            else {
+                PlainIconButton(R.drawable.ic_eye, if (shown) tr("Hide the password") else tr("Show the password"), { shown = !shown }, tint = if (shown) QeftoColors.White else QeftoColors.Muted)
+                PlainIconButton(R.drawable.ic_copy, tr("Copy the password"), {
+                    copyText(context, word, secret = true)
+                    // Android 13+ shows its own "Copied" notice.
+                    if (Build.VERSION.SDK_INT < 33) toast.show(tr("Copied"))
+                })
+                if (tight) PlainIconButton(R.drawable.ic_edit, tr("Change the password"), { asking = true })
+                else GlassButton(tr("Change"), { asking = true }, kind = ButtonKind.Quiet)
+            }
+        }
+    }
+    if (asking) {
+        var next by rememberSaveable { mutableStateOf("") }
+        val fresh = CastPassword.clean(next)
+        fun set(to: String) {
+            asking = false; shown = false; change(to)
+            toast.show(when { to.isEmpty() -> tr("Password removed. Everyone on the hub can watch"); has -> tr("Password changed"); else -> tr("Password added") })
+        }
+        GlassDialog({ asking = false }, if (has) tr("Change the password") else tr("Add a password"), actions = {
+            if (has) GlassButton(tr("Remove"), { set("") }, icon = R.drawable.ic_trash, kind = ButtonKind.Danger)
+            GlassButton(tr("Save"), { set(fresh) }, icon = R.drawable.ic_check, kind = ButtonKind.Primary, enabled = fresh.isNotEmpty())
+        }) {
+            PasswordField(next, { next = it }, if (has) tr("New password") else tr("Password"), done = { if (fresh.isNotEmpty()) set(fresh) })
+            Note(tr("Whoever is watching now can stay. Everyone else needs it from now on."))
+        }
     }
 }
 
