@@ -412,8 +412,10 @@ class ReadmeShotsTest {
         val laptop = Sharing.devices.value.first { it.name == "Laptop" }; val mb = 1_048_576L
         @Suppress("UNCHECKED_CAST")
         val flow = Sharing::class.java.getDeclaredField("outgoingFlow").apply { isAccessible = true }.get(Sharing) as MutableStateFlow<List<Sharing.Outgoing>>
-        flow.value = listOf(Sharing.Outgoing(1, 1, "Mountain timelapse.mp4", 176 * mb, laptop, Sharing.Phase.Delivering, done = 118 * mb),
-            Sharing.Outgoing(2, 2, "Holiday photos.zip", 84 * mb, laptop, Sharing.Phase.Asking, message = Sharing.READY))
+        // One send of many photos (N-407): a card with a piece for each, part of the way there.
+        flow.value = List(12) { i -> val size = (3 + i % 4) * mb
+            Sharing.Outgoing(i + 1L, 1, "Beach ${i + 1}.jpg", size, laptop, if (i < 8) Sharing.Phase.Done else if (i == 8) Sharing.Phase.Delivering else Sharing.Phase.Waiting,
+                done = if (i < 8) size else if (i == 8) size * 7 / 10 else 0, at = i, over = if (i < 8) System.currentTimeMillis() else 0) }
         settle(1_500); save("hub-share")
     }
 

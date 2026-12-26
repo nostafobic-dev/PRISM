@@ -2,7 +2,22 @@
 
 Newest first.
 
-## 2.2.0 (381) · 2026-12-25 · for the owner's last test before the release
+## The guides for 2.2.0 · 2026-12-26 · no new build
+
+2.2.0 is out, so the pages describe it now. The app isn't changed.
+
+**Changed**
+- **User guide,** in English and in Bangla: going live from any phone or browser, with a password; a broadcast's list of videos; the **Transfers** page; taking only some of the files you're offered; who joined your hub; **Encrypted browsers only**; the Safe with the phone's screen lock; the language.
+- **README and the store listing** name the new parts of the Hub, and that Qefto is in English and in Bangla.
+- **Install guide and bug report form:** the file names and the example version are 2.2.0's.
+- **Security policy:** 2.2.x gets security fixes. 2.1.x doesn't any more; 2.2.0 installs over it.
+- **Two pictures are drawn again,** in both languages: Share with the new card for a send, and You with the language switch.
+
+**Test this**
+- On GitHub, open the guide in English and in Bangla and read Hub, Transfers and Broadcast with the app beside it: each menu should be named as in the app.
+- README → Hub → **More** opens, in both languages.
+
+## 2.2.0 (381) · released 2026-12-26
 
 **380 is replaced by this one:** the same, with the points under Security.
 

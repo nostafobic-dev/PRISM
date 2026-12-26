@@ -36,10 +36,10 @@ Qefto has four **sides**. The logo at the top left shows which side you're on: *
 | **Files** | Browse · Search · Clean · Apps |
 
 - **Swipe** left or right on a page to go to the next or previous tab, or drag along the tab bar.
-- **Your photo** (or the profile button) at the top right opens **You**: your accounts, **Settings**, themes, app icon, style, app lock, tips, the troubleshooting log and Qefto's version.
-- **You → Settings** has the settings of all four sides behind one switch; it opens on the side you're on.
+- **Your photo** (or the profile button) at the top right opens **You**: your accounts, **Settings**, language, themes, app icon, style, app lock, tips, the troubleshooting log and Qefto's version.
+- **You → Settings** has the settings of all four sides behind one switch, or a sideways swipe; it opens on the side you're on.
 - **Selecting:** hold a file to select it, then tap more, or keep your finger down and slide to select a whole run.
-- **The round mark** at the top shows what's running (copies, downloads, uploads, backups). Tap it for each task, how far it is and **Cancel**.
+- **The round mark** at the top shows what's running (files being sent, copies, downloads, uploads, backups). Tap it for **[Transfers](#transfers)**, or hold it for a small window with **Cancel** for each task. A red dot means something didn't go.
 - **Tips** point out what's new the first time you see it. Turn them off, or see each side's first walk again, in **You → Tips**. **You → About Qefto → Tour** shows the welcome tour again.
 
 ## Media: download and play
@@ -109,7 +109,7 @@ Qefto can use **your own Telegram account** as cloud storage. Files go into a pr
 - Folders are **encrypted** by default. You can make a folder *unencrypted* after reading the warning (Telegram can then see those files); this can't be changed later.
 - Hold a file for **Save** (to the phone), **Move**, **Share**, **Delete** and **More** (rename, details, move to the Safe, copy to another account, albums, star).
 - **Search** finds files by name, in this account or all of them.
-- **Backup** shows every upload and download, with **Stop**, **Retry** and **Clear**. Transfers keep going in the background. Files over 2 GB are split for the upload and joined again when you open them.
+- **Backup** has a card for each upload, download and folder backup; tap one for its files. **Stop**, **Retry** and **Clear** are there too. Transfers keep going in the background. Files over 2 GB are split for the upload and joined again when you open them.
 - **Clear copies after I leave** (You → Settings → Cloud → This phone) removes the copies of cloud files you opened, 10 minutes after you leave Qefto. It's off by default; files you saved stay.
 - **Another phone:** sign in to the same Telegram account in Qefto and unlock with your passphrase to see the same cloud.
 
@@ -142,6 +142,8 @@ The official Qefto release has its own Telegram app ID built in, so you can skip
 A second lock inside the Cloud, for your most private files, with **its own PIN or password and recovery key**. The cloud's passphrase doesn't open it.
 
 - Switch to it at the top of the Cloud. Unlock with your PIN/password, or your **fingerprint** after you turn that on in Safe settings.
+- **Unlock with the phone's screen lock**, also in Safe settings, lets your phone's own PIN, pattern or password open the Safe. It's off at first, because anyone who knows it can then open the Safe.
+- If only the fingerprint is on and a new one is added to your phone, the Safe asks for its PIN or password once.
 - **Add here** picks files from your phone. Choose **Move** (the originals leave the phone once they're safely stored) or **Copy**.
 - **Moving between the cloud and the Safe:** hold files → **More → Move to the Safe** (in the Safe, **Move to the cloud**). Each file is downloaded and uploaded again with the other key; the original goes only once the new copy is stored.
 - Photos open inside Qefto, videos and songs in Qefto's player. Other files open in another app only after a warning, because that app gets an unencrypted copy.
@@ -183,7 +185,12 @@ The hub turns your phone into a small private server for the devices around you:
 2. On the other device, open the link the phone shows in a browser on the **same Wi-Fi or hotspot**: the hub's name, `http://qefto.local:31125`. If the name doesn't open there, tap the link on the phone: under it are the addresses with numbers (like `http://192.168.1.20:31125`), which work on every network. Each has a QR code and Copy.
 3. Type the **pairing code** from the phone, or scan the code's QR. The device stays paired for 4 hours.
 
-Browsers on your network use plain `http://`, and the page says so. **Hub → Browser setup** lets them use `https://` instead, once they trust the phone's certificate.
+Browsers on your network use plain `http://`, and the page says so. **Hub → Browser setup** has two switches for that:
+
+- **Let browsers use https://** is for browsers that trust the phone's certificate. The steps for each kind of device are there.
+- **Encrypted browsers only** is for a network you don't trust: browsers then get only `https://`. Those connected over `http://` are disconnected, and come back with a new pairing code.
+
+**You see who joins:** Qefto shows the device's name and whether it's encrypted, with **Remove** beside it. When Qefto isn't open, it's a notification.
 
 ### Connect another phone with Qefto
 
@@ -191,30 +198,51 @@ On the second phone: **Hub → Join a hub**, then scan the first phone's pairing
 
 ### Share
 
-- **Send:** pick files, folders or apps and the devices to send them to.
-- **Receive:** what's sent to you. Nothing arrives until you tap **Accept**; files are saved in *Received*.
+- **Send:** pick files, folders or apps and the devices to send them to. Search and sort work in every list.
+- **Receive:** what's sent to you. Nothing arrives until you tap **Accept**. To take only some of it, tap the card first and untick the rest. Files are saved in *Received*.
 - **Clipboard:** send a text or link to every paired device or only the ones you pick in **Send to**. They can **Copy** or **Open** it. It's on a phone that joined a hub too.
+- **In a browser:** choose or drop as many files as you like on the page's **Send** form, folders too. **Save all** saves everything in a send you received.
 - **From any app:** Share → **Send with Qefto Hub**.
+
+### Transfers
+
+Everything on its way, on one page: what you send and receive, backups, downloads, and files being moved or copied. To open it, tap the mark at the top that shows how far it all is.
+
+- **One card for each send.** Its bar has a piece for each file. One that didn't go is short and red, with the reason below.
+- **Tap a card for its files:** **Didn't go**, **Now**, **Next** and **Done**. **×** takes a file out before it goes, and **Retry** sends only what didn't go.
+- The switch, or a sideways swipe, shows only **Sending**, **Receiving** or **Backup**.
+- If the Wi-Fi drops for a moment, the send waits and goes on by itself.
 
 ## Broadcast and screen sharing
 
-Only devices **paired with your hub** can watch; there are no public links.
+Every device on a hub can go live: the phone that runs it, a phone that joined it, and a browser. Only devices **paired with the hub** can watch; there are no public links.
 
 ### Stream your files
 
-1. **Hub → Broadcast → Go live → Files**, give it a title, then pick **Videos** or a **Folder**. For subtitles, choose a folder that has an `.srt` file with the same name as the video.
-2. Viewers open **Broadcast → Watch** in the hub's page (browser) or in Qefto (phone). They get a file browser and a full player.
-3. **Watch party:** choose a file and tap **Start watch party**. Your phone becomes the remote, and every viewer's player follows yours.
-4. **Remove** takes a viewer out; **Stop** ends it for everyone. It keeps going if you lock your phone.
+1. **Hub → Broadcast → Go live → Files**, give it a title, and a password if you want one, then pick **Videos** or a **Folder**. For subtitles, choose a folder that has an `.srt` file with the same name as the video.
+2. Viewers open **Broadcast** on the hub's page (browser) or **Broadcast → Watch** in Qefto (phone). Everyone who is live is listed there. Yours opens with its list of videos and a full player.
+3. **Videos** on your Broadcast page opens the list of what's on. Search and sort it, add more with **+**, or tick some and tap **Remove**: the others keep playing.
+4. **Watch party:** choose a file and tap **Start watch party**. Your phone becomes the remote, and every viewer's player follows yours.
+5. **Remove** beside a viewer takes them out; **Stop** ends it for everyone. It keeps going if you lock your phone.
+
+**The password:** Qefto phones check it without sending it, not even to the hub. A browser has to send it, so on an `http://` page others on the Wi-Fi could read it. After five wrong tries a device waits a minute. To see it again, tap **Password** on your Broadcast page.
+
+To go live from a phone that joined a hub, the hub's phone needs Qefto 2.2.0 or newer too.
 
 ### Share your screen live
 
 1. **Hub → Broadcast → Go live → Screen**.
 2. Pick a **quality**: 720p smooth (most Wi-Fi), 1080p sharp (text and slides) or 720p 60 fps (games).
 3. **Share sound** sends what apps play, never your microphone.
-4. Tap **Share my screen** and confirm Android's prompt. Viewers watch in a recent Chrome, Edge, Safari or Firefox, or in Qefto.
+4. Tap **Share my screen** and confirm Android's prompt. Viewers watch in Qefto, or in a recent Chrome, Edge, Safari or Firefox at the hub's `https://` address (**Hub → Browser setup**).
 
 Some apps (banking, most streaming apps) show black, because they block screen capture.
+
+### Go live from a browser
+
+1. On the hub's page open **Broadcast**. Under **Go live from this browser** give it a title, and a password if you want one.
+2. Tap **Videos → Choose videos**. They stay on that device, and go through the hub's phone to whoever watches. **Keep the page open:** closing it ends the broadcast.
+3. To share a computer's screen, tap **This screen → Share this screen**. It works in Chrome, Edge and Brave, and only at the hub's `https://` address (**Hub → Browser setup**).
 
 ## Away from home: remote access
 
@@ -232,6 +260,7 @@ Tap your photo (top right).
 
 <p><img src="docs/screenshots/themes.webp" width="820" alt="Twelve themes for day and night: the same Cloud page in several of them"></p>
 
+- **Language:** English or বাংলা. The whole app changes at once, and so do the pages a browser opens on your hub.
 - **Themes:** six for the day and six for the night, each with its own colours and titles. Choose one of each and Qefto switches with day and night, or stay on one.
 - **App icon:** pick any theme's icon, or let it change with day and night. (Some launchers need Qefto added to the home screen again afterwards.)
 - **Style:** motion, the tab bar, vibration, and **Effects**: *Auto* lowers the glass effects when the phone is slow, hot or low on battery; *Basic* turns off live blur.
@@ -268,6 +297,7 @@ Tap your photo (top right).
 |---|---|---|
 | "Your connection is not private" | The browser tried `https://` | Type the `http://` address the phone shows, or set up **Hub → Browser setup** |
 | Typing the address without `http://` fails | The browser remembers an older `https://` address | Type `http://` once, or remove the old suggestion from the browser's history |
+| "The hub now takes only encrypted browsers" | **Encrypted browsers only** is on in **Hub → Browser setup** | Open the `https://` address the page gives and pair again |
 | "Took too long to respond" | The devices can't reach each other: guest Wi-Fi, "AP/client isolation" on the router, or different networks | Use the same normal Wi-Fi, or your phone's hotspot |
 | Works on the hub phone only | One of the above | Check the rows above in order |
 
@@ -318,6 +348,7 @@ GitHub Actions can build test APKs and run the tests on demand: Actions → **An
 | **Qefto Cloud** | The private channel in your Telegram where Qefto keeps your cloud files |
 | **Passphrase / recovery key** | What encrypts your cloud. Keep the recovery key safe; it's the only way back in if you forget the passphrase |
 | **Safe** | A second, separately locked area inside your cloud |
+| **Transfers** | The page with everything being sent, received, backed up and downloaded |
 | **Broadcast** | Streaming your files or screen to paired devices |
 | **Watch party** | A broadcast where every viewer plays the same thing at the same moment |
 | **APK** | Android's app file, which you install Qefto from |

@@ -10,7 +10,7 @@ Use your own Telegram account as cloud storage. Files are encrypted on your phon
 Browse and search your phone, find large files and exact duplicates, and back up the install file of any app. Photo albums are sorted on your phone.
 
 <b>Hub</b>
-Share files and text with the devices on your Wi-Fi or hotspot, stream your videos, or share your screen. The other device needs only a browser, and it works without the internet.
+Share files and text with the devices on your Wi-Fi or hotspot. Any phone or browser there can go live with videos, and phones and computers can share their screen, with a password if you want one. The other device needs only a browser, and it works without the internet.
 
 <b>Private by design</b>
 • No Qefto servers, no Qefto account, no ads, no analytics
@@ -18,7 +18,7 @@ Share files and text with the devices on your Wi-Fi or hotspot, stream your vide
 • Only devices you pair can use your hub
 • Logs and crash reports stay on your phone until you share them
 
-Twelve themes, six for the day and six for the night.
+Twelve themes, six for the day and six for the night. The whole app in English and Bangla.
 
 Only the Cloud side needs a Telegram account. Save your recovery key when Qefto shows it: without it and your passphrase, nobody can open your encrypted files. Download only what you have the right to save.
 

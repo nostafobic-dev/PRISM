@@ -89,6 +89,17 @@ There's no monthly fee and no Qefto server in between. Telegram sets the limits 
 
 The other device needs only a browser. It works without the internet.
 
+<details>
+<summary><b>More: everyone can go live, Transfers, a safer hub</b></summary>
+
+- Any phone or browser on the hub can go live, with a password if you want one.
+- **Transfers** has one card for each send: what went, what's next and what didn't go.
+- Take only the files you want from what you're offered.
+- See who joins your hub the moment they do, with **Remove** beside it.
+- **Encrypted browsers only**, for networks you don't trust. Qefto phones are always encrypted.
+
+</details>
+
 ## Private by design
 
 - **No Qefto servers, accounts, analytics or ads.** The developer never receives your data.
@@ -104,6 +115,8 @@ Every connection and permission is explained in plain words in the **[privacy po
 <p><img src="docs/screenshots/themes.webp" width="100%" alt="Twelve themes for day and night: the same Cloud page in several of them"></p>
 
 Six for the day and six for the night, each with its own colours, titles and app icon. Qefto can switch between two of them with day and night.
+
+The whole app is in English and in Bangla (বাংলা). Change it any time in **You → Language**.
 
 ## Help
 
