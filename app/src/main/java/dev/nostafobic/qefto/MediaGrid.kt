@@ -27,6 +27,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -39,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -360,18 +363,35 @@ private fun DayHeader(day: Long, list: List<GridTile>, selecting: Boolean, selec
 /** N-350: how dark a pressed tile's picture goes (it shrank instead). */
 private const val TILE_PRESS_SCRIM = 0.16f
 
+/**
+ * 2.2.1: the circle and tick of a tile being picked, moved while drawing. Only their coming and going is composed, so a
+ * grid full of tiles isn't composed anew in every frame of it.
+ */
+@Composable
+internal fun PickMark(ring: State<Float>, pick: State<Float>, modifier: Modifier) {
+    val circle by remember(ring) { derivedStateOf { ring.value > 0.01f } }
+    val ticked by remember(pick) { derivedStateOf { pick.value > 0.01f } }
+    if (circle) Box(modifier.padding(6.dp).size(22.dp).graphicsLayer { val r = ring.value; alpha = r; scaleX = 0.6f + 0.4f * r; scaleY = 0.6f + 0.4f * r }
+        .border(1.5.dp, Color.White.copy(alpha = 0.95f), CircleShape).background(Color.Black.copy(alpha = 0.18f), CircleShape))
+    if (ticked) Box(modifier.padding(6.dp).size(22.dp).graphicsLayer { scaleX = pick.value; scaleY = pick.value }
+        .background(QeftoColors.Accent, CircleShape).border(1.5.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
+        QeftoIcon(R.drawable.ic_check, null, size = 13.dp, tint = QeftoColors.OnAccent)
+    }
+}
+
 @Composable
 private fun MediaTile(tile: GridTile, selecting: Boolean, selected: Boolean, touch: MediaGridTouch, tap: () -> Unit, hold: () -> Unit) {
     val picture by produceState<Bitmap?>(null, tile.key) { value = runCatching { tile.picture() }.getOrNull() }
     // N-350 (the owner: no squish on cards and rows): a picked tile still sits smaller (the selection reads as in a photo
     // gallery) but eases there on the buttons' curve instead of bouncing; a press darkens the picture, nothing shrinks.
-    val pick by animateFloatAsState(if (selecting && selected) 1f else 0f,
+    val pick = animateFloatAsState(if (selecting && selected) 1f else 0f,
         androidx.compose.animation.core.tween(PICK_MS, easing = dev.nostafobic.qefto.design.ButtonEase), label = "Pick")
     val press by animateFloatAsState(if (touch.pressed == tile.key) 1f else 0f, spring(dampingRatio = 1f, stiffness = 900f), label = "Press")
-    val ring by animateFloatAsState(if (selecting) 1f else 0f, spring(dampingRatio = 1f, stiffness = 500f), label = "Ring")
+    val ring = animateFloatAsState(if (selecting) 1f else 0f, spring(dampingRatio = 1f, stiffness = 500f), label = "Ring")
     // 2.0.1 part 5 (item 21): while the viewer shows this picture, its tile is an empty block in the page's background,
     // the spot the picture shrinks back into (read in the layer, so only this tile redraws).
     val viewer = LocalImageViewer.current
+    val accent = QeftoColors.Accent
     Box(Modifier.aspectRatio(1f)
         .graphicsLayer { alpha = if (viewer != null && viewer.showing == tile.key) 0f else 1f }
         .semantics {
@@ -380,11 +400,11 @@ private fun MediaTile(tile: GridTile, selecting: Boolean, selected: Boolean, tou
             onClick { tap(); true }
             onLongClick { hold(); true }
         }
-        .clip(RoundedCornerShape(12.dp)).background(if (pick > 0f) QeftoColors.Accent.copy(alpha = 0.14f * pick) else Color.Transparent)) {
+        .clip(RoundedCornerShape(12.dp)).drawBehind { if (pick.value > 0f) drawRect(accent.copy(alpha = 0.14f * pick.value)) }) {
         Box(Modifier.fillMaxSize().graphicsLayer {
-            val s = 1f - 0.14f * pick
+            val s = 1f - 0.14f * pick.value
             scaleX = s; scaleY = s
-            shape = RoundedCornerShape((12 + 6 * pick).dp); clip = true
+            shape = RoundedCornerShape((12 + 6 * pick.value).dp); clip = true
         }.background(QeftoColors.Well)
             // N-350: the press darkens the picture (it shrank 4 %), read while drawing.
             .drawWithContent { drawContent(); if (press > 0.005f) drawRect(Color.Black.copy(alpha = TILE_PRESS_SCRIM * press)) }) {
@@ -405,12 +425,7 @@ private fun MediaTile(tile: GridTile, selecting: Boolean, selected: Boolean, tou
             }
         }
         // The circle and tick, top left.
-        if (ring > 0.01f) Box(Modifier.align(Alignment.TopStart).padding(6.dp).size(22.dp).graphicsLayer { alpha = ring; scaleX = 0.6f + 0.4f * ring; scaleY = 0.6f + 0.4f * ring }
-            .border(1.5.dp, Color.White.copy(alpha = 0.95f), CircleShape).background(Color.Black.copy(alpha = 0.18f), CircleShape))
-        if (pick > 0.01f) Box(Modifier.align(Alignment.TopStart).padding(6.dp).size(22.dp).graphicsLayer { scaleX = pick; scaleY = pick }
-            .background(QeftoColors.Accent, CircleShape).border(1.5.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
-            QeftoIcon(R.drawable.ic_check, null, size = 13.dp, tint = QeftoColors.OnAccent)
-        }
+        PickMark(ring, pick, Modifier.align(Alignment.TopStart))
     }
 }
 

@@ -6,6 +6,7 @@
 
 - **A broadcast's password while it's on.** See it, copy it, change it, or add one to a broadcast that's already live. Who is watching stays; everyone else needs it from then on.
 - **The same from a browser.** A broadcast you started on the hub's page has its password in a row, and a page for its videos: search, order, add and remove them while it's on.
+- **Photos and videos from the cloud open at once,** on their preview, and turn sharp or start playing by themselves.
 - **More of each page on the screen.** The switch between a page's views is slim and stands beside the title. A broadcast's Stop is beside its title, and the order of its videos is at the bottom, by your thumb.
 
 ## Fixed

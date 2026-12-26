@@ -209,11 +209,12 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
                     if (safe) cloud.safeImage(n)
                     else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         val file = cloud.fetchToCache(n, space)
-                        // beta91: a photo with an old, small preview gets a sharp one kept on this phone.
-                        cloud.keepSharpPreview(n, file)
-                        decodePicture(file, max)
+                        // beta91: a photo with an old, small preview gets a sharp one kept on this phone. 2.2.1: once the
+                        // photo is on screen; it was made first, and the photo waited for it.
+                        decodePicture(file, max).also { cloud.scope.launch { cloud.keepSharpPreview(n, file) } }
                     }
                 },
+                preview = { cloud.thumbnail(n, space) },
                 openElsewhere = if (safe) null else ({ scope.launch { runCatching { openElsewhere(context, GrabFiles.uriFor(context, cloud.fetchToCache(n, space)), n.name) } } }),
                 save = if (safe) null else ({
                     fly.fly(R.drawable.ic_download, "tab:cloud-backup")

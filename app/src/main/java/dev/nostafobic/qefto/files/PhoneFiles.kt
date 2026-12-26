@@ -374,6 +374,9 @@ object PhoneFiles {
     @Volatile private var kept: PreviewCache? = null
     private fun thumbs(context: Context) = kept ?: synchronized(this) { kept ?: PictureMemory.previews("files", PictureMemory.budget(context).files).also { kept = it } }
 
+    /** 2.2.1: [path]'s preview if a list or grid has just shown it, else null; nothing is read for it. */
+    internal fun keptThumbnail(context: Context, path: String): Bitmap? = thumbs(context).get(path, 1)
+
     /**
      * A small preview for images, videos and APKs, big enough for [size], cached in memory. N-365: a few are made at
      * once, not one for every tile a fling passes; tiles gone before their turn are skipped.

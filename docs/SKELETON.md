@@ -354,7 +354,7 @@ minimize). Play as audio (⋯ › Audio only): the video track off in the player
 audio (`qefto.player` `alwaysAudio`) is applied as PlayerActivity.open's items are set. Songs (and videos as audio)
 keep the song screen; ⌄, Back or a swipe down leave it for the song bar.
 PlaybackService (MediaSessionService: background audio, notification, sleep timer, SafeMedia hides Safe names)
- ├─ VideoShape.kt      2.1.1 (N-395): is a video wide or upright, before the player opens
+ ├─ VideoShape.kt      2.1.1 (N-395): is a video wide or upright, before the player opens (2.2.1: `ask` at the tap, `read` in the player's `onCreate`)
  ├─ PlaybackMemory.kt  resume point, audio track, speed, repeat/shuffle, Continue watching
  ├─ UpNext.kt          5-second countdown between videos; `controls` (N-371): the media session's player, Play at a video's end = again
  ├─ QuickSeek.kt       2.1.1 (N-390): every jump in a video, the picture following the finger; QuickRenderers (its decoder's speed)
@@ -472,6 +472,8 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | Top bar progress mark: a job missing or wrong, "3 / 12" off, Cancel does nothing, the pop-up shows (or not), the mark popping in or out with no motion | `Jobs.kt` (each side's `…Job(s)`, `JobRuns`, `Jobs.stop`), `JobsMark.kt` (`JobsUi.look`: which job pops up; `JobPopup.wait`: how soon; `JobsMarkEnter`/`JobsMarkExit`, `JOBS_MARK_*`), `design/GrowWindow.kt` (grow and shrink) |
 | A device shown as connected that has gone, or grey though it's there; "The hub isn't answering" (N-399) | `HubAccess.kt` (`saw`, `closing`, `here`, `HERE_MS`, `HIDDEN_MS`), `HubHttp.kt` (`/api/state?hidden`, `leave`, `closing`), `HubScreen.kt` (`awayWords`, `HubStatus`), `Sharing.kt` (`JoinedRoom`), `PhoneSend.kt` (`disconnect`), `assets/hub/hub.js`, `watch.js`; `Hub211Test` |
 | A file taken out of a broadcast still plays, or one can't be taken out (N-400) | `BroadcastSession.kt` (`take`), `HubHttp.kt` (`stream`, `Watched`), `BroadcastActivity.kt` (`take`), `BroadcastVideos.kt` (the list, N-402), `assets/hub/watch.js` (`dropGone`), `PlayerActivity.kt` (its error); `Hub211Test`, `tools/hub/take-check.mjs` |
+| Slow first opening from the cloud (N-419): a photo black or not getting sharp, a video black before it plays | photo: `ImageViewer.kt` (`ViewerItem.preview`, `ZoomablePicture`'s `turn`, `grown`, `onWhole`), `CloudBrowse.kt` (`showPictures`); video: `PlayerActivity.kt` (`loadPoster`, `begun`), `PlayerUi.kt` (`Poster`), `Cloud.warmStream`; `FastOpenTest`, `Patch221Test` |
+| Choppy while picking photos or videos | `MediaGrid.kt` (`PickMark`, `MediaTile`: animated values are read while drawing), `VideoCards.kt`; `SmoothPickTest` counts the frames that compose |
 | The player opens upright and then turns (N-395) | `VideoShape.kt`, `PlayerActivity.kt` (`PlayerRotation`), `PlaybackMemory.kt` (`wide`), `BroadcastMedia.kt`, `cloud/CloudPreviews.kt`; `List211Test` |
 | Hub mark's words, or its hold window | `HubMark.kt` (`hubActivity`, `HubWindow`) |
 | A page's grey explanation under its title shows again, never shows, or goes too soon; a count or path under a title missing | `ui/shell/PageIntros.kt` (`PageIntros`, `PageVisit`), `ui/shell/Page.kt` (`LargeTitle`'s `summary` vs `intro`, the scaffolds' `LocalPageVisit`), the page's own `LargeTitle` call (its `PageIntro` key) |

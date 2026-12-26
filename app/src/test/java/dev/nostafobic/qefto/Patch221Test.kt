@@ -1,5 +1,8 @@
 package dev.nostafobic.qefto
 
+import android.net.Uri
+import android.media.MediaMetadataRetriever
+import android.content.pm.ActivityInfo
 import android.app.Application
 import android.app.NotificationManager
 import android.content.Context
@@ -35,6 +38,8 @@ import dev.nostafobic.qefto.cloud.clearFinished
 import dev.nostafobic.qefto.cloud.engineFor
 import dev.nostafobic.qefto.cloud.fetchToCache
 import dev.nostafobic.qefto.cloud.lockSafe
+import dev.nostafobic.qefto.cloud.CloudStreams
+import dev.nostafobic.qefto.cloud.CloudAccounts
 import dev.nostafobic.qefto.cloud.openForTest
 import dev.nostafobic.qefto.cloud.saveAll
 import dev.nostafobic.qefto.cloud.stopTransfers
@@ -184,6 +189,45 @@ class Patch221Test {
         assertTrue(runBlocking { asked.await() }.isFailure)
         until { cloud.transfers.value.none { it.id !in before } }
         assertEquals(emptyList<String>(), opened.walkTopDown().filter { it.isFile }.map { it.name }.toList())
+    }
+
+    // --- A cloud video, asked for at the tap ---------------------------------------------------------------------------
+
+    /** Its start was asked for only once the player's screen, its service and the player were there. */
+    @Test fun aCloudVideosStartIsAskedForAtTheTap() {
+        val channel = Channel()
+        val engine = CloudEngine(channel, CloudCrypto.randomKey(), temp.newFolder())
+        cloud.openForTest(engine, null, null)
+        val node = runBlocking { engine.upload(source("Harbour.mp4", ByteArray(3 shl 20) { (it * 7).toByte() }), CloudIndex.ROOT) }
+        channel.gate = CountDownLatch(1)
+        // Nothing but the tap: here the player's screen is only asked for, never made.
+        PlayerActivity.open(context, listOf(CloudStreams.uri(CloudSpace.Cloud, node, CloudAccounts.FIRST)), listOf("Harbour.mp4"))
+        assertTrue("asked for", channel.asked.await(5, TimeUnit.SECONDS))
+        channel.gate!!.countDown()
+    }
+
+    // --- A phone's video, its shape read while the player opens --------------------------------------------------------
+
+    /** The tap stood still for it, up to a quarter of a second. */
+    @Test fun aPhoneVideosShapeIsReadWhileItsPlayerOpens() {
+        PlayerLink::class.java.getDeclaredField("future").apply { isAccessible = true }.set(null, com.google.common.util.concurrent.SettableFuture.create<Any>())
+        fun video(id: Int, width: Int, height: Int, turned: Int = 0) = Uri.parse("content://media/external/video/media/$id").also { uri ->
+            val source = org.robolectric.shadows.util.DataSource.toDataSource(context.applicationContext, uri)
+            for ((key, value) in listOf(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH to width, MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT to height,
+                MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION to turned)) org.robolectric.shadows.ShadowMediaMetadataRetriever.addMetadata(source, key, value.toString())
+        }
+        fun opened(vararg uris: Uri, start: Int = 0): Int {
+            PlayerActivity.open(context, uris.toList(), uris.map { "v.mp4" }, start)
+            val intent = shadowOf(context).nextStartedActivity
+            assertFalse("not waited for at the tap", intent.hasExtra(PlayerActivity.WIDE))
+            return org.robolectric.Robolectric.buildActivity(PlayerActivity::class.java, intent).create().get().requestedOrientation
+        }
+        val film = video(7, 1920, 1080)
+        val upright = video(8, 1920, 1080, 90)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE, opened(film))
+        assertEquals("filmed upright", ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, opened(upright))
+        assertEquals("the one tapped, not the first", ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE, opened(upright, film, start = 1))
+        assertNull("once", VideoShape.read(film))
     }
 
     // --- The lock over a video ---------------------------------------------------------------------------------------

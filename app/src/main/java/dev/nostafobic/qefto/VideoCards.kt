@@ -86,9 +86,9 @@ internal fun VideoTile(title: String, note: String, thumb: ImageBitmap?, modifie
     watched: Float = 0f, backedUp: Boolean = false, icon: Int = R.drawable.ic_video, watching: Int = 0, onClick: () -> Unit, onHold: (() -> Unit)?) {
     val shape = RoundedCornerShape(QeftoRadius.media)
     // N-350: a picked card still sits smaller, easing there on the buttons' curve instead of bouncing.
-    val pick by animateFloatAsState(if (selected == true) 1f else 0f,
+    val pick = animateFloatAsState(if (selected == true) 1f else 0f,
         androidx.compose.animation.core.tween(PICK_MS, easing = dev.nostafobic.qefto.design.ButtonEase), label = "Pick")
-    val ring by animateFloatAsState(if (selected != null) 1f else 0f, spring(dampingRatio = 1f, stiffness = 500f), label = "Ring")
+    val ring = animateFloatAsState(if (selected != null) 1f else 0f, spring(dampingRatio = 1f, stiffness = 500f), label = "Ring")
     Column(modifier.entrance(), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
         Box {
             // A group's stacked edge: two slimmer cards behind this one.
@@ -98,7 +98,7 @@ internal fun VideoTile(title: String, note: String, thumb: ImageBitmap?, modifie
             }
             // Every card leaves room for a group's stacked edge, so cards side by side line up.
             Box(Modifier.padding(top = 10.dp).fillMaxWidth().aspectRatio(16f / 9)
-                .graphicsLayer { val s = 1f - 0.08f * pick; scaleX = s; scaleY = s }
+                .graphicsLayer { val s = 1f - 0.08f * pick.value; scaleX = s; scaleY = s }
                 .clip(shape)
                 .then(if (onHold != null) Modifier.qeftoCombinedClickable(label = label, longLabel = longLabel,
                     shape = shape, onLongClick = onHold, onClick = onClick)
@@ -126,13 +126,7 @@ internal fun VideoTile(title: String, note: String, thumb: ImageBitmap?, modifie
                     QeftoText(num("$watching"), style = Qefto.type.caption, color = Color.White)
                 }
                 // The circle and tick, as on the photo grid's tiles.
-                if (ring > 0.01f) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp)
-                    .graphicsLayer { alpha = ring; scaleX = 0.6f + 0.4f * ring; scaleY = 0.6f + 0.4f * ring }
-                    .border(1.5.dp, Color.White.copy(alpha = 0.95f), CircleShape).background(Color.Black.copy(alpha = 0.18f), CircleShape))
-                if (pick > 0.01f) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp).graphicsLayer { scaleX = pick; scaleY = pick }
-                    .background(QeftoColors.Accent, CircleShape).border(1.5.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
-                    QeftoIcon(R.drawable.ic_check, null, size = 13.dp, tint = QeftoColors.OnAccent)
-                }
+                PickMark(ring, pick, Modifier.align(Alignment.TopEnd))
             }
         }
         // 2.0.1 part 5 (owner: Documents, APKs and Archives show "a little cloud sign", Videos didn't): the rows' cloud

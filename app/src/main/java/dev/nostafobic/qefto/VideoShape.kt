@@ -3,6 +3,7 @@ package dev.nostafobic.qefto
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.SystemClock
 import dev.nostafobic.qefto.cloud.CloudSpace
 import dev.nostafobic.qefto.cloud.CloudStreams
 import dev.nostafobic.qefto.cloud.engineFor
@@ -48,10 +49,31 @@ internal object VideoShape {
     private val readers = Executors.newCachedThreadPool { Thread(it, "video-shape").apply { isDaemon = true } }
 
     /** From the file's header; a file that takes longer than [READ_MS] isn't waited for. */
-    private fun file(context: Context, uri: Uri): Boolean? {
-        val reading = readers.submit(Callable { MediaMetadataRetriever().use { r -> r.setDataSource(context, uri); of(r) } })
-        return runCatching { reading.get(READ_MS, TimeUnit.MILLISECONDS) }.onFailure { reading.cancel(true) }.getOrNull()
+    private fun file(context: Context, uri: Uri): Boolean? = Reading(context, uri, null).get()
+
+    private class Reading(context: Context, val uri: Uri, private val played: Boolean?) {
+        private val app = context.applicationContext
+        private val until = SystemClock.uptimeMillis() + READ_MS
+        private val shape = readers.submit(Callable { MediaMetadataRetriever().use { r -> r.setDataSource(app, uri); of(r) } })
+        fun get(): Boolean? = runCatching { shape.get((until - SystemClock.uptimeMillis()).coerceAtLeast(0), TimeUnit.MILLISECONDS) }
+            .onFailure { shape.cancel(true) }.getOrNull() ?: played
     }
+
+    @Volatile private var reading: Reading? = null
+
+    /**
+     * 2.2.1: [of] at a tap, which stood still while a phone's file was read. That file's header is read while the player's
+     * screen is on its way, and the screen asks for it with [read]; for it this is null, for the others what's known.
+     */
+    fun ask(context: Context, uri: Uri, name: String, secure: Boolean = false): Boolean? {
+        reading = null
+        if (CloudStreams.isCloud(uri) || uri.scheme == "http" || uri.scheme == "https" || GrabFiles.mimeType(name).startsWith("audio/")) return of(context, uri, name, secure)
+        reading = Reading(context, uri, if (secure) null else PlaybackMemory.entry(context, PlaybackMemory.key(name))?.wide)
+        return null
+    }
+
+    /** What [ask] left to be read for [uri], once; waited for until [READ_MS] after the tap, not longer. */
+    fun read(uri: Uri?): Boolean? = reading?.takeIf { it.uri == uri }?.also { reading = null }?.get()
 
     fun of(r: MediaMetadataRetriever): Boolean? {
         fun number(key: Int) = r.extractMetadata(key)?.toIntOrNull() ?: 0

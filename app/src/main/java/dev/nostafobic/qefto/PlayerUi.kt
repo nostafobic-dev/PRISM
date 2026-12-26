@@ -179,6 +179,9 @@ internal data class PlayerView(
     val aspect: Float = 16f / 9,
     /** beta57: [aspect] is this file's own shape (else a 16:9 guess until the player reports it). */
     val shaped: Boolean = true,
+    /** 2.2.1: this file's picture has been on the screen; until then its [poster] stands there, if it has one. */
+    val begun: Boolean = true,
+    val poster: Poster? = null,
     /** beta60: the last known shape was wide (kept while the next file's shape is still a guess), for the full-screen button. */
     val wide: Boolean = false,
     val index: Int = 0,
@@ -218,6 +221,10 @@ internal data class PlayerView(
     val kind get() = queue.getOrNull(index)?.type.orEmpty().let { t ->
         listOf(t, if (video) tr("Video") else if (asAudio) tr("Audio only") else tr("Audio")).filter { it.isNotBlank() }.joinToString(" · ") }
 }
+
+/** 2.2.1: the still picture for [uri], a cloud video's own preview. */
+@androidx.compose.runtime.Immutable
+internal class Poster(val uri: android.net.Uri, val image: androidx.compose.ui.graphics.ImageBitmap)
 
 /** Position, length and buffer, in milliseconds. */
 @Stable
@@ -905,6 +912,8 @@ private const val WAIT_MS = 450L
 
 /** How long "Zoomed to fill" or "Original" shows after a change. */
 internal const val ZOOM_NOTE_MS = 1_400L
+/** 2.2.1: how long a cloud video's still picture takes to give way to the video itself, playing under it. */
+private const val POSTER_MS = 140
 /** rc23: "Zoomed to fill" or "Original", over the video for a moment (and read out by screen readers). */
 @Composable
 private fun ZoomNote(text: String, modifier: Modifier) {
@@ -1136,7 +1145,10 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
             }),
         contentAlignment = Alignment.Center,
     ) {
-        val wide = maxWidth / maxHeight > view.aspect
+        // 2.2.1: a video from the cloud stands as its preview until its own first picture, in its own shape already.
+        val poster = view.poster?.takeIf { it.uri == view.queue.getOrNull(view.index)?.uri }
+        val aspect = if (view.shaped || poster == null) view.aspect else (poster.image.width.toFloat() / poster.image.height).coerceIn(0.4f, 2.4f)
+        val wide = maxWidth / maxHeight > aspect
         val stageW = constraints.maxWidth.toFloat()
         val stageH = constraints.maxHeight.toFloat()
         val zoomTo = if (fill && zoomable) fillScale(stageW, stageH, view.aspect) else 1f
@@ -1147,7 +1159,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
         // rc31 (owner: "the screen should stay static without showing any transition effect"; N-304): after the screen
         // turns, the picture is simply in its new place. beta21 started it as it was on screen, turned 90°, and spun it
         // into place over black, which read as a stutter on every turn (minimize, the mini player, full screen, the phone).
-        Box(Modifier.aspectRatio(view.aspect, matchHeightConstraintsFirst = wide)) {
+        Box(Modifier.aspectRatio(aspect, matchHeightConstraintsFirst = wide)) {
             // beta57: while a new file's shape isn't known yet (a moment after moving on), its picture waits unseen
             // instead of showing stretched to the last one's shape; it fades in once it fits (and the screen has turned).
             val guessing = !view.shaped
@@ -1158,6 +1170,12 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
             }
             val show = animateFloatAsState(if (hidden) 0f else 1f, tween(if (hidden) 0 else 220), label = "Picture shown")
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = show.value; val z = zoom.value; scaleX = z; scaleY = z }) { surface(Modifier.fillMaxSize()) }
+            if (poster != null) {
+                val standing = !view.begun && view.error.isEmpty()
+                val still = animateFloatAsState(if (standing) 1f else 0f, tween(if (standing) 0 else POSTER_MS), label = "Poster")
+                androidx.compose.foundation.Image(poster.image, null, Modifier.fillMaxSize().graphicsLayer { alpha = still.value },
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+            }
             // beta43: the subtitles move up out of the way only when the controls cover the bottom of the picture.
             // beta79 (owner: "the subtitle goes up almost to the middle … it should be positioned a little up from the seek
             // bar"): they rise only as far as needed to clear the seek bar, measured, and settle back when it goes.

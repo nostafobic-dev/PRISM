@@ -64,6 +64,8 @@ import kotlinx.coroutines.withContext
 import dev.nostafobic.qefto.cloud.coverFor
 import dev.nostafobic.qefto.cloud.fetchToCache
 import dev.nostafobic.qefto.cloud.nodeFor
+import dev.nostafobic.qefto.cloud.thumbnail
+import dev.nostafobic.qefto.cloud.warmStream
 
 /**
  * QEFTO's own player for saved files. Audio keeps playing in the background; video can float in PiP and go
@@ -90,6 +92,8 @@ class PlayerActivity : ComponentActivity() {
     private var leftPip = false
     /** The item whose own shape (wide or upright) the screen was last turned to. */
     private var fitted: String? = null
+    /** 2.2.1: the last item whose picture has been on the screen ([PlayerView.begun]). */
+    private var begun: String? = null
     /** 2.1.1 (N-395): the shape the first video was opened in, known before it was read ([VideoShape]), until it's read. */
     private var openedWide: Boolean? = null
     /** The screen is on its way to its side for a wide video: black until it's there, never the page upright first. */
@@ -111,6 +115,10 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onStart() { super.onStart(); if (secure) secureShowing = true }
     override fun onResume() { super.onResume(); leftPip = false }
+    /** Whether the video [intent] opens is wide, or null: known at the tap, or read from the phone's file since then (2.2.1). */
+    private fun opening(intent: Intent): Boolean? = if (intent.hasExtra(WIDE)) intent.getBooleanExtra(WIDE, false)
+        else VideoShape.read(IntentCompat.getParcelableArrayListExtra(intent, "uris", Uri::class.java)?.getOrNull(intent.getIntExtra("start", 0)))
+
     override fun onStop() {
         if (secure) secureShowing = false
         // A swipe the screen left under the finger doesn't hold the video (N-390).
@@ -143,8 +151,7 @@ class PlayerActivity : ComponentActivity() {
         // Locked: the player opens the way the phone is now and stays so (only its sides still turn in full screen).
         if (rotationLocked) lockOrientation(resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
         // N-395: a video whose shape is known opens in it, before anything shows.
-        else if (savedInstanceState == null && intent.hasExtra(WIDE) && !view.alwaysAudio) {
-            val wide = intent.getBooleanExtra(WIDE, false)
+        else if (savedInstanceState == null && !view.alwaysAudio) opening(intent)?.let { wide ->
             val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
             openedWide = wide
             if (wide != landscape) lockOrientation(wide)
@@ -183,6 +190,7 @@ class PlayerActivity : ComponentActivity() {
             // A screen that can't turn (split screen, a tablet that ignores it) shows the page as it is after a moment.
             LaunchedEffect(landscape) { if (!landscape) kotlinx.coroutines.delay(TURN_MS); turning = false }
             LaunchedEffect(view.queue.getOrNull(view.index)?.uri, view.index, view.video || view.asAudio) { if (view.video || view.asAudio) loadWhere() }
+            LaunchedEffect(view.queue.getOrNull(view.index)?.uri, view.video) { loadPoster() }
             LaunchedEffect(view.queue.getOrNull(view.index)?.uri, view.video) { loadArt() }
             // The player follows the app's theme; the video itself and the controls over it stay dark.
             QeftoTheme(glass = GlassStyle(prefs.glassIntensity, rememberGlassQuality(prefs.liveBlur)), look = dev.nostafobic.qefto.design.rememberLook(prefs.dark, prefs.dayLook, prefs.nightLook)) {
@@ -267,6 +275,8 @@ class PlayerActivity : ComponentActivity() {
         val video = seen && !audioOff
         val own = kind.sizeOf(id, size)
         val shaped = own != null
+        // 2.2.1: a player is ready once the first picture is drawn; handed another file, it isn't until that one's is.
+        if (p.playbackState == Player.STATE_READY || p.playbackState == Player.STATE_ENDED) begun = id
         val aspect = if (own != null && own.height > 0) own.width * own.pixelWidthHeightRatio / own.height else 16f / 9
         // N-390: sound and subtitles rest during a jump and come back a moment after it: the ones picked stay marked.
         val sounds = tracks(p, C.TRACK_TYPE_AUDIO)
@@ -277,7 +287,7 @@ class PlayerActivity : ComponentActivity() {
             title = (SafeMedia.title(p.currentMediaItem) ?: p.mediaMetadata.title?.toString()).orEmpty().substringBeforeLast('.'),
             playing = playing,
             buffering = p.playbackState == Player.STATE_BUFFERING && p.playWhenReady && !jumping,
-            video = video, asAudio = asAudio, aspect = aspect.coerceIn(0.4f, 2.4f), shaped = shaped,
+            video = video, asAudio = asAudio, aspect = aspect.coerceIn(0.4f, 2.4f), shaped = shaped, begun = id == begun,
             // beta60: decided by known shapes only, so the full-screen button doesn't pop in while the next one loads.
             wide = fullScreenable(view.wide, shaped, aspect),
             index = p.currentMediaItemIndex, queue = queue,
@@ -415,6 +425,16 @@ class PlayerActivity : ComponentActivity() {
                 delay(if (pip) 1_000 else if (c.isPlaying) 200 else 500)
             }
         }
+    }
+
+    /** 2.2.1: a cloud video opens on the picture its tile shows; it was a black screen until the first of it had come. */
+    private suspend fun loadPoster() {
+        val uri = view.queue.getOrNull(view.index)?.uri ?: return
+        if (!view.video || view.begun || !dev.nostafobic.qefto.cloud.CloudStreams.isCloud(uri)) return
+        val cloud = dev.nostafobic.qefto.cloud.CloudStreams.cloudFor(this, uri)
+        val (space, node) = cloud.nodeFor(uri) ?: return
+        val picture = cloud.thumbnail(node, space) ?: return
+        view = view.copy(poster = Poster(uri, picture.asImageBitmap()))
     }
 
     private suspend fun loadArt() {
@@ -829,7 +849,10 @@ class PlayerActivity : ComponentActivity() {
          *  one's shape, where the caller knows it; otherwise [VideoShape] looks. */
         fun open(context: Context, uris: List<Uri>, names: List<String>, start: Int = 0, secure: Boolean = false, subtitles: List<String> = emptyList(),
             wide: Boolean? = null) {
-            val shape = wide ?: uris.getOrNull(start)?.let { VideoShape.of(context, it, names.getOrNull(start).orEmpty(), secure) }
+            // 2.2.1: a cloud file's start is asked for at the tap, not once this screen and its player are there.
+            uris.getOrNull(start)?.takeIf(dev.nostafobic.qefto.cloud.CloudStreams::isCloud)
+                ?.let { dev.nostafobic.qefto.cloud.CloudStreams.cloudFor(context, it).warmStream(it) }
+            val shape = wide ?: uris.getOrNull(start)?.let { VideoShape.ask(context, it, names.getOrNull(start).orEmpty(), secure) }
             val intent = Intent(context, PlayerActivity::class.java)
                 .putParcelableArrayListExtra("uris", ArrayList(uris))
                 .putStringArrayListExtra("names", ArrayList(names))

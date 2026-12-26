@@ -114,6 +114,8 @@ internal class ViewerItem(
     val save: (() -> Unit)? = null,
     /** Deletes it; returns whether it worked. */
     val delete: (suspend () -> Boolean)? = null,
+    /** 2.2.1: the small picture its tile shows. It's opened with that, at once, and [load]'s takes its place. */
+    val preview: (suspend () -> Bitmap?)? = null,
 )
 
 /** What the viewer shows, where it opened from, and where each picture sits in the page behind it. */
@@ -213,6 +215,9 @@ internal fun ImageViewer(state: ImageViewerState) {
     fun staying(width: Float): Float = away()?.let { (1f - abs(it.x) / width.coerceAtLeast(1f)).coerceIn(0f, 1f) } ?: 0f
     var asking by remember { mutableStateOf<ViewerItem?>(null) }
     val loaded = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
+    // 2.2.1: the ones that are whole (or can't be had): the pictures beside the one on screen are fetched only then, so a
+    // photo from the cloud has the connection to itself.
+    val whole = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
     LaunchedEffect(state.open, state.session) {
         if (state.open) {
             // After rc10: a page zoomed when the last opening closed (Back closes while zoomed) no longer stops the swipe.
@@ -284,7 +289,7 @@ internal fun ImageViewer(state: ImageViewerState) {
             // A picture counts as drawn only while its page is here. The owner after rc10: the page beside the last
             // opening still counted, so opening it emptied its tile and started growing before it was decoded again,
             // and it popped in half grown.
-            androidx.compose.runtime.DisposableEffect(item.key) { onDispose { loaded.remove(item.key) } }
+            androidx.compose.runtime.DisposableEffect(item.key) { onDispose { loaded.remove(item.key); whole.remove(item.key) } }
             val opening = page == state.start
             ZoomablePicture(item, appear = { appear.value }, drop = { drop.value },
                 from = { if (state.open) (if (opening) state.boundsOf(item.key) else null) else closingTo.takeIf { page == pager.currentPage } },
@@ -292,7 +297,10 @@ internal fun ImageViewer(state: ImageViewerState) {
                 onZoom = { zoomed -> zoomedPage = if (zoomed) page else if (zoomedPage == page) -1 else zoomedPage },
                 onDrop = { amount -> scope.launch { drop.snapTo(amount) } },
                 onDropEnd = { far -> if (far) close() else scope.launch { drop.animateTo(0f, spring(dampingRatio = 1f, stiffness = 420f)) } },
-                onLoaded = { loaded[item.key] = true })
+                onLoaded = { loaded[item.key] = true },
+                turn = { androidx.compose.runtime.snapshotFlow { page == pager.currentPage || whole[state.items.getOrNull(pager.currentPage)?.key] == true }.first { it } },
+                grown = { if (opening) androidx.compose.runtime.snapshotFlow { appear.value > GROWN || !state.open }.first { it } },
+                onWhole = { whole[item.key] = true })
         }
         // The bars.
         val barAlpha = remember { Animatable(1f) }
@@ -361,11 +369,30 @@ private fun ViewerKey(@DrawableRes icon: Int, label: String, caption: String?, o
  */
 @Composable
 private fun ZoomablePicture(item: ViewerItem, appear: () -> Float, drop: () -> Float, from: () -> Rect?, onTap: () -> Unit,
-    onZoom: (Boolean) -> Unit, onDrop: (Float) -> Unit, onDropEnd: (Boolean) -> Unit, onLoaded: () -> Unit) {
+    onZoom: (Boolean) -> Unit, onDrop: (Float) -> Unit, onDropEnd: (Boolean) -> Unit, onLoaded: () -> Unit,
+    turn: suspend () -> Unit, grown: suspend () -> Unit, onWhole: () -> Unit) {
     val density = LocalDensity.current
     val context = LocalContext.current
     val maxPx = remember { (context.resources.displayMetrics.let { max(it.widthPixels, it.heightPixels) } * 1.6f).toInt().coerceAtMost(4096) }
-    val picture by produceState<Bitmap?>(null, item.key) { value = runCatching { item.load(maxPx) }.getOrNull() }
+    var failed by remember(item.key) { mutableStateOf(false) }
+    // 2.2.1: whether the picture is still the tile's, and that long enough to say that the sharp one is on its way.
+    var small by remember(item.key) { mutableStateOf(false) }
+    var waiting by remember(item.key) { mutableStateOf(false) }
+    LaunchedEffect(small) { if (small) { kotlinx.coroutines.delay(SHARPENING_MS); waiting = true } else waiting = false }
+    val picture by produceState<Bitmap?>(null, item.key) {
+        val first = item.preview?.let { preview -> launch { runCatching { preview() }.getOrNull()?.let { if (value == null) { value = it; small = true } } } }
+        turn()
+        val full = try { item.load(maxPx) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+        if (full == null) failed = true
+        else {
+            first?.cancel()
+            // Taken to the graphics chip ahead of its frame, and not while the picture is still growing: a big one stutters there.
+            if (value != null) { full.prepareToDraw(); grown() }
+            value = full
+        }
+        small = false
+        onWhole()
+    }
     val bitmap = remember(picture) { picture?.asImageBitmap() }
     LaunchedEffect(picture) { if (picture != null) onLoaded() }
     val zoom = remember { Animatable(1f) }
@@ -501,7 +528,14 @@ private fun ZoomablePicture(item: ViewerItem, appear: () -> Float, drop: () -> F
                     alpha = if (start != null) 1f else t.coerceIn(0f, 1f))
             }
         }
-        if (picture == null) QeftoSpinner(Modifier.align(Alignment.Center), size = 40.dp)
+        if (picture == null && !failed) QeftoSpinner(Modifier.align(Alignment.Center), size = 40.dp)
+        // 2.2.1: over the picture, above the keys; a dark ground, so it's seen on a white one too.
+        if (waiting || failed) Box(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 88.dp)
+            .graphicsLayer { alpha = appear() * (1f - drop() * 2f).coerceIn(0f, 1f) }
+            .background(Color(0x99000000), RoundedCornerShape(dev.nostafobic.qefto.design.QeftoRadius.button)).padding(QeftoSpace.s)) {
+            if (failed) QeftoText(tr("Couldn't open {}.", item.name), Modifier.padding(horizontal = QeftoSpace.s), style = Qefto.type.caption, color = Color.White, maxLines = 2)
+            else QeftoSpinner(size = 22.dp)
+        }
     }
 }
 
@@ -510,6 +544,10 @@ private fun ZoomablePicture(item: ViewerItem, appear: () -> Float, drop: () -> F
  * of the way; [dev.nostafobic.qefto.design.FINE_SETTLE], under half a pixel across a whole screen).
  */
 private const val LANDED = dev.nostafobic.qefto.design.FINE_SETTLE
+/** 2.2.1: how far an opening picture has grown when the sharp one may take its place. */
+private const val GROWN = 0.99f
+/** 2.2.1: how long the tile's picture stands before a small mark says that the sharp one is on its way. */
+private const val SHARPENING_MS = 700L
 /** item 21: how fast the black clears as a picture is pulled down (clear at 1 / this of the screen's height). */
 private const val PULL_CLEAR = 3f
 /** item 21: how much a pulled picture shrinks (at a full screen's pull). */
@@ -522,6 +560,7 @@ internal fun ImageViewerState.showPhone(context: android.content.Context, files:
     show(files.map { file ->
         ViewerItem(file.path, file.name, file.lastModified(),
             load = { max -> withContext(Dispatchers.IO) { decodePicture(file, max) } },
+            preview = { dev.nostafobic.qefto.files.PhoneFiles.keptThumbnail(context, file.path) },
             share = {
                 val uri = GrabFiles.uriFor(context, file)
                 runCatching {
