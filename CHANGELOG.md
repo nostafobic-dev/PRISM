@@ -2,17 +2,19 @@
 
 Newest first.
 
-## 2.2.1 (382) · 2026-12-26
+## 2.2.1 (383) · 2026-12-26
 
 A round of fixes from using 2.2.0, and a Broadcast page that fits more. Not tried on a phone yet.
 
 **New**
 - **A broadcast's password while it's on.** It has a row of its own: the eye shows it, and it can be copied or changed. A broadcast without one can get one, and it can be taken away again. Who is watching stays; everyone who comes after needs the new one. It works for files and for a shared screen, on your own hub and on one you joined.
+- **The same when you broadcast from a browser.** On the hub's page, a broadcast that's on now shows its password in a row of its own (see, copy, add, change, remove), and its videos have a page: search them, order them, see which are being watched, add more, or tick some and remove them. The rest keeps playing. Your browser's Back returns to the broadcast.
 
 **Fixed**
 - **A file saved from the Safe arrives, also when the Safe locks on the way.** Leaving the Safe locked it, and that deleted the half-downloaded file, so the save failed once everything was down. Saves you started now finish. The Safe still locks at once: its key is wiped from memory, nothing in it can be opened, and the copy made on the way goes as soon as the file is saved.
 - **App files go to the installer you use.** With another installer on the phone, Qefto asks once which one to use and remembers it (You → Settings → Files → Installing apps). If Android already has it as the default, Qefto uses it without asking. App files in the Safe always use Android's own.
-- **Swipe to unlock in the player starts anywhere on the bar.** The lock comes under your finger and follows it, and unlocks as you reach the end, without letting go. A touch near the end alone doesn't unlock.
+- **Swipe to unlock in the player starts anywhere on the bar.** The lock goes to your finger as it lands and stays right under it, and it unlocks the moment you reach the end, without letting go; a quick swipe is enough. A touch near the end alone doesn't unlock.
+- **Unlocking a video is one smooth step.** The lock jumped back to the start and stood there for a moment while the controls came in over it. Now it stays where your finger took it, the bar goes, and the controls come in. While you swipe, the player no longer rebuilds itself with every movement, which made the lock trail behind.
 - **Stop for the file going now,** in Transfers and on the hub's page in a browser: for a backup, a send and what you're receiving. The rest goes on. Before, only files still waiting could be taken out.
 - **The hub's mark and the transfer notifications count the whole send.** They showed the file going right now and began again at 0 with each one, while the card beside them counted all of it.
 - **The hub's notification no longer says that sharing is on when no device can reach it.** Without Wi-Fi, hotspot or VPN it says so. If you then close Qefto from recents, the hub stops and the notification goes. A phone that broadcasts on someone else's hub does the same.
@@ -21,7 +23,7 @@ A round of fixes from using 2.2.0, and a Broadcast page that fits more. Not trie
 **Changed**
 - **The switch between a page's views is slim and stands beside the title,** so the page starts about a row higher: Broadcast, Share, Clean, Library, Queue and Backup. Where the names don't fit there (Transfers, Settings, larger text, a small phone) it's a slim row under the title. It slides and can be dragged as before, and takes a tap a little above and below it.
 - **Stop stands beside the broadcast's title,** which leaves more of the page for the videos and viewers.
-- **The order of a broadcast's videos is at the bottom left,** across from +, and the search has its row for itself. The page you watch on has it there too.
+- **The order of a broadcast's videos is at the bottom left,** across from +, and the search has its row for itself. The page you watch on has it there too, in the app and in a browser. On a phone's browser the search has a row for itself, so the tools take two rows, not three.
 - **The hub's addresses have a copy button and no QR code.** The pairing code's QR carries the address too: a phone's camera opens the page with the code filled in.
 - **Remote access stands above the devices** on the Hub page, so a long list of them doesn't push it down.
 - **Privacy policy:** the point on when the Safe locks now also names files being saved from it to the phone: they finish, with only their own key. Nothing else in it changed, so Qefto doesn't ask you to agree again.
@@ -29,10 +31,11 @@ A round of fixes from using 2.2.0, and a Broadcast page that fits more. Not trie
 **Test this**
 - **The view switch:** on Broadcast, Share, Clean, Library, Queue and Backup it should stand beside the title; on Transfers and Settings in a row under it. Tap it, drag its highlight, and try it in Bangla.
 - **The password:** go live without one, watch from a second device, then add one with **Add**. The second device should go on watching; a third should be asked. Show it with the eye, copy it, change it: the third device, if it leaves and comes back, should be asked again. Then remove it. The same with a shared screen.
-- **The order button:** Broadcast → Videos, bottom left. Also while watching someone's broadcast.
+- **The order button:** Broadcast → Videos, bottom left. Also while watching someone's broadcast, and on the page a browser watches on.
+- **From a browser:** open the hub's page on a computer → Broadcast → pick a few videos. Add a password, show it, copy it, change it and remove it while another device watches: that device should go on. Open the videos, search, change the order, add one, then tick two and remove them. Tick all of them: it should ask before it stops.
 - **The Safe:** save a big file from it, go to Cloud → Backup while it downloads, and wait: it should end under Done and be in Downloads/Qefto/Cloud. Then the same with three files at once.
 - **An app file:** tap an APK in Files and one in your Cloud. Qefto should ask once which installer to use, then open that one each time. Change it in You → Settings → Files. An `.apks` or `.xapk` too.
-- **Unlock:** lock a video, then swipe from the middle of the bar to its end; from the lock itself; and let go half way. Try it upright and in full screen.
+- **Unlock:** lock a video, then swipe from the middle of the bar to its end; from the lock itself; with a quick flick; and let go half way. The lock should be under your finger all the time, and the controls should come in without the lock going back first. Try it with the video playing, upright and in full screen.
 - **Stop one file:** back up a folder with a few big videos, open its card in Transfers and tap Stop on the one under Now: the next should start. The same while sending several files to another phone, while receiving, and from a computer's browser.
 - **The mark:** send ten photos: the percent at the top, in the notification and on the card should agree and only go up.
 - **The hub without Wi-Fi:** start the hub, turn Wi-Fi off and look at the notification. Then close Qefto from recents: the notification should go. With Wi-Fi on, closing Qefto should leave the hub running, as before.

@@ -1,9 +1,9 @@
 Fixes from using 2.2.0, and more room on every page.
 
-• See, change or add a broadcast's password while it's on
+• A broadcast's password and videos can change while it's on, in the app and in a browser
 • Files saved from the Safe arrive even if it locks meanwhile
 • App files open in the installer you use
-• Swipe to unlock from anywhere on the bar
+• Swipe to unlock from anywhere on the bar, right under your finger
 • Stop just the file that's going now
 • Progress counts the whole send
 • The hub's notification goes when no device can reach it

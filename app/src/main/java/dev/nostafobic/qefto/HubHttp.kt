@@ -358,7 +358,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
                     else -> json(200, routes.action(peer, data))
                 }
             }
-            path.startsWith("/api/page/") && req.method == Method.POST -> page(req, path, peer)
+            path.startsWith("/api/page/") && (req.method == Method.POST || req.method == Method.GET) -> page(req, path, peer)
             // PATCH from browsers; POST too, for the QEFTO app sending to another phone (beta11).
             path.startsWith("/api/chunk/") && (req.method == Method.PATCH || req.method == Method.POST) -> {
                 insist(req.headers["content-type"]?.substringBefore(';') == "application/octet-stream", 415, "Expected a file chunk.")
@@ -534,12 +534,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
                     it.addHeader("Cache-Control", "no-store")
                 }
             }
-            op == "thumb" && req.method == Method.GET -> {
-                val image = b.item(itemId).thumbnail() ?: throw HubError(404, "No thumbnail.")
-                newFixedLengthResponse(Response.Status.OK, "image/jpeg", ByteArrayInputStream(image), image.size.toLong()).also {
-                    it.addHeader("Cache-Control", "private, max-age=3600")
-                }
-            }
+            op == "thumb" && req.method == Method.GET -> jpeg(b.item(itemId).thumbnail())
             op == "sub" && req.method == Method.GET -> {
                 val item = b.item(itemId)
                 val track = req.parameters["track"]?.singleOrNull()?.toIntOrNull()
@@ -553,12 +548,13 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         }
     }
 
-    /** 2.1.1 (N-406): `/api/page/<id>/(ask|piece/<ask>|frames)`: the page a browser's broadcast runs in ([PageCast]). */
+    /** 2.1.1 (N-406): `/api/page/<id>/(ask|piece/<ask>|frames|thumb/<item>)`: the page a browser's broadcast runs in ([PageCast]). */
     private fun page(req: IHTTPSession, path: String, peer: HubPeer): Response {
         val parts = path.removePrefix("/api/page/").split('/')
         val cast = (routes.pageCasts ?: throw HubError(404, "Action unavailable.")).of(peer, parts[0])
         if (hidden(req)) routes.access.saw(peer.id, hidden = true)
         val op = parts.getOrNull(1)
+        if (op == "thumb" && req.method == Method.GET) return jpeg(cast.picture(parts.getOrNull(2).orEmpty()))
         if (op != "ask") insist(req.headers["content-type"]?.substringBefore(';') == "application/octet-stream", 415, "Expected bytes.")
         return json(200, when (op) {
             "ask" -> cast.ask(bodyJson(req))
@@ -566,6 +562,11 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
             "frames" -> cast.frames(body(req, MAX_FRAMES))
             else -> throw HubError(404, "Action unavailable.")
         })
+    }
+
+    private fun jpeg(image: ByteArray?): Response {
+        if (image == null) throw HubError(404, "No thumbnail.")
+        return newFixedLengthResponse(Response.Status.OK, "image/jpeg", ByteArrayInputStream(image), image.size.toLong()).also { it.addHeader("Cache-Control", "private, max-age=3600") }
     }
 
     /** The paired device behind this request's session cookie; a plain-HTTP session only from the address that paired. */
@@ -670,6 +671,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
             "watch.js" to "text/javascript; charset=utf-8",
             "live.js" to "text/javascript; charset=utf-8",
             "golive.js" to "text/javascript; charset=utf-8",
+            "onair.js" to "text/javascript; charset=utf-8",
             "sends.js" to "text/javascript; charset=utf-8",
             "screen.js" to "text/javascript; charset=utf-8",
             "tick.js" to "text/javascript; charset=utf-8",

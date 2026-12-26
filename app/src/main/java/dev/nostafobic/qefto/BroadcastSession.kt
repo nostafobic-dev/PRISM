@@ -322,6 +322,9 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
     /** Viewers seen in the last [PRESENCE_MS]. */
     @Synchronized fun activeViewers(): Int { val t = clock(); return viewers.values.count { t - it.lastSeen < PRESENCE_MS } }
 
+    /** How many of them have each file open, by its id. */
+    @Synchronized fun watched(): Map<String, Int> { val t = clock(); return viewers.values.filter { t - it.lastSeen < PRESENCE_MS && it.watching.isNotEmpty() }.groupingBy { it.watching }.eachCount() }
+
     private fun expire(time: Long) { viewers.entries.removeAll { it.value.until <= time } }
 
     /** Starts a watch party on [itemId], paused at the start. */

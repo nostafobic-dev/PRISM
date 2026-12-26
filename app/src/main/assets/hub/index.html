@@ -16,6 +16,18 @@
   <script type="module" src="./hub.js"></script>
 </head>
 <body>
+  <!-- 2.2.1: the icons of a broadcast that's on (onair.js): 24 px grid, 1.8 px rounded strokes, as on the Watch page. -->
+  <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.8 12C4.6 8 8 5.5 12 5.5S19.4 8 21.2 12c-1.8 4-5.2 6.5-9.2 6.5S4.6 16 2.8 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.6"/><path d="M15.5 8.5V6.6A2.6 2.6 0 0 0 12.9 4H6.6A2.6 2.6 0 0 0 4 6.6v6.3a2.6 2.6 0 0 0 2.6 2.6h1.9"/></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24"><path d="M3.5 6.5h12v11h-12zM15.5 10.5l5-3v9l-5-3"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M9.5 5.5 16 12l-6.5 6.5"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.2"/><path d="m15.7 15.7 4.3 4.3"/></symbol>
+    <symbol id="i-sort" viewBox="0 0 24 24"><path d="M8 5v14M4.8 15.8 8 19l3.2-3.2M16 19V5M12.8 8.2 16 5l3.2 3.2"/></symbol>
+    <symbol id="i-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  </svg>
   <a href="#main" class="skip">Skip to content</a>
   <header class="mast">
     <div class="mast-inner">
@@ -95,11 +107,39 @@
           <div class="page-head"><h1 tabindex="-1">Broadcast</h1><p>Watch who's live on this hub, or go live from this browser.</p></div>
           <div id="casts" class="rows casts"></div>
           <article id="onair" class="glass panel onair" hidden>
-            <div class="onair-head"><b id="onair-live" class="live-tag" hidden>LIVE</b><i id="onair-dot" class="live-dot-on" aria-hidden="true"></i><h2 id="onair-title"></h2><span id="onair-lock" class="tag" hidden>Password</span></div>
+            <div class="onair-head"><b id="onair-live" class="live-tag" hidden>LIVE</b><i id="onair-dot" class="live-dot-on" aria-hidden="true"></i><h2 id="onair-title"></h2><span id="onair-lock" class="tag" hidden>Password</span><button id="onair-stop" type="button" class="neutral danger">Stop</button></div>
             <p id="onair-count" class="hint"></p>
+            <!-- 2.2.1: its password while it's on, as in the app (onair.js). -->
+            <div id="onair-word" class="word-row" hidden>
+              <svg aria-hidden="true"><use href="#i-lock"/></svg>
+              <div class="word-text"><span id="onair-word-label">Password</span><strong id="onair-word-value"></strong></div>
+              <button id="onair-word-show" type="button" class="icon-button mark" aria-pressed="false" aria-label="Show the password"><svg aria-hidden="true"><use href="#i-eye"/></svg></button>
+              <button id="onair-word-copy" type="button" class="icon-button mark" aria-label="Copy the password"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
+              <button id="onair-word-change" type="button" class="neutral">Change</button>
+            </div>
             <p id="onair-note" class="caution"></p>
-            <button id="onair-stop" type="button" class="neutral danger">Stop</button>
           </article>
+          <!-- 2.2.1: its videos: a card here, and a page of their own behind it. -->
+          <button id="onair-videos" type="button" class="glass panel onair-videos" hidden>
+            <span class="onair-videos-head"><strong>Videos</strong><span id="onair-videos-line"></span></span><svg aria-hidden="true"><use href="#i-next"/></svg>
+            <span id="onair-strip" class="strip" aria-hidden="true"></span>
+          </button>
+          <section id="videos-page" class="videos-page" aria-labelledby="videos-title">
+            <div class="videos-head"><button id="videos-back" type="button" class="icon-button mark" aria-label="Back"><svg aria-hidden="true"><use href="#i-back"/></svg></button><div class="page-head"><h1 id="videos-title" tabindex="-1">Videos</h1><p id="videos-count"></p></div></div>
+            <label class="find"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="videos-find" type="search" maxlength="80" placeholder="Search by name" aria-label="Search by name" autocomplete="off"></label>
+            <p class="hint">Tick the ones to remove; the others keep playing.</p>
+            <div id="videos-list" class="videos"></div>
+            <div id="videos-none" class="empty" hidden><h3>No matches</h3><p></p></div>
+            <div id="videos-bar" class="videos-bar">
+              <label class="order"><svg aria-hidden="true"><use href="#i-sort"/></svg><select id="videos-order" aria-label="Sort by"></select></label>
+              <button id="videos-add" type="button" class="silver"><svg aria-hidden="true"><use href="#i-add"/></svg><span>Add videos</span></button>
+            </div>
+            <div id="videos-pick" class="videos-bar glass videos-pick" hidden>
+              <button id="videos-clear" type="button" class="icon-button mark mark-close" aria-label="Clear the picks"></button>
+              <div role="status"><strong id="videos-picked"></strong><span id="videos-stops"></span></div>
+              <button id="videos-remove" type="button" class="neutral danger">Remove</button>
+            </div>
+          </section>
           <section id="golive" class="glass panel" aria-labelledby="golive-head" hidden>
             <h2 id="golive-head">Go live from this browser</h2>
             <div id="golive-kind" class="segmented" role="group" aria-labelledby="golive-head"><button type="button" data-kind="videos" aria-pressed="true">Videos</button><button type="button" data-kind="screen" aria-pressed="false">This screen</button></div>
@@ -135,6 +175,17 @@
   </main>
   <dialog id="player"><div class="dialog-head"><h2 id="player-title">Playback</h2><button type="button" id="player-close" class="icon-button" aria-label="Close player">×</button></div><div id="player-body"></div><p id="player-status" class="hint" role="status" hidden></p></dialog>
   <dialog id="credential-dialog"><div class="dialog-head"><h2 id="credential-title">One-time code</h2><button type="button" id="credential-close" class="icon-button" aria-label="Close">×</button></div><p id="credential-name" class="hint"></p><div id="credential-value" class="credential"></div></dialog>
+  <dialog id="word-dialog" aria-labelledby="word-title"><div class="dialog-head"><h2 id="word-title">Change the password</h2><button type="button" id="word-close" class="icon-button" aria-label="Close">×</button></div>
+    <form id="word-form" novalidate>
+      <label id="word-next-label" for="word-next">New password</label>
+      <div class="word-field"><input id="word-next" type="password" maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="word-plain word-stay"><button id="word-next-show" type="button" aria-pressed="false" aria-label="Show the password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 12C4.6 8 8 5.5 12 5.5S19.4 8 21.2 12c-1.8 4-5.2 6.5-9.2 6.5S4.6 16 2.8 12z"/><circle cx="12" cy="12" r="2.8"/></svg></button></div>
+      <p id="word-plain" class="caution" hidden>This page isn't encrypted (http). Others on this Wi-Fi could read the password.</p>
+      <p id="word-stay" class="hint">Whoever is watching now can stay. Everyone else needs it from now on.</p>
+      <div class="dialog-actions"><button id="word-remove" type="button" class="neutral danger">Remove</button><button id="word-save" type="submit" class="silver">Save</button></div>
+    </form></dialog>
+  <dialog id="stop-dialog" aria-labelledby="stop-title"><div class="dialog-head"><h2 id="stop-title">Stop broadcast?</h2><button type="button" id="stop-close" class="icon-button" aria-label="Close">×</button></div>
+    <p class="hint">Every viewer is disconnected at once.</p>
+    <div class="dialog-actions"><button id="stop-all" type="button" class="neutral danger">Stop</button><button id="stop-keep" type="button" class="silver">Keep going</button></div></dialog>
   <noscript><p class="no-script">Enable JavaScript in this browser to pair with your phone.</p></noscript>
 </body>
 </html>

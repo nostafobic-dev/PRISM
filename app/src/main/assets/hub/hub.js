@@ -129,7 +129,10 @@ function moveGlow() {
 }
 addEventListener("resize", moveGlow);
 document.querySelector(".rail").addEventListener("click",event=>{
-  const nav = event.target.closest("[data-view]"); if (nav) selectView(nav.dataset.view,true);
+  const nav = event.target.closest("[data-view]"); if (!nav) return;
+  // A tap on Broadcast from its videos' page goes back to it.
+  if (nav.dataset.view === "live" && view === "live") golive.home();
+  selectView(nav.dataset.view,true);
 });
 function defaultDevice() {
   const agent = navigator.userAgent;

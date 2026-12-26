@@ -21,7 +21,8 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;min-height:100%;background:#0b0b0d;color:var(--ink)}
-body{min-height:100dvh;padding-bottom:var(--safe-b);overflow-x:hidden;isolation:isolate}
+/* flow-root: the top bar's margin is part of the page's height; outside it, every page scrolled by that much. */
+body{display:flow-root;min-height:100dvh;padding-bottom:var(--safe-b);overflow-x:hidden;isolation:isolate}
 h1,h2,p,ol,dl,dd{margin:0}
 ol{padding:0;list-style:none}
 button,input,select{font:inherit;color:inherit}
@@ -231,7 +232,9 @@ input[type=range]::-moz-range-thumb{width:0.875rem;height:0.875rem;border:0;bord
 
 
 /* ---------- library ---------- */
-.library{display:grid;gap:0.75rem}
+.library{display:flex;flex-direction:column;gap:0.75rem}
+/* With no video open the list has the screen, so the order stands at its bottom, however short the list. */
+.theater[hidden]+.library{min-height:calc(100dvh - 8.25rem)}
 .toolbar{display:flex;flex-wrap:wrap;gap:0.625rem;align-items:center;justify-content:space-between;padding:0.5rem 0.5rem 0.5rem 0.875rem;border-radius:1.5rem}
 .crumbs{display:flex;flex-wrap:wrap;gap:0.125rem;align-items:center;font-size:.92rem;min-width:0}
 .crumbs button{padding:0.4375rem 0.5625rem;border-radius:0.625rem;color:var(--muted);font-weight:620;transition:background .2s,color .2s}
@@ -239,6 +242,11 @@ input[type=range]::-moz-range-thumb{width:0.875rem;height:0.875rem;border:0;bord
 .crumbs button[aria-current="page"]{color:#fff}
 .crumbs .sep{color:var(--faint);font-size:.8rem}
 .tools{display:flex;flex-wrap:wrap;gap:0.375rem;align-items:center}
+/* 2.2.1: over the list's end at the left, so it's always in reach; in the page's flow, so it never stands on the last row. */
+.button.order{position:sticky;z-index:5;bottom:max(1rem,env(safe-area-inset-bottom));align-self:flex-start;margin-top:auto;gap:0.5rem;min-height:2.75rem;padding:0 1.125rem 0 0.875rem;border-radius:62.4375rem;font-size:.9rem;font-weight:600;
+  background:var(--glass-solid);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line,rgba(231,237,254,.17)),0 0.4rem 1.2rem rgba(0,0,0,.2)}
+.order svg{width:1.125rem;height:1.125rem;color:var(--muted)}
+.button.order:hover{background:var(--glass-solid)}
 .search{display:flex;align-items:center;gap:0.5rem;height:2.5rem;padding:0 0.75rem;border-radius:1.25rem;background:rgba(0,0,0,.32);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);transition:box-shadow .2s}
 .search:focus-within{box-shadow:inset 0 0 0 1px rgba(255,255,255,.36),0 0 0 0.25rem rgba(130,224,255,.1)}
 .search svg{width:1.125rem;height:1.125rem;color:var(--muted)}
@@ -337,8 +345,12 @@ kbd{display:inline-grid;place-items:center;min-width:1.625rem;height:1.5rem;padd
   .controls .icon-button{width:2.375rem;height:2.375rem}
   .time{padding:0 0.25rem;font-size:.76rem}
   .files.grid{grid-template-columns:repeat(auto-fill,minmax(9.375rem,1fr));gap:0.625rem}
-  .toolbar{padding:0.5rem}
-  .search input{width:min(9.375rem,36vw)}
+  /* 2.2.1: the search has its row for itself, under where you are, the view and Play all. */
+  .toolbar{padding:0.5rem;row-gap:0.5rem}
+  .tools{display:contents}
+  .crumbs{flex:1}
+  .search{order:1;flex:1 0 100%;height:2.75rem;border-radius:1.375rem}
+  .search input{flex:1;width:0}
   .stage.live .live-top,.stage.party .live-top{top:0.625rem;right:0.625rem}
 }
 @media (max-width:480px),(orientation:portrait) and (pointer:coarse){.controls .media-only#back,.controls .media-only#ahead{display:none}}

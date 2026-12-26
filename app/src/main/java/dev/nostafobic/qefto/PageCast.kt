@@ -54,8 +54,13 @@ internal class PageCasts(private val access: HubAccess, private val clock: () ->
         return when (data.getString("op")) {
             "pageAdd" -> cast.add(data)
             "pageAbout" -> cast.about(data)
-            // The file can't be read there any more: moved, changed or deleted since it was chosen.
-            "pageTake" -> { if (!cast.take(data.getString("id"))) end(cast); obj("ok" to true) }
+            // Taken out by whoever broadcasts (2.2.1), or it can't be read there any more: moved, changed or deleted since it was chosen.
+            "pageTake" -> {
+                val ids = data.optJSONArray("ids")?.let { a -> (0 until minOf(a.length(), BroadcastHub.MAX_ITEMS)).map(a::getString) } ?: listOf(data.getString("id"))
+                if (!ids.all(cast::take)) end(cast)
+                obj("ok" to true)
+            }
+            "pageLock" -> { cast.hub.lock(data.optString("password")); obj("ok" to true) }
             "pageEnd" -> { end(cast); obj("ok" to true) }
             else -> throw HubError(404, "Unknown action.")
         }
@@ -78,7 +83,7 @@ internal class PageCasts(private val access: HubAccess, private val clock: () ->
     fun clear() { all().forEach(::end) }
 
     companion object {
-        val OPS = setOf("page", "pageAdd", "pageAbout", "pageTake", "pageEnd")
+        val OPS = setOf("page", "pageAdd", "pageAbout", "pageTake", "pageLock", "pageEnd")
         /** A page that said nothing for this long is gone for good: the computer sleeps or its browser was closed hard. */
         const val QUIET_MS = 90_000L
         /** Bytes of the browsers' videos kept in memory, for all of them together. */
@@ -198,6 +203,9 @@ internal class PageCast(val peer: HubPeer, val hub: BroadcastHub, private val pi
         pieces.drop("$id/")
     }
 
+    /** The small picture of one of its videos, for the page's own list (2.2.1). */
+    fun picture(itemId: String): ByteArray? = lock.withLock { files[itemId] }?.picture
+
     /** With a password nothing of what's in it shows before. */
     fun picture(): ByteArray? = broadcast?.takeIf { !it.locked && !it.live }?.items?.firstOrNull()?.thumbnail()
 
@@ -208,24 +216,25 @@ internal class PageCast(val peer: HubPeer, val hub: BroadcastHub, private val pi
 
     /**
      * The page asks what's wanted of it. Held until there's something: pieces to send, a key frame, someone starting or
-     * stopping to watch the screen, another number of viewers than [data] says the page shows; or [HOLD_MS] at most, so
-     * the hub keeps hearing from it. A piece told once is told again after [AGAIN_MS]: that answer may have been lost.
+     * stopping to watch the screen, other viewers than [data] says the page shows (how many, and since 2.2.1 of which
+     * video); or [HOLD_MS] at most, so the hub keeps hearing from it. A piece told once is told again after [AGAIN_MS]: that answer may have been lost.
      */
     fun ask(data: JSONObject): JSONObject {
         val known = data.optInt("watching", -1); val wasOn = data.optBoolean("on")
+        val knownBy = data.optJSONObject("watched")?.let { w -> w.keys().asSequence().associateWith { w.optInt(it) } }
         val until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(HOLD_MS)
         while (true) {
             seen = clock()
             // Asked before the lock: the broadcast has its own, and it may be waiting for this one.
-            val watching = hub.activeViewers(); val on = (broadcast?.screen?.viewerCount ?: 0) > 0
+            val watching = hub.activeViewers(); val by = hub.watched(); val on = (broadcast?.screen?.viewerCount ?: 0) > 0
             lock.withLock {
                 insist(!over, 410, OVER)
                 val now = System.nanoTime()
                 val give = wanted.values.filter { ask -> ask.told?.let { now - it > TimeUnit.MILLISECONDS.toNanos(AGAIN_MS) } != false }.take(MOST)
-                if (give.isNotEmpty() || keyFrame || watching != known || on != wasOn || now >= until) {
+                if (give.isNotEmpty() || keyFrame || watching != known || (knownBy != null && by != knownBy) || on != wasOn || now >= until) {
                     give.forEach { it.told = now }
                     return obj("pieces" to array(give.map { obj("ask" to it.id, "id" to it.file.id, "at" to it.piece * PIECE, "size" to it.size) }),
-                        "key" to keyFrame, "on" to on, "watching" to watching).also { keyFrame = false }
+                        "key" to keyFrame, "on" to on, "watching" to watching, "watched" to JSONObject(by)).also { keyFrame = false }
                 }
                 news.awaitNanos(minOf(until - now, TimeUnit.SECONDS.toNanos(1)))
             }

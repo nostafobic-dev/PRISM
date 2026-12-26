@@ -191,7 +191,7 @@ class PageCastTest {
     @Test fun `only its own page speaks for it`() {
         val laptop = Browser("Laptop"); val tablet = Browser("Tablet"); val page = Page(laptop, mapOf("Film.mp4" to video(900)))
         for (path in listOf("ask", "piece/1", "frames")) assertEquals(path, 410, if (path == "ask") tablet.ask("/api/page/${page.id}/ask", JSONObject()).status else tablet.ask("/api/page/${page.id}/$path", bytes = ByteArray(3)).status)
-        for (op in listOf("pageAdd", "pageAbout", "pageTake", "pageEnd")) assertEquals(op, 410, tablet.act(op, "cast" to page.id, "id" to page.items[0]).status)
+        for (op in listOf("pageAdd", "pageAbout", "pageTake", "pageLock", "pageEnd")) assertEquals(op, 410, tablet.act(op, "cast" to page.id, "id" to page.items[0]).status)
         assertEquals("still on", 1, tablet.list().size)
         assertEquals("not without a session", 401, (URL("http://127.0.0.1:${hub.http.listeningPort}/api/page/${page.id}/ask").openConnection() as HttpURLConnection).run {
             requestMethod = "POST"; doOutput = true; setRequestProperty("Origin", "http://127.0.0.1:${hub.http.listeningPort}"); setRequestProperty("X-QEFTO", "1")
@@ -248,6 +248,46 @@ class PageCastTest {
         assertEquals(listOf("video/x-matroska", "video/mp4", "video/mp4"), (0 until 3).map { items.getJSONObject(it).getString("mime") })
     }
 
+    @Test fun `its password changes while it's on`() {
+        val laptop = Browser("Laptop"); val tablet = Browser("Tablet"); val phone = Browser("Old phone"); val page = Page(laptop, mapOf("Film.mp4" to video(900)))
+        fun lock(word: String) = assertEquals(200, laptop.act("pageLock", "cast" to page.id, "password" to word).status)
+        fun file(who: Browser) = who.ask("/api/b/${page.id}/file/${page.items[0]}").status
+        assertEquals(200, tablet.join(page.id).status)
+        lock(" blue door ")
+        assertTrue(phone.list().single().getBoolean("locked")); assertEquals("who's watching stays", 200, file(tablet))
+        assertEquals("a new one is asked", CastDoor.LOCKED, phone.join(page.id).status); assertEquals(401, file(phone)); assertEquals(200, phone.join(page.id, "blue door").status)
+        phone.ask("/api/b/${page.id}/leave", JSONObject()); lock("red door")
+        assertEquals("the old one is of no use any more", CastDoor.LOCKED, phone.join(page.id, "blue door").status); assertEquals(200, phone.join(page.id, "red door").status)
+        lock(""); assertFalse(phone.list().single().getBoolean("locked")); assertEquals("anyone again", 200, Browser("Third").join(page.id).status)
+        page.stop()
+    }
+
+    @Test fun `several videos leave at once, and the last ones end it`() {
+        val laptop = Browser("Laptop"); val tablet = Browser("Tablet"); val page = Page(laptop, linkedMapOf("A.mp4" to video(900), "B.mp4" to video(700), "C.mp4" to video(800), "D.mp4" to video(600)))
+        tablet.join(page.id)
+        assertEquals(200, laptop.act("pageTake", "cast" to page.id, "ids" to array(page.items.take(2))).status)
+        assertEquals(page.items.drop(2), tablet.ask("/api/b/${page.id}/state").json.getJSONArray("items").let { a -> (0 until a.length()).map { a.getJSONObject(it).getString("id") } })
+        assertEquals("one that's gone already is no trouble", 200, laptop.act("pageTake", "cast" to page.id, "ids" to array(page.items.take(3))).status); assertEquals(1, tablet.list().single().getInt("files"))
+        laptop.act("pageTake", "cast" to page.id, "ids" to array(page.items.drop(3))); assertTrue(tablet.list().isEmpty()); until("the page is told") { page.ended == 410 }
+        page.stop()
+    }
+
+    @Test fun `the page hears which video is watched`() {
+        val laptop = Browser("Laptop"); val tablet = Browser("Tablet"); val page = Page(laptop, linkedMapOf("A.mp4" to video(900), "B.mp4" to video(700))); page.stop()
+        fun ask(watching: Int, by: JSONObject?) = laptop.ask("/api/page/${page.id}/ask", obj("watching" to watching, "watched" to by)).json
+        tablet.join(page.id); assertEquals("in none yet", 0, ask(0, JSONObject()).getJSONObject("watched").length())
+        thread { Thread.sleep(300); tablet.ask("/api/b/${page.id}/state?watching=${page.items[1]}") }
+        val told = ask(1, JSONObject()); assertEquals("the same viewer, now in a video", 1, told.getInt("watching")); assertEquals(1, told.getJSONObject("watched").getInt(page.items[1])); assertEquals(1, told.getJSONObject("watched").length())
+    }
+
+    @Test fun `its page gets the small pictures back, and no one else`() {
+        val laptop = Browser("Laptop"); val tablet = Browser("Tablet"); val page = Page(laptop, mapOf("Film.mp4" to video(900)), password = "blue door"); val picture = byteArrayOf(-1, -40, -1, 7)
+        val at = "/api/page/${page.id}/thumb/${page.items[0]}"
+        assertEquals("none yet", 404, laptop.ask(at).status); laptop.act("pageAbout", "cast" to page.id, "id" to page.items[0], "picture" to Base64.getEncoder().encodeToString(picture))
+        assertArrayEquals(picture, laptop.ask(at).bytes); assertEquals(404, laptop.ask("/api/page/${page.id}/thumb/other").status); assertEquals(410, tablet.ask(at).status)
+        page.stop()
+    }
+
     private fun packet(type: Int, data: ByteArray, key: Boolean = false, time: Long = 0) = ScreenFeed.packet(type, if (key) 1 else 0, time, data)
     private class Got(val type: Int, val key: Boolean, val time: Long, val data: ByteArray)
     private fun DataInputStream.packet(): Got { while (true) { val type = read(); val key = read() == 1; readShort(); val n = readInt(); val time = readLong(); val data = ByteArray(n).also(::readFully); if (type != ScreenFeed.TYPE_PING) return Got(type, key, time, data) } }
@@ -291,7 +331,7 @@ class PageCastTest {
     @Test fun `the pages have every element their scripts ask for`() {
         // Watching any screen in a browser failed over one that was gone (up to 2.1.1-rc1).
         val folder = File("src/main/assets/hub").takeIf { it.isDirectory } ?: File("app/src/main/assets/hub")
-        for ((page, scripts) in mapOf("index.html" to listOf("hub.js", "golive.js", "transfer.js", "sends.js", "ui.js"), "watch.html" to listOf("watch.js"))) {
+        for ((page, scripts) in mapOf("index.html" to listOf("hub.js", "golive.js", "onair.js", "transfer.js", "sends.js", "ui.js"), "watch.html" to listOf("watch.js"))) {
             val there = Regex("\\bid=\"([^\"]+)\"").findAll(File(folder, page).readText()).map { it.groupValues[1] }.toSet()
             val asked = scripts.flatMap { script -> Regex("\\bby\\(\"([^\"]+)\"\\)").findAll(File(folder, script).readText()).map { it.groupValues[1] } }.toSet()
             assertTrue(asked.size > 20); assertEquals(page, emptySet<String>(), asked - there)

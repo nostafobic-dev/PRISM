@@ -325,6 +325,7 @@ function render() {
   for (const item of list) target.append(fileTile(item, list, n++));
   by("empty").hidden = target.childElementCount > 0;
   by("play-all").disabled = list.length === 0;
+  by("sort").hidden = items.length < 2; by("sort-by").textContent = ORDERS[sortBy]; by("sort").setAttribute("aria-label", say("Sort by") + ": " + ORDERS[sortBy]);
   by("as-grid").setAttribute("aria-pressed", view === "grid"); by("as-list").setAttribute("aria-pressed", view === "list");
 }
 
@@ -360,11 +361,11 @@ function fileTile(item, list, n) {
 }
 
 by("search").addEventListener("input", e => { query = e.target.value.trim().toLowerCase(); render(); });
+const ORDERS = {name: say("Name"), date: say("Date added"), size: say("Size"), length: say("Length"), type: say("Type")};
 by("sort").addEventListener("click", e => openMenu(e.currentTarget, [
   {title: say("Sort by")},
-  ...[["name", say("Name")], ["date", say("Date added")], ["size", say("Size")], ["length", say("Length")], ["type", say("Type")]].map(([k, label]) =>
-    ({label, checked: sortBy === k, action: () => { sortBy = k; render(); }})),
-], {below: true}));
+  ...Object.entries(ORDERS).map(([k, label]) => ({label, checked: sortBy === k, action: () => { sortBy = k; render(); by("sort").focus({preventScroll: true}); }})),
+], {start: true}));
 for (const [button, mode] of [["as-grid", "grid"], ["as-list", "list"]]) by(button).addEventListener("click", () => { view = mode; local?.setItem("qefto-view", mode); render(); });
 by("play-all").addEventListener("click", () => playList(visible(), 0));
 
@@ -389,12 +390,13 @@ function openMenu(anchor, entries, options = {}) {
     menu.append(b);
   }
   menu.hidden = false; menuFor = anchor;
-  const r = anchor.getBoundingClientRect(), m = menu.getBoundingClientRect();
-  const left = Math.max(8, Math.min(innerWidth - m.width - 8, r.right - m.width));
-  const above = !options.below && r.top - m.height - 8 > 8;
+  // Its own size, not the one it has while it grows into place: it would stand on its button.
+  const r = anchor.getBoundingClientRect(), m = {width: menu.offsetWidth, height: menu.offsetHeight};
+  const left = Math.max(8, Math.min(innerWidth - m.width - 8, options.start ? r.left : r.right - m.width));
+  const above = r.top - m.height - 8 > 8;
   const top = above ? r.top - m.height - 8 : Math.min(innerHeight - m.height - 8, r.bottom + 8);
   menu.style.left = left + "px"; menu.style.top = top + "px";
-  menu.style.setProperty("--origin", (above ? "bottom " : "top ") + (left + m.width - r.right < 20 ? "right" : "center"));
+  menu.style.setProperty("--origin", (above ? "bottom " : "top ") + (options.start ? "left" : left + m.width - r.right < 20 ? "right" : "center"));
   menu.querySelector("button")?.focus({preventScroll: true});
   keepChrome(true);
 }

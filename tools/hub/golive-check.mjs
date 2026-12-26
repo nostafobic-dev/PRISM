@@ -1,6 +1,8 @@
 // 2.1.1 (N-406): checks going live from a browser on the hub's page, in real Chromium against a made-up hub, over plain
 // http as most computers open it: the form and its warnings, videos sent piece by piece just as they're asked for, their
-// pictures, a video that can't be read any more, a long list in parts, Stop, and the hub ending it. The screen itself needs
+// pictures, a video that can't be read any more, a long list in parts, Stop, and the hub ending it. Since 2.2.1 also what a
+// broadcast can do while it's on: its password (see, copy, add, change, take away) and its videos on a page of their own
+// (search, order, add, tick and remove, all of them, Back). The screen itself needs
 // https and a real one: here only what the page says without them. At a phone, a zoomed phone (328×600 at DPR 3.9) and a
 // desktop size, then in other themes and in Bangla.
 //
@@ -30,7 +32,7 @@ const wait = async (test, ms = 6000) => { for (const end = Date.now() + ms; Date
 
 /** One made-up hub for each run, so the runs can go side by side. */
 async function madeUpHub({theme = "jade", words = false, https = true} = {}) {
-  const it = {casts: [], ops: [], asks: [], pieces: new Map(), wants: [], over: false, watching: 0, https};
+  const it = {casts: [], ops: [], asks: [], pieces: new Map(), wants: [], over: false, watching: 0, watched: {}, thumbs: [], https};
   const files = (at, res) => {
     const name = at === "/" ? "index.html" : path.basename(at), told = path.join(bangla, name);
     const file = at === "/theme.css" ? path.join(themes, `theme-${theme}.css`) : at.startsWith("/texture/") ? path.join(themes, "texture-" + name) : at.startsWith("/font/") ? path.join(fonts, name)
@@ -53,10 +55,12 @@ async function madeUpHub({theme = "jade", words = false, https = true} = {}) {
     }
     if (at.endsWith("/ask")) {
       it.asks.push(JSON.parse(await read(req)));
-      await wait(() => it.over || it.wants.length || it.watching !== it.asks.at(-1).watching, 1500);
-      return it.over ? json(res, 410, {error: "This broadcast has ended."}) : json(res, 200, {pieces: it.wants.splice(0), key: false, on: false, watching: it.watching});
+      const asked = it.asks.at(-1);
+      await wait(() => it.over || it.wants.length || it.watching !== asked.watching || JSON.stringify(it.watched) !== JSON.stringify(asked.watched), 1500);
+      return it.over ? json(res, 410, {error: "This broadcast has ended."}) : json(res, 200, {pieces: it.wants.splice(0), key: false, on: false, watching: it.watching, watched: it.watched});
     }
     if (at.includes("/piece/")) { it.pieces.set(path.basename(at), await read(req)); return json(res, 200, {ok: true}); }
+    if (at.includes("/thumb/")) { it.thumbs.push(path.basename(at)); res.writeHead(200, {"content-type": "image/png"}); return fs.createReadStream(path.join(assets, "brand.png")).pipe(res); }
     if (at.startsWith("/api/")) { res.writeHead(404); return res.end(); }
     files(at, res);
   });
@@ -93,7 +97,7 @@ async function check(name, size) {
   await choose(page, [notes]); await page.waitForFunction(() => document.getElementById("toast").textContent.includes("Choose at least one video")); ok(!hub.ops.some(o => o.op === "page"), name + ": without a video nothing starts");
   await choose(page, [one, two, notes]); await page.waitForSelector("#onair:not([hidden])");
   const start = hub.ops.find(o => o.op === "page"); ok(start.title === "Laptop's videos" && start.password === "blue door" && start.files.map(f => f.name).join() === "Harbour.mp4,Market.mkv" && start.files[0].size === bytes.length, name + ": the hub gets the title, the password and the videos only");
-  ok(await page.isHidden("#golive") && await page.isVisible("#onair-lock") && !await page.isVisible("#onair-live"), name + ": its card takes the form's place");
+  ok(await page.isHidden("#golive") && await page.isVisible("#onair-word") && await page.isVisible("#onair-videos") && !await page.isVisible("#onair-live"), name + ": its card takes the form's place");
   ok(await page.evaluate(() => document.activeElement.id) === "onair-stop", name + ": Stop is next for a keyboard");
   hub.wants.push({ask: "a1", id: "v0", at: 524288, size: 524288}, {ask: "a2", id: "v0", at: 1048576, size: bytes.length - 1048576}, {ask: "a3", id: "v1", at: 0, size: 90_000});
   ok(await wait(() => hub.pieces.size === 3) && hub.pieces.get("a1").equals(bytes.subarray(524288, 1048576)) && hub.pieces.get("a2").equals(bytes.subarray(1048576)) && hub.pieces.get("a3").equals(bytes.subarray(0, 90_000)), name + ": it sends just the pieces asked for");
@@ -105,6 +109,44 @@ async function check(name, size) {
   ok(await page.evaluate(() => document.activeElement.id) === "golive-go", name + ": back at the button it began with");
   await choose(page, [one]); await page.waitForSelector("#onair:not([hidden])"); hub.over = true; hub.casts = [];
   await page.waitForSelector("#golive:not([hidden])"); ok((await page.textContent("#toast")).includes("Your broadcast ended"), name + ": ended by the hub, it says so");
+  await page.context().close(); hub.close();
+}
+/** 2.2.1: the password and the videos of a broadcast that's on. */
+async function live(name, size) {
+  const hub = await madeUpHub(), page = await open(hub, "live " + name, size), folder = path.join(box, "live-" + name), say = what => `live ${name}: ${what}`; fs.mkdirSync(folder);
+  const make = (file, bytes) => { const at = path.join(folder, file); fs.writeFileSync(at, Buffer.alloc(bytes)); return at; }, text = at => page.textContent(at), last = op => hub.ops.filter(o => o.op === op).at(-1);
+  const told = words => page.waitForFunction(w => document.getElementById("toast").textContent === w, words, {timeout: 5000}).then(() => true, () => false);
+  const names = () => page.$$eval("#videos-list .video-name", all => all.map(e => e.textContent).join());
+  const inside = sel => page.evaluate(q => [...document.querySelectorAll(q)].filter(e => e.offsetParent).every(e => { const b = e.getBoundingClientRect(); return b.left >= -.5 && b.right <= innerWidth + .5; }) && document.documentElement.scrollWidth <= innerWidth, sel);
+  await choose(page, [make("Part 10.mp4", 3000), make("Part 2.mp4", 9000), make("Harbour.mp4", 5000), make("Ridge walk.mp4", 1000), make("Boats.mp4", 7000)]); await page.waitForSelector("#onair:not([hidden])");
+  // The password.
+  ok(await text("#onair-word-label") === "No password" && await text("#onair-word-change") === "Add" && !await page.isVisible("#onair-word-show") && !await page.isVisible("#onair-word-copy"), say("without a password it offers to add one"));
+  await page.click("#onair-word-change"); ok(await page.evaluate(() => document.activeElement.id) === "word-next" && await page.isDisabled("#word-save") && !await page.isVisible("#word-remove"), say("the dialog starts in its field, with nothing to save or remove"));
+  await page.fill("#word-next", "   "); ok(await page.isDisabled("#word-save"), say("spaces aren't a password")); await page.fill("#word-next", " blue door "); ok(await page.isVisible("#word-plain"), say("over http it says that others could read it"));
+  ok(await inside("#word-dialog *"), say("the dialog fits")); await shot(page, name + "-live-dialog"); await page.click("#word-save");
+  ok(await told("Password added") && last("pageLock").password === "blue door", say("the hub gets it, without the spaces around it"));
+  ok(!(await text("#onair-word")).includes("blue door") && await page.getAttribute("#onair-word-value", "aria-label") === "Hidden", say("it stays hidden")); await page.click("#onair-word-show"); ok(await text("#onair-word-value") === "blue door", say("until the eye shows it"));
+  await page.click("#onair-word-copy"); ok(await told("Copied."), say("and it can be copied")); ok(await inside("#onair *"), say("the card fits")); await shot(page, name + "-live-card");
+  await page.click("#onair-word-change"); ok(await page.inputValue("#word-next") === "" && await page.isVisible("#word-remove"), say("changing it starts empty, with a way to take it away")); await page.fill("#word-next", "red door"); await page.keyboard.press("Enter");
+  ok(await told("Password changed") && last("pageLock").password === "red door" && await page.getAttribute("#onair-word-show", "aria-pressed") === "false", say("changed, and hidden again")); await page.click("#onair-word-change"); await page.click("#word-remove");
+  ok(await told("Password removed. Everyone on the hub can watch") && last("pageLock").password === "" && await text("#onair-word-change") === "Add", say("and taken away"));
+  // The videos.
+  hub.watching = 3; hub.watched = {v1: 2, v4: 1}; await page.waitForFunction(() => document.getElementById("onair-videos-line").textContent === "5 on now · 2 being watched"); ok(await text("#onair-strip .more") === "+2", say("the card has three pictures and counts the rest"));
+  await page.click("#onair-videos"); await page.waitForSelector("#videos-page:not([hidden])"); ok(!await page.isVisible("#onair") && await page.evaluate(() => document.activeElement.id) === "videos-title", say("they have a page of their own"));
+  ok(await names() === "Part 10,Part 2,Harbour,Ridge walk,Boats", say("in the order they were added")); ok(await inside("#videos-page *"), say("it fits")); await shot(page, name + "-live-videos");
+  const spot = await page.evaluate(() => { const b = document.getElementById("videos-order").parentElement.getBoundingClientRect(), a = document.getElementById("videos-add").getBoundingClientRect(), l = document.getElementById("videos-page").getBoundingClientRect(); return {left: b.left - l.left, below: innerHeight - b.bottom, tall: Math.min(a.height, b.height), apart: a.left - b.right, want: innerWidth === 411 ? 44 : 2.5 * parseFloat(getComputedStyle(document.documentElement).fontSize)}; });
+  ok(spot.left < 60 && spot.below >= 0 && spot.below < 140 && spot.apart > 0 && spot.tall >= spot.want, say(`the order is at the bottom left (${Math.round(spot.left)} from the left, ${Math.round(spot.below)} from the bottom, ${Math.round(spot.tall)} high)`));
+  const orders = {name: "Boats,Harbour,Part 2,Part 10,Ridge walk", nameDown: "Ridge walk,Part 10,Part 2,Harbour,Boats", largest: "Part 2,Boats,Harbour,Part 10,Ridge walk", smallest: "Ridge walk,Part 10,Harbour,Boats,Part 2"};
+  let right = true; for (const [key, want] of Object.entries(orders)) { await page.selectOption("#videos-order", key); if (await names() !== want) { right = false; console.log("     " + key + ": " + await names()); } } ok(right, say("ordered by name as people count, and by size"));
+  await page.fill("#videos-find", "part"); ok(await names() === "Part 10,Part 2", say("the search keeps the order")); await page.fill("#videos-find", "zzz"); ok(await page.isVisible("#videos-none"), say("and says when nothing fits")); await page.fill("#videos-find", "");
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.click("#videos-add")]); await chooser.setFiles([make("Tea stall.mp4", 2000)]);
+  ok(await told("Added 1 video. Viewers see it in a moment") && last("pageAdd").files.map(f => f.name).join() === "Tea stall.mp4" && (await text("#videos-count")).startsWith("6 on now"), say("one more is added while it's on"));
+  const tick = label => page.getByRole("checkbox", {name: "Pick " + label, exact: true}).check(); await tick("Part 2"); await tick("Ridge walk");
+  ok(await text("#videos-picked") === "2 picked" && await text("#videos-stops") === "Stops for 2 viewers" && !await page.isVisible("#videos-bar"), say("ticked, it says whom removing stops")); ok(await inside("#videos-page *"), say("with ticks it fits")); await shot(page, name + "-live-picked");
+  await page.click("#videos-remove"); ok(await told("2 videos removed. They stopped for 2 viewers") && last("pageTake").ids.slice().sort().join() === "v1,v3", say("both leave at once")); ok((await names()).split(",").length === 4 && !(await names()).includes("Ridge"), say("and are gone from the list"));
+  await page.goBack(); await page.waitForSelector("#onair:not([hidden])"); ok(!await page.isVisible("#videos-page") && await page.isVisible("#onair-videos"), say("Back goes to the broadcast, which is still on")); ok(!hub.over, say("nothing ended"));
+  await page.click("#onair-videos"); for (const one of ["Part 10", "Harbour", "Boats", "Tea stall"]) await tick(one); await page.click("#videos-remove"); await page.waitForSelector("#stop-dialog[open]"); ok(await inside("#stop-dialog *"), say("with all of them ticked it asks first")); await shot(page, name + "-live-all");
+  await page.click("#stop-keep"); ok(!hub.over && await text("#videos-picked") === "4 picked", say("and can be kept")); await page.click("#videos-remove"); await page.click("#stop-all"); await page.waitForSelector("#golive:not([hidden])"); ok(await wait(() => hub.ops.some(o => o.op === "pageEnd")) && !await page.isVisible("#videos-page"), say("or stopped, back at the form"));
   await page.context().close(); hub.close();
 }
 /** The rest: a list too long for one message, another tab's broadcast, and the screen without https. */
@@ -126,7 +168,7 @@ async function look(theme, words) {
   const file = path.join(box, name + ".mp4"); fs.writeFileSync(file, "x"); await choose(page, [file]); await page.waitForSelector("#onair:not([hidden])"); ok(await fits(page), name + ": the card fits"); await shot(page, name + "-onair");
   await page.context().close(); hub.close();
 }
-const runs = [...Object.entries(sizes).map(([name, size]) => check(name, size)), more(), ...["light", "espresso", "matcha"].map(theme => look(theme, false)), ...(fs.existsSync(bangla) ? [look("jade", true)] : [])];
+const runs = [...Object.entries(sizes).flatMap(([name, size]) => [check(name, size), live(name, size)]), more(), ...["light", "espresso", "matcha"].map(theme => look(theme, false)), ...(fs.existsSync(bangla) ? [look("jade", true)] : [])];
 if (!fs.existsSync(bangla)) console.log("     no Bangla page yet: run *WebWordsTest* first");
 for (const run of await Promise.allSettled(runs)) if (run.status === "rejected") ok(false, String(run.reason).slice(0, 400));
 await browser.close(); fs.rmSync(box, {recursive: true, force: true});

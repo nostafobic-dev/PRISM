@@ -1,7 +1,7 @@
 // 2.1.0 (371; the owner's points 7 and 8): checks the web broadcast page (watch.html) in real Chromium against a made-up
 // broadcast: no Up next and no select button, "All videos" ("All files" only with songs in it), the next file still
 // plays at the end, Previous and Next, Repeat and Shuffle from the settings menu, and a search bar that's one piece in
-// every theme, and the length on a picture easy to read (4.5:1), at a phone, a zoomed phone (328×600 at DPR 3.9, as ColorOS's larger text does) and a desktop size.
+// every theme, the order at the bottom left (2.2.1), and the length on a picture easy to read (4.5:1), at a phone, a zoomed phone (328×600 at DPR 3.9, as ColorOS's larger text does) and a desktop size.
 // Pictures go to the out folder.
 //
 //   ./gradlew … :app:testDebugUnitTest --tests '*Rc18TextureTest*'   (once, to write the themes)
@@ -30,8 +30,10 @@ const wav = (() => {
 const item = (id, name, folder = "", audio = false) => ({id, name, folder, audio, size: 48e6, modified: 1, durationMs: 500, subtitles: false});
 const videos = [item("v1", "01 Harbour.mp4"), item("v2", "02 Ridge.mp4"), {...item("v3", "03 Valley.mp4"), subtitles: true}, item("v4", "Night market.mp4", "Trips")];
 const song = item("s1", "Evening.mp3", "", true);
-let theme = "light", items = videos;
+let items = videos;
 const types = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".png": "image/png", ".woff2": "font/woff2", ".webp": "image/webp", ".ttf": "font/ttf"};
+/** One server for each theme, so the themes can be looked at side by side. */
+const serve = async (theme) => {
 const server = http.createServer((req, res) => {
   const at = new URL(req.url, "http://x").pathname;
   const json = (data) => { res.writeHead(200, {"content-type": "application/json"}); res.end(JSON.stringify(data)); };
@@ -55,14 +57,16 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(file).pipe(res);
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
-const origin = `http://127.0.0.1:${server.address().port}`;
+return {origin: `http://127.0.0.1:${server.address().port}`, close: () => server.close()};
+};
+const plain = await serve("light");
 const sizes = {phone: {width: 411, height: 891, deviceScaleFactor: 1}, zoomed: {width: 328, height: 600, deviceScaleFactor: 3.9}, desktop: {width: 1280, height: 800, deviceScaleFactor: 1}};
 const night = ["dark", "orchid", "cobalt", "espresso", "radar", "jade"];
 const day = ["light", "linen", "matcha", "murano", "zest", "pitlane"];
 const browser = await chromium.launch({args: ["--autoplay-policy=no-user-gesture-required"]});
 let failed = 0;
 const ok = (good, what) => { console.log((good ? "ok   " : "FAIL ") + what); if (!good) failed++; };
-const open = async (size, scheme) => {
+const open = async (size, scheme, origin = plain.origin) => {
   const context = await browser.newContext({viewport: {width: size.width, height: size.height}, deviceScaleFactor: size.deviceScaleFactor,
     colorScheme: scheme, isMobile: size !== sizes.desktop, hasTouch: size !== sizes.desktop});
   const page = await context.newPage();
@@ -117,11 +121,44 @@ const badges = (page) => page.evaluate(() => [...document.querySelectorAll("#fil
   }))};
 }));
 
+// ---------- the order at the bottom left (2.2.1) ----------
+for (const [name, size] of Object.entries(sizes)) {
+  for (const many of [4, 40]) {
+    items = many === 4 ? videos : Array.from({length: many}, (_, i) => ({...item("n" + i, `Clip ${i}.mp4`), size: (i * 7919) % 5000 * 1e4 + 1e6, modified: i}));
+    const page = await open(size, "dark"), say = `${name}, ${many} videos: `;
+    const at = () => page.evaluate(() => {
+      const b = document.getElementById("sort").getBoundingClientRect(), l = document.getElementById("library").getBoundingClientRect(), m = document.getElementById("menu").getBoundingClientRect();
+      return {left: b.left - l.left, below: innerHeight - b.bottom, height: b.height, menu: b.top - m.bottom, side: m.left - b.left, wide: document.documentElement.scrollWidth - innerWidth, scroll: document.documentElement.scrollHeight - innerHeight,
+        rem: parseFloat(getComputedStyle(document.documentElement).fontSize), rows: new Set([...document.querySelectorAll(".crumbs,.search,#play-all")].map((e) => Math.round(e.getBoundingClientRect().top / 20))).size};
+    });
+    const rest = await at();
+    ok(Math.abs(rest.left) < 1 && rest.below >= 0 && rest.below < 4 * rest.rem && rest.height >= 2.7 * rest.rem && rest.wide <= 0, say + `the order stands at the bottom left (${Math.round(rest.below)} px from the bottom, ${Math.round(rest.height)} high)`);
+    if (many === 4 && name !== "zoomed") ok(rest.scroll <= 0, say + `a short list doesn't scroll (${rest.scroll})`);
+    if (name !== "desktop") ok(rest.rows <= 2, say + `the tools take two rows (${rest.rows})`);
+    await page.click("#sort"); await page.waitForTimeout(450);
+    const open_ = await at(); ok(open_.menu >= 0 && open_.menu < 24 && Math.abs(open_.side) < 1, say + `its menu stands on it, not over it (${Math.round(open_.menu)} px above)`);
+    await page.locator("#menu button", {hasText: "Size"}).click();
+    const sizesNow = await page.$$eval("#files .tile:not(.folder) .meta", (all) => all.length);
+    ok(await page.textContent("#sort-by") === "Size" && await page.getAttribute("#sort", "aria-label") === "Sort by: Size" && await page.evaluate(() => document.activeElement.id) === "sort" && sizesNow > 0, say + "it names the order, and the keyboard is back on it");
+    if (many === 40) {
+      const [first] = await page.$$eval("#files .tile .name", (all) => all.map((e) => e.textContent)), want = [...items].sort((a, b) => b.size - a.size)[0].name;
+      ok(first === want, say + `the largest is first (${first})`);
+      await page.evaluate(() => scrollTo(0, 1e6)); await page.waitForTimeout(200);
+      const under = await page.evaluate(() => { const b = document.getElementById("sort").getBoundingClientRect(); return [...document.querySelectorAll("#files .tile")].some((t) => t.getBoundingClientRect().bottom > b.top + 1); });
+      ok(!under, say + "at the end it stands under the last row, not on it");
+    }
+    await page.context().close();
+  }
+}
+items = [videos[0]];
+{ const page = await open(sizes.phone, "dark"); ok(!await page.isVisible("#sort"), "one video has no order"); await page.context().close(); }
+items = videos;
+
 // ---------- the search bar (8) and the length on a picture, in every theme ----------
-for (const key of [...day, ...night]) {
-  theme = key;
+const inTheme = async (key) => {
+  const hub = await serve(key);
   for (const [name, size] of Object.entries(sizes)) {
-    const page = await open(size, day.includes(key) ? "light" : "dark");
+    const page = await open(size, day.includes(key) ? "light" : "dark", hub.origin);
     const look = () => page.evaluate(() => {
       const css = (e) => { const s = getComputedStyle(e); return {fill: s.backgroundColor, image: s.backgroundImage, shadow: s.boxShadow, border: s.borderTopWidth, outline: s.outlineStyle}; };
       const box = document.querySelector(".search").getBoundingClientRect(), field = document.getElementById("search").getBoundingClientRect();
@@ -144,7 +181,11 @@ for (const key of [...day, ...night]) {
     if (name === "phone" || key === "zest") await page.screenshot({path: path.join(out, `page-${key}-${name}.png`)});
     await page.context().close();
   }
-}
-await browser.close(); server.close();
+  hub.close();
+};
+// Four at a time: every theme at once would be too much for the computer.
+const queue = [...day, ...night];
+await Promise.all(Array.from({length: 4}, async () => { for (let key; (key = queue.shift());) await inTheme(key).catch((e) => ok(false, key + ": " + String(e).slice(0, 300))); }));
+await browser.close(); plain.close();
 console.log(failed ? `${failed} failed` : "all ok");
 process.exit(failed ? 1 : 0);

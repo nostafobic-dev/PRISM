@@ -18,11 +18,12 @@ Browsers share a screen only over https. Open {} on this computer.
 Browsers share a screen only over https. On the hub's phone, turn on “Let browsers use https://” in Hub › Browser setup, then open {} on this computer.
 Choose at least one video.
 A broadcast can hold up to {} files.	kept
+Those videos are already in the broadcast
+Added 1 video. Viewers see it in a moment
+Added {} videos. Viewers see them in a moment
 Your broadcast ended.
 {} can't be read any more, so it left the broadcast.
 Broadcast stopped
-Hide the password
-Show the password
 Everyone
 Awaiting pairing
 Your session ended. Get a new pairing code from the host.
@@ -81,6 +82,43 @@ Completed
 Done
 The host removed you.
 The host stopped sharing their screen.
+Hide the password
+Show the password
+Password
+No password
+Everyone on the hub can watch
+Hidden
+Change
+Add
+Change the password
+Add a password
+New password
+Password removed. Everyone on the hub can watch
+Password changed
+Password added
+{} on now · {} being watched
+{} on now
+Order added
+Name A–Z
+Name Z–A
+Largest first
+Smallest first
+Longest first
+Shortest first
+Pick {}
+Nothing here is called anything like "{}".
+{} picked
+Nobody is watching
+Stops for 1 viewer
+Stops for {} viewers
+Removed from the broadcast
+Removed from the broadcast. It stopped for 1 viewer
+Removed from the broadcast. It stopped for {} viewers
+{} videos removed
+{} videos removed. They stopped for 1 viewer
+{} videos removed. They stopped for {} viewers
+Adding videos…
+Add videos
 This computer didn't let the browser share its screen. Check its screen recording permission, then try again.
 This browser couldn't go on sharing the screen. Try again.
 Files
@@ -200,9 +238,9 @@ Sound on
 Search results
 All files
 All videos
+Sort by
 Play song {}
 Play video {}
-Sort by
 Name
 Date added
 Size

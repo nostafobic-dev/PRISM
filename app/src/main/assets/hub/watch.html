@@ -188,7 +188,6 @@
           <nav id="crumbs" class="crumbs" aria-label="Folders"></nav>
           <div class="tools">
             <label class="search"><svg><use href="#i-search"/></svg><input id="search" type="search" placeholder="Search" aria-label="Search files"></label>
-            <button id="sort" type="button" class="icon-button" aria-label="Sort" aria-haspopup="menu"><svg><use href="#i-sort"/></svg></button>
             <div class="segmented" role="group" aria-label="View">
               <button id="as-grid" type="button" aria-pressed="true" aria-label="Grid"><svg><use href="#i-grid"/></svg></button>
               <button id="as-list" type="button" aria-pressed="false" aria-label="List"><svg><use href="#i-list"/></svg></button>
@@ -198,6 +197,8 @@
         </div>
         <div id="files" class="files grid" aria-live="polite"></div>
         <div id="empty" class="empty" hidden><svg><use href="#i-folder"/></svg><p>No files here.</p></div>
+        <!-- 2.2.1: the order at the bottom left, as in the app; it stood beside the search. -->
+        <button id="sort" type="button" class="button secondary order" aria-label="Sort by" aria-haspopup="menu" hidden><svg><use href="#i-sort"/></svg><span id="sort-by"></span></button>
       </div>
     </section>
   </main>

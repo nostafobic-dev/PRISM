@@ -5,6 +5,7 @@
 import {by,node,notify,busy,button,plainLink} from "./ui.js";
 import {t} from "./lang.js";
 import {ScreenShare,screenCodec} from "./screen.js";
+import {createOnAir,cleanWord,wireEye} from "./onair.js";
 
 const ENDINGS = new Set(["mp4","m4v","mov","mkv","webm","3gp","avi","ts","m2ts","mpg","mpeg","ogv","wmv","flv"]);
 const isVideo = file => file.type.startsWith("video/") || (!file.type.startsWith("audio/") && ENDINGS.has(file.name.split(".").pop().toLowerCase()));
@@ -16,7 +17,7 @@ const AT_ONCE = 2;
 const pause = ms => new Promise(done => setTimeout(done, ms));
 
 export function createGoLive(api) {
-  /** This page's broadcast: {id, title, locked, watching, count, files, share}; null without one. */
+  /** This page's broadcast: {id, title, word, watching, watched, files, about, share}; null without one. */
   let mine = null, kind = "videos", codec = null, self = null, elsewhere = null, secureOffered = false;
   /** Ended here: the hub's list may still have them for a moment. */
   const over = new Set();
@@ -24,6 +25,9 @@ export function createGoLive(api) {
   const computer = !/Android|iPhone|iPad|Mobile/.test(navigator.userAgent) && !(/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   // Known before the tap: a browser lets a page ask for the screen only right after it.
   if (window.isSecureContext && computer) screenCodec().then(found => { codec = found; paint(); });
+
+  /** Its password and its videos while it's on. */
+  const onair = createOnAir({lock, take, choose: () => files.click(), stop: () => stop()});
 
   const standard = () => kind === "screen" ? t("{}'s screen", self?.name || t("A device")) : t("{}'s videos", self?.name || t("A device"));
 
@@ -40,10 +44,11 @@ export function createGoLive(api) {
     by("golive-about").textContent = screen ? t("The browser asks which screen or window to share.")
       : computer ? t("Videos play from this computer, through the hub, while this page is open.") : t("Videos play from this device, through the hub, while this page is open.");
     if (!go.dataset.working) go.textContent = screen ? t("Share this screen") : t("Choose videos");
+    onair.paint(mine);
     if (!on) return;
-    const viewers = on.watching === 1 ? t("1 viewer") : t("{} viewers", on.watching || 0), videos = on.count === 1 ? t("1 video") : t("{} videos", on.count);
+    const count = mine ? mine.files?.size : on.count, viewers = on.watching === 1 ? t("1 viewer") : t("{} viewers", on.watching || 0), videos = count === 1 ? t("1 video") : t("{} videos", count);
     by("onair-title").textContent = on.title;
-    by("onair-live").hidden = !on.screen; by("onair-dot").hidden = !!on.screen; by("onair-lock").hidden = !on.locked;
+    by("onair-live").hidden = !on.screen; by("onair-dot").hidden = !!on.screen; by("onair-lock").hidden = !!mine || !on.locked;
     by("onair-count").textContent = on.screen ? viewers : videos + " · " + viewers;
     by("onair-note").textContent = mine ? t("Keep this page open: closing it ends the broadcast.") : t("It runs in another tab of this browser.");
   }
@@ -84,26 +89,53 @@ export function createGoLive(api) {
     const videos = chosen.filter(isVideo);
     if (!videos.length) throw Error(t("Choose at least one video."));
     if (videos.length > MOST) throw Error(t("A broadcast can hold up to {} files.", MOST));
-    const called = title.value.trim() || standard(), [first, ...rest] = parts(videos), known = new Map();
-    const keep = (part, ids) => part.forEach((file, i) => { if (ids[i]) known.set(ids[i], file); });
-    const answer = await api.action("page", {title: called, password: word.value, files: first.map(facts)});
-    keep(first, answer.items);
-    const cast = {id: answer.id, title: called, locked: !!word.value.trim(), watching: 0, count: known.size, files: known, sending: new Set(), line: []};
+    const called = title.value.trim() || standard(), secret = cleanWord(word.value), [first, ...rest] = parts(videos);
+    const answer = await api.action("page", {title: called, password: secret, files: first.map(facts)});
+    const cast = {id: answer.id, title: called, word: secret, watching: 0, watched: {}, files: new Map(), about: new Map(), sending: new Set(), line: []};
+    keep(cast, first, answer.items);
     begin(cast);
-    for (const part of rest) {
-      if (mine !== cast) return;
-      keep(part, (await api.action("pageAdd", {cast: cast.id, files: part.map(facts)})).items);
-      cast.count = known.size; paint();
-    }
-    void describe(cast);
+    await put(cast, rest);
+  }
+  const keep = (cast, part, ids) => part.forEach((file, i) => { if (ids[i]) cast.files.set(ids[i], file); });
+  /** Puts more videos, in [parts], on the broadcast that's on; how many it didn't have yet. */
+  async function put(cast, parts) {
+    const before = cast.files.size;
+    onair.adding(true);
+    try {
+      for (const part of parts) {
+        const {items} = await api.action("pageAdd", {cast: cast.id, files: part.map(facts)});
+        if (mine !== cast) return 0;
+        keep(cast, part, items); paint();
+      }
+    } finally { onair.adding(false); if (mine === cast) void describe(cast); }
+    return cast.files.size - before;
+  }
+  /** 2.2.1: more videos while it's on. */
+  async function addVideos(chosen) {
+    const cast = mine, videos = chosen.filter(isVideo);
+    if (!videos.length) throw Error(t("Choose at least one video."));
+    const fresh = await put(cast, parts(videos));
+    if (mine === cast) notify(fresh === 0 ? t("Those videos are already in the broadcast") : fresh === 1 ? t("Added 1 video. Viewers see it in a moment") : t("Added {} videos. Viewers see them in a moment", fresh));
+  }
+  /** 2.2.1: takes videos out; the others play on. */
+  async function take(ids) {
+    const cast = mine; if (!cast) return;
+    await api.action("pageTake", {cast: cast.id, ids});
+    for (const id of ids) { cast.files.delete(id); cast.about.delete(id); }
+    if (mine === cast) paint();
+  }
+  /** 2.2.1: another password while it's on, or with "" none. Who's watching stays. */
+  async function lock(secret) {
+    const cast = mine; if (!cast) return;
+    await api.action("pageLock", {cast: cast.id, password: secret}); cast.word = secret;
   }
   async function shareScreen() {
     const share = await ScreenShare.ask(codec);
     if (!share) return;
     try {
-      const called = title.value.trim() || standard();
-      const answer = await api.action("page", {title: called, password: word.value, screen: {audio: share.sound}});
-      const cast = {id: answer.id, title: called, locked: !!word.value.trim(), watching: 0, screen: true, share};
+      const called = title.value.trim() || standard(), secret = cleanWord(word.value);
+      const answer = await api.action("page", {title: called, password: secret, screen: {audio: share.sound}});
+      const cast = {id: answer.id, title: called, word: secret, watching: 0, screen: true, share};
       share.start(body => send(cast, "frames", body), why => { if (mine === cast) void stop(why); });
       begin(cast);
     } catch (error) { share.stop(); throw error; }
@@ -119,7 +151,7 @@ export function createGoLive(api) {
     while (mine === cast) {
       let told;
       try {
-        told = await post(cast, "ask", JSON.stringify({watching: misses ? -1 : cast.watching, on: !!cast.share?.on}), "application/json"); misses = 0;
+        told = await post(cast, "ask", JSON.stringify({watching: misses ? -1 : cast.watching, watched: cast.watched, on: !!cast.share?.on}), "application/json"); misses = 0;
       } catch (error) {
         if (mine !== cast) return;
         if ([401, 404, 410].includes(error.status)) { ended(cast); notify(t("Your broadcast ended."), true); return; }
@@ -127,7 +159,7 @@ export function createGoLive(api) {
         cast.share?.key(); await pause(Math.min(4000, 400 * ++misses)); continue;
       }
       if (mine !== cast) return;
-      if (told.watching !== cast.watching) { cast.watching = told.watching; paint(); }
+      if (told.watching !== cast.watching || JSON.stringify(told.watched) !== JSON.stringify(cast.watched)) { cast.watching = told.watching; cast.watched = told.watched; paint(); }
       cast.share?.told(told.on, told.key);
       for (const piece of told.pieces) if (!cast.sending.has(piece.ask)) { cast.sending.add(piece.ask); cast.line.push(piece); }
       if (!cast.share) for (let i = cast.busy || 0; i < AT_ONCE; i++) void give(cast);
@@ -150,18 +182,27 @@ export function createGoLive(api) {
   }
   /** A video moved, changed or deleted since it was chosen: the browser won't read it any more. */
   async function lost(cast, id, name) {
-    cast.files.delete(id); cast.count = cast.files.size; paint();
+    cast.files.delete(id); cast.about.delete(id); paint();
     notify(t("{} can't be read any more, so it left the broadcast.", name), true);
     await api.action("pageTake", {cast: cast.id, id});
   }
 
   /** How long each video is, and a small picture of it, made here one by one; the viewers see them as they come. */
   async function describe(cast) {
-    for (const [id, file] of cast.files) {
-      if (mine !== cast) return;
-      const about = await look(file).catch(() => null);
-      if (about && mine === cast) await api.action("pageAbout", {cast: cast.id, id, ...about}).catch(() => {});
-    }
+    // One at a time; videos added meanwhile are in the same list, so whoever goes through it comes to them.
+    if (cast.describing) return;
+    cast.describing = true;
+    try {
+      for (const [id, file] of cast.files) {
+        if (mine !== cast) return;
+        if (cast.about.has(id)) continue;
+        cast.about.set(id, {});
+        const about = await look(file).catch(() => null);
+        if (!about || mine !== cast || !cast.files.has(id)) continue;
+        const told = await api.action("pageAbout", {cast: cast.id, id, ...about}).catch(() => null);
+        if (told && cast.files.has(id)) { cast.about.set(id, {durationMs: about.durationMs, picture: !!about.picture}); if (mine === cast) onair.learned(id); }
+      }
+    } finally { cast.describing = false; }
   }
   async function look(file) {
     // Its address stands for a video or for nothing said, whatever the file calls itself: never for a page.
@@ -198,12 +239,9 @@ export function createGoLive(api) {
 
   for (const one of by("golive-kind").children) one.addEventListener("click", () => { kind = one.dataset.kind; paint(); });
   word.addEventListener("input", paint);
-  by("golive-show").addEventListener("click", () => {
-    const shown = word.type === "password", eye = by("golive-show"); word.type = shown ? "text" : "password";
-    eye.setAttribute("aria-pressed", String(shown)); eye.setAttribute("aria-label", shown ? t("Hide the password") : t("Show the password")); word.focus();
-  });
+  wireEye(by("golive-show"), word);
   form.addEventListener("submit", event => { event.preventDefault(); if (kind === "screen") void busy(go, shareScreen); else files.click(); });
-  files.addEventListener("change", () => { const chosen = [...files.files]; files.value = ""; if (chosen.length) void busy(go, () => shareVideos(chosen)); });
+  files.addEventListener("change", () => { const chosen = [...files.files]; files.value = ""; if (chosen.length) void (mine ? busy(by("videos-add"), () => addVideos(chosen)) : busy(go, () => shareVideos(chosen))); });
   by("onair-stop").addEventListener("click", () => void busy(by("onair-stop"), () => stop()));
   addEventListener("beforeunload", event => { if (mine) { event.preventDefault(); event.returnValue = ""; } });
   addEventListener("pagehide", () => {
@@ -213,6 +251,8 @@ export function createGoLive(api) {
   return {
     /** Whether leaving this page would end a broadcast. */
     live: () => !!mine,
+    /** Back to the Broadcast page from its videos'. */
+    home: () => onair.home(),
     /** Whether this browser broadcasts, here or in another tab. */
     on: () => !!(mine || elsewhere),
     render(state) {

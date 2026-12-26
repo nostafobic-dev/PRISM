@@ -137,6 +137,7 @@ import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.design.qeftoClickable
 import dev.nostafobic.qefto.design.rememberReducedMotion
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -956,7 +957,11 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
     var locked by remember { mutableStateOf(false) }
     var unlockShown by remember { mutableStateOf(false) }
     // beta47 (owner): one tap shows the locked overlay, the next hides it; untouched, it goes after 5 s.
-    LaunchedEffect(locked, unlockShown, poke) { if (locked && unlockShown) { delay(5_000); unlockShown = false } }
+    // 2.2.1: a finger on the slider holds it there. Read here only: a poke for each move composed the whole player anew.
+    val unlocking = remember { mutableStateOf(false) }
+    LaunchedEffect(locked, unlockShown, poke) {
+        if (locked && unlockShown) androidx.compose.runtime.snapshotFlow { unlocking.value }.collectLatest { if (!it) { delay(5_000); unlockShown = false } }
+    }
     androidx.activity.compose.BackHandler(enabled = locked) { unlockShown = true; poke++ }
     var seeking by remember { mutableStateOf(false) }
     // 2.0.1 part 5: the player's gestures tell the tips they're known.
@@ -1298,7 +1303,8 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
 
         // beta46 (owner, VLC's idea): locked, a tap shows what's playing, how far it is (the line only shows; it can't
         // be dragged) and a slider that only a swipe unlocks. It goes away by itself while nothing is touched.
-        AnimatedVisibility(locked && unlockShown, Modifier.fillMaxSize(), enter = fadeIn(tween(160)), exit = fadeOut(tween(260))) {
+        // 2.2.1: unlocked, it's gone in a blink: the controls come in where its title and line stand, and both showed.
+        AnimatedVisibility(locked && unlockShown, Modifier.fillMaxSize(), enter = fadeIn(tween(160)), exit = fadeOut(tween(if (locked) 260 else 60))) {
             Box(Modifier.fillMaxSize()) {
                 QeftoText(view.title, Modifier.align(Alignment.TopCenter).fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(Color(0xB3000000), Color.Transparent)))
@@ -1317,7 +1323,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                     dev.nostafobic.qefto.design.MediaProgress({ clock.position }, { clock.duration }, Modifier.semantics { contentDescription = tr("Progress") },
                         buffered = { clock.buffered }, color = dev.nostafobic.qefto.design.brightAccent())
                     Spacer(Modifier.height(QeftoSpace.s))
-                    dev.nostafobic.qefto.design.SwipeToUnlock(onUnlock = { locked = false; unlockShown = false; chrome = true; poke++ }, onTouch = { poke++ })
+                    dev.nostafobic.qefto.design.SwipeToUnlock(onUnlock = { locked = false; unlockShown = false; chrome = true; poke++ }, onHold = { unlocking.value = it })
                 }
             }
         }
