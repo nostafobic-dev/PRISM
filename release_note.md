@@ -38,11 +38,11 @@ Download **`QEFTO-2.2.1-arm64-v8a.apk`**; it fits almost every phone. Not sure, 
 
 | File | SHA-256 |
 |---|---|
-| `QEFTO-2.2.1-arm64-v8a.apk` | `SHA` |
-| `QEFTO-2.2.1-armeabi-v7a.apk` | `SHA` |
-| `QEFTO-2.2.1-x86.apk` | `SHA` |
-| `QEFTO-2.2.1-x86_64.apk` | `SHA` |
-| `QEFTO-2.2.1-universal.apk` | `SHA` |
+| `QEFTO-2.2.1-arm64-v8a.apk` | `46e57d2dcdc52c4c9516d8667bef9fb514dfb91b0f6577c690ecb11275328832` |
+| `QEFTO-2.2.1-armeabi-v7a.apk` | `77a9a164f6e96444c9ea82a0a069cbc7606f64d45fc0cfde986d0c1c77419401` |
+| `QEFTO-2.2.1-x86.apk` | `15cac913ed8ab71e3fe5892f29be4ff9e3d9438b6efbe0eb8890b00873cb9ec8` |
+| `QEFTO-2.2.1-x86_64.apk` | `cc0213ed48a427ff65349633aafda4e67cc39d544531078a5c0fc849257e88c0` |
+| `QEFTO-2.2.1-universal.apk` | `e9fc9db830b6b4fe93b4bda210c5363f52e8d1586773bb7b38cd6920062a0d00` |
 
 Every APK is signed with the same key as PRISM 2.0.0. Its certificate's SHA-256:
 
