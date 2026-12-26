@@ -237,8 +237,6 @@ internal object RoomNotices {
                 fun builder() = Notification.Builder(context, JOIN_CHANNEL).setSmallIcon(if (notice.peer.app) R.drawable.ic_phone else R.drawable.ic_devices).setContentTitle(title)
                 manager.notify(notice.key, JOIN_ID, builder().setContentText(text).setStyle(Notification.BigTextStyle().bigText(text))
                     .setContentIntent(hub).setAutoCancel(true).setCategory(Notification.CATEGORY_STATUS)
-                    // 2.2.1: gone with its session at the latest, also where the phone ended Qefto and the hub couldn't take it away.
-                    .setTimeoutAfter((notice.peer.until - System.currentTimeMillis()).coerceAtLeast(1_000))
                     .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(builder().build())
                     .addAction(Notification.Action.Builder(null, tr("Remove"), remove).build()).build())
             }

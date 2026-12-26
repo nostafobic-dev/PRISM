@@ -112,6 +112,24 @@ class Final371HubServiceTest {
         assertFalse(ended)
     }
 
+    private val shade get() = app.getSystemService(android.app.NotificationManager::class.java).activeNotifications.map { it.id }
+
+    /** 2.2.1: closed from recents with no network, the hub was on for nobody and its notification stayed. */
+    @Test fun closedWithoutANetworkTheHubEndsAndLeavesNoNotification() {
+        val runtime = open()
+        runtime.urls = listOf("http://192.168.1.5:31125")
+        service!!.get().onTaskRemoved(null)
+        assertNull("in reach, it goes on without Qefto's page", HubService.switch.value.turn)
+        assertEquals(runtime, HubService.current.value)
+        assertTrue("${shade}", 773 in shade)
+        runtime.urls = emptyList()
+        service!!.get().onTaskRemoved(null)
+        assertNull(HubService.current.value)
+        assertFalse("gone at once: $shade", 773 in shade)
+        pump("The hub never closed") { ended }
+        assertFalse("and it doesn't come back while the hub closes: $shade", 773 in shade)
+    }
+
     @Test fun stopShowsAtTheTapAndClosesInTheBackground() {
         val runtime = open()
         val go = CountDownLatch(1)
@@ -192,7 +210,8 @@ class Final371HubServiceTest {
         val runtime = open()
         val go = CountDownLatch(1)
         runtime.register("slow") { go.await() }
-        pump("The notification says it's on") { text() == "Local sharing is on" }
+        // 2.2.1: or that nobody can reach it, on a machine without a network.
+        pump("The notification says it's on") { text() == if (runtime.urls.isEmpty()) "No Wi-Fi or hotspot, so no device can reach the hub" else "Local sharing is on" }
         val stop: Intent = shadowOf(notification().actions.single().actionIntent).savedIntent
         service!!.withIntent(stop).startCommand(0, 2)
         assertEquals(HubTurn.Stopping, HubService.switch.value.turn)

@@ -43,6 +43,8 @@ class HubService : Service() {
     /** 2.2.1: Qefto was closed from recents (its page isn't there any more), and since when nobody can reach the hub, 0 while they can. */
     @Volatile private var closed = false
     private var unreached = 0L
+    /** Its notification is gone already ([endUnreached]): what it does until it's closed isn't said any more, or that would stay behind. */
+    @Volatile private var quiet = false
 
     /**
      * 2.2.1: closed from recents while there's no Wi-Fi, hotspot or VPN, the hub is on for nobody, and its notification
@@ -56,6 +58,7 @@ class HubService : Service() {
 
     private fun endUnreached() {
         QeftoLog.i("hub", "Qefto was closed and there's no network: the hub stops")
+        quiet = true
         stopForeground(STOP_FOREGROUND_REMOVE)
         runCatching { RoomNotices.hubOver(this) }
         IncomingNotice.cancel(this)
@@ -72,6 +75,7 @@ class HubService : Service() {
         }
         getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel("qefto_lan", tr("Local Hub"), NotificationManager.IMPORTANCE_LOW))
+        quiet = false
         if (shownText.isEmpty()) shownText = tr("Starting…")
         startForeground(773, notification(shownText))
         if (turns?.isActive != true) turns = scope.launch { run() }
@@ -211,7 +215,7 @@ class HubService : Service() {
     }
 
     private fun say(text: String, stop: Boolean = true) {
-        if (text == shownText) return
+        if (text == shownText || quiet) return
         shownText = text
         getSystemService(NotificationManager::class.java).notify(773, notification(text, stop))
     }
