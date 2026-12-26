@@ -16,6 +16,7 @@
 - **Cloud:** moving and deleting say how it really went, also without internet. Search asks before it downloads a document, and a song it finds has the others after it.
 - **Messages** show over the photo viewer, and a tap that can't work says why, in a dozen more places.
 - **App files** open in the installer you use. Qefto asks once if there's more than one, and you can change it in **You → Settings → Files**.
+- **Jumping in a video** goes on without a stop: the picture plays on at once and the sound joins it.
 - **Player:** swipe to unlock from anywhere on the bar. The lock stays under your finger, and the controls come right in.
 - **Transfers:** stop just the file that's going now, for backups, sending and receiving. The progress at the top and in notifications counts the whole send.
 - **Hub:** its notification no longer says that sharing is on when no device can reach it, and goes when you close Qefto then.

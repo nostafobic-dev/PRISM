@@ -3,6 +3,7 @@ package dev.nostafobic.qefto
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.Format
@@ -14,6 +15,8 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.ScrubbingModeParameters
+import androidx.media3.exoplayer.audio.AudioRendererEventListener
+import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import androidx.media3.exoplayer.video.VideoRendererEventListener
@@ -28,11 +31,12 @@ import androidx.media3.exoplayer.video.VideoRendererEventListener
  *  - while a finger swipes over a video on the phone, the picture follows it ([follow]); at the end it's already there;
  *  - the decoder runs as fast as the phone can meanwhile, and a jump forward goes on from the picture it's at;
  *  - one jump at a time: the next one goes to where the finger is by then, not to every place in between;
- *  - sound and playing come back once the last picture is up, and a swipe before that simply carries on.
+ *  - playing comes back once the last picture is up, and a swipe before that simply carries on;
+ *  - 2.2.1: the picture plays on at once and the sound joins it ([SoundJoin]); it stood still until the sound was heard.
  * A video from the network (the cloud, a hub) moves this way within what's already loaded; past it, as before.
  */
 @OptIn(UnstableApi::class)
-internal class QuickSeek(private val player: ExoPlayer, private val handler: Handler = Handler(Looper.getMainLooper()),
+internal class QuickSeek(private val player: ExoPlayer, private val handler: Handler = Handler(Looper.getMainLooper()), private val sound: SoundJoin? = null,
     /** The jump is over: the picture is up and it plays on. */
     private val settled: () -> Unit = {}) : Player.Listener {
 
@@ -117,14 +121,17 @@ internal class QuickSeek(private val player: ExoPlayer, private val handler: Han
         settled()
     }
 
-    private fun drop() {
+    /** Out of the jumps; [joins]: it plays on in the same video. */
+    private fun drop(joins: Boolean = true) {
         handler.removeCallbacks(late)
         target = null; sent = null; shown = null
-        if (player.isScrubbingModeEnabled) player.isScrubbingModeEnabled = false
+        if (!player.isScrubbingModeEnabled) return
+        if (joins) sound?.expect(SystemClock.elapsedRealtime() * 1_000)
+        player.isScrubbingModeEnabled = false
     }
 
-    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { held = false; drop() }
-    override fun onPlayerError(error: PlaybackException) { held = false; drop() }
+    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { held = false; drop(joins = false) }
+    override fun onPlayerError(error: PlaybackException) { held = false; drop(joins = false) }
 
     fun release() { handler.removeCallbacks(late) }
 
@@ -148,7 +155,12 @@ internal class QuickSeek(private val player: ExoPlayer, private val handler: Han
  * picture, seconds away: the picture froze after the jump. It gets a plain speed instead, and stays open.
  */
 @OptIn(UnstableApi::class)
-internal class QuickRenderers(context: Context) : DefaultRenderersFactory(context) {
+internal open class QuickRenderers(context: Context, private val sound: SoundJoin = SoundJoin()) : DefaultRenderersFactory(context) {
+    override fun buildAudioRenderers(context: Context, extensionRendererMode: Int, mediaCodecSelector: MediaCodecSelector, enableDecoderFallback: Boolean,
+        audioSink: AudioSink, eventHandler: Handler, eventListener: AudioRendererEventListener, out: ArrayList<Renderer>) {
+        out.add(JoiningSound(context, codecAdapterFactory, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, audioSink, sound))
+    }
+
     override fun buildVideoRenderers(context: Context, extensionRendererMode: Int, mediaCodecSelector: MediaCodecSelector, enableDecoderFallback: Boolean,
         eventHandler: Handler, eventListener: VideoRendererEventListener, allowedVideoJoiningTimeMs: Long, out: ArrayList<Renderer>) {
         out.add(Video(MediaCodecVideoRenderer.Builder(context).setCodecAdapterFactory(codecAdapterFactory).setMediaCodecSelector(mediaCodecSelector)

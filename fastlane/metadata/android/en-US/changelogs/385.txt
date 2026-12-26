@@ -7,4 +7,4 @@ Fixes from using 2.2.0, and a faster app.
 • Swipe to unlock from anywhere on the bar
 • Stop just the file that's going now
 • The cloud says when moving or deleting didn't work
-• Page tabs sit beside the title
+• Jumps in a video play on without a stop

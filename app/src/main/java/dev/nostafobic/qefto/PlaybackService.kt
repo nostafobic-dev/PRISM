@@ -32,7 +32,8 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         // N-390: jumps in a video follow the finger (QuickSeek).
-        val player = ExoPlayer.Builder(this, QuickRenderers(this))
+        val sound = SoundJoin()
+        val player = ExoPlayer.Builder(this, QuickRenderers(this, sound))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
@@ -56,7 +57,7 @@ class PlaybackService : MediaSessionService() {
         // speed and audio track, put back when it's opened again (PlaybackMemory).
         PlaybackMemory.restore(this, player)
         keeper = PlaybackMemory.Keeper(this, player).also(player::addListener)
-        quick = QuickSeek(player) { keeper?.save() }.also(player::addListener)
+        quick = QuickSeek(player, sound = sound) { keeper?.save() }.also(player::addListener)
         // beta90: "Up next" between videos (UpNext); songs play straight on.
         val next = UpNext(player, sleepsAtEnd = { sleepState.value.endOfItem }, onSleep = { clearSleep() }).also(player::addListener)
         upNext = next

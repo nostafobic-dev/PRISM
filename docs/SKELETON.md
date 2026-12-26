@@ -359,6 +359,7 @@ PlaybackService (MediaSessionService: background audio, notification, sleep time
  ├─ PlaybackMemory.kt  resume point, audio track, speed, repeat/shuffle, Continue watching
  ├─ UpNext.kt          5-second countdown between videos; `controls` (N-371): the media session's player, Play at a video's end = again
  ├─ QuickSeek.kt       2.1.1 (N-390): every jump in a video, the picture following the finger; QuickRenderers (its decoder's speed)
+ ├─ SoundJoin.kt       2.2.1 (N-422): after a jump the picture plays on at once and the sound joins it in step (JoiningSound, the players' sound renderer)
  ├─ PlayerBuffer.kt    how much is kept ready ahead, and the 12 s behind
  ├─ PlayerSubtitles.kt tracks without "default", picture subtitles (CueImage); OwnTracks (N-391): a track picked is the file's own
  ├─ MatroskaSeeking.kt MKV without a usable index (QeftoExtractors): its own index first, else a search by time
@@ -516,6 +517,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | Zoom to fill (pinch only), ambient mode (glow upright and in full screen's bars, ⋯ switch; frames not read: beta log) | `PlayerUi.kt` (`VideoStage`: `fillScale`, `pinchFill`, `ZoomNote`; `PlaybackOptions`), `PlayerAmbient.kt` (`rememberAmbientLight`, `AmbientGlow`, `mirrorEdges`, `AmbientLog`), `PlayerActivity.kt` (`frame`, `setAmbient`, prefs `ambient`), `PlayerHandoff.kt` (`VideoHandoff.capture`) |
 | Seeking fails in a file, or a film from the cloud takes long to open where it was left | `MatroskaSeeking.kt`, `MkvIndex.kt` (the log's "MKV of … min" lines), `MediaIndex.kt`; `Beta45Test`, `MkvIndexTest`, `FilmPlayerTest` |
 | Picture-in-picture: the app's bar shows with it, an empty song screen, ✕ doesn't stop it, another video doesn't open (2.2.0, N-412) | `PlayerActivity.kt` (`floating`, `enterPip`, `onPictureInPictureModeChanged`, `onStop`, `onNewIntent`, `close`), `AppChrome.kt` (`mini`); `PopUp220Test` (a real player behind the player's screen), `Swipes220Test` |
+| A video stands for a moment after a jump, or its sound isn't in step after one | `SoundJoin.kt` (`lag`: the phone's own sound delay, in the log), `QuickSeek.kt` (`drop`); `SoundJoinTest` measures both |
 | A swipe or jump in a video sticks, flickers or loses its sound | `QuickSeek.kt`, `PlayerUi.kt` (`follow`, `letGo`, `WAIT_MS`), `PlayerActivity.kt` (`seekTo`, `clock`), `PlayerBuffer.kt`; `QuickSeekTest`, `FilmPlayerTest` |
 | A video stops at once with an error when opened again | the log's "Playback error"; `PlayerSubtitles.kt` (`OwnTracks`); `FilmPlayerTest` |
 | Subtitles / audio tracks | `PlayerSubtitles.kt`, `PlaybackMemory.kt`, `PlayerActivity.kt` (track menus) |
