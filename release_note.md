@@ -41,11 +41,11 @@ Download **`QEFTO-2.2.1-arm64-v8a.apk`**; it fits almost every phone. Not sure, 
 
 | File | SHA-256 |
 |---|---|
-| `QEFTO-2.2.1-arm64-v8a.apk` | `d1fa6547d5290369fdca286eaa498afbe0a204be88eb06b826a08310fa6f2d89` |
-| `QEFTO-2.2.1-armeabi-v7a.apk` | `1567202c85b5acf9fb4d7e398edf0209b995256e594b52453b63d6782fe67fd9` |
-| `QEFTO-2.2.1-x86.apk` | `48862caa42f27a4c4ca89473a9de6044d0240f7082e35bff933ddef238863990` |
-| `QEFTO-2.2.1-x86_64.apk` | `4a97c7b58e165dbe4c8300a41fad5da4910c1bf27f6c62da47a4881087eee4b1` |
-| `QEFTO-2.2.1-universal.apk` | `f4bb1a11c359f1dee2c4e806e914b6242a4e5603a63445ecae496112a706b393` |
+| `QEFTO-2.2.1-arm64-v8a.apk` | `bf8b940f092eef2512e79abaf0534cf1d610e707ddec6feb033845b73091ec55` |
+| `QEFTO-2.2.1-armeabi-v7a.apk` | `733c6c665c5b63cc859a19f13cf8d0eb8b8bdc5298ec7ee1922238aff6160e89` |
+| `QEFTO-2.2.1-x86.apk` | `b42d454b35a5b715ac7f4bd849f6d29ba7995d575193fb2968b516356292bf0f` |
+| `QEFTO-2.2.1-x86_64.apk` | `72a214c3dbee86a56eedd74b25135103e8edd8e189f5f497bbb0fe084d912c3e` |
+| `QEFTO-2.2.1-universal.apk` | `635eaf475e6c12eebe28d710bc6265ece7f8a351c9384abbd67f1fa676d3f74a` |
 
 Every APK is signed with the same key as PRISM 2.0.0. Its certificate's SHA-256:
 
