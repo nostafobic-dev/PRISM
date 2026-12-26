@@ -2921,3 +2921,11 @@ Browser · encrypted	এনক্রিপ্ট করা · ব্রাউজ
 Browser · not encrypted	এনক্রিপশন নেই · ব্রাউজার
 {}. Remove it if you don't know it.	{}। চিনতে না পারলে সরিয়ে দিন।
 Devices joining your hub	আপনার হাবে যুক্ত হওয়া ডিভাইস
+# 2.2.1: who installs app files, and the hub without a network
+Install apps with	যা দিয়ে অ্যাপ ইনস্টল হবে
+Installing apps	অ্যাপ ইনস্টল
+Android's installer	অ্যান্ড্রয়েডের ইনস্টলার
+Ask	জিজ্ঞেস করবে
+{} installs apps from now on. Change it in You › Settings › Files	এখন থেকে {} দিয়ে অ্যাপ ইনস্টল হবে। বদলাতে যান “প্রোফাইল › সেটিংস › ফাইল”-এ
+For app files you tap in Files and in your Cloud. App files in the Safe always use Android's installer.	ফাইল আর ক্লাউডে যেসব অ্যাপ ফাইলে ট্যাপ করেন, সেগুলোর জন্য। সেফ-এর অ্যাপ ফাইলে সব সময় অ্যান্ড্রয়েডের ইনস্টলারই ব্যবহার হয়।
+No Wi-Fi or hotspot, so no device can reach the hub	ওয়াই-ফাই বা হটস্পট নেই, তাই কোনো ডিভাইস হাবে পৌঁছাতে পারছে না

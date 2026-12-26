@@ -36,8 +36,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -277,7 +275,6 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
     val devices by Sharing.devices.collectAsStateWithLifecycle()
     val trouble by Sharing.trouble.collectAsStateWithLifecycle()
     val link = (joinState as? PhoneSend.State.Connected)?.link
-    var qr by remember { mutableStateOf("") }
     var pairing by remember { mutableStateOf(false) }
     var ending by remember { mutableStateOf<HubPeer?>(null) }
     // Whether the join form has its address and code (2.1.0 part 3, N5: then Connect is the card's filled button).
@@ -303,7 +300,7 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
     LaunchedEffect(busy, running) {
         if (busy) focus.clearFocus()
         // Nothing of the hub's stays open over a page without it.
-        if (busy || !running) { pairing = false; ending = null; qr = "" }
+        if (busy || !running) { pairing = false; ending = null }
     }
     // Pull down to look for the phone's addresses again (Wi-Fi changed, hotspot on, VPN up).
     dev.nostafobic.qefto.design.PullToRefresh({ kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { HubService.current.value?.refresh() } } }) {
@@ -370,7 +367,7 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
             }
             }) {
                 // 2.0.1 part 4 (item 18): the hub's name first, while it has one; the addresses always work. 373: a tap away.
-                Box(Modifier.resting(busy)) { HubLinks(hubLinks(page, wifi)) { qr = it } }
+                Box(Modifier.resting(busy)) { HubLinks(hubLinks(page, wifi)) }
             }
             // Connecting: hosting shows the pairing code; otherwise this phone can join the hub on another one.
             if (link == null) {
@@ -394,6 +391,10 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
         // Only a hub that has looked for its addresses can say it has none; one with a problem says that instead.
         Unfold(running && (!wifi || (snapshot.ready && snapshot.urls.isEmpty())), gap = QeftoSpace.l) {
             Box(Modifier.resting(busy)) { NoWifiCard(page.urls.isNotEmpty()) { open(HubInner.Remote) } }
+        }
+        // 2.2.1: above the devices, so a long list of them doesn't push it down the page.
+        Unfold(link == null, gap = QeftoSpace.l) {
+            Tile(tr("Remote access"), tr("Reach this hub away from home with Tailscale"), R.drawable.ic_link, Modifier.fillMaxWidth(), wide = true) { open(HubInner.Remote) }
         }
         // beta59 (owner): the devices moved here from their own tab.
         Unfold(running, gap = QeftoSpace.l) {
@@ -428,13 +429,9 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
                 }
             }
         } }
-        Unfold(link == null, gap = QeftoSpace.l) {
-            Tile(tr("Remote access"), tr("Reach this hub away from home with Tailscale"), R.drawable.ic_link, Modifier.fillMaxWidth(), wide = true) { open(HubInner.Remote) }
-        }
         }
     }
     }
-    if (qr.isNotEmpty()) QrDialog(qr) { qr = "" }
     if (pairing) PairSheet(snapshot) { pairing = false }
     ending?.let { peer ->
         GlassDialog(onDismiss = { ending = null }, title = tr("Disconnect {}?", peer.name), actions = {
@@ -673,21 +670,6 @@ internal fun Tile(title: String, detail: String, icon: Int, modifier: Modifier, 
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun FlowRowSpaced(content: @Composable () -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) { content() }
-}
-
-@Composable
-internal fun QrDialog(text: String, onClose: () -> Unit) {
-    GlassDialog(onDismiss = onClose, title = tr("Scan to open"), actions = { GlassButton(tr("Done"), onClose, kind = ButtonKind.Primary) }) {
-        QrImage(text, tr("QR code for {}", text), Modifier.fillMaxWidth())
-        QeftoText(text, style = Qefto.type.callout)
-        dev.nostafobic.qefto.design.CopyButton(text, label = tr("Copy address"))
-    }
-}
-
 /** A QR code, dark on white in both themes so every camera reads it. */
 @Composable
 internal fun QrImage(text: String, description: String, modifier: Modifier = Modifier) {
@@ -734,12 +716,7 @@ internal fun BrowserSetupPage(snapshot: HubSnapshot, model: HubViewModel, back: 
         GlassPanel {
             SectionTitle(tr("1 · Open the address"), tr("On the other device, open one of these in a browser."))
             if (snapshot.urls.isEmpty()) WarningNote(told(snapshot.error).ifBlank { tr("Join Wi-Fi or turn on this phone's hotspot to get a local address.") })
-            (listOfNotNull(snapshot.nameUrl.ifBlank { null }) + snapshot.urls).forEach { url ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-                    QeftoText(url, Modifier.weight(1f), style = Qefto.type.headline)
-                    dev.nostafobic.qefto.design.CopyButton(url, kind = ButtonKind.Quiet)
-                }
-            }
+            (listOfNotNull(snapshot.nameUrl.ifBlank { null }) + snapshot.urls).forEach { url -> AddressRow(url) }
             if (snapshot.nameUrl.isNotBlank()) Note(HubTrust.NAME)
             // 2.1.1 (N-410): the warning is about http://; with the switch below on, what's left of it is on a VPN, which encrypts it.
             if (snapshot.urls.any { it.startsWith(if (snapshot.encryptedOnly) "https://" else "http://") })
@@ -907,6 +884,13 @@ internal fun ClipboardPage(clips: List<RoomClip>, me: String, post: suspend (Str
     if (choosing) SendToSheet(to, devices, close = { choosing = false }) { to = it }
 }
 
+/** An address of the hub, with its copy button. */
+@Composable
+private fun AddressRow(url: String) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
+    QeftoText(url, Modifier.weight(1f), style = Qefto.type.headline)
+    dev.nostafobic.qefto.design.CopyButton(url, kind = ButtonKind.Quiet)
+}
+
 /** Not on Wi-Fi (owner, beta11): join one, turn on the hotspot, or use remote access. */
 @Composable
 private fun NoWifiCard(hasAddress: Boolean, remote: () -> Unit) {
@@ -973,7 +957,6 @@ internal fun RemotePage(snapshot: HubSnapshot, back: (() -> Unit)?, findVpns: ((
     val context = LocalContext.current
     val settings by RemoteAccess.settings.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { RemoteAccess.load(context) }
-    var qr by remember { mutableStateOf("") }
     // beta60: with the hub off, the port it will use (Hub › Settings), not always the default.
     val port = HubService.current.value?.port ?: remember { GrabStore.get(context).settings.value.hubPort }
     // beta60 (owner): the phone's VPNs are read on their own, every two seconds while this page is open, so a
@@ -1006,14 +989,14 @@ internal fun RemotePage(snapshot: HubSnapshot, back: (() -> Unit)?, findVpns: ((
                 else Note(text, if (tone == NoteTone.Good) QeftoColors.Success else QeftoColors.Muted)
                 if (tone == NoteTone.Good && !snapshot.running) StartHubButton()
             }
-            if (settings.vpn && vpnUrls.isNotEmpty()) FlowRowSpaced { vpnUrls.forEach { url -> GlassButton(url, { qr = url }, icon = R.drawable.ic_scan) } }
+            // 2.2.1: to copy, as in Browser setup; the pairing code's QR carries the address.
+            if (settings.vpn) vpnUrls.forEach { url -> AddressRow(url) }
             GlassButton(tr("Get Tailscale"), {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://tailscale.com/download")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }, icon = R.drawable.ic_link, kind = ButtonKind.Link)
         }
         // beta75 (owner: "remove the others", N-167): your own tunnel, bore and SSH are in removed_features/remote-tunnels/.
     }
-    if (qr.isNotEmpty()) QrDialog(qr) { qr = "" }
 }
 
 /** An icon in a soft round well, as in the owner's reference designs. */

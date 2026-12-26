@@ -483,12 +483,20 @@ internal object TransferActions {
         }
     }
 
-    /** Whether a file still to go can be left out of [card]. */
-    fun canLeaveOut(card: SendCard) = card.from is CardFrom.Sent || card.from is CardFrom.CloudRows
+    /**
+     * Whether [file] can be left out of [card] while the rest goes on: one still to come, and (2.2.1) the one going now,
+     * received ones too. Not one that's here and only being saved; a card's only file has the card's own Stop.
+     */
+    fun canLeaveOut(card: SendCard, leg: CardLeg, file: CardFile) = leg.at.active && !card.asks && leg.count > 1 && when (file.at) {
+        FileAt.Next -> card.from is CardFrom.Sent || card.from is CardFrom.CloudRows || card.from is CardFrom.Came
+        FileAt.Now -> card.from is CardFrom.Sent || card.from is CardFrom.CloudRows || card.from is CardFrom.Came && file.done < file.size
+        else -> false
+    }
 
     fun leaveOut(card: SendCard, file: CardFile) {
         when (val from = card.from) {
             is CardFrom.Sent -> file.id.toLongOrNull()?.let { Sharing.leaveOut(setOf(it)) }
+            is CardFrom.Came -> Sharing.stopReceiving(listOf(file.id), out = true)
             is CardFrom.CloudRows -> if (file.id.startsWith("q:")) CameraBackup.skip(setOf(file.id.removePrefix("q:"))) else cloud(from.account)?.stopOne(file.id)
             else -> Unit
         }

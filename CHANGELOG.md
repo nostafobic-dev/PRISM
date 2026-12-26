@@ -2,6 +2,33 @@
 
 Newest first.
 
+## 2.2.1 · not built yet
+
+A round of fixes from using 2.2.0. Not tried on a phone yet. The Broadcast page's part (the view tabs, seeing and changing the password, the order button) waits for a look at the demo.
+
+**Fixed**
+- **A file saved from the Safe arrives, also when the Safe locks on the way.** Leaving the Safe locked it, and that deleted the half-downloaded file, so the save failed once everything was down. Saves you started now finish. The Safe still locks at once: its key is wiped from memory, nothing in it can be opened, and the copy made on the way goes as soon as the file is saved.
+- **App files go to the installer you use.** With another installer on the phone, Qefto asks once which one to use and remembers it (You → Settings → Files → Installing apps). If Android already has it as the default, Qefto uses it without asking. App files in the Safe always use Android's own.
+- **Swipe to unlock in the player starts anywhere on the bar.** The lock comes under your finger and follows it, and unlocks as you reach the end, without letting go. A touch near the end alone doesn't unlock.
+- **Stop for the file going now,** in Transfers and on the hub's page in a browser: for a backup, a send and what you're receiving. The rest goes on. Before, only files still waiting could be taken out.
+- **The hub's mark and the transfer notifications count the whole send.** They showed the file going right now and began again at 0 with each one, while the card beside them counted all of it.
+- **The hub's notification no longer says that sharing is on when no device can reach it.** Without Wi-Fi, hotspot or VPN it says so. If you then close Qefto from recents, the hub stops and the notification goes. A phone that broadcasts on someone else's hub does the same.
+- **In Bangla, the Wi-Fi button keeps its icon** when the hub's phone isn't on Wi-Fi. Any row of buttons now shares its room so that no icon is lost where all of them fit.
+
+**Changed**
+- **The hub's addresses have a copy button and no QR code.** The pairing code's QR carries the address too: a phone's camera opens the page with the code filled in.
+- **Remote access stands above the devices** on the Hub page, so a long list of them doesn't push it down.
+
+**Test this**
+- **The Safe:** save a big file from it, go to Cloud → Backup while it downloads, and wait: it should end under Done and be in Downloads/Qefto/Cloud. Then the same with three files at once.
+- **An app file:** tap an APK in Files and one in your Cloud. Qefto should ask once which installer to use, then open that one each time. Change it in You → Settings → Files. An `.apks` or `.xapk` too.
+- **Unlock:** lock a video, then swipe from the middle of the bar to its end; from the lock itself; and let go half way. Try it upright and in full screen.
+- **Stop one file:** back up a folder with a few big videos, open its card in Transfers and tap Stop on the one under Now: the next should start. The same while sending several files to another phone, while receiving, and from a computer's browser.
+- **The mark:** send ten photos: the percent at the top, in the notification and on the card should agree and only go up.
+- **The hub without Wi-Fi:** start the hub, turn Wi-Fi off and look at the notification. Then close Qefto from recents: the notification should go. With Wi-Fi on, closing Qefto should leave the hub running, as before.
+- **Bangla:** the hub's page with Wi-Fi off: three buttons, three icons.
+- **Pairing:** scan the pairing code's QR with another phone's camera app: its browser should open the hub with the code filled in.
+
 ## The guides for 2.2.0 · 2026-12-26 · no new build
 
 2.2.0 is out, so the pages describe it now. The app isn't changed.

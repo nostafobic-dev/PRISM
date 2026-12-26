@@ -1,7 +1,7 @@
 // Checks the hub page's sending and receiving in real Chromium: the real page and scripts against a stand-in hub (N-407).
 // From a browser: several files chosen or dropped are one send and one card; they go up in 8 MiB pieces, hashed beside their
 // upload (beta83), and arrive whole; a hub that's silent for a while only makes it wait; one that didn't go goes again with
-// Retry, alone; after a reload the same files go on from where the hub has them. To a browser: a send is accepted in part,
+// Retry, alone; the one going now can be stopped alone; after a reload the same files go on from where the hub has them. To a browser: a send is accepted in part,
 // and Save all saves its files.
 //
 //   node tools/hub/send-check.mjs [out-dir]        (needs Playwright's Chromium; the cloud container has it; about 20 s)
@@ -126,6 +126,18 @@ try {
   const [same] = await Promise.all([tab.waitForEvent("filechooser"), tab.getByRole("button", {name: "Choose files", exact: true}).click()]); await same.setFiles(files.slice(1, 3));
   while (offers.slice(0, 2).some(o => o.status !== "complete" && o.status !== "failed")) await wait(50);
   check("and they go on from where the hub has them", before > 0 && offers.slice(0, 2).every(o => o.whole));
+
+  // 2.2.1: the file going now is stopped by itself, from the opened card, and the rest goes on.
+  await tab.waitForSelector("#sending .send.quiet", {timeout: 8000}).catch(() => {});
+  const earlier = offers.length;
+  await tab.selectOption("#recipient", "host"); await tab.setInputFiles("#send-file", [files[1], files[4], files[2]]); await tab.click("#send-go");
+  while (offers.length < earlier + 3 || !offers.slice(0, 3).some(o => o.name === "film.mp4" && o.offset > 0)) await wait(20);
+  await tab.click("#sending .send:not(.quiet) .send-open"); await tab.screenshot({path: path.join(out, "stop-one.png")});
+  await tab.getByRole("button", {name: "Stop film.mp4"}).click();
+  const three = offers.slice(0, 3), film = three.find(o => o.name === "film.mp4");
+  while (three.some(o => o !== film && o.status !== "complete" && o.status !== "failed")) await wait(50);
+  check("Stop on the file going now takes only that one out", film.status === "declined" && film.ended === "out" && !film.whole && three.every(o => o === film || o.whole), three.map(o => o.name + " " + o.status).join(", "));
+  check("and its card counts the two that went", await sees("2 photos", 8000) && await tab.waitForFunction(() => !document.querySelector("#sending .send:not(.quiet)"), null, {timeout: 8000}).then(() => true, () => false), (await card())[0]);
 
   // Dropped on the form.
   const dropped = await tab.evaluateHandle(() => { const d = new DataTransfer(); for (const n of ["a.txt", "b.txt"]) d.items.add(new File([n], n, {type: "text/plain"})); return d; });

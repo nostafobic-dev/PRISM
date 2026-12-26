@@ -31,11 +31,12 @@ import dev.nostafobic.qefto.cloud.Cloud.SaveReport
  * Downloads [node] into QEFTO's cache and returns the file (for opening), or throws. The download runs in the
  * cloud's own scope (beta16): leaving the screen that asked for it no longer cancels it (it once failed with
  * "rememberCoroutineScope left the composition"); only Stop all does. Asking again while it runs waits for it.
+ * [engine]: the space's, or the one a save out of the Safe began with ([save]).
  */
-suspend fun Cloud.fetchToCache(node: CloudNode, space: CloudSpace = CloudSpace.Cloud): File {
+suspend fun Cloud.fetchToCache(node: CloudNode, space: CloudSpace = CloudSpace.Cloud, engine: CloudEngine? = engineFor(space)): File {
     val key = transferKey(space, node.id)
     val download = synchronized(downloads) {
-        downloads[key]?.takeIf { it.isActive } ?: scope.async(start = kotlinx.coroutines.CoroutineStart.LAZY) { fetchNow(node, space) }.also { d ->
+        downloads[key]?.takeIf { it.isActive } ?: scope.async(start = kotlinx.coroutines.CoroutineStart.LAZY) { fetchNow(node, space, engine) }.also { d ->
             downloads[key] = d
             jobs += d
             d.invokeOnCompletion { synchronized(downloads) { if (downloads[key] === d) downloads.remove(key) }; jobs.remove(d) }
@@ -45,16 +46,30 @@ suspend fun Cloud.fetchToCache(node: CloudNode, space: CloudSpace = CloudSpace.C
     return download.await()
 }
 
-private suspend fun Cloud.fetchNow(asked: CloudNode, space: CloudSpace): File {
-    val engine = engineFor(space) ?: throw CloudTransferException(if (space == CloudSpace.Safe) msg("The Safe is locked.") else msg("The cloud is locked."))
+/** Where a file of the Safe is while it's open in Qefto or on its way to the phone; gone once the Safe locks ([dropSafeCopies]). */
+private fun Cloud.safeCopies() = place.cache(context, dev.nostafobic.qefto.StorageTidy.SAFE_OPENED)
+
+/**
+ * The Safe locks: what was opened from it goes, and a file still on its way to be opened isn't wanted any more. 2.2.1: one
+ * being saved to the phone stays until it's saved ([save]); it went too, so the save failed once it was all downloaded.
+ */
+internal fun Cloud.dropSafeCopies(saves: Boolean = false) {
+    val gone = { id: String -> saves || !safeSaves.containsKey(id) }
+    synchronized(downloads) { downloads.filterKeys { it.startsWith(transferKey(CloudSpace.Safe, "")) && gone(it.substringAfter(':')) }.values.toList() }.forEach { it.cancel() }
+    safeCopies().listFiles()?.forEach { if (gone(it.name)) it.deleteRecursively() }
+}
+
+private suspend fun Cloud.fetchNow(asked: CloudNode, space: CloudSpace, from: CloudEngine?): File {
+    val engine = from ?: throw CloudTransferException(if (space == CloudSpace.Safe) msg("The Safe is locked.") else msg("The cloud is locked."))
     // A file listed with a temporary id (saved by beta14–16 while its message was still sending): read the list
     // again from Telegram, then download from where the file really is (beta17).
-    val node = if (asked.parts.any(::unsentMessageId)) {
+    // A locked Safe's list can't be read any more: its key is wiped.
+    val node = if (asked.parts.any(::unsentMessageId) && engineFor(space) === engine) {
         QeftoLog.w("cloud", "File ${asked.id} was listed with a temporary id; reading the list again")
         runCatching { engine.rebuild(); changed(space) }
         engine.index.get(asked.id) ?: asked
     } else asked
-    val folder = File(place.cache(context, if (space == CloudSpace.Safe) "safe-open" else "cloud-open"), node.id).apply { mkdirs() }
+    val folder = File(if (space == CloudSpace.Safe) safeCopies() else place.cache(context, "cloud-open"), node.id).apply { mkdirs() }
     val target = File(folder, CloudEngine.sanitize(node.name))
     // rc26: opened again, it counts as new for [StorageTidy.pruneOpened] (newest kept).
     if (target.isFile && target.length() == node.size) return target.also { folder.setLastModified(System.currentTimeMillis()) }
@@ -67,7 +82,7 @@ private suspend fun Cloud.fetchNow(asked: CloudNode, space: CloudSpace): File {
             set(transfer.id) { it.copy(state = CloudTransfer.State.Running) }
             val partial = File(folder, target.name + ".part")
             partial.outputStream().use { out -> engine.download(node, out, progressOf(transfer.id)) }
-            partial.renameTo(target)
+            if (!partial.renameTo(target)) throw CloudTransferException(msg("Couldn't save {}.", node.name))
             set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total) }
         }
         // rc26 (owner's 8.37 GB): copies of opened cloud files are kept up to 1 GB, newest first; older ones go.
@@ -176,18 +191,33 @@ suspend fun Cloud.safeImage(node: CloudNode): Bitmap? {
 }
 
 /** Saves [node] to the phone (Downloads / Qefto / Cloud, or the chosen folder). */
-/** Downloads [node] and saves it in the phone's Cloud folder; finishes even if the screen that asked is left. */
+/**
+ * Downloads [node] and saves it in the phone's Cloud folder; finishes even if the screen that asked is left. 2.2.1: and even
+ * if the Safe locks meanwhile, as an upload into it does (N-196). It needs only the file's own key, which came with [node]:
+ * the Safe's is wiped as it locks, and nothing else of it can be opened with [engine]. The copy made on the way goes as
+ * soon as the file is saved.
+ */
 suspend fun Cloud.save(node: CloudNode, destination: dev.nostafobic.qefto.Destination, space: CloudSpace = CloudSpace.Cloud,
-    inside: List<String> = emptyList()): dev.nostafobic.qefto.SavedFile =
+    inside: List<String> = emptyList(), engine: CloudEngine? = engineFor(space)): dev.nostafobic.qefto.SavedFile =
     scope.async {
         // beta94 (owner: saving from the cloud made a second copy of a file already on the phone): the same name and
         // size already in Downloads / Qefto / Cloud is that file; nothing is downloaded.
         // rc2: [inside] is the path of a saved folder's file under Cloud (the folder's own name first).
         withContext(Dispatchers.IO) { GrabFiles.existing(context, destination.copy(section = "Cloud"), node.name, node.size, inside) }?.let { return@async it }
-        val file = fetchToCache(node, space)
-        withContext(Dispatchers.IO) { GrabFiles.publish(context, file, destination.copy(section = "Cloud"), node.name, inside) }
-            // rc26 (owner's 8.37 GB): it's in Downloads now, so the copy fetched for it doesn't stay in QEFTO's cache too.
-            .also { if (space == CloudSpace.Cloud) runCatching { file.parentFile?.deleteRecursively() } }
+        val safe = space == CloudSpace.Safe
+        if (safe) safeSaves.merge(node.id, 1, Int::plus)
+        try {
+            val file = fetchToCache(node, space, engine)
+            withContext(Dispatchers.IO) { GrabFiles.publish(context, file, destination.copy(section = "Cloud"), node.name, inside) }
+                // rc26 (owner's 8.37 GB): it's in Downloads now, so the copy fetched for it doesn't stay in QEFTO's cache too.
+                .also { if (!safe) runCatching { file.parentFile?.deleteRecursively() } }
+        } finally {
+            if (safe) {
+                safeSaves.computeIfPresent(node.id) { _, n -> (n - 1).takeIf { it > 0 } }
+                // It locked while this was on its way, and left the copy for it.
+                if (safeEngine == null) dropSafeCopies()
+            }
+        }
     }.also { d -> jobs += d; d.invokeOnCompletion { jobs.remove(d) } }.await()
 
 /**
@@ -197,10 +227,12 @@ suspend fun Cloud.save(node: CloudNode, destination: dev.nostafobic.qefto.Destin
  */
 fun Cloud.saveAll(files: List<Pair<CloudNode, List<String>>>, destination: dev.nostafobic.qefto.Destination, space: CloudSpace,
     done: (SaveReport) -> Unit) {
+    // The Safe's as it is now: what was asked for is saved, also what's still waiting its turn when it locks.
+    val engine = engineFor(space)
     scope.launch {
         var saved = 0; var already = 0; var failed = 0; var error: String? = null
         for ((node, inside) in files) {
-            try { if (save(node, destination, space, inside).existed) already++; saved++ }
+            try { if (save(node, destination, space, inside, engine).existed) already++; saved++ }
             // Stopped (Stop all): this one and the ones after it aren't saved, and aren't failures.
             catch (e: CancellationException) { if (!isActive) throw e; break }
             catch (e: Exception) { failed++; if (error == null) error = e.message ?: msg("Couldn't save {}.", node.name) }

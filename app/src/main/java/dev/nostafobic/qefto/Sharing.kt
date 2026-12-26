@@ -751,14 +751,21 @@ internal object Sharing {
     /** Stops receiving a file (it's declined; the sender sees that). */
     fun stopReceiving(id: String) = stopReceiving(listOf(id))
 
-    /** Stops receiving the files [ids]; a file being saved is here already, and stays. */
-    fun stopReceiving(ids: Collection<String>) {
+    /** Files stopped by themselves while the rest of their send goes on ([stopReceiving]'s out). */
+    private val leftOut = ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * Stops receiving the files [ids]; a file being saved is here already, and stays. [out] (2.2.1): they're left out of a
+     * send that goes on, as the ones unticked before it was accepted.
+     */
+    fun stopReceiving(ids: Collection<String>, out: Boolean = false) {
         val room = roomFlow.value ?: return
         val going = incomingFlow.value.filter { it.id in ids && it.phase.active && it.phase != InPhase.Saving }.map { it.id }
         if (going.isEmpty()) return
         going.forEach(accepted::remove)
         val stopped = going.toHashSet()
-        incomingFlow.update { all -> all.map { if (it.id in stopped && it.phase.active) it.copy(phase = InPhase.Declined, message = msg("Stopped"), over = System.currentTimeMillis()) else it } }
+        if (out) leftOut += stopped
+        incomingFlow.update { all -> all.map { if (it.id in stopped && it.phase.active) it.copy(phase = InPhase.Declined, message = if (out) "" else msg("Stopped"), over = System.currentTimeMillis()) else it } }
         scope.launch { runCatching { room.answerAll(going, false) } }
     }
 
@@ -915,7 +922,7 @@ internal object Sharing {
                 QeftoLog.i("share", "Received a file (${o.size} bytes)")
                 break
             } catch (e: CancellationException) { throw e } catch (e: Exception) {
-                if (!accepted.containsKey(o.id)) { show(base.copy(phase = InPhase.Declined, message = msg("Stopped"))); break }
+                if (!accepted.containsKey(o.id)) { show(base.copy(phase = InPhase.Declined, message = if (o.id in leftOut) "" else msg("Stopped"))); break }
                 // N-407: the hub out of reach (the Wi-Fi went) doesn't count as a try; it goes on where it was once it's back.
                 if (e is IOException && e !is PhoneSend.HttpFailure && target.length() != o.size && !answers(room)) {
                     if (out == 0L) out = System.nanoTime()
@@ -951,7 +958,7 @@ internal object Sharing {
     internal fun reset() {
         stop(); sender?.cancel(); fetcher?.cancel()
         outgoingFlow.value = emptyList(); incomingFlow.value = emptyList(); clipsFlow.value = emptyList(); kept.clear(); hidden.clear(); accepted.clear(); sources.clear(); copyOffers.clear()
-        tags.clear(); looseTags.clear()
+        tags.clear(); looseTags.clear(); leftOut.clear()
         RoomNotices.reset()
     }
 

@@ -160,6 +160,8 @@ data class Preferences(
     val effects: String = "auto",
     /** 2.1.1 (N-387): the language's tag, "en" or "bn" (You → Language, the welcome tour). */
     val language: String = "en",
+    /** 2.2.1: who installs app files: an app's package, [dev.nostafobic.qefto.files.Installers.ANDROID], or "" to ask. */
+    val installer: String = "",
 ) {
     companion object {
         /** 2.0.1 part 4 (owner, item 18): 31125; 7743 until then ([OLD_HUB_PORT]). */
@@ -197,6 +199,7 @@ class GrabStore private constructor(context: Context) {
         prefs.getBoolean("browserTls", false), prefs.getBoolean("browserTls", false) && prefs.getBoolean("encryptedOnly", false),
         EffectsChoice.of(prefs.getString("effects", null)).key,
         dev.nostafobic.qefto.design.QeftoLang.current.tag,
+        prefs.getString("installer", "") ?: "",
     ))
     val settings = config.asStateFlow()
 
@@ -222,7 +225,7 @@ class GrabStore private constructor(context: Context) {
             .putString("dayLook", next.dayLook).putString("nightLook", next.nightLook)
             .putString("motion", next.motion).putString("bar", next.bar).remove("icons")
             .putBoolean("browserTls", next.browserTls).putBoolean("encryptedOnly", next.encryptedOnly).putString("effects", next.effects)
-            .putString("language", next.language).apply()
+            .putString("language", next.language).putString("installer", next.installer).apply()
         config.value = next
         dev.nostafobic.qefto.design.QeftoStyle.set(next.motion, next.bar)
         EffectQuality.choose(next.effects)

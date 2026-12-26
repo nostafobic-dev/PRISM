@@ -265,9 +265,11 @@ export function createCards(target, act) {
       }
     };
     group("fail", t("Didn't go"), FIRST);
-    group("now", t("Now"), FIRST);
-    group("next", card.stage === "stopped" ? t("Not sent") : card.stage === "declined" ? t("Files") : t("Next"), FIRST, file => card.mine && card.active && card.files.length > 1
-      ? [drawn("close", t("Leave out {}", file.name), () => act.leave(card, file))] : []);
+    // 2.2.1: the one going now can be stopped by itself too, as in the app.
+    const alone = (icon, words) => file => card.mine && card.active && card.files.length > 1 ? [drawn(icon, words(file), () => act.leave(card, file))] : [];
+    group("now", t("Now"), FIRST, alone("stop", file => t("Stop {}", file.name)));
+    group("next", card.stage === "stopped" ? t("Not sent") : card.stage === "declined" ? t("Files") : t("Next"), FIRST,
+      alone("close", file => t("Leave out {}", file.name)));
     // What this browser can save is what the card is opened for; the rest of what's done is folded.
     group("done", over(), card.files.some(file => file.here) ? FIRST : 0, file => {
       if (!file.here) return [];

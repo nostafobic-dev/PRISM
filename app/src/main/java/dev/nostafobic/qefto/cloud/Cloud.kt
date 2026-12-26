@@ -315,6 +315,9 @@ class Cloud private constructor(internal val context: Context, val accountId: St
     /** beta88: transfers into or out of the Safe, with their rows, so the Safe locking stops them first. */
     internal val safeJobs = java.util.concurrent.CopyOnWriteArrayList<Pair<Job, List<String>>>()
 
+    /** 2.2.1: the Safe's files being saved to the phone now, by id, and how many saves each has: they finish when it locks ([save]). */
+    internal val safeSaves = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
     /** beta97: a file of a folder about to be uploaded whose exact copy is already in the cloud, and where it is now. */
     data class Twin(val file: File, val node: CloudNode, val where: String)
 

@@ -41,22 +41,42 @@ internal object ShareNav {
     val clipboard = MutableStateFlow(false)
 }
 
-/** Files moving between devices right now, as one total. */
+/** The sends between devices that are moving, each as a whole ([sending], [receiving]), as one total. */
 internal data class TransferTotals(val count: Int, val done: Long, val size: Long, val receiving: Boolean) {
     val progress get() = if (size > 0) (done.toFloat() / size).coerceIn(0f, 1f) else 0f
 }
 
 /**
- * The files on their way: this phone's sends (a joined phone's upload is the first half, the other device taking it the
+ * The files of the sends that are on their way to a device: the ones moving, the ones through and the ones still to come,
+ * as their card counts them ([CardLeg]). A send whose next file is just being asked for or opened is still on its way; one
+ * that waits for a yes, or for a browser to save it, isn't. 2.2.1: it was the file moving right now alone, so the marks
+ * and the notification began again with every file of a send.
+ */
+internal fun sending(rows: List<Sharing.Outgoing>): List<Sharing.Outgoing> = rows.groupBy { it.send to it.to.id }.values.filter { way ->
+    way.any { it.phase == Sharing.Phase.Sending || it.phase == Sharing.Phase.Delivering } ||
+        way.any { it.phase == Sharing.Phase.Done } && way.any { it.phase == Sharing.Phase.Waiting || it.phase == Sharing.Phase.Asking && !it.asking }
+}.flatten().filter { it.phase != Sharing.Phase.Declined && it.phase != Sharing.Phase.Stopped }
+
+/** The same of the sends coming to this phone, once it said yes. */
+internal fun receiving(rows: List<Sharing.Incoming>): List<Sharing.Incoming> =
+    rows.groupBy { it.card }.values.filter { way -> way.any { it.phase == Sharing.InPhase.Receiving || it.phase == Sharing.InPhase.Saving } }
+        .flatten().filter { it.phase != Sharing.InPhase.Declined }
+
+/**
+ * The sends on their way: this phone's (a joined phone's upload is the first half, the other device taking it the
  * second; the hub phone's own files are already there) and what it's receiving. Null when nothing is moving.
  */
 internal fun transferTotals(outgoing: List<Sharing.Outgoing>, incoming: List<Sharing.Incoming>): TransferTotals? {
-    val sending = outgoing.filter { it.phase == Sharing.Phase.Sending || it.phase == Sharing.Phase.Delivering }
-    val receiving = incoming.filter { it.phase == Sharing.InPhase.Receiving || it.phase == Sharing.InPhase.Saving }
+    val sending = sending(outgoing)
+    val receiving = receiving(incoming)
     if (sending.isEmpty() && receiving.isEmpty()) return null
     val size = sending.sumOf { it.size.coerceAtLeast(0) } + receiving.sumOf { it.size.coerceAtLeast(0) }
     val done = sending.sumOf { (it.share * it.size.coerceAtLeast(0)).toLong() } +
-        receiving.sumOf { if (it.phase == Sharing.InPhase.Saving) it.size.coerceAtLeast(0) else it.done.coerceIn(0, it.size.coerceAtLeast(0)) }
+        receiving.sumOf { when (it.phase) {
+            Sharing.InPhase.Saving, Sharing.InPhase.Saved -> it.size.coerceAtLeast(0)
+            Sharing.InPhase.Receiving -> it.done.coerceIn(0, it.size.coerceAtLeast(0))
+            else -> 0L
+        } }
     return TransferTotals(sending.size + receiving.size, done, size, receiving.isNotEmpty())
 }
 
@@ -217,6 +237,8 @@ internal object RoomNotices {
                 fun builder() = Notification.Builder(context, JOIN_CHANNEL).setSmallIcon(if (notice.peer.app) R.drawable.ic_phone else R.drawable.ic_devices).setContentTitle(title)
                 manager.notify(notice.key, JOIN_ID, builder().setContentText(text).setStyle(Notification.BigTextStyle().bigText(text))
                     .setContentIntent(hub).setAutoCancel(true).setCategory(Notification.CATEGORY_STATUS)
+                    // 2.2.1: gone with its session at the latest, also where the phone ended Qefto and the hub couldn't take it away.
+                    .setTimeoutAfter((notice.peer.until - System.currentTimeMillis()).coerceAtLeast(1_000))
                     .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(builder().build())
                     .addAction(Notification.Action.Builder(null, tr("Remove"), remove).build()).build())
             }

@@ -40,6 +40,28 @@ class HubService : Service() {
     @Volatile private var mine: HubRuntime? = null
     @Volatile private var gone = false
 
+    /** 2.2.1: Qefto was closed from recents (its page isn't there any more), and since when nobody can reach the hub, 0 while they can. */
+    @Volatile private var closed = false
+    private var unreached = 0L
+
+    /**
+     * 2.2.1: closed from recents while there's no Wi-Fi, hotspot or VPN, the hub is on for nobody, and its notification
+     * stayed as if it weren't. It stops, the notification first: some phones end Qefto a moment after this.
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        closed = true
+        val runtime = current.value
+        if (runtime != null && lost(runtime.urls, closed = true, unreached = GONE_MS)) endUnreached()
+    }
+
+    private fun endUnreached() {
+        QeftoLog.i("hub", "Qefto was closed and there's no network: the hub stops")
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        runCatching { RoomNotices.hubOver(this) }
+        IncomingNotice.cancel(this)
+        stop()
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStart = startId
@@ -115,6 +137,11 @@ class HubService : Service() {
                 runCatching { IncomingNotice.update(this@HubService, runtime.library.waitingFor("host").map { it.id to it.from.name }) }
                 delay(1500)
                 look(runtime)
+                // 2.2.1: the network went after Qefto was closed. A short gap in the Wi-Fi doesn't end the hub.
+                val now = SystemClock.elapsedRealtime()
+                if (IncomingAlert.visible) closed = false
+                unreached = if (runtime.urls.isNotEmpty()) 0L else if (unreached == 0L) now else unreached
+                if (lost(runtime.urls, closed, if (unreached == 0L) 0L else now - unreached)) { withContext(Dispatchers.Main) { endUnreached() }; break }
             }
         }
     }
@@ -173,6 +200,8 @@ class HubService : Service() {
                     .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Qefto:broadcast").apply { setReferenceCounted(false); acquire(6 * 3_600_000L) }
             } else releaseLocks()
             say(when {
+                // 2.2.1: it said that it was on, and to how many it broadcast, with nobody able to reach it.
+                runtime.urls.isEmpty() -> tr("No Wi-Fi or hotspot, so no device can reach the hub")
                 b == null -> tr("Local sharing is on")
                 b.live -> tr("Sharing your screen · {} watching", watching)
                 b.items.size == 1 -> tr("Broadcasting 1 file · {} watching", watching)
@@ -219,6 +248,18 @@ class HubService : Service() {
 
     companion object {
         private const val STOP = "qefto.hub.STOP"
+        /** How long a hub nobody can reach stays on once Qefto was closed. */
+        internal const val GONE_MS = 60_000L
+        /** Whether a hub at [urls] stops by itself: Qefto was [closed] and nobody could reach it for [unreached] ms. */
+        internal fun lost(urls: List<String>, closed: Boolean, unreached: Long) = closed && urls.isEmpty() && unreached >= GONE_MS
+
+        /** What an earlier hub left in the notification shade when the phone ended Qefto with it: none runs as Qefto starts. */
+        fun clearLeftovers(context: Context) {
+            context.getSystemService(NotificationManager::class.java)?.cancel(773)
+            RoomNotices.hubOver(context)
+            IncomingNotice.cancel(context)
+        }
+
         /** The shortest Starting and Stopping are shown. */
         internal const val HOLD_MS = 500L
         /** The longest the hub's start waits for its name (373): asking takes 0.75 s, and as long again if another hub has it. */

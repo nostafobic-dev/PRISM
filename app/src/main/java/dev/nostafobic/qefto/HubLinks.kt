@@ -71,11 +71,11 @@ internal fun wrapPort(url: String) = url.replace(Regex(":(\\d+)$"), "\u200B:$1")
 
 /**
  * 2.1.0 (373; the owner: "if qefto.local works on the phone show only that, and a tap expands to a list"; pick A): one
- * link, and a tap opens the others right under it, each with its own QR code ([onQr]) and copy. A hub with one link has
- * nothing to open: a tap copies it.
+ * link, and a tap opens the others right under it. A hub with one link has nothing to open: a tap copies it. 2.2.1: each
+ * has its copy button and no QR code; the pairing code's QR carries the address too, for a phone's browser as for Qefto.
  */
 @Composable
-internal fun HubLinks(links: List<HubLink>, onQr: (String) -> Unit) {
+internal fun HubLinks(links: List<HubLink>) {
     val first = links.firstOrNull() ?: return
     val others = links.drop(1)
     val context = LocalContext.current
@@ -101,10 +101,9 @@ internal fun HubLinks(links: List<HubLink>, onQr: (String) -> Unit) {
                     // A name that comes or goes while the hub runs (another network) fades in its place.
                     ViewSwitch(first to more, label = "Hub link", key = { it.first.url }) { (link, count) -> LinkWords(link.url, link.first + count, main = true) }
                 }
-                PlainIconButton(R.drawable.ic_scan, tr("QR code for {}", first.url), { onQr(first.url) })
-                if (others.isEmpty()) PlainIconButton(R.drawable.ic_copy, tr("Copy {}", first.url), { copy(first.url) })
+                PlainIconButton(R.drawable.ic_copy, tr("Copy {}", first.url), { copy(first.url) })
                 // The words beside it say the same to TalkBack.
-                else Box(Modifier.size(48.dp).clearAndSetSemantics {}.buttonClickable(RoundedCornerShape(QeftoRadius.iconButton)) { wanted = !wanted }, contentAlignment = Alignment.Center) {
+                if (others.isNotEmpty()) Box(Modifier.size(48.dp).clearAndSetSemantics {}.buttonClickable(RoundedCornerShape(QeftoRadius.iconButton)) { wanted = !wanted }, contentAlignment = Alignment.Center) {
                     QeftoIcon(R.drawable.ic_chevron, null, Modifier.graphicsLayer { rotationZ = turn.value }, size = 18.dp, tint = QeftoColors.Muted)
                 }
             }
@@ -114,7 +113,6 @@ internal fun HubLinks(links: List<HubLink>, onQr: (String) -> Unit) {
                     GlassDivider()
                     LinkRow {
                         Box(Modifier.weight(1f)) { LinkWords(link.url, link.other) }
-                        PlainIconButton(R.drawable.ic_scan, tr("QR code for {}", link.url), { onQr(link.url) })
                         PlainIconButton(R.drawable.ic_copy, tr("Copy {}", link.url), { copy(link.url) })
                     }
                 }

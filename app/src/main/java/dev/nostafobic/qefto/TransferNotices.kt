@@ -89,7 +89,9 @@ internal object HubTransferNotices {
     fun sending(rows: List<Sharing.Outgoing>, rate: Float?): HubTransferNotice? {
         val active = rows.filter { it.phase.active }
         if (active.isEmpty()) return null
-        val files = active.map { it.batch }.distinct().size
+        // 2.2.1: each send as a whole, as its card counts it: what's through stays in the count until all of it is.
+        val whole = started(rows)
+        val files = whole.map { it.batch }.distinct().size
         val devices = active.map { it.to.name.ifBlank { tr("a device") } }.distinct()
         val to = if (devices.size == 1) devices.first() else tr("{} devices", devices.size)
         val title = if (files == 1) tr("Sending a file to {}", to) else tr("Sending {} files to {}", files, to)
@@ -103,21 +105,29 @@ internal object HubTransferNotices {
                 else -> tr("Waiting to start")
             }, null, null, null)
         }
-        val size = active.sumOf { it.size.coerceAtLeast(0) }
-        val done = transferTotals(active, emptyList())?.done ?: 0L
+        val size = whole.sumOf { it.size.coerceAtLeast(0) }
+        val done = gone(whole)
         val now = moving.first()
         val percent = if (size > 0) (done * 100 / size).toInt().coerceIn(0, 100) else null
         return HubTransferNotice(title, listOfNotNull(now.name, bytesLine(done, size)).joinToString(" · "), paceLine(rate, done, size),
             percent, percent?.let { tr("{}%", it) })
     }
 
+    /** The files of every send that isn't over yet, without the ones left out of it. */
+    private fun started(rows: List<Sharing.Outgoing>): List<Sharing.Outgoing> {
+        val going = rows.filter { it.phase.active }.mapTo(HashSet()) { it.send }
+        return rows.filter { it.send in going && it.phase != Sharing.Phase.Declined && it.phase != Sharing.Phase.Stopped }
+    }
+    private fun gone(rows: List<Sharing.Outgoing>) = rows.sumOf { (it.share * it.size.coerceAtLeast(0)).toLong() }
+
     fun receiving(rows: List<Sharing.Incoming>, rate: Float?): HubTransferNotice? {
         val active = rows.filter { it.phase == Sharing.InPhase.Receiving || it.phase == Sharing.InPhase.Saving }
         if (active.isEmpty()) return null
         val senders = active.map { senderName(it.fromId, it.fromName) }.distinct()
         val from = if (senders.size == 1) senders.first() else tr("{} devices", senders.size)
-        val title = if (active.size == 1) tr("Receiving a file from {}", from) else tr("Receiving {} files from {}", active.size, from)
-        val totals = transferTotals(emptyList(), active)
+        val totals = transferTotals(emptyList(), rows)
+        val files = totals?.count ?: active.size
+        val title = if (files == 1) tr("Receiving a file from {}", from) else tr("Receiving {} files from {}", files, from)
         val size = totals?.size ?: 0L
         val done = totals?.done ?: 0L
         val now = active.firstOrNull { it.phase == Sharing.InPhase.Receiving } ?: active.first()
@@ -167,7 +177,7 @@ internal object HubTransferNotices {
                 val active = out.filter { it.phase.active }
                 if (active.isNotEmpty()) {
                     sentKeys += active.map { it.key }
-                    transferTotals(active, emptyList())?.let { sendMeter.add(now, it.done) }
+                    sendMeter.add(now, gone(started(out)))
                     sending(out, sendMeter.rate)?.let { manager.notify(SENDING, build(context, it, receive = false)); sendingShown = true }
                 } else if (sendingShown) {
                     sendingShown = false

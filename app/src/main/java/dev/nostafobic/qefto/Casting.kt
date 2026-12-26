@@ -180,9 +180,8 @@ class CastService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val place = Casting.joined.value
         if (intent?.action == STOP) {
-            scope.launch(Dispatchers.IO) { if (place?.broadcast?.current?.live == true) ScreenCastService.stop(this@CastService) else place?.broadcast?.stop(); place?.changed() }
+            end()
             if (!following) stopSelf(startId)
             return START_NOT_STICKY
         }
@@ -190,6 +189,18 @@ class CastService : Service() {
         startForeground(ID, notification(tr("Starting…")))
         if (!following) { following = true; scope.launch { follow() } }
         return START_NOT_STICKY
+    }
+
+    /** 2.2.1: closed from recents while the hub is out of reach: nobody can watch, so it ends with Qefto, as the hub does ([HubService]). */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        if (Sharing.trouble.value.isEmpty()) return
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        end()
+    }
+
+    private fun end() {
+        val place = Casting.joined.value ?: return
+        scope.launch(Dispatchers.IO) { if (place.broadcast.current?.live == true) ScreenCastService.stop(this@CastService) else place.broadcast.stop(); place.changed() }
     }
 
     private suspend fun follow() {
@@ -203,6 +214,8 @@ class CastService : Service() {
                 val watching = hub.activeViewers()
                 awake(watching)
                 val text = when {
+                    // 2.2.1: nobody can watch while the hub is out of reach; it went on saying how many do.
+                    Sharing.trouble.value.isNotEmpty() -> tr("The hub isn't answering. It goes on by itself when it's back")
                     cast.live -> tr("Sharing your screen · {} watching", watching)
                     cast.items.size == 1 -> tr("Broadcasting 1 file · {} watching", watching)
                     else -> tr("Broadcasting {} files · {} watching", cast.items.size, watching)

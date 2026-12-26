@@ -1079,11 +1079,22 @@ fun ButtonRow(modifier: Modifier = Modifier, gap: Dp = QeftoSpace.s, content: @C
                 wide
             }
         }
+        /**
+         * 2.2.1: where one word needs more than its equal share and lost its icon beside others that kept theirs (Wi-Fi in
+         * Bangla), what the row has to spare is shared instead, so all of them keep it. Null when there's nothing to gain.
+         */
+        fun withIcons(row: List<Int>): List<Int>? {
+            val needs = row.map { items[it].maxIntrinsicWidth(endless) }
+            val spare = c.maxWidth - between * (row.size - 1) - needs.sum()
+            val equal = widths(row)
+            if (spare < 0 || row.any { shares[it] == 0f } || equal != null && equal.zip(needs).all { (has, need) -> has >= need }) return null
+            return needs.mapIndexed { n, need -> need + spare / row.size + if (n < spare % row.size) 1 else 0 }
+        }
         val all = items.indices.toList()
         val pairs = if (all.size % 2 == 1) listOf(all.take(1)) + all.drop(1).chunked(2) else all.chunked(2)
-        val rows = sequenceOf(listOf(all), pairs).firstOrNull { rows -> rows.all { widths(it) != null } } ?: all.map { listOf(it) }
+        val rows = sequenceOf(listOf(all), pairs).firstOrNull { rows -> rows.all { widths(it) != null || withIcons(it) != null } } ?: all.map { listOf(it) }
         val placed = rows.map { row ->
-            (widths(row) ?: row.map { c.maxWidth }).zip(row) { wide, i -> items[i].measure(androidx.compose.ui.unit.Constraints(minWidth = if (shares[i] == 0f) 0 else wide, maxWidth = wide, maxHeight = c.maxHeight)) }
+            (withIcons(row) ?: widths(row) ?: row.map { c.maxWidth }).zip(row) { wide, i -> items[i].measure(androidx.compose.ui.unit.Constraints(minWidth = if (shares[i] == 0f) 0 else wide, maxWidth = wide, maxHeight = c.maxHeight)) }
         }
         val heights = placed.map { row -> row.maxOfOrNull { it.height } ?: 0 }
         layout(c.maxWidth, (heights.sum() + between * (rows.size - 1).coerceAtLeast(0)).coerceAtLeast(c.minHeight)) {

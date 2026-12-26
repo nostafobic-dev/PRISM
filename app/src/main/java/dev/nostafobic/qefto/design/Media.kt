@@ -1,14 +1,15 @@
 package dev.nostafobic.qefto.design
 
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
@@ -72,6 +73,7 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import kotlin.math.roundToInt
 
 /*
@@ -525,17 +527,29 @@ fun MediaProgress(position: () -> Long, duration: () -> Long, modifier: Modifier
  * the gesture; while dragged, a soft trail fills behind the knob and the label fades under it; at rest a glint
  * runs across the label. Letting go before the end sends the knob back. Accessibility services get an "Unlock"
  * action instead of the swipe. [onTouch] is called while it's touched.
+ *
+ * 2.2.1 (as VLC's does it): the swipe starts anywhere on the bar, not on the knob alone. The knob comes under the finger
+ * and follows it, and it unlocks as the finger gets to the end, without letting go. A touch near the end isn't a swipe:
+ * the finger has to go [LEAST] of the way itself.
  */
 @Composable
 fun SwipeToUnlock(onUnlock: () -> Unit, modifier: Modifier = Modifier, label: String = tr("Swipe to unlock"), onTouch: () -> Unit = {}) {
     val knob = 52.dp
     val pad = 4.dp
+    /** Where the knob is while no finger moves it: nudged, or on its way back or to the end. */
     val travel = remember { Animatable(0f) }
+    /** Where the finger wants the knob ([held]), and how far behind it still is, closing in a moment. */
+    val aim = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val behind = remember { Animatable(0f) }
+    var held by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val view = androidx.compose.ui.platform.LocalView.current
     val density = androidx.compose.ui.platform.LocalDensity.current
     var width by remember { mutableIntStateOf(0) }
     val end = { (width - with(density) { (knob + pad * 2).toPx() }).coerceAtLeast(1f) }
+    val at = { if (held) (aim.floatValue - behind.value).coerceIn(0f, end()) else travel.value }
+    val touched by androidx.compose.runtime.rememberUpdatedState(onTouch)
+    val unlock by androidx.compose.runtime.rememberUpdatedState(onUnlock)
     val glint by androidx.compose.animation.core.rememberInfiniteTransition(label = "Glint").animateFloat(-0.4f, 1.4f,
         androidx.compose.animation.core.infiniteRepeatable(tween(2_200, delayMillis = 600, easing = androidx.compose.animation.core.LinearEasing)), label = "Glint")
     val shape = RoundedCornerShape(50)
@@ -545,67 +559,104 @@ fun SwipeToUnlock(onUnlock: () -> Unit, modifier: Modifier = Modifier, label: St
     val accent = brightAccent()
     val lockInk = accentOnWhite()
     fun nudge() {
-        onTouch()
         QeftoHaptics.tick(view)
         scope.launch {
             travel.animateTo(end() * 0.32f, tween(180, easing = androidx.compose.animation.core.FastOutSlowInEasing))
             travel.animateTo(0f, spring(dampingRatio = 1f, stiffness = 380f))
         }
     }
-    Box(modifier.width(264.dp).height(knob + pad * 2).background(Color(0x99000000), shape).border(1.dp, Color(0x33FFFFFF), shape)
+    /** The finger is done with it: on to the end and unlocked, or back. */
+    fun letGo(open: Boolean) {
+        val from = at()
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            travel.snapTo(from)
+            held = false
+            if (open) {
+                travel.animateTo(end(), tween(90))
+                QeftoHaptics.confirm(view)
+                unlock()
+                travel.snapTo(0f)
+            } else travel.animateTo(0f, spring(dampingRatio = 1f, stiffness = 460f))
+        }
+    }
+    Box(modifier.width(264.dp).height(knob + pad * 2)
+        // The finger may land a little beside it.
+        .touchRoom(16.dp, 12.dp) { room ->
+            Modifier.pointerInput(Unit) {
+                val centre = with(density) { (room + pad + knob / 2).toPx() }
+                val least = LEAST.toPx()
+                awaitEachGesture {
+                    // Taken here, or the video under it would answer the tap by hiding the bar.
+                    val down = awaitFirstDown().also { it.consume() }
+                    touched()
+                    val first = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
+                    if (first == null) {
+                        // A tap, not a touch that something else took.
+                        if (currentEvent.changes.none { it.pressed || it.isConsumed }) { currentEvent.changes.forEach { it.consume() }; nudge() }
+                        return@awaitEachGesture
+                    }
+                    fun follow(x: Float) { aim.floatValue = (x - centre).coerceIn(0f, end()) }
+                    follow(first.position.x)
+                    val gap = aim.floatValue - travel.value
+                    scope.launch(start = CoroutineStart.UNDISPATCHED) { travel.stop(); behind.snapTo(gap); held = true; behind.animateTo(0f, tween(120, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+                    var armed = false; var open = false
+                    /** Far enough by the finger's own way, not only by where it landed. */
+                    fun swiped(x: Float) = x - down.position.x >= least
+                    var last = first.position.x
+                    val lifted = horizontalDrag(first.id) { change ->
+                        if (open) return@horizontalDrag
+                        change.consume()
+                        touched()
+                        last = change.position.x
+                        follow(last)
+                        val over = swiped(last) && aim.floatValue >= end() * NEARLY
+                        if (over != armed) { armed = over; QeftoHaptics.threshold(view, over) }
+                        if (swiped(last) && aim.floatValue >= end()) { open = true; letGo(true) }
+                    }
+                    if (!open) letGo(lifted && armed)
+                }
+            }
+        }
+        .background(Color(0x99000000), shape).border(1.dp, Color(0x33FFFFFF), shape)
         .onSizeChanged { width = it.width }
         // The trail behind the knob, growing with it.
         .drawBehind {
-            val reach = travel.value + with(density) { (knob + pad * 2).toPx() }
-            if (travel.value > 0f) drawRoundRect(accent.copy(alpha = 0.16f + 0.2f * (travel.value / end()).coerceIn(0f, 1f)),
+            val now = at()
+            val reach = now + with(density) { (knob + pad * 2).toPx() }
+            if (now > 0f) drawRoundRect(accent.copy(alpha = 0.16f + 0.2f * (now / end()).coerceIn(0f, 1f)),
                 size = Size(reach.coerceAtMost(size.width), size.height), cornerRadius = CornerRadius(size.height / 2))
         }
-        .pointerInput(Unit) { detectTapGestures(onTap = { nudge() }) }
         .semantics { contentDescription = label; onClick(label = tr("Unlock")) { onUnlock(); true } },
         contentAlignment = Alignment.CenterStart) {
         QeftoText(label, Modifier.align(Alignment.Center).padding(start = knob)
-            .graphicsLayer { alpha = 1f - (travel.value / end()).coerceIn(0f, 1f) * 1.4f; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .graphicsLayer { alpha = 1f - (at() / end()).coerceIn(0f, 1f) * 1.4f; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
             .drawWithContent {
                 drawContent()
                 // The glint, only at rest.
-                if (travel.value == 0f) {
+                if (at() == 0f) {
                     val x = size.width * glint
                     drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White, Color.Transparent), start = Offset(x - size.width * 0.25f, 0f), end = Offset(x + size.width * 0.25f, 0f)),
                         blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop)
                 }
             },
             style = Qefto.type.label, color = Color.White.copy(alpha = 0.72f), maxLines = 1)
-        Box(Modifier.padding(pad).size(knob).offset { IntOffset(travel.value.roundToInt(), 0) }
-            .graphicsLayer { val p = (travel.value / end()).coerceIn(0f, 1f); scaleX = 1f + 0.06f * p; scaleY = 1f + 0.06f * p }
+        Box(Modifier.padding(pad).size(knob).offset { IntOffset(at().roundToInt(), 0) }
+            .graphicsLayer { val p = (at() / end()).coerceIn(0f, 1f); scaleX = 1f + 0.06f * p; scaleY = 1f + 0.06f * p }
             .shadow(6.dp, CircleShape, clip = false)
-            .background(Color.White, CircleShape)
-            .pointerInput(Unit) { detectTapGestures(onTap = { nudge() }) }
-            .pointerInput(Unit) {
-                var armed = false
-                detectHorizontalDragGestures(
-                    onDragStart = { onTouch() },
-                    onDragEnd = {
-                        scope.launch {
-                            if (travel.value >= end() * 0.85f) {
-                                travel.animateTo(end(), tween(120))
-                                QeftoHaptics.confirm(view)
-                                onUnlock()
-                                travel.snapTo(0f)
-                            } else travel.animateTo(0f, spring(dampingRatio = 1f, stiffness = 460f))
-                            armed = false
-                        }
-                    },
-                    onDragCancel = { scope.launch { travel.animateTo(0f) }; armed = false },
-                ) { change, dx ->
-                    change.consume()
-                    onTouch()
-                    val next = (travel.value + dx).coerceIn(0f, end())
-                    val over = next >= end() * 0.85f
-                    if (over != armed) { armed = over; QeftoHaptics.threshold(view, over) }
-                    scope.launch { travel.snapTo(next) }
-                }
-            }, contentAlignment = Alignment.Center) {
+            .background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
             QeftoIcon(dev.nostafobic.qefto.R.drawable.ic_lock, null, size = 22.dp, tint = lockInk)
         }
     }
 }
+
+/** How far the finger itself has to go on [SwipeToUnlock]. */
+private val LEAST = 56.dp
+/** Let go from here on, the knob goes the rest of the way. */
+private const val NEARLY = 0.85f
+
+/** Room for the finger around a part, [x] at its sides and [y] above and below, that takes none in the layout. [input] gets [x]. */
+private fun Modifier.touchRoom(x: Dp, y: Dp, input: (Dp) -> Modifier): Modifier = layout { measurable, c ->
+    val dx = x.roundToPx(); val dy = y.roundToPx()
+    val part = measurable.measure(c.offset(dx * 2, dy * 2))
+    layout((part.width - dx * 2).coerceAtLeast(0), (part.height - dy * 2).coerceAtLeast(0)) { part.place(-dx, -dy) }
+}.then(input(x)).padding(horizontal = x, vertical = y)

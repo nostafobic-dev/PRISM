@@ -351,11 +351,10 @@ class Final373PicksTest {
 
     @Test fun oneLinkOpensTheOthersRightThere() {
         var look by mutableStateOf("dark")
-        var asked = ""
         var shown by mutableStateOf(HubSnapshot(running = true, urls = listOf(near, vpn), nameUrl = name, vpnUrls = setOf(vpn)))
         page({ look }) {
             Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
-                HubLinks(hubLinks(shown, wifi = true)) { asked = it }
+                HubLinks(hubLinks(shown, wifi = true))
                 QeftoText("Below", Modifier.testTag("below"))
             }
         }
@@ -368,11 +367,12 @@ class Final373PicksTest {
         assertTrue(shows("Use it if the name doesn't open")); assertTrue(shows("On the VPN") || shows("Address on the VPN"))
         assertEquals("Expanded", words.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
         shoot("links-2-all")
-        // Every link has its own QR code, its touch areas are big enough, and the first one's stands over the others'.
-        val qrs = listOf(name, near, vpn).map { compose.onNode(hasContentDescription("QR code for $it")) }
-        qrs.forEach { assertTrue("${box(it)}", dp(box(it).height) >= 47.5f && dp(box(it).width) >= 47.5f) }
-        assertEquals(1, qrs.map { box(it).left }.distinct().size)
-        tap(qrs[1]); assertEquals(near, asked)
+        // 2.2.1: every link has its own copy button, big enough for a finger, and none a QR code.
+        val copies = listOf(name, near, vpn).map { compose.onNode(hasContentDescription("Copy $it")) }
+        copies.forEach { assertTrue("${box(it)}", dp(box(it).height) >= 47.5f && dp(box(it).width) >= 47.5f) }
+        assertEquals(0, compose.onAllNodes(hasContentDescription("QR code", substring = true)).fetchSemanticsNodes().size)
+        fun copied() = compose.activity.getSystemService(android.content.ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString()
+        listOf(name, near).forEachIndexed { i, url -> tap(copies[i]); assertEquals(url, copied()) }
         compose.runOnUiThread { look = "linen" }; apply()
         compose.mainClock.advanceTimeBy(1_500); shoot("links-3-linen")
         tap(words); compose.mainClock.advanceTimeBy(1_200)
@@ -382,9 +382,8 @@ class Final373PicksTest {
         compose.mainClock.advanceTimeBy(1_200)
         assertTrue(shows("On this Wi-Fi")); assertFalse(shows("more"))
         shoot("links-4-address")
-        tap(compose.onNode(hasContentDescription(near, substring = true) and hasClickAction() and !hasContentDescription("QR code", substring = true) and !hasContentDescription("Copy", substring = true)))
-        val clip = compose.activity.getSystemService(android.content.ClipboardManager::class.java).primaryClip
-        assertEquals(near, clip?.getItemAt(0)?.text?.toString())
+        tap(compose.onNode(hasContentDescription(near, substring = true) and hasClickAction() and !hasContentDescription("Copy", substring = true)))
+        assertEquals(near, copied())
     }
 
     /** A small phone with the largest text: nothing is cut, and the port wraps whole. */
@@ -392,14 +391,14 @@ class Final373PicksTest {
         page({ "light" }) {
             val d = androidx.compose.ui.platform.LocalDensity.current
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, 2f)) {
-                Box(Modifier.padding(end = 90.dp)) { HubLinks(hubLinks(HubSnapshot(urls = listOf(near, vpn), nameUrl = name, vpnUrls = setOf(vpn)), wifi = true)) {} }
+                Box(Modifier.padding(end = 90.dp)) { HubLinks(hubLinks(HubSnapshot(urls = listOf(near, vpn), nameUrl = name, vpnUrls = setOf(vpn)), wifi = true)) }
             }
         }
         tap(compose.onNode(hasContentDescription(name, substring = true) and SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)))
         compose.mainClock.advanceTimeBy(1_500)
         shoot("links-5-large-text")
-        val qr = box(compose.onNode(hasContentDescription("QR code for $vpn")))
-        assertTrue("$qr", dp(qr.width) >= 47.5f && dp(qr.height) >= 47.5f)
+        val copy = box(compose.onNode(hasContentDescription("Copy $vpn")))
+        assertTrue("$copy", dp(copy.width) >= 47.5f && dp(copy.height) >= 47.5f)
     }
 
     // --- 5. Change folder ---------------------------------------------------------------------------------------------

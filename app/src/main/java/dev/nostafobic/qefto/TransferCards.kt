@@ -533,10 +533,13 @@ private fun FileLine(card: SendCard, leg: CardLeg, file: CardFile, size: (Long) 
                 file.size > 0 -> Note(size(file.size))
             }
         }
-        if (leg.at.active && file.at == FileAt.Next && TransferActions.canLeaveOut(card)) PlainIconButton(R.drawable.ic_close, tr("Leave out {}", file.name), {
-            TransferActions.leaveOut(card, file)
-            toast.show(tr("{} is left out", file.name))
-        })
+        if (TransferActions.canLeaveOut(card, leg, file)) {
+            val going = file.at == FileAt.Now
+            PlainIconButton(if (going) R.drawable.ic_stop else R.drawable.ic_close, if (going) tr("Stop {}", file.name) else tr("Leave out {}", file.name), {
+                TransferActions.leaveOut(card, file)
+                toast.show(tr("{} is left out", file.name))
+            })
+        }
     }
 }
 

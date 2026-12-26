@@ -45,6 +45,11 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- 2.2.1: other installers, some of which have no icon of their own (files/Installers.kt). -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="content" android:mimeType="application/vnd.android.package-archive" />
+        </intent>
         <!-- 2.1.0 (373): the phone makers' own apps that hold their Autostart list, so the background guide can look for
              that screen where its name changed (BackgroundSteps.found). -->
         <package android:name="com.miui.securitycenter" />

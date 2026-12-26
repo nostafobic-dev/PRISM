@@ -196,7 +196,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
     }
     fun openExternally(node: CloudNode) = fetching(node) { file -> openGrowing(view, GrabFiles.uriFor(context, file), node.name, bounds[node.id]) }
 
-    val install = rememberInstaller()
+    val install = rememberInstaller(own = safe)
     val viewer = rememberImageViewer()
     val page = dev.nostafobic.qefto.design.LocalPagePlace.current
     var gridTouch: MediaGridTouch? = null

@@ -403,6 +403,7 @@ The hub's answer couldn't be verified. Connect to it again.	হাবের উ�
 # Casting
 The hub's phone has an older Qefto, where only it can broadcast. Update Qefto there.	হাবের ফোনে পুরোনো Qefto আছে, সেখানে শুধু ওই ফোনই ব্রডকাস্ট করতে পারে। ওই ফোনে Qefto আপডেট করুন।
 Broadcasts from this phone	এই ফোনের ব্রডকাস্ট
+The hub isn't answering. It goes on by itself when it's back	হাব সাড়া দিচ্ছে না। সাড়া দিলে নিজে থেকেই আবার চলবে
 Sharing your screen · {} watching	স্ক্রিন শেয়ার হচ্ছে · {} জন দেখছেন
 Broadcasting 1 file · {} watching	১টি ফাইলের ব্রডকাস্ট চলছে · {} জন দেখছেন
 Broadcasting {} files · {} watching	{}টি ফাইলের ব্রডকাস্ট চলছে · {} জন দেখছেন
@@ -1108,6 +1109,9 @@ Clean	ক্লিন
 {} is installed	{} ইনস্টল হয়েছে
 Allow Qefto to install apps, then tap the file again	Qefto-কে অ্যাপ ইনস্টল করার অনুমতি দিন, তারপর ফাইলটিতে আবার ট্যাপ করুন
 Preparing {}…	{} তৈরি হচ্ছে…
+Install apps with	যা দিয়ে অ্যাপ ইনস্টল হবে
+{} installs apps from now on. Change it in You › Settings › Files	এখন থেকে {} দিয়ে অ্যাপ ইনস্টল হবে। বদলাতে যান “প্রোফাইল › সেটিংস › ফাইল”-এ
+Android's installer	অ্যান্ড্রয়েডের ইনস্টলার
 Allow access to your files	ফাইল দেখার অনুমতি দিন
 To show, sort and clean every file on this phone, Android asks you to allow Qefto "All files access". Nothing leaves the phone.	এই ফোনের সব ফাইল দেখাতে, সাজাতে ও ক্লিন করতে অ্যান্ড্রয়েডে Qefto-কে সব ফাইল দেখার অনুমতি (“All files access”) দিতে হবে। কিছুই ফোনের বাইরে যায় না।
 Allow in Android settings	অ্যান্ড্রয়েড সেটিংসে অনুমতি দিন
@@ -1243,6 +1247,9 @@ Nothing part-watched	আধা দেখা কিছু নেই
 The player remembers where you stopped in each video (and long audio), the speed and audio track you picked for it, and your speed, repeat and shuffle. Only on this phone; never for the Safe.	কোন ভিডিও (বা লম্বা অডিও) কোথায় থামিয়েছেন, কোন গতি ও অডিও ট্র্যাক সিলেক্ট করেছেন, প্লেয়ার তা মনে রাখে। শুধু এই ফোনেই থাকে, তবে সেফ-এর ফাইলের বেলায় এগুলো মনে রাখা হয় না।
 Forget what you watched	দেখার ইতিহাস মুছুন
 The player forgot what you watched	দেখার ইতিহাস মুছে ফেলা হয়েছে
+Installing apps	অ্যাপ ইনস্টল
+Ask	জিজ্ঞেস করবে
+For app files you tap in Files and in your Cloud. App files in the Safe always use Android's installer.	ফাইল আর ক্লাউডে যেসব অ্যাপ ফাইলে ট্যাপ করেন, সেগুলোর জন্য। সেফ-এর অ্যাপ ফাইলে সব সময় অ্যান্ড্রয়েডের ইনস্টলারই ব্যবহার হয়।
 Cleaning	ক্লিন
 Large file size	বড় ফাইলের সাইজ
 App backups are saved in {} / Apps, or in Qefto Cloud → App backups.	অ্যাপের ব্যাকআপ থাকে {} / Apps ফোল্ডারে, অথবা Qefto ক্লাউড → App backups-এ।
@@ -1326,7 +1333,6 @@ Show one link	একটি লিংক দেখান
 Show all links	সব লিংক দেখান
 Expanded	খোলা
 Collapsed	গোটানো
-QR code for {}	{}-এর QR কোড
 Copy {}	{} কপি করুন
 # HubMark
 Joined	যুক্ত
@@ -1420,14 +1426,14 @@ Connect a device	ডিভাইস যুক্ত করুন
 Pairing happens once. On a Qefto phone: Hub › Scan QR code. In a browser: open the link above, then type the code.	একবার যুক্ত হলেই চলবে। Qefto আছে এমন ফোনে: হাব › QR কোড স্ক্যান। ব্রাউজারে: ওপরের লিংক খুলে কোডটি লিখুন।
 Pairing code	পেয়ারিং কোড
 Browser setup	ব্রাউজার সেটআপ
+Remote access	দূরবর্তী সংযোগ
+Reach this hub away from home with Tailscale	Tailscale দিয়ে পৃথিবীর যেকোনো প্রান্তে থেকেও এই হাব ব্যবহার করুন
 Connected with a pairing code. A session ends after four hours, or when you end it.	পেয়ারিং কোড দিয়ে যুক্ত। চার ঘণ্টা পর, কিংবা আপনি চাইলে আগেই সংযোগ শেষ হবে।
 Nobody yet. Tap Pairing code and scan it on the other phone, or type it in a browser.	এখনো কেউ নেই। পেয়ারিং কোড খুলে অন্য ফোনে স্ক্যান করুন, অথবা ব্রাউজারে লিখুন।
 Qefto phone	Qefto ফোন
 Browser	ব্রাউজার
 Everyone in this hub. Send to any of them in the Share tab.	এই হাবে যারা আছেন। শেয়ার ট্যাব থেকে যে কাউকে পাঠাতে পারেন।
 Runs the hub	হাব এই ফোনেই চলছে
-Remote access	দূরবর্তী সংযোগ
-Reach this hub away from home with Tailscale	Tailscale দিয়ে পৃথিবীর যেকোনো প্রান্তে থেকেও এই হাব ব্যবহার করুন
 Disconnect {}?	{} বিচ্ছিন্ন করবেন?
 Keep	থাকুক
 {} disconnected	{} বিচ্ছিন্ন হয়েছে
@@ -1460,7 +1466,6 @@ Its phone may be off, asleep or on another network. What it broadcasts comes bac
 Nobody is live	এখন কেউ লাইভ নেই
 When a device on this hub goes live, it shows here.	এই হাবের কোনো ডিভাইস লাইভ হলেই এখানে দেখা যাবে।
 Any device connected to the hub can go live, one broadcast each. A phone's videos come straight from that phone, not through the hub's.	হাবে যুক্ত যেকোনো ডিভাইস লাইভ হতে পারে, প্রতিটি একটি করে ব্রডকাস্ট। ফোনের ভিডিও সরাসরি ওই ফোন থেকেই আসে, হাবের ফোন হয়ে নয়।
-Scan to open	স্ক্যান করে খুলুন
 {} is connected over http://. It can come back over https:// with a new pairing code.	{} যুক্ত আছে http:// দিয়ে। নতুন পেয়ারিং কোড দিয়ে https://-এ আবার যুক্ত হতে পারবে।
 {} are connected over http://. They can come back over https:// with a new pairing code.	{} যুক্ত আছে http:// দিয়ে। নতুন পেয়ারিং কোড দিয়ে এগুলো https://-এ আবার যুক্ত হতে পারবে।
 Certificate saved. Install it as a trusted CA on the other device.	সার্টিফিকেট সেভ হয়েছে। অন্য ডিভাইসে এটি trusted CA হিসেবে ইনস্টল করুন।
@@ -1534,6 +1539,7 @@ Sending to {} devices. Follow it in Qefto › Share.	{}টি ডিভাইস
 {} can't be read.	{} পড়া যাচ্ছে না।	kept
 # HubService
 Local Hub	লোকাল হাব
+No Wi-Fi or hotspot, so no device can reach the hub	ওয়াই-ফাই বা হটস্পট নেই, তাই কোনো ডিভাইস হাবে পৌঁছাতে পারছে না
 Local sharing is on	হাব চালু আছে
 Qefto Local Hub	Qefto লোকাল হাব
 Stop hub	হাব বন্ধ করুন
@@ -2204,7 +2210,6 @@ Stopped, {} of {} uploaded	থামানো হয়েছে, {2}টির �
 Stopped, {} of {} done	থামানো হয়েছে, {2}টির মধ্যে {1}টি হয়েছে
 {} wants to send you this, {}	{} আপনাকে এটি পাঠাতে চায়, {}
 No connection. It goes on by itself when it's back	সংযোগ নেই। ফিরে এলে নিজে থেকেই আবার চলবে
-The hub isn't answering. It goes on by itself when it's back	হাব সাড়া দিচ্ছে না। সাড়া দিলে নিজে থেকেই আবার চলবে
 You declined	আপনি নেননি
 Sent, {}	পাঠানো হয়েছে, {}
 Saved in Received, {}	Received ফোল্ডারে সেভ হয়েছে, {}
@@ -2392,8 +2397,8 @@ This cloud was made by a newer Qefto. Update Qefto to open it.	এই ক্ল�
 # cloud/CloudDownloads
 The Safe is locked.	সেফ লক করা আছে।
 The cloud is locked.	ক্লাউড লক করা আছে।
-This file isn't in your cloud any more.	ফাইলটি আর আপনার ক্লাউডে নেই।
 Couldn't save {}.	{} সেভ করা গেল না।	kept
+This file isn't in your cloud any more.	ফাইলটি আর আপনার ক্লাউডে নেই।
 # cloud/CloudEngine
 This file has no key.	এই ফাইলের চাবি নেই।
 Telegram sent less of this file than asked.	টেলিগ্রাম ফাইলটির পুরোটা পাঠায়নি।

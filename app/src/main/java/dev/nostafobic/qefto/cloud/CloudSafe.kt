@@ -336,7 +336,7 @@ internal fun Cloud.forgetSafe() {
     safeIndexFile.delete()
     forgetSafeKeys()
     safeThumbs.clear()
-    place.cache(context, "safe-open").deleteRecursively()
+    dropSafeCopies(saves = true)
     safeState.value = SafePhase.NotSetUp
     versionState.update { it + 1 }
 }
@@ -383,7 +383,7 @@ internal fun Cloud.openForTest(cloud: CloudEngine?, safe: CloudEngine?, key: Byt
     versionState.update { it + 1 }
 }
 
-/** Locks the Safe: forgets its key, its previews and any file opened from it. */
+/** Locks the Safe: forgets its key, its previews and any file opened from it (one being saved to the phone finishes first). */
 fun Cloud.lockSafe() {
     dropStreams(CloudSpace.Safe)
     val wasOpen = safeEngine != null
@@ -392,7 +392,7 @@ fun Cloud.lockSafe() {
     dropSafeKey(open, stop = false)
     pendingSafe?.fill(0); pendingSafe = null
     safeThumbs.clear()
-    place.cache(context, "safe-open").deleteRecursively()
+    dropSafeCopies()
     if (wasOpen || safeState.value is SafePhase.Recovery) safeState.value = SafePhase.Locked()
 }
 

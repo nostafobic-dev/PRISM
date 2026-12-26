@@ -109,6 +109,7 @@ import dev.nostafobic.qefto.files.Category
 import dev.nostafobic.qefto.files.FileKind
 import dev.nostafobic.qefto.files.FileSort
 import dev.nostafobic.qefto.files.InstalledApp
+import dev.nostafobic.qefto.files.Installers
 import dev.nostafobic.qefto.files.PhoneFile
 import dev.nostafobic.qefto.files.PhoneFiles
 import dev.nostafobic.qefto.files.installedApks
@@ -175,13 +176,15 @@ internal fun rememberFilesAccess(): Boolean {
 
 /**
  * Installs an app file (.apk, .apks, .xapk) with QEFTO's own installer (N-43): asks for "Install unknown apps" the
- * first time, then reports how it went.
+ * first time, then reports how it went. 2.2.1: or hands it to the installer the phone has besides Android's
+ * ([Installers]), asking once which. [own]: always the first way (a file from the Safe stays in Qefto).
  */
 @Composable
-internal fun rememberInstaller(): (File, String) -> Unit {
+internal fun rememberInstaller(own: Boolean = false): (File, String) -> Unit {
     val context = LocalContext.current
     val toast = LocalToast.current
     val scope = rememberCoroutineScope()
+    var asking by remember { mutableStateOf<Pair<File, String>?>(null) }
     val state by dev.nostafobic.qefto.files.ApkInstaller.status.collectAsState()
     LaunchedEffect(state) {
         when (val s = state) {
@@ -190,8 +193,8 @@ internal fun rememberInstaller(): (File, String) -> Unit {
             else -> Unit
         }
     }
-    return remember(context) {
-        { file, name ->
+    val withAndroid = remember(context) {
+        { file: File, name: String ->
             if (!dev.nostafobic.qefto.files.ApkInstaller.allowed(context)) {
                 toast.show(tr("Allow Qefto to install apps, then tap the file again"), tr("Allow")) {
                     runCatching { context.startActivity(dev.nostafobic.qefto.files.ApkInstaller.allowIntent(context)) }
@@ -201,9 +204,36 @@ internal fun rememberInstaller(): (File, String) -> Unit {
                 toast.show(tr("Preparing {}…", name))
                 runCatching { dev.nostafobic.qefto.files.ApkInstaller.install(context, file, name) }
             }
+            Unit
+        }
+    }
+    val store = remember(context) { GrabStore.get(context) }
+    fun hand(file: File, name: String, app: Installers.Other) {
+        // One that doesn't take a bundle (.apks, .xapk) leaves it to Android's.
+        val bundle = !file.extension.equals("apk", ignoreCase = true)
+        if (!runCatching { Installers.open(context, GrabFiles.uriFor(context, file), bundle, app.pkg) }.getOrDefault(false)) withAndroid(file, name)
+    }
+    asking?.let { (file, name) ->
+        val others = remember(file) { Installers.others(context) }
+        dev.nostafobic.qefto.design.ChoiceSheet(tr("Install apps with"), "", installerChoices(others), { asking = null }) { pick ->
+            store.setPreferences { it.copy(installer = pick) }
+            val app = others.firstOrNull { it.pkg == pick }
+            if (app == null) withAndroid(file, name) else { hand(file, name, app); toast.show(tr("{} installs apps from now on. Change it in You › Settings › Files", app.name)) }
+        }
+    }
+    return remember(context, own) {
+        { file, name ->
+            when (val way = if (own) Installers.Way.Android else Installers.way(context, store.settings.value.installer)) {
+                Installers.Way.Android -> withAndroid(file, name)
+                is Installers.Way.App -> hand(file, name, way.other)
+                is Installers.Way.Ask -> asking = file to name
+            }
         }
     }
 }
+
+/** Who can install apps, as a choice: Android's installer first. */
+private fun installerChoices(others: List<Installers.Other>) = listOf(Installers.ANDROID to tr("Android's installer")) + others.map { it.pkg to it.name }
 
 @Composable
 internal fun AccessGate(title: String, onBack: (() -> Unit)? = null, extra: @Composable () -> Unit = {}) {
@@ -1572,6 +1602,13 @@ private fun FilesSettingsPage(store: GrabStore, prefs: Preferences, granted: Boo
                 PlaybackMemory.forgetAll(context)
                 toast.show(tr("The player forgot what you watched"))
             }, Modifier.fillMaxWidth(), icon = R.drawable.ic_clean, kind = ButtonKind.Secondary)
+        }
+        // 2.2.1: only where there's another installer to choose.
+        val installers = remember { Installers.others(context) }
+        if (installers.isNotEmpty()) SectionCard(tr("Installing apps"), icon = R.drawable.ic_apps) {
+            GlassSelect(tr("Install apps with"), prefs.installer.takeIf { it == Installers.ANDROID || installers.any { app -> app.pkg == it } }.orEmpty(),
+                listOf("" to tr("Ask")) + installerChoices(installers), { v -> store.setPreferences { it.copy(installer = v) } }, Modifier.fillMaxWidth())
+            Note(tr("For app files you tap in Files and in your Cloud. App files in the Safe always use Android's installer."))
         }
         SectionCard(tr("Cleaning"), icon = R.drawable.ic_clean) {
             GlassSelect(tr("Large file size"), prefs.largeMb.toString(), listOf(50, 100, 250, 500, 1024).map { it.toString() to num(if (it >= 1024) "${it / 1024} GB" else "$it MB") },

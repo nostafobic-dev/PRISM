@@ -129,13 +129,13 @@ Show all
 Show
 Didn't go
 Now
+Stop {}
 Not sent
 Next
 Leave out {}
 Save
 Save {}
 Play
-Stop {}
 Retry
 This page was opened again. Choose the same files to go on.
 Choose files
