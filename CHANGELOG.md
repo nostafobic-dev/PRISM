@@ -24,6 +24,7 @@ A round of fixes from using 2.2.0, and a Broadcast page that fits more. Not trie
 - **The order of a broadcast's videos is at the bottom left,** across from +, and the search has its row for itself. The page you watch on has it there too.
 - **The hub's addresses have a copy button and no QR code.** The pairing code's QR carries the address too: a phone's camera opens the page with the code filled in.
 - **Remote access stands above the devices** on the Hub page, so a long list of them doesn't push it down.
+- **Privacy policy:** the point on when the Safe locks now also names files being saved from it to the phone: they finish, with only their own key. Nothing else in it changed, so Qefto doesn't ask you to agree again.
 
 **Test this**
 - **The view switch:** on Broadcast, Share, Clean, Library, Queue and Backup it should stand beside the title; on Transfers and Settings in a row under it. Tap it, drag its highlight, and try it in Bangla.
