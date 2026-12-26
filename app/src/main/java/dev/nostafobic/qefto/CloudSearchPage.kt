@@ -30,7 +30,6 @@ import dev.nostafobic.qefto.cloud.CloudNode
 import dev.nostafobic.qefto.cloud.CloudSpace
 import dev.nostafobic.qefto.cloud.cover
 import dev.nostafobic.qefto.cloud.engineFor
-import dev.nostafobic.qefto.cloud.fetchToCache
 import dev.nostafobic.qefto.cloud.location
 import dev.nostafobic.qefto.cloud.saveAll
 import dev.nostafobic.qefto.cloud.search
@@ -41,12 +40,10 @@ import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.LocalToast
 import dev.nostafobic.qefto.design.MenuItem
 import dev.nostafobic.qefto.design.Note
-import dev.nostafobic.qefto.design.told
 import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.ui.shell.LargeTitle
 import dev.nostafobic.qefto.ui.shell.PageIntro
 import dev.nostafobic.qefto.ui.shell.QeftoLazyPage
-import kotlinx.coroutines.launch
 
 /**
  * Finds files and folders in the cloud by name. The Safe isn't searched. rc33 (owner's suggestion 1, N-306/N-307):
@@ -89,11 +86,19 @@ internal fun CloudSearchPage(cloud: Cloud, prefs: Preferences, openFolder: (acco
     val fly = dev.nostafobic.qefto.design.LocalFlyFx.current
     val bounds = remember { HashMap<String, androidx.compose.ui.geometry.Rect>() }
     fun keyOf(owner: Cloud, node: CloudNode) = owner.accountId + ":" + node.id
+    // 2.2.1: what Qefto can't show is asked about and says how far it is, as in the explorer; it was downloaded without a sign.
+    val opener = rememberCloudOpener(prefs) { from, node -> bounds[keyOf(from, node)] }
+    /** beta32: a song or video streams. 2.2.1: with the others found after it, as a folder's; it played alone, so Next did nothing. */
+    fun play(owner: Cloud, node: CloudNode) {
+        val queue = results.filter { it.second.kind == node.kind }
+        PlayerActivity.open(context, queue.map { (from, n) -> dev.nostafobic.qefto.cloud.CloudStreams.uri(CloudSpace.Cloud, n, from.accountId) }, queue.map { it.second.name },
+            queue.indexOfFirst { keyOf(it.first, it.second) == keyOf(owner, node) }.coerceAtLeast(0))
+    }
     /** 2.2.1: a photo opens in Qefto's viewer, as in the explorer, swiping through the others it found; it went to another app. */
     fun showPictures(owner: Cloud, node: CloudNode) {
         val pictures = results.filter { it.second.kind == CloudNode.Kind.Image }
         viewer.show(pictures.map { (from, n) ->
-            cloudPhoto(context, scope, from, n, CloudSpace.Cloud, keyOf(from, n)) {
+            cloudPhoto(context, scope, from, n, CloudSpace.Cloud, toast, keyOf(from, n)) {
                 fly.fly(R.drawable.ic_download, "tab:cloud-backup")
                 val where = prefs.destination.label
                 from.saveAll(listOf(n to emptyList()), prefs.destination, CloudSpace.Cloud) { r -> savedNote(r, where)?.let { (text, error) -> toast.show(text, error = error) } }
@@ -172,19 +177,11 @@ internal fun CloudSearchPage(cloud: Cloud, prefs: Preferences, openFolder: (acco
                         if (selecting) pick(owner, node)
                         else if (node.folder) openFolder(owner.accountId, node.id)
                         else if (node.kind == CloudNode.Kind.Image) showPictures(owner, node)
-                        // beta32: a song found by search streams too (beta33: and a video).
-                        else if (node.kind == CloudNode.Kind.Audio || node.kind == CloudNode.Kind.Video)
-                            PlayerActivity.open(context, listOf(dev.nostafobic.qefto.cloud.CloudStreams.uri(CloudSpace.Cloud, node, owner.accountId)), listOf(node.name))
-                        else scope.launch {
-                            runCatching {
-                                val file = owner.fetchToCache(node)
-                                if (dev.nostafobic.qefto.files.ApkInstaller.installable(node.name)) install(file, node.name.substringBeforeLast('.'))
-                                else if (node.kind == CloudNode.Kind.Video || node.kind == CloudNode.Kind.Audio)
-                                    PlayerActivity.open(context, listOf(GrabFiles.uriFor(context, file)), listOf(node.name))
-                                else GrabFiles.open(context, GrabFiles.uriFor(context, file), node.name)
-                            }.onFailure { if (it !is kotlinx.coroutines.CancellationException) toast.show(it.message?.let(::told) ?: tr("Couldn't open {}.", node.name), error = true) }
-                        }
-                    }, onLongClick = { hold(owner, node) }, bounds = { bounds[keyOf(owner, node)] = it })
+                        else if (node.kind == CloudNode.Kind.Audio || node.kind == CloudNode.Kind.Video) play(owner, node)
+                        else if (dev.nostafobic.qefto.files.ApkInstaller.installable(node.name))
+                            opener.fetching(owner, node, CloudSpace.Cloud) { file -> install(file, node.name.substringBeforeLast('.')) }
+                        else opener.ask(owner, node)
+                    }, onLongClick = { hold(owner, node) }, bounds = { bounds[keyOf(owner, node)] = it }, opening = opener.row(owner, node, CloudSpace.Cloud))
                 }
             }
             }
@@ -192,15 +189,11 @@ internal fun CloudSearchPage(cloud: Cloud, prefs: Preferences, openFolder: (acco
     }
     CloudSelectionTools(selCloud, prefs, CloudSpace.Cloud, selecting, selected, ::stop, shown = mine, here = here,
         moveToSafe = { ids -> moveToSafe(selCloud.accountId, ids) },
-        openElsewhere = { node ->
-            scope.launch {
-                runCatching { openGrowing(view, GrabFiles.uriFor(context, selCloud.fetchToCache(node)), node.name, null) }
-                    .onFailure { if (it !is kotlinx.coroutines.CancellationException) toast.show(it.message?.let(::told) ?: tr("Couldn't open {}.", node.name), error = true) }
-            }
-        },
+        openElsewhere = { node -> opener.elsewhere(selCloud, node, CloudSpace.Cloud) },
         extra = listOfNotNull(one?.let { node ->
             MenuItem(R.drawable.ic_folder, tr("Show in folder")) { val from = selCloud.accountId; stop(); openFolder(from, node.parent) }
         }))
+    CloudAskDialog(opener, prefs)
 }
 
 /** rc33: whether Search looks in all accounts (while QEFTO runs; a switch of account keeps it). */

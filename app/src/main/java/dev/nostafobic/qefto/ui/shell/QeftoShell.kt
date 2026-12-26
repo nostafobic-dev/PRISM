@@ -131,6 +131,11 @@ class TitleCollapse { var progress by mutableFloatStateOf(0f) }
 
 val LocalTitleCollapse = staticCompositionLocalOf { TitleCollapse() }
 
+/** Where notices and messages stand: under the status bar, at ColorOS's margins. */
+@Composable
+internal fun Modifier.noticePlace(): Modifier = windowInsetsPadding(dev.nostafobic.qefto.design.steadyStatusBars)
+    .padding(start = NOTICE_SIDE, end = NOTICE_SIDE, top = NOTICE_UNDER_BAR)
+
 /**
  * The app frame (N-39): the current side's tabs on the page field, a floating top bar (side button on the left,
  * profile on the right) and the side's tab bar. Turning to another side swings the pages round like the faces of a
@@ -149,6 +154,8 @@ fun QeftoScaffold(
     mini: (@Composable (Modifier) -> Unit)? = null,
     /** rc4: QEFTO's own notices (files sent to this phone, hub texts, broadcasts), on the frosted glass above the toasts. */
     notices: @Composable () -> Unit = {},
+    /** 2.2.1: the picture viewer is over the frame and shows [toast] itself. */
+    covered: Boolean = false,
     /** rc11: true while a side change should swap at once instead of turning (the sides menu's grown piece hides it). */
     instantTurn: () -> Boolean = { false },
     /** 2.0.1 part 5 (item 12): a tip, rising above the tab bar (and the mini player) while the page has no bars of its own. */
@@ -230,7 +237,7 @@ fun QeftoScaffold(
                     }
                 } }
             },
-            chrome = { Chrome(tabs, lit.route, onSelect, toast, topStart, topEnd, mini, bars, notices, tip) },
+            chrome = { Chrome(tabs, lit.route, onSelect, toast, topStart, topEnd, mini, bars, notices, covered, tip) },
         )
     }
 }
@@ -266,7 +273,7 @@ private fun SideFace(page: Destination, reduced: Boolean, swipe: dev.nostafobic.
 private fun BoxScope.Chrome(
     tabs: List<GlassTab>, selected: String, onSelect: (String) -> Unit, toast: ToastState,
     topStart: @Composable () -> Unit, topEnd: @Composable () -> Unit, mini: (@Composable (Modifier) -> Unit)?, bars: ShellBars,
-    notices: @Composable () -> Unit, tip: (@Composable (Modifier) -> Unit)? = null,
+    notices: @Composable () -> Unit, covered: Boolean, tip: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val background = QeftoColors.Background
     // rc10 (owner's shot: the top bar showed sharp through the notice card): the strips and the top bar are recorded as
@@ -310,10 +317,9 @@ private fun BoxScope.Chrome(
     // beta98 (owner: toasts "like an iOS 27 type notification"): from the top, over the top bar. rc4: a notice and a
     // toast showing together stack (the notice first) on the frosted glass, never on top of each other.
     // rc9: at ColorOS's margins (measured from the owner's screenshots).
-    androidx.compose.foundation.layout.Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().windowInsetsPadding(dev.nostafobic.qefto.design.steadyStatusBars)
-        .padding(start = NOTICE_SIDE, end = NOTICE_SIDE, top = NOTICE_UNDER_BAR)) {
+    androidx.compose.foundation.layout.Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().noticePlace()) {
         notices()
-        GlassToastHost(toast)
+        if (!covered) GlassToastHost(toast)
     }
     // beta22: the mini player rises out of the tab bar and sinks back into it.
     val shown = remember { androidx.compose.runtime.mutableStateOf<(@Composable (Modifier) -> Unit)?>(null) }

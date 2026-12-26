@@ -55,6 +55,11 @@ internal object About {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
     }.getOrDefault(false)
 
+    /** 2.2.1: a link someone sent, or one of Qefto's own: said when nothing on the phone opens it; the button did nothing. */
+    fun openOrSay(context: Context, toast: dev.nostafobic.qefto.design.ToastState, url: String) {
+        if (!open(context, url)) toast.show(tr("No app on this phone can open this link"), error = true)
+    }
+
     fun email(context: Context): Boolean = runCatching {
         context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$EMAIL")).putExtra(Intent.EXTRA_SUBJECT, "Qefto")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true

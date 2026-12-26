@@ -79,7 +79,7 @@ android {
         // Android 11 and newer; built and tuned for Android 16.
         minSdk = 30
         targetSdk = 36
-        versionCode = 384
+        versionCode = 385
         versionName = "2.2.1"
         // QEFTO Cloud (N-31): an optional Telegram app ID baked into the build, from local.properties
         // (qefto.telegramApiId / qefto.telegramApiHash) or the environment. Never committed. Without one, the app

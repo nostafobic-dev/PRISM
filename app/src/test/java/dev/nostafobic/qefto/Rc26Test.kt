@@ -14,7 +14,7 @@ import dev.nostafobic.qefto.cloud.CloudTransferException
 import dev.nostafobic.qefto.cloud.clearFinished
 import dev.nostafobic.qefto.cloud.fetchToCache
 import dev.nostafobic.qefto.cloud.makeFolder
-import dev.nostafobic.qefto.cloud.move
+import dev.nostafobic.qefto.cloud.moveMany
 import dev.nostafobic.qefto.cloud.openForTest
 import dev.nostafobic.qefto.cloud.rename
 import dev.nostafobic.qefto.cloud.stopOne
@@ -157,7 +157,7 @@ class Rc26Test {
         cloud.makeFolder(videos.id, "Photos", true) { answers += it }
         until(what = "the inner Photos") { answers.size == 1 }
         val inner = engine.index.children(videos.id).single()
-        cloud.move(inner.id, CloudIndex.ROOT)
+        cloud.moveMany(listOf(inner.id), CloudIndex.ROOT, "Cloud Explorer")
         until(what = "the move") { engine.index.get(inner.id)!!.parent == CloudIndex.ROOT }
         assertEquals("Photos (2)", engine.index.get(inner.id)!!.name)
     }

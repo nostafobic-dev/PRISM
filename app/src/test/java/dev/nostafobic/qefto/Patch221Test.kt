@@ -276,7 +276,10 @@ class Patch221Test {
         // What Cloud's own viewer offers: save it, delete it, and another app when it's asked for.
         val item = viewer.items[viewer.start]
         assertTrue(item.save != null && item.openElsewhere != null)
-        assertTrue(runBlocking { item.delete!!() })
+        // The cloud answers on the main thread, which is this one: it's let run meanwhile.
+        val gone = CoroutineScope(Dispatchers.IO).async { item.delete!!() }
+        until { gone.isCompleted }
+        assertEquals(true, runBlocking { gone.await() })
         until { nodes.count { engine.index.get(it.id) != null } == 3 }
     }
 

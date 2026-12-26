@@ -25,7 +25,7 @@ import dev.nostafobic.qefto.cloud.deleteMany
 import dev.nostafobic.qefto.cloud.engineFor
 import dev.nostafobic.qefto.cloud.fetchToCache
 import dev.nostafobic.qefto.cloud.location
-import dev.nostafobic.qefto.cloud.move
+import dev.nostafobic.qefto.cloud.moveMany
 import dev.nostafobic.qefto.cloud.rename
 import dev.nostafobic.qefto.cloud.saveAll
 import dev.nostafobic.qefto.design.ButtonKind
@@ -123,10 +123,12 @@ internal fun CloudSelectionTools(
             val uris = ArrayList(ready.map { GrabFiles.uriFor(context, it.first) })
             val intent = if (uris.size == 1) android.content.Intent(android.content.Intent.ACTION_SEND).putExtra(android.content.Intent.EXTRA_STREAM, uris[0]).setType(GrabFiles.mimeType(ready[0].second))
                 else android.content.Intent(android.content.Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(android.content.Intent.EXTRA_STREAM, uris).setType("*/*")
+            // 2.2.1: some that couldn't be had were left out, and a sheet that didn't open was no news either.
+            if (ready.size < files.size) toast.show(tr("{} of {} files couldn't be downloaded, so they're left out.", files.size - ready.size, files.size), error = true)
             runCatching {
                 context.startActivity(android.content.Intent.createChooser(intent.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION), tr("Share"))
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
+            }.onFailure { toast.show(tr("Couldn't share them. Try fewer at once."), error = true) }
         }
     }
 
@@ -253,10 +255,17 @@ internal fun CloudSelectionTools(
             moving = false
             val list = ids.mapNotNull { index?.get(it) }.filter { it.parent != target }
             stop()
-            list.forEach { cloud.move(it.id, target, space) }
-            dev.nostafobic.qefto.design.QeftoHaptics.confirm(view)
             val name = if (target == CloudIndex.ROOT) (if (safe) tr("Safe") else tr("Cloud Explorer")) else index?.get(target)?.name.orEmpty()
-            toast.show(if (list.isEmpty()) tr("Already there") else tr("Moved to {}", name))
+            if (list.isEmpty()) toast.show(tr("Already there"))
+            else cloud.moveMany(list.map { it.id }, target, name, space) { moved, stopped ->
+                if (!stopped && moved == list.size) dev.nostafobic.qefto.design.QeftoHaptics.confirm(view)
+                toast.show(when {
+                    stopped -> tr("Moving stopped")
+                    moved == list.size -> tr("Moved to {}", name)
+                    list.size == 1 -> tr("Couldn't move {}.", list[0].name)
+                    else -> tr("Moved {} of {}. Some couldn't be moved there.", moved, list.size)
+                }, error = !stopped && moved < list.size)
+            }
         }
     }
     renaming?.let { node ->

@@ -281,6 +281,7 @@ internal fun Working(text: String) {
 @Composable
 private fun AppIdStep(cloud: Cloud, error: String) {
     val context = LocalContext.current
+    val toast = dev.nostafobic.qefto.design.LocalToast.current
     var id by rememberSaveable { mutableStateOf("") }
     var hash by rememberSaveable { mutableStateOf("") }
     GlassPanel {
@@ -289,7 +290,7 @@ private fun AppIdStep(cloud: Cloud, error: String) {
         Step(1, tr("Open my.telegram.org in a browser and sign in with your phone number. Telegram sends the code to your Telegram app."))
         Step(2, tr("Tap API development tools. Fill in App title: Qefto, Short name: qefto, Platform: Android. Leave the rest empty and tap Create application."))
         Step(3, tr("Copy api_id and api_hash into the fields below."))
-        GlassButton(tr("Open my.telegram.org"), { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://my.telegram.org")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+        GlassButton(tr("Open my.telegram.org"), { About.openOrSay(context, toast, "https://my.telegram.org") },
             icon = R.drawable.ic_link, kind = ButtonKind.Link)
         GlassField(id, { id = latinDigits(it).filter(Char::isDigit).take(12) }, Modifier.fillMaxWidth(), label = "api_id", placeholder = "1234567",
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))

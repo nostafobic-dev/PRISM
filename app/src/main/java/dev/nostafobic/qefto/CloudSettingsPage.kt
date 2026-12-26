@@ -140,7 +140,12 @@ internal fun PhoneSpacePanel(cloud: Cloud) {
                     val indexes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         accounts.mapNotNull { id -> dev.nostafobic.qefto.cloud.Cloud.of(context, id).knownIndex()?.let { id to it } }
                     }
-                    val list = runCatching { dev.nostafobic.qefto.cloud.PhoneSpace.copiesIn(indexes, dev.nostafobic.qefto.files.PhoneFiles.root) { n, of -> checking = n to of } }.getOrDefault(emptyList())
+                    val list = runCatching { dev.nostafobic.qefto.cloud.PhoneSpace.copiesIn(indexes, dev.nostafobic.qefto.files.PhoneFiles.root) { n, of -> checking = n to of } }.getOrElse { e ->
+                        // 2.2.1: a check that broke off said "Nothing to free".
+                        checking = null
+                        if (e !is kotlinx.coroutines.CancellationException) toast.show(tr("Couldn't check the files. Try again."), error = true)
+                        return@launch
+                    }
                     checking = null
                     if (list.isEmpty()) toast.show(if (many) tr("Nothing to free: no file on this phone has a copy in your accounts' clouds") else tr("Nothing to free: no file on this phone has a copy in your cloud")) else found = FreeUp(list)
                 }
@@ -151,7 +156,11 @@ internal fun PhoneSpacePanel(cloud: Cloud) {
             val engine = cloud.engine ?: return@GlassButton
             scope.launch {
                 looking = true
-                val list = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dev.nostafobic.qefto.cloud.PhoneSpace.phoneBackups(context, cloud.place, engine.index) } }.getOrDefault(emptyList())
+                val list = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dev.nostafobic.qefto.cloud.PhoneSpace.phoneBackups(context, cloud.place, engine.index) } }.getOrElse { e ->
+                    looking = false
+                    if (e !is kotlinx.coroutines.CancellationException) toast.show(tr("Couldn't check the files. Try again."), error = true)
+                    return@launch
+                }
                 looking = false
                 if (list.isEmpty()) toast.show(tr("No backups from this phone in your cloud")) else mine = list
             }

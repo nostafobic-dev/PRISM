@@ -152,7 +152,7 @@ private fun noticeActions(notice: RoomNotices.Notice): List<BannerAction> {
         is RoomNotices.Text -> listOfNotNull(
             RoomNotices.link(notice.text)?.let { url ->
                 BannerAction(R.drawable.ic_link, tr("Open")) {
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url)) }
+                    About.openOrSay(context, toast, url.toString())
                     RoomNotices.dismiss(notice.key)
                 }
             },

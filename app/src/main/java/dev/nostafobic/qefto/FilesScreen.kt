@@ -70,6 +70,7 @@ import androidx.compose.foundation.clickable
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.nostafobic.qefto.cloud.Cloud
 import dev.nostafobic.qefto.cloud.CloudPhase
+import dev.nostafobic.qefto.cloud.authError
 import dev.nostafobic.qefto.cloud.engineFor
 import dev.nostafobic.qefto.cloud.ensureFolder
 import dev.nostafobic.qefto.cloud.knownIndex
@@ -670,7 +671,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
         }
     }
     }
-    if (newFolder && folder != null) NameDialog(tr("New folder"), "", tr("Create"), { newFolder = false }) { name ->
+    if (newFolder && folder != null) NameDialog(tr("New folder"), "", tr("Create"), { newFolder = false }, taken = { phoneNameTaken(folder, it) }) { name ->
         newFolder = false
         if (PhoneFiles.makeFolder(folder, name) == null) toast.show(tr("Couldn't create that folder."), error = true) else reload++
     }
@@ -741,13 +742,13 @@ private fun PhoneSelectionTools(selecting: Boolean, selected: SnapshotStateList<
                     folders.isNotEmpty() && upload == null -> {
                         stop()
                         asking = FolderUpload(folders, dev.nostafobic.qefto.cloud.CloudSpace.Cloud, if (folders.size == 1) folders[0].name else tr("these folders")) { moves ->
-                            sendToCloud(context, list, null, folders, moves)
+                            sendToCloud(context, list, null, folders, moves) { toast.show(it, error = true) }
                             fly.fly(R.drawable.ic_cloud_upload, "logo")
                             toast.show(uploadMessage(list, folders))
                         }
                     }
                     else -> {
-                        sendToCloud(context, list, upload, folders); stop()
+                        sendToCloud(context, list, upload, folders) { toast.show(it, error = true) }; stop()
                         fly.fly(R.drawable.ic_cloud_upload, if (upload != null) "tab:cloud-backup" else "logo")
                         toast.show(uploadMessage(list, folders))
                     }
@@ -795,7 +796,7 @@ private fun PhoneSelectionTools(selecting: Boolean, selected: SnapshotStateList<
                     when {
                         list.isEmpty() -> toast.show(tr("Nothing to share: the folders are empty."))
                         list.size > PHONE_SHARE_LIMIT -> toast.show(tr("That's {} files: share up to {} at once, or make a ZIP.", list.size, PHONE_SHARE_LIMIT), error = true)
-                        else -> shareFiles(context, list)
+                        else -> shareFiles(context, list) { toast.show(tr("Couldn't share them. Try fewer at once."), error = true) }
                     }
                 }
             },
@@ -891,7 +892,7 @@ private fun PhoneSelectionTools(selecting: Boolean, selected: SnapshotStateList<
         }
     }
     renaming?.let { file ->
-        NameDialog(tr("Rename"), file.name, tr("Rename"), { renaming = null }) { name ->
+        NameDialog(tr("Rename"), file.name, tr("Rename"), { renaming = null }, taken = { name -> file.parentFile?.let { phoneNameTaken(it, name, except = file) } }) { name ->
             renaming = null
             if (PhoneFiles.rename(context, file, name) == null) toast.show(tr("Couldn't rename it. The name may already be used."), error = true)
             else { stop(); changed() }
@@ -987,25 +988,35 @@ private fun FolderPicker(title: String, action: String, start: File, dismiss: ()
             }
         }
     }
-    if (creating) NameDialog(tr("New folder"), "", tr("Create"), { creating = false }) { name ->
+    if (creating) NameDialog(tr("New folder"), "", tr("Create"), { creating = false }, taken = { phoneNameTaken(at, it) }) { name ->
         creating = false
         val made = PhoneFiles.makeFolder(at, name)
         if (made == null) toast.show(tr("Couldn't create that folder."), error = true) else at = made
     }
 }
 
+/** Why [name] can't be used in [folder] ([except]: the file being renamed), as the cloud's dialogs say it; null when it's free. */
+private fun phoneNameTaken(folder: File, name: String, except: File? = null): String? =
+    PhoneFiles.taken(folder, name, except)?.let { if (it.isDirectory) tr("A folder called “{}” is already here. Choose another name.", it.name) else tr("A file called “{}” is already here. Choose another name.", it.name) }
+
 private fun cloudReady(context: android.content.Context) = Cloud.get(context).phase.value is CloudPhase.Ready
 
 /** Sends files to the cloud: to [upload]'s folder when given, otherwise to "From phone". */
 private fun sendToCloud(context: android.content.Context, files: List<File>, upload: ((List<File>, List<File>) -> Unit)?, folders: List<File> = emptyList(),
-    moves: Map<String, String> = emptyMap()) {
+    moves: Map<String, String> = emptyMap(), failed: (String) -> Unit) {
     if (upload != null) { upload(files, folders); return }
     val cloud = Cloud.get(context)
+    // 2.2.1: told to the person; "Uploading…" stood there and nothing came.
+    fun tell(e: Throwable) {
+        if (e is kotlinx.coroutines.CancellationException) return
+        QeftoLog.w("cloud", "An upload couldn't start: ${e.javaClass.simpleName}")
+        failed(told(cloud.authError(e)))
+    }
     kotlinx.coroutines.MainScope().launch {
-        val folder = runCatching { cloud.ensureFolder(listOf(FROM_PHONE)) }.getOrNull() ?: return@launch
+        val folder = runCatching { cloud.ensureFolder(listOf(FROM_PHONE)) }.onFailure(::tell).getOrNull() ?: return@launch
         if (files.isNotEmpty()) cloud.uploadFiles(files, folder)
         // beta56: each folder as a folder under From phone, with its sub-folders.
-        folders.forEach { runCatching { cloud.uploadFolder(it, listOf(FROM_PHONE), moves = moves) }.onFailure { e -> QeftoLog.w("cloud", "Folder upload: ${e.javaClass.simpleName}") } }
+        folders.forEach { runCatching { cloud.uploadFolder(it, listOf(FROM_PHONE), moves = moves) }.onFailure(::tell) }
     }
 }
 
@@ -1037,14 +1048,14 @@ internal fun phoneFilesOf(picks: List<File>): List<File> = picks.flatMap { pick 
     else listOf(pick).filter { it.isFile }
 }.distinctBy { it.path }
 
-private fun shareFiles(context: android.content.Context, files: List<File>) {
+private fun shareFiles(context: android.content.Context, files: List<File>, failed: () -> Unit) {
     val uris = ArrayList(files.filter { it.isFile }.map { GrabFiles.uriFor(context, it) })
     if (uris.isEmpty()) return
     val intent = if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0]).setType(GrabFiles.mimeType(files[0].name))
     else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris).setType("*/*")
     runCatching {
         context.startActivity(Intent.createChooser(intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), tr("Share")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }
+    }.onFailure { failed() }
 }
 
 /** Whether a phone file is already in QEFTO Cloud (same name and size), for the cloud mark on rows (beta11). */
@@ -1106,6 +1117,7 @@ private fun FilesSearchPage(prefs: Preferences) {
     val toast = LocalToast.current
     val view = androidx.compose.ui.platform.LocalView.current
     val searchViewer = rememberImageViewer()
+    val bounds = remember { HashMap<String, androidx.compose.ui.geometry.Rect>() }
     val page = dev.nostafobic.qefto.design.LocalPagePlace.current
     var text by rememberSaveable { mutableStateOf("") }
     val starred by Starred.paths.collectAsState()
@@ -1157,16 +1169,20 @@ private fun FilesSearchPage(prefs: Preferences) {
                             file.kind == FileKind.Apk -> install(file.file, file.name.substringBeforeLast('.'))
                             file.kind == FileKind.Image -> {
                                 val pictures = list.filter { it.kind == FileKind.Image }
-                                searchViewer.showPhone(context, pictures.map { it.file }, pictures.indexOfFirst { it.path == file.path }, { null }, page) {}
+                                // 2.2.1: it grows from its row, and one deleted there leaves the list.
+                                searchViewer.showPhone(context, pictures.map { it.file }, pictures.indexOfFirst { it.path == file.path }, { bounds[it] }, page) { reload++ }
                             }
-                            file.kind == FileKind.Video || file.kind == FileKind.Audio ->
-                                PlayerActivity.open(context, listOf(GrabFiles.uriFor(context, file.file)), listOf(file.name))
-                            else -> runCatching { GrabFiles.open(context, GrabFiles.uriFor(context, file.file), file.name) }
+                            // 2.2.1: with the others found after it, as in a folder; it played alone, so Next did nothing.
+                            file.kind == FileKind.Video || file.kind == FileKind.Audio -> {
+                                val media = list.filter { it.kind == file.kind }
+                                PlayerActivity.open(context, media.map { GrabFiles.uriFor(context, it.file) }, media.map { it.name }, media.indexOfFirst { it.path == file.path }.coerceAtLeast(0))
+                            }
+                            else -> runCatching { openGrowing(view, GrabFiles.uriFor(context, file.file), file.name, bounds[file.path]) }
                                 .onFailure { toast.show(tr("No app here opens {}.", file.name), error = true) }
                         }
                     }, detail = file.path.removePrefix(PhoneFiles.root.path).trimStart('/').substringBeforeLast('/', tr("Internal storage")),
                         // rc38: holding a result picks it.
-                        onLongClick = { if (!selecting) { selecting = true; selected.add(file.path) } else toggle(file) })
+                        onLongClick = { if (!selecting) { selecting = true; selected.add(file.path) } else toggle(file) }, bounds = { bounds[file.path] = it })
                     }
                 }
             }
@@ -1263,7 +1279,8 @@ private fun Duplicates() {
         job?.cancel()
         job = scope.launch {
             val shown = launch { delay(250); progress = 0 to 0 }
-            val found = runCatching { PhoneFiles.duplicates(context) { done, total -> if (progress != null) progress = done to total } }.getOrNull()
+            val found = runCatching { PhoneFiles.duplicates(context) { done, total -> if (progress != null) progress = done to total } }
+                .onFailure { if (it !is kotlinx.coroutines.CancellationException) toast.show(tr("Couldn't check the files. Try again."), error = true) }.getOrNull()
             shown.cancel()
             progress = null
             if (found != null) {
@@ -1434,11 +1451,15 @@ private fun AppsPage(prefs: Preferences) {
         scope.launch {
             var saved = 0
             val cloud = Cloud.get(context)
-            val folder = if (toCloud) runCatching { cloud.ensureFolder(listOf("App backups")) }.getOrNull() else null
+            // 2.2.1: without that folder they were saved on the phone and called uploaded.
+            val folder = if (!toCloud) null else runCatching { cloud.ensureFolder(listOf("App backups")) }.getOrElse { e ->
+                if (e !is kotlinx.coroutines.CancellationException) toast.show(told(cloud.authError(e)), error = true)
+                return@launch
+            }
             for ((i, app) in targets.withIndex()) {
                 working = tr("Backing up {} ({} of {})…", app.label, i + 1, targets.size)
                 val file = runCatching { AppBackup.export(context, app) }.getOrNull() ?: continue
-                if (toCloud && folder != null) { cloud.uploadFiles(listOf(file), folder) { f, _ -> f.delete() }; saved++ }
+                if (folder != null) { cloud.uploadFiles(listOf(file), folder) { f, _ -> f.delete() }; saved++ }
                 else runCatching {
                     withContext(Dispatchers.IO) { GrabFiles.publish(context, file, prefs.destination.copy(section = "Apps"), file.name) }
                 }.onSuccess { saved++ }.also { file.delete() }

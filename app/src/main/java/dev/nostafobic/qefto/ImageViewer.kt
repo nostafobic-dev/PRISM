@@ -112,8 +112,8 @@ internal class ViewerItem(
     val share: (() -> Unit)? = null,
     val openElsewhere: (() -> Unit)? = null,
     val save: (() -> Unit)? = null,
-    /** Deletes it; returns whether it worked. */
-    val delete: (suspend () -> Boolean)? = null,
+    /** Deletes it; returns whether it worked, null when it was stopped. */
+    val delete: (suspend () -> Boolean?)? = null,
     /** 2.2.1: the small picture its tile shows. It's opened with that, at once, and [load]'s takes its place. */
     val preview: (suspend () -> Bitmap?)? = null,
 )
@@ -218,6 +218,7 @@ internal fun ImageViewer(state: ImageViewerState) {
     // 2.2.1: the ones that are whole (or can't be had): the pictures beside the one on screen are fetched only then, so a
     // photo from the cloud has the connection to itself.
     val whole = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
+    val toast = dev.nostafobic.qefto.design.LocalToast.current
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     LaunchedEffect(state.open, state.session) {
@@ -339,7 +340,12 @@ internal fun ImageViewer(state: ImageViewerState) {
             GlassButton(tr("Delete"), {
                 asking = null
                 scope.launch {
-                    if (item.delete?.invoke() == true) { QeftoHaptics.confirm(view); state.drop(item.key) }
+                    // 2.2.1: one that couldn't be deleted says so; nothing happened.
+                    when (item.delete?.invoke()) {
+                        true -> { QeftoHaptics.confirm(view); state.drop(item.key) }
+                        false -> toast.show(tr("Couldn't delete {}.", item.name), error = true)
+                        null -> Unit
+                    }
                 }
             }, kind = ButtonKind.Danger)
         }) { Note(tr("It's deleted for good.")) }

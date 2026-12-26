@@ -2,7 +2,7 @@
 
 Newest first.
 
-## 2.2.1 (384) · 2026-12-26
+## 2.2.1 (385) · 2026-12-26
 
 A round of fixes from using 2.2.0, and a Broadcast page that fits more. Not tried on a phone yet.
 
@@ -17,6 +17,23 @@ A round of fixes from using 2.2.0, and a Broadcast page that fits more. Not trie
 - **Unlocking a video is one smooth step.** The lock jumped back to the start and stood there for a moment while the controls came in over it. Now it stays where your finger took it, the bar goes, and the controls come in. While you swipe, the player no longer rebuilds itself with every movement, which made the lock trail behind.
 - **Photos stay in Qefto.** A photo you found with Cloud → Search was downloaded without a sign and then opened in another app. It opens in Qefto's own viewer now, like everywhere else: at once, with a swipe to the other photos the search found, and with Save, Delete and **Open in another app** on hand. The keyboard makes way for it, in Files' search too.
 - **Open on "Received a file"** shows a picture, and plays a video or song, in Qefto. Other files still go to the app you open them with.
+- **One look through the whole app for small faults of one kind:** a tap that works without a sign, a failure nobody is told of, the same thing done differently in two places. Sixteen of them:
+  - **Cloud → Search asks before it downloads a document,** shows how far it is on Backup and says when the file is on the phone already, as the explorer does. App files and **Open in another app** show their progress on the row. It all happened without a sign.
+  - **A song or video from a search has the others it found after it,** in the cloud and in Files, so Next works. It played alone.
+  - **"Moved" in the cloud is said once it has moved.** Without internet it was said too, and nothing had moved. Many files show as one job with Cancel.
+  - **Deleting a photo in the viewer waits for the cloud's answer.** The photo left as if deleted and was back later. A photo that couldn't be deleted, there or on the phone, says so.
+  - **Messages stand over the photo viewer.** "Saved" and the like were behind the picture.
+  - **An upload from Files that can't start says why.** "Uploading…" stood there, and nothing came.
+  - **App backups that can't reach the cloud say so.** They were saved on the phone and called uploaded.
+  - **Tapping a song in a list of thousands** plays it; the list was more than Android passes on, which could close Qefto.
+  - **A photo deleted in the viewer leaves Files' search** at once, and a photo opened there grows from its row.
+  - **A name already used on the phone** is named as you type it, for a new folder and when you rename, as in the cloud. "photo" can become "Photo" now.
+  - **Open in another app** says that a photo or video is still being fetched from the cloud first.
+  - **Sharing** says when some files couldn't be downloaded and are left out, and when there are too many for one go.
+  - **Links** (a text from another device, Tailscale, Telegram's page) say when no app on the phone opens them.
+  - **Free up space, Delete this phone's backups and Duplicates** no longer say that there is nothing when the check itself broke off.
+  - **A wrong QR code and a log that couldn't be prepared** look like faults, not like news.
+  - **A document no app opens** says that in your language, not in Android's words.
 - **Stop for the file going now,** in Transfers and on the hub's page in a browser: for a backup, a send and what you're receiving. The rest goes on. Before, only files still waiting could be taken out.
 - **The hub's mark and the transfer notifications count the whole send.** They showed the file going right now and began again at 0 with each one, while the card beside them counted all of it.
 - **The hub's notification no longer says that sharing is on when no device can reach it.** Without Wi-Fi, hotspot or VPN it says so. If you then close Qefto from recents, the hub stops and the notification goes. A phone that broadcasts on someone else's hub does the same.
@@ -41,6 +58,10 @@ A round of fixes from using 2.2.0, and a Broadcast page that fits more. Not trie
 - **From a browser:** open the hub's page on a computer → Broadcast → pick a few videos. Add a password, show it, copy it, change it and remove it while another device watches: that device should go on. Open the videos, search, change the order, add one, then tick two and remove them. Tick all of them: it should ask before it stops.
 - **First opening from the cloud:** a photo, a video and a song you haven't opened on this phone before, on Wi-Fi and on mobile data. The photo should grow from its tile at once and turn sharp by itself. Swipe to the next one before it's sharp. The video should show its preview, then play without a black moment between. The same in the Safe. Then a photo with the internet off: its preview, and that it couldn't be opened.
 - **A photo from a search:** Cloud → Search, type part of a photo's name and tap it: it should open in Qefto, and a swipe should bring the next one found. Close it and the search should be as you left it. The same in Files → Search.
+- **Documents in Cloud → Search:** tap a PDF: Qefto should ask, then show it on Backup and open it. Tap it again: it's on the phone already. Tap a song: Next should play the next one found.
+- **Without internet** (flight mode): move a file in the cloud, delete a photo from the viewer, and send a file from Files to the cloud. Each should say that it didn't work, and nothing should have changed.
+- **The photo viewer:** save a cloud photo from it: "Saved" should show over the picture.
+- **Files:** make a folder with a name that's there already, and rename "photo" to "Photo". In Files → Search open a photo and delete it: it should leave the list.
 - **A received file:** send one photo to this phone over the hub and tap the notification; then one video, and one PDF. The first two should open in Qefto, the PDF in your usual app.
 - **A phone video:** open a wide one and an upright one from Files and from the Library: each in its own shape from the start, as before, and sooner after the tap.
 - **Picking:** hold a photo in a full grid, tick a few and leave with ✕: the circles should come and go without a stutter. The same with videos.

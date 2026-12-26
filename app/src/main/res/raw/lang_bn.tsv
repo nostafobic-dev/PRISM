@@ -9,6 +9,7 @@ Photo albums are recognised on your phone, by an image model built into Qefto. N
 You can delete everything: sign out of Telegram in Qefto, clear Qefto's storage, or uninstall it.	চাইলে সবকিছু মুছে ফেলতে পারেন: Qefto-তে টেলিগ্রাম থেকে সাইন আউট করুন, Qefto-র স্টোরেজ মুছুন, অথবা অ্যাপটি আনইনস্টল করুন।
 # AboutDialog
 I'm currently 19. I love technology and the way things work. I'm always hunting for something new and interesting to learn. Part-time vibe coder, full-time tech enthusiast: I keep at a thing until it's exactly the way I want it, and Qefto is one of those things. All my projects are on my GitHub. Go have a look: no boredom, guaranteed.	আমার বয়স এখন ১৯। প্রযুক্তি ভালোবাসি, কোনো কিছু কীভাবে কাজ করে তা জানতে আরও বেশি ভালোবাসি। সারাক্ষণ নতুন আর মজার কিছু শেখার খোঁজে থাকি। শখের বসে তৈরি করা কিছু প্রজেক্টের মধ্যে Qefto অন্যতম। আমার সব প্রজেক্ট GitHub-এ আছে। একবার ঘুরে আসুন, বিরক্ত হবেন না, কথা দিলাম।
+No app on this phone can open this link	এই ফোনের কোনো অ্যাপে এই লিংক খোলে না
 About	নির্মাতার কথা
 Done	ঠিক আছে
 No app on this phone can open {}	এই ফোনের কোনো অ্যাপে {} খোলে না
@@ -527,7 +528,6 @@ Cloud Explorer	ক্লাউডের সব ফাইল
 Empty	খালি
 1 item · {}	১টি · {}
 {} items · {}	{}টি · {}
-Couldn't open {}.	{} খোলা গেল না।
 Add here	এখানে যোগ করুন
 Safe settings	সেফ-এর সেটিংস
 Upload here	এখানে আপলোড করুন
@@ -547,17 +547,12 @@ The Safe is empty	সেফ খালি
 Tap the upload button above to move private files in.	ব্যক্তিগত ফাইল এখানে আনতে ওপরের আপলোড বাটনে ট্যাপ করুন।
 Your cloud is empty	আপনার ক্লাউড খালি
 Tap the upload button above to add files, or make a folder.	ফাইল যোগ করতে ওপরের আপলোড বাটনে ট্যাপ করুন, বা একটি ফোল্ডার তৈরি করুন।
-It's on this phone	এটি এই ফোনেই আছে
-Download this file?	ফাইলটি ডাউনলোড করবেন?
-No app here opens {}.	এই ফোনের কোনো অ্যাপে {} খোলে না।
-Downloading {}	{} ডাউনলোড হচ্ছে
-Couldn't download {}.	{} ডাউনলোড করা গেল না।
-{} · already in {} / Cloud, so it opens from there.	{} · আগে থেকেই {} / Cloud ফোল্ডারে আছে, তাই সেখান থেকেই খুলবে।
-{}. Qefto can't show this kind of file itself, so it's saved in {} / Cloud and opens in another app when it's here. Its progress shows on Backup.	{}। এ ধরনের ফাইল Qefto নিজে দেখাতে পারে না। তাই এটি {} / Cloud ফোল্ডারে সেভ হবে, শেষ হলে অন্য অ্যাপে খুলবে। কত দূর হলো, ব্যাকআপে দেখতে পাবেন।
 Open in another app?	অন্য অ্যাপে খুলবেন?
 Qefto can't show this kind of file itself. Opening it gives the other app a decrypted copy, which stays on this phone until the Safe locks.	এ ধরনের ফাইল Qefto নিজে দেখাতে পারে না। খুললে অন্য অ্যাপটি এনক্রিপশন খোলা একটি কপি পাবে, সেফ লক না হওয়া পর্যন্ত সেটি এই ফোনে থাকবে।
 # CloudBrowseParts
 Not encrypted	এনক্রিপ্ট করা নয়
+Getting {} ready…	{} তৈরি হচ্ছে…
+Couldn't open {}.	{} খোলা গেল না।
 Here	এখানে
 Move here	এখানে মুভ করুন
 Up	ওপরে যান
@@ -619,6 +614,14 @@ Open the Safe	সেফ খুলুন
 Opens with its own passphrase or your phone's screen lock.	আলাদা পাসফ্রেজ বা আপনার ফোনের স্ক্রিন লকে খোলে।
 Its own passphrase and fingerprint. Only you can open it.	আলাদা পাসফ্রেজ ও আঙুলের ছাপ। খুলতে পারবেন শুধু আপনি।
 Its own passphrase. Only you can open it.	আলাদা পাসফ্রেজ। খুলতে পারবেন শুধু আপনি।
+# CloudOpen
+No app here opens {}.	এই ফোনের কোনো অ্যাপে {} খোলে না।
+Downloading {}	{} ডাউনলোড হচ্ছে
+Couldn't download {}.	{} ডাউনলোড করা গেল না।
+It's on this phone	এটি এই ফোনেই আছে
+Download this file?	ফাইলটি ডাউনলোড করবেন?
+{} · already in {} / Cloud, so it opens from there.	{} · আগে থেকেই {} / Cloud ফোল্ডারে আছে, তাই সেখান থেকেই খুলবে।
+{}. Qefto can't show this kind of file itself, so it's saved in {} / Cloud and opens in another app when it's here. Its progress shows on Backup.	{}। এ ধরনের ফাইল Qefto নিজে দেখাতে পারে না। তাই এটি {} / Cloud ফোল্ডারে সেভ হবে, শেষ হলে অন্য অ্যাপে খুলবে। কত দূর হলো, ব্যাকআপে দেখতে পাবেন।
 # CloudPassphrase
 Too short	খুব ছোট
 OK. Longer is stronger	চলবে। যত লম্বা, তত মজবুত
@@ -773,10 +776,11 @@ Saving {}	{} সেভ হচ্ছে
 Saving {} files	{}টি ফাইল সেভ হচ্ছে
 Nothing to share: the folders are empty.	শেয়ার করার কিছু নেই: ফোল্ডারগুলো খালি।
 That's {} files: share up to {} at once, or Save them.	এখানে {}টি ফাইল: একবারে সর্বোচ্চ {}টি শেয়ার করা যায়, অথবা সেভ করুন।
-Getting {} ready…	{} তৈরি হচ্ছে…
 Getting {} files ready…	{}টি ফাইল তৈরি হচ্ছে…
 Couldn't download them to share.	শেয়ারের জন্য ডাউনলোড করা গেল না।
+{} of {} files couldn't be downloaded, so they're left out.	{2}টির মধ্যে {1}টি ফাইল ডাউনলোড করা গেল না, তাই বাদ পড়েছে।
 Share	শেয়ার
+Couldn't share them. Try fewer at once.	শেয়ার করা গেল না। একবারে আরও কম ফাইল নিয়ে দেখুন।
 Save copy	কপি সেভ
 Pick files or folders to save.	কোন ফাইল বা ফোল্ডার সেভ করবেন, নির্বাচন করুন।
 Pick files or folders to share.	কোন ফাইল বা ফোল্ডার শেয়ার করবেন, নির্বাচন করুন।
@@ -802,6 +806,9 @@ Details	বিস্তারিত
 Invert selection	নির্বাচন উল্টে দিন
 Moved to {}	মুভ হয়েছে: {}
 Already there	আগে থেকেই সেখানে আছে
+Moving stopped	মুভ করা থামানো হয়েছে
+Couldn't move {}.	{} মুভ করা গেল না।
+Moved {} of {}. Some couldn't be moved there.	{2}টির মধ্যে {1}টি মুভ হয়েছে। বাকিগুলো ওখানে মুভ করা গেল না।
 Now in {}	এখন আছে {}
 Changed {}	বদলেছে {}
 Uploaded {}	আপলোড হয়েছে {}
@@ -822,6 +829,7 @@ It needs All files access: open the Files side once to allow it.	এর জন�
 Looking through this phone…	এই ফোনে খোঁজা হচ্ছে…
 Checking {} of {} files…	{2}টির মধ্যে {1} নম্বর ফাইল মিলিয়ে দেখা হচ্ছে…
 Free up space	জায়গা খালি করুন
+Couldn't check the files. Try again.	ফাইলগুলো দেখা গেল না। আবার চেষ্টা করুন।
 Nothing to free: no file on this phone has a copy in your accounts' clouds	খালি করার কিছু নেই: এই ফোনের কোনো ফাইলের কপি আপনার কোনো অ্যাকাউন্টের ক্লাউডে নেই
 Nothing to free: no file on this phone has a copy in your cloud	খালি করার কিছু নেই: এই ফোনের কোনো ফাইলের কপি আপনার ক্লাউডে নেই
 Bring back	ফিরিয়ে আনুন
@@ -1154,10 +1162,8 @@ Open the Safe first: Cloud side → Safe.	আগে সেফ খুলুন: �
 the folder {}	{} ফোল্ডার
 Moving {} to the Safe	{} সেফ-এ মুভ হচ্ছে
 Copy here	এখানে কপি করুন
-Moving stopped	মুভ করা থামানো হয়েছে
 Copying stopped	কপি করা থামানো হয়েছে
 Copied to {}	কপি হয়েছে {}-এ
-Moved {} of {}. Some couldn't be moved there.	{2}টির মধ্যে {1}টি মুভ হয়েছে। বাকিগুলো ওখানে মুভ করা গেল না।
 Copied {} of {}. Some couldn't be copied there.	{2}টির মধ্যে {1}টি কপি হয়েছে। বাকিগুলো ওখানে কপি করা গেল না।
 Archive	আর্কাইভ
 Compress	বানান
@@ -1172,6 +1178,8 @@ Select files	ফাইল নির্বাচন করুন
 Tap files and folders	ফাইল ও ফোল্ডারে ট্যাপ করুন
 Select none	কোনোটি নয়
 No folders inside. Tap {} to put them here.	ভেতরে কোনো ফোল্ডার নেই। এখানে রাখতে “{}” ট্যাপ করুন।
+A folder called “{}” is already here. Choose another name.	এখানে “{}” নামে একটি ফোল্ডার আগে থেকেই আছে। অন্য নাম দিন।	kept
+A file called “{}” is already here. Choose another name.	এখানে “{}” নামে একটি ফাইল আগে থেকেই আছে। অন্য নাম দিন।	kept
 Uploading {}	{} আপলোড হচ্ছে
 Find any file on this phone by its name.	নাম লিখে এই ফোনের যেকোনো ফাইল খুঁজুন।
 File name	ফাইলের নাম
@@ -1584,6 +1592,7 @@ Start the hub first.	আগে হাব চালু করুন।
 Open in…	অন্য অ্যাপে…
 Save to phone	ফোনে সেভ করুন
 Delete this picture?	ছবিটি মুছবেন?
+Couldn't delete {}.	{} মোছা গেল না।
 It's deleted for good.	এটি চিরতরে মুছে যাবে।
 Open with	কোন অ্যাপে খুলবেন
 # IncomingFiles
@@ -2417,12 +2426,12 @@ The upload couldn't be recorded.	আপলোডের তথ্য লেখা
 The upload failed.	আপলোড ব্যর্থ হয়েছে।
 The downloaded file doesn't match what was uploaded.	ডাউনলোড করা ফাইল আপলোড করা ফাইলের সঙ্গে মিলছে না।
 # cloud/CloudFolders
-A folder called “{}” is already here. Choose another name.	এখানে “{}” নামে একটি ফোল্ডার আগে থেকেই আছে। অন্য নাম দিন।	kept
-A file called “{}” is already here. Choose another name.	এখানে “{}” নামে একটি ফাইল আগে থেকেই আছে। অন্য নাম দিন।	kept
 Deleting an item from the Safe	সেফ থেকে ১টি মোছা হচ্ছে
 Deleting {} items from the Safe	সেফ থেকে {}টি মোছা হচ্ছে
 Deleting an item from the cloud	ক্লাউড থেকে ১টি মোছা হচ্ছে
 Deleting {} items from the cloud	ক্লাউড থেকে {}টি মোছা হচ্ছে
+Moving an item to {}	১টি মুভ হচ্ছে {}-এ
+Moving {} items to {}	{}টি মুভ হচ্ছে {}-এ
 Not enough free space on this phone to move it (it needs {} for a moment).	মুভ করার মতো জায়গা ফোনে নেই (কিছুক্ষণের জন্য {} লাগবে)।	kept
 # cloud/CloudPreviews
 Qefto can't read {}.	Qefto {} পড়তে পারছে না।	kept
@@ -2576,8 +2585,6 @@ The install failed.	ইনস্টল হয়নি।
 # files/FileJobs
 Copying an item to {}	১টি কপি হচ্ছে {}-এ
 Copying {} items to {}	{}টি কপি হচ্ছে {}-এ
-Moving an item to {}	১টি মুভ হচ্ছে {}-এ
-Moving {} items to {}	{}টি মুভ হচ্ছে {}-এ
 Compressing an item into {}	১টি দিয়ে {} তৈরি হচ্ছে
 Compressing {} items into {}	{}টি দিয়ে {} তৈরি হচ্ছে
 Deleting an item	১টি মোছা হচ্ছে

@@ -217,13 +217,16 @@ class PlayerActivity : ComponentActivity() {
 
     /** Plays the files [intent] asks for ([open]). */
     private fun play(c: MediaController, intent: Intent) {
-        val uris = IntentCompat.getParcelableArrayListExtra(intent, "uris", Uri::class.java).orEmpty()
-        val names = intent.getStringArrayListExtra("names").orEmpty()
-        val subtitles = intent.getStringArrayListExtra("subtitles").orEmpty()
+        val whole = handed?.takeIf { it.id == intent.getLongExtra(LIST, 0) }
+        handed = null
+        val uris = whole?.uris ?: IntentCompat.getParcelableArrayListExtra(intent, "uris", Uri::class.java).orEmpty()
+        val names = whole?.names ?: intent.getStringArrayListExtra("names").orEmpty()
+        val subtitles = whole?.subtitles ?: intent.getStringArrayListExtra("subtitles").orEmpty()
+        val start = whole?.start ?: intent.getIntExtra("start", 0)
         PlaybackService.markSecure(secure)
         // N-352: what's opened plays as video, or as audio while Always play videos as audio is on.
         c.trackSelectionParameters = audioOnly(c.trackSelectionParameters, view.alwaysAudio)
-        c.setMediaItems(uris.mapIndexed { i, uri -> mediaItem(uri, names.getOrNull(i), subtitles.getOrNull(i)) }, intent.getIntExtra("start", 0).coerceIn(0, uris.size - 1), 0)
+        c.setMediaItems(uris.mapIndexed { i, uri -> mediaItem(uri, names.getOrNull(i), subtitles.getOrNull(i)) }, start.coerceIn(0, uris.size - 1), 0)
         c.prepare(); c.play()
     }
 
@@ -476,7 +479,9 @@ class PlayerActivity : ComponentActivity() {
                 val cloud = dev.nostafobic.qefto.cloud.CloudStreams.cloudFor(this@PlayerActivity, uri)
                 val streamed = cloud.nodeFor(uri)
                 if (streamed != null) lifecycleScope.launch {
-                    runCatching { cloud.fetchToCache(streamed.second, streamed.first) }
+                    // 2.2.1: a whole film can take minutes, and nothing said so.
+                    val coming = launch { kotlinx.coroutines.delay(250); android.widget.Toast.makeText(this@PlayerActivity, tr("Getting {} ready…", streamed.second.name), android.widget.Toast.LENGTH_LONG).show() }
+                    runCatching { cloud.fetchToCache(streamed.second, streamed.first) }.also { coming.cancel() }
                         .onSuccess { openElsewhere(this@PlayerActivity, GrabFiles.uriFor(this@PlayerActivity, it), streamed.second.name) }
                         .onFailure { e -> if (e !is kotlinx.coroutines.CancellationException) android.widget.Toast.makeText(this@PlayerActivity, e.message?.let(::told) ?: tr("Couldn't download it."), android.widget.Toast.LENGTH_SHORT).show() }
                 }
@@ -853,17 +858,24 @@ class PlayerActivity : ComponentActivity() {
             uris.getOrNull(start)?.takeIf(dev.nostafobic.qefto.cloud.CloudStreams::isCloud)
                 ?.let { dev.nostafobic.qefto.cloud.CloudStreams.cloudFor(context, it).warmStream(it) }
             val shape = wide ?: uris.getOrNull(start)?.let { VideoShape.ask(context, it, names.getOrNull(start).orEmpty(), secure) }
+            // 2.2.1: Android passes a screen about 1 MB at most. A list of thousands was more, and the tap closed the app: the
+            // intent carries what's around the one tapped, and the whole list waits here for the screen.
+            val from = if (uris.size <= CARRIED) 0 else (start - CARRIED / 2).coerceIn(0, uris.size - CARRIED)
+            fun <T> List<T>.carried() = ArrayList(drop(from).take(CARRIED))
+            handed = if (uris.size <= CARRIED) null else Handed(System.nanoTime(), uris, names, subtitles, start)
             val intent = Intent(context, PlayerActivity::class.java)
-                .putParcelableArrayListExtra("uris", ArrayList(uris))
-                .putStringArrayListExtra("names", ArrayList(names))
-                .putStringArrayListExtra("subtitles", ArrayList(subtitles))
-                .putExtra("start", start)
+                .putParcelableArrayListExtra("uris", uris.carried())
+                .putStringArrayListExtra("names", names.carried())
+                .putStringArrayListExtra("subtitles", subtitles.carried())
+                .putExtra("start", start - from)
+                .apply { handed?.let { putExtra(LIST, it.id) } }
                 .putExtra("secure", secure)
                 .apply { if (shape != null) putExtra(WIDE, shape) }
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             // beta97: another app's files (Open with QEFTO) are lent to the player too, which only happens through the
             // intent's own Uris, not its extras.
-            uris.filter { it.scheme == "content" }.takeIf { it.isNotEmpty() }?.let { lent ->
+            // 2.2.1: Qefto's own files need no loan.
+            uris.carried().filter { it.scheme == "content" && it.authority?.startsWith(context.packageName) != true }.takeIf { it.isNotEmpty() }?.let { lent ->
                 intent.clipData = android.content.ClipData.newRawUri("", lent.first()).apply { lent.drop(1).forEach { addItem(android.content.ClipData.Item(it)) } }
             }
             if (context !is android.app.Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -874,6 +886,14 @@ class PlayerActivity : ComponentActivity() {
         fun expand(context: Context) {
             context.startActivity(Intent(context, PlayerActivity::class.java), rise(context))
         }
+
+        /** A list too long for an intent, for the screen on its way ([open]); gone with the process, and then the intent's part plays. */
+        internal class Handed(val id: Long, val uris: List<Uri>, val names: List<String>, val subtitles: List<String>, val start: Int)
+        @Volatile internal var handed: Handed? = null
+            private set
+        private const val LIST = "list"
+        /** The most items an intent carries: long names in Bangla take over 1 KB each. */
+        private const val CARRIED = 300
 
         /** Whether the video it opens with is wide; left out when that isn't known (N-395). */
         internal const val WIDE = "wide"

@@ -2936,3 +2936,11 @@ Ask	জিজ্ঞেস করবে
 {} installs apps from now on. Change it in You › Settings › Files	এখন থেকে {} দিয়ে অ্যাপ ইনস্টল হবে। বদলাতে যান “প্রোফাইল › সেটিংস › ফাইল”-এ
 For app files you tap in Files and in your Cloud. App files in the Safe always use Android's installer.	ফাইল আর ক্লাউডে যেসব অ্যাপ ফাইলে ট্যাপ করেন, সেগুলোর জন্য। সেফ-এর অ্যাপ ফাইলে সব সময় অ্যান্ড্রয়েডের ইনস্টলারই ব্যবহার হয়।
 No Wi-Fi or hotspot, so no device can reach the hub	ওয়াই-ফাই বা হটস্পট নেই, তাই কোনো ডিভাইস হাবে পৌঁছাতে পারছে না
+
+# 2.2.1 · what went wrong, said
+Couldn't move {}.	{} মুভ করা গেল না।
+Couldn't delete {}.	{} মোছা গেল না।
+{} of {} files couldn't be downloaded, so they're left out.	{2}টির মধ্যে {1}টি ফাইল ডাউনলোড করা গেল না, তাই বাদ পড়েছে।
+Couldn't share them. Try fewer at once.	শেয়ার করা গেল না। একবারে আরও কম ফাইল নিয়ে দেখুন।
+Couldn't check the files. Try again.	ফাইলগুলো দেখা গেল না। আবার চেষ্টা করুন।
+No app on this phone can open this link	এই ফোনের কোনো অ্যাপে এই লিংক খোলে না

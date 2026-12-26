@@ -587,7 +587,7 @@ private fun ReceivedTexts() {
                         toast.show(tr("Copied"))
                     }, Modifier.weight(1f), icon = R.drawable.ic_copy, kind = ButtonKind.Secondary)
                     RoomNotices.link(clip.text)?.let { url ->
-                        GlassButton(tr("Open"), { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, url)) } },
+                        GlassButton(tr("Open"), { About.openOrSay(context, toast, url.toString()) },
                             Modifier.weight(1f), icon = R.drawable.ic_link, kind = ButtonKind.Quiet)
                     }
                 }

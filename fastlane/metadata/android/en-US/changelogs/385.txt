@@ -6,5 +6,5 @@ Fixes from using 2.2.0, and a faster app.
 • App files open in the installer you use
 • Swipe to unlock from anywhere on the bar
 • Stop just the file that's going now
-• Progress counts the whole send
+• The cloud says when moving or deleting didn't work
 • Page tabs sit beside the title

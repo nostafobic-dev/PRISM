@@ -359,7 +359,7 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
                             else context.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND_MULTIPLE)
                                 .putParcelableArrayListExtra(android.content.Intent.EXTRA_STREAM, ArrayList(list.map { it.uri })).setType("*/*")
                                 .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION), tr("Share")))
-                        }
+                        }.onFailure { toast.show(tr("Couldn't share them. Try fewer at once."), error = true) }
                     },
                     SelectionKey(R.drawable.ic_trash, tr("Delete"), danger = true) { deleting = chosen() },
                 ))

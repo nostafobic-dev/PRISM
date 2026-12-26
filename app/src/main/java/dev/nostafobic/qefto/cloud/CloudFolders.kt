@@ -58,31 +58,40 @@ fun Cloud.rename(id: String, name: String, space: CloudSpace = CloudSpace.Cloud,
 fun takenNote(existing: CloudNode) = if (existing.folder) msg("A folder called “{}” is already here. Choose another name.", existing.name)
     else msg("A file called “{}” is already here. Choose another name.", existing.name)
 
-fun Cloud.move(id: String, parent: String, space: CloudSpace = CloudSpace.Cloud) { val e = engineFor(space) ?: return; scope.launch { runCatching { e.move(id, parent) }; changed(space) } }
-fun Cloud.delete(id: String, space: CloudSpace = CloudSpace.Cloud) { val e = engineFor(space) ?: return; scope.launch { runCatching { e.delete(id) }; changed(space) } }
-
 /**
  * 2.0.1 part 2 (owner, item 3: deleting many cloud items is slow on purpose, Telegram limits how fast messages go, and
  * nothing showed it): deletes [ids] one after another as one job, which the top bar's progress mark and its pop-up show
  * with Cancel (what's deleted stays deleted, the rest stays). [done] gets how many went and whether it was stopped,
  * on the main thread.
  */
-fun Cloud.deleteMany(ids: List<String>, space: CloudSpace = CloudSpace.Cloud, done: (deleted: Int, stopped: Boolean) -> Unit = { _, _ -> }) {
-    val e = engineFor(space) ?: return
-    if (ids.isEmpty()) return
-    val running = arrayOfNulls<kotlinx.coroutines.Job>(1)
-    val tracker = dev.nostafobic.qefto.Jobs.track(dev.nostafobic.qefto.JobKind.Delete,
+fun Cloud.deleteMany(ids: List<String>, space: CloudSpace = CloudSpace.Cloud, done: (deleted: Int, stopped: Boolean) -> Unit = { _, _ -> }) =
+    oneByOne(ids, space, dev.nostafobic.qefto.JobKind.Delete,
         if (space == CloudSpace.Safe) (if (ids.size == 1) tr("Deleting an item from the Safe") else tr("Deleting {} items from the Safe", ids.size))
-            else if (ids.size == 1) tr("Deleting an item from the cloud") else tr("Deleting {} items from the cloud", ids.size), ids.size) { running[0]?.cancel() }
+            else if (ids.size == 1) tr("Deleting an item from the cloud") else tr("Deleting {} items from the cloud", ids.size), done) { e, id -> e.delete(id) }
+
+/**
+ * Moves [ids] into the folder [parent], which the person knows as [into], as one job like [deleteMany]. 2.2.1: each was a call
+ * of its own that kept a failure to itself, so "Moved" stood there without internet too. [done] gets how many moved.
+ */
+fun Cloud.moveMany(ids: List<String>, parent: String, into: String, space: CloudSpace = CloudSpace.Cloud, done: (moved: Int, stopped: Boolean) -> Unit = { _, _ -> }) =
+    oneByOne(ids, space, dev.nostafobic.qefto.JobKind.Move, if (ids.size == 1) tr("Moving an item to {}", into) else tr("Moving {} items to {}", ids.size, into), done) { e, id -> e.move(id, parent) }
+
+/** [step] for each of [ids], one after another, shown as the job [title] with Cancel; [done] on the main thread: how many went, and whether it was stopped. */
+private fun Cloud.oneByOne(ids: List<String>, space: CloudSpace, kind: dev.nostafobic.qefto.JobKind, title: String, done: (Int, Boolean) -> Unit,
+    step: suspend (CloudEngine, String) -> Unit) {
+    if (ids.isEmpty()) return
+    val e = engineFor(space) ?: return done(0, false)
+    val running = arrayOfNulls<kotlinx.coroutines.Job>(1)
+    val tracker = dev.nostafobic.qefto.Jobs.track(kind, title, ids.size) { running[0]?.cancel() }
     running[0] = scope.launch {
-        var gone = 0
+        var went = 0
         var stopped = false
         try {
             for ((i, id) in ids.withIndex()) {
                 ensureActive()
                 val name = e.index.get(id)?.name.orEmpty()
                 tracker.step(i, name)
-                runCatching { e.delete(id) }.onSuccess { gone++ }.onFailure { if (it is CancellationException) throw it }
+                runCatching { step(e, id) }.onSuccess { went++ }.onFailure { if (it is CancellationException) throw it }
                 tracker.step(i + 1, name)
                 changed(space)
             }
@@ -92,7 +101,7 @@ fun Cloud.deleteMany(ids: List<String>, space: CloudSpace = CloudSpace.Cloud, do
             tracker.end()
             withContext(kotlinx.coroutines.NonCancellable) {
                 changed(space)
-                withContext(Dispatchers.Main) { done(gone, stopped) }
+                withContext(Dispatchers.Main) { done(went, stopped) }
             }
         }
     }

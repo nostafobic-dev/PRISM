@@ -254,12 +254,20 @@ object PhoneFiles {
         delete(context, file) && ok
     }
 
+    /**
+     * What already has [name] in [folder], if anything. 2.2.1: not [except] itself, which the phone's storage also finds under
+     * the name in other capitals, so "photo" couldn't become "Photo".
+     */
+    fun taken(folder: File, name: String, except: File? = null): File? = File(folder, name.trim()).takeIf { there ->
+        name.isNotBlank() && there.exists() && (except == null || !runCatching { java.nio.file.Files.isSameFile(there.toPath(), except.toPath()) }.getOrDefault(there == except))
+    }
+
     /** Renames within the same folder; returns the new file or null. */
     fun rename(context: Context, file: File, name: String): File? {
         val clean = name.trim()
         if (clean.isEmpty() || '/' in clean) return null
         val target = File(file.parentFile, clean)
-        if (target.exists() || !file.renameTo(target)) return null
+        if (taken(file.parentFile ?: return null, clean, except = file) != null || !file.renameTo(target)) return null
         rescan(context, file.path, target.path)
         return target
     }

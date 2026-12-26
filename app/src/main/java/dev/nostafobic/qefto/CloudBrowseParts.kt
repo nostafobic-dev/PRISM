@@ -42,7 +42,7 @@ import dev.nostafobic.qefto.design.softEdges
 import dev.nostafobic.qefto.design.ErrorNote
 import dev.nostafobic.qefto.cloud.CloudNode
 import dev.nostafobic.qefto.cloud.CloudSpace
-import dev.nostafobic.qefto.cloud.delete
+import dev.nostafobic.qefto.cloud.deleteMany
 import dev.nostafobic.qefto.cloud.engineFor
 import dev.nostafobic.qefto.cloud.fetchToCache
 import dev.nostafobic.qefto.cloud.keepSharpPreview
@@ -137,7 +137,7 @@ internal fun CloudEntryRow(node: CloudNode, items: Int, space: CloudSpace, selec
  * another app.
  */
 internal fun cloudPhoto(context: android.content.Context, scope: kotlinx.coroutines.CoroutineScope, cloud: Cloud, node: CloudNode, space: CloudSpace,
-    key: String = node.id, save: () -> Unit): ViewerItem {
+    toast: dev.nostafobic.qefto.design.ToastState, key: String = node.id, save: () -> Unit): ViewerItem {
     val safe = space == CloudSpace.Safe
     return ViewerItem(key, node.name, cloudDate(node),
         load = { max ->
@@ -150,9 +150,22 @@ internal fun cloudPhoto(context: android.content.Context, scope: kotlinx.corouti
             }
         },
         preview = { cloud.thumbnail(node, space) },
-        openElsewhere = if (safe) null else ({ scope.launch { runCatching { openElsewhere(context, GrabFiles.uriFor(context, cloud.fetchToCache(node, space)), node.name) } } }),
+        // 2.2.1: it's said when the photo has to come first, and when it can't.
+        openElsewhere = if (safe) null else ({
+            scope.launch {
+                val coming = launch { kotlinx.coroutines.delay(250); toast.show(tr("Getting {} ready…", node.name)) }
+                runCatching { cloud.fetchToCache(node, space) }.also { coming.cancel() }
+                    .onSuccess { openElsewhere(context, GrabFiles.uriFor(context, it), node.name) }
+                    .onFailure { if (it !is kotlinx.coroutines.CancellationException) toast.show(it.message?.let(::told) ?: tr("Couldn't open {}.", node.name), error = true) }
+            }
+        }),
         save = save.takeIf { !safe },
-        delete = { cloud.delete(node.id, space); true },
+        // 2.2.1: the cloud's answer is waited for; the photo left as if deleted, also without internet.
+        delete = {
+            kotlinx.coroutines.suspendCancellableCoroutine { answer ->
+                cloud.deleteMany(listOf(node.id), space) { gone, stopped -> if (answer.isActive) answer.resumeWith(Result.success(if (stopped) null else gone == 1)) }
+            }
+        },
     )
 }
 

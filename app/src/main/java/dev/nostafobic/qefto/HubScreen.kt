@@ -541,12 +541,12 @@ private fun JoinForm(onReady: (Boolean) -> Unit) {
     var typing by rememberSaveable { mutableStateOf(false) }
     val scanner = rememberQrScanner(onText = { text ->
         val scanned = PhoneLink.parse(text)
-        if (scanned == null || scanned.ca == null) toast.show(tr("That QR code isn't a Qefto hub's pairing code."))
+        if (scanned == null || scanned.ca == null) toast.show(tr("That QR code isn't a Qefto hub's pairing code."), error = true)
         else {
             address = scanned.hostPort; scannedCa = scanned.ca
             scanned.code?.let { code = it; PhoneSend.connect(context, scanned, it) }
         }
-    }, onFail = { toast.show(it) })
+    }, onFail = { toast.show(it, error = true) })
     Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
         SectionTitle(tr("Join a hub"), tr("Connect once to the phone that runs the hub: same Wi-Fi, its hotspot, or a VPN."))
         val s = state
@@ -873,7 +873,7 @@ internal fun ClipboardPage(clips: List<RoomClip>, me: String, post: suspend (Str
                         toast.show(tr("Copied"))
                     }, Modifier.weight(1f), icon = R.drawable.ic_copy)
                     normalizedLink(clip.text)?.takeIf { clip.text.trim().startsWith("http") }?.let { url ->
-                        GlassButton(tr("Open"), { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_chevron, kind = ButtonKind.Secondary)
+                        GlassButton(tr("Open"), { About.openOrSay(context, toast, url) }, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_chevron, kind = ButtonKind.Secondary)
                     }
                     // A joined phone can take back its own; the hub phone, any.
                     if (me == "host" || clip.from == me) GlassButton(tr("Remove"), { scope.launch { remove(clip.id) } }, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_trash, kind = ButtonKind.Danger)
@@ -955,6 +955,7 @@ private fun rememberOnWifi(): Boolean {
 @Composable
 internal fun RemotePage(snapshot: HubSnapshot, back: (() -> Unit)?, findVpns: (() -> List<VpnLink>)? = null) {
     val context = LocalContext.current
+    val toast = LocalToast.current
     val settings by RemoteAccess.settings.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { RemoteAccess.load(context) }
     // beta60: with the hub off, the port it will use (Hub › Settings), not always the default.
@@ -992,7 +993,7 @@ internal fun RemotePage(snapshot: HubSnapshot, back: (() -> Unit)?, findVpns: ((
             // 2.2.1: to copy, as in Browser setup; the pairing code's QR carries the address.
             if (settings.vpn) vpnUrls.forEach { url -> AddressRow(url) }
             GlassButton(tr("Get Tailscale"), {
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://tailscale.com/download")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                About.openOrSay(context, toast, "https://tailscale.com/download")
             }, icon = R.drawable.ic_link, kind = ButtonKind.Link)
         }
         // beta75 (owner: "remove the others", N-167): your own tunnel, bore and SSH are in removed_features/remote-tunnels/.

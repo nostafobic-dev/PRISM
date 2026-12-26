@@ -40,10 +40,8 @@ import dev.nostafobic.qefto.cloud.CloudNode
 import dev.nostafobic.qefto.cloud.CloudSpace
 import dev.nostafobic.qefto.cloud.cover
 import dev.nostafobic.qefto.cloud.engineFor
-import dev.nostafobic.qefto.cloud.fetchToCache
 import dev.nostafobic.qefto.cloud.makeFolder
 import dev.nostafobic.qefto.cloud.refresh
-import dev.nostafobic.qefto.cloud.save
 import dev.nostafobic.qefto.cloud.saveAll
 import dev.nostafobic.qefto.cloud.thumbnail
 import dev.nostafobic.qefto.cloud.warmConnection
@@ -121,9 +119,6 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
     val selected = remember(place) { androidx.compose.runtime.mutableStateListOf<String>() }
     var newFolder by remember { mutableStateOf(false) }
     var external by remember { mutableStateOf<CloudNode?>(null) }
-    // beta96: a file QEFTO can't show, waiting for a yes before it's downloaded; and whether it's on the phone already.
-    var asking by remember { mutableStateOf<CloudNode?>(null) }
-    var onPhone by remember { mutableStateOf<dev.nostafobic.qefto.SavedFile?>(null) }
     var safeSettings by remember { mutableStateOf(false) }
     fun stop() { selecting = false; selected.clear() }
     fun toggle(id: String) {
@@ -173,25 +168,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
     val fly = dev.nostafobic.qefto.design.LocalFlyFx.current
     val here = folderId ?: CloudIndex.ROOT
 
-    // beta51 (owner): files being fetched to open (true once they're here), so their rows show it.
-    val opening = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
-    /** Fetches [node] (the row shows how far), then hands the file to [use]. A tap on a file already coming does nothing. */
-    fun fetching(node: CloudNode, use: suspend (java.io.File) -> Unit) {
-        if (node.id in opening) return
-        opening[node.id] = false
-        scope.launch {
-            try {
-                val started = android.os.SystemClock.uptimeMillis()
-                val file = cloud.fetchToCache(node, space)
-                // A file that had to come from the cloud shows its tick for a moment; one already here opens at once.
-                if (android.os.SystemClock.uptimeMillis() - started > 250) { opening[node.id] = true; kotlinx.coroutines.delay(420) }
-                use(file)
-            } catch (e: Exception) {
-                if (e !is kotlinx.coroutines.CancellationException) toast.show(e.message?.let(::told) ?: tr("Couldn't open {}.", node.name), error = true)
-            } finally { opening.remove(node.id) }
-        }
-    }
-    fun openExternally(node: CloudNode) = fetching(node) { file -> openGrowing(view, GrabFiles.uriFor(context, file), node.name, bounds[node.id]) }
+    val opener = rememberCloudOpener(prefs) { _, node -> bounds[node.id] }
 
     val install = rememberInstaller(own = safe)
     val viewer = rememberImageViewer()
@@ -201,7 +178,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
     fun showPictures(node: CloudNode) {
         val pictures = entries.filter { it.kind == CloudNode.Kind.Image }
         viewer.show(pictures.map { n ->
-            cloudPhoto(context, scope, cloud, n, space) {
+            cloudPhoto(context, scope, cloud, n, space, toast) {
                 fly.fly(R.drawable.ic_download, "tab:cloud-backup")
                 val where = prefs.destination.label
                 cloud.saveAll(listOf(n to emptyList()), prefs.destination, space) { r -> savedNote(r, where)?.let { (text, error) -> toast.show(text, error = error) } }
@@ -213,7 +190,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
         when {
             node.kind == CloudNode.Kind.Image -> showPictures(node)
             // Apps restored from the cloud install right here (N-43).
-            dev.nostafobic.qefto.files.ApkInstaller.installable(node.name) -> fetching(node) { file -> install(file, node.name.substringBeforeLast('.')) }
+            dev.nostafobic.qefto.files.ApkInstaller.installable(node.name) -> opener.fetching(cloud, node, space) { file -> install(file, node.name.substringBeforeLast('.')) }
             // beta32/33: songs and videos stream straight from the cloud, with the others in this list as the queue.
             node.kind == CloudNode.Kind.Audio || node.kind == CloudNode.Kind.Video -> {
                 val queue = entries.filter { !it.folder && it.kind == node.kind }.ifEmpty { listOf(node) }
@@ -223,15 +200,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
                 PlayerActivity.open(context, queue.map { dev.nostafobic.qefto.cloud.CloudStreams.uri(space, it, cloud.accountId) }, queue.map { it.name }, start, secure = safe)
             }
             safe -> external = node
-            // beta96 (owner: "when I click on a document/file … it starts downloading the file silently. Make it ask to
-            // download the file and show downloading progress in backup section"): asked first, saved in Downloads /
-            // QEFTO / Cloud (where Save puts it), then opened; one already there opens at once.
-            else -> scope.launch {
-                onPhone = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    dev.nostafobic.qefto.GrabFiles.existing(context, prefs.destination.copy(section = "Cloud"), node.name, node.size)
-                }
-                asking = node
-            }
+            else -> opener.ask(cloud, node)
         }
     }
 
@@ -371,7 +340,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
                         onLongClick = { if (!selecting) { selecting = true; selected.add(node.id) } else toggle(node.id) },
                         // beta43: songs show their cover too (read once from the song when it has no preview yet).
                         thumb = if (node.thumb != null || node.kind == CloudNode.Kind.Audio) ({ cloud.cover(node, space) }) else null,
-                        bounds = { bounds[node.id] = it }, opening = opening[node.id]?.let { done -> openingState(cloud, space, node.id, done) })
+                        bounds = { bounds[node.id] = it }, opening = opener.row(cloud, node, space))
                 }
             }
         }
@@ -384,36 +353,13 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
     }
     // rc38 (N-312): the selection's bars and actions, shared with Search (CloudSelection.kt).
     CloudSelectionTools(cloud, prefs, space, selecting, selected, ::stop, shown = shownGroup?.items ?: entries, here = here,
-        moveToSafe = moveToSafe, openElsewhere = { node -> if (safe) external = node else openExternally(node) }, album = album)
+        moveToSafe = moveToSafe, openElsewhere = { node -> if (safe) external = node else opener.elsewhere(cloud, node, space) }, album = album)
     if (safeSettings) SafeSettingsDialog(cloud) { safeSettings = false }
-    asking?.let { node ->
-        val here = onPhone
-        GlassDialog({ asking = null }, if (here != null) tr("It's on this phone") else tr("Download this file?"), actions = {
-            GlassButton(tr("Cancel"), { asking = null }, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
-            if (here != null) GlassButton(tr("Open"), {
-                asking = null
-                runCatching { openGrowing(view, here.uri, node.name, bounds[node.id]) }.onFailure { toast.show(tr("No app here opens {}.", node.name), error = true) }
-            }, kind = ButtonKind.Primary)
-            else GlassButton(tr("Download"), {
-                asking = null
-                fly.fly(R.drawable.ic_download, "tab:cloud-backup")
-                toast.show(tr("Downloading {}", node.name))
-                scope.launch {
-                    runCatching { cloud.save(node, prefs.destination, space) }
-                        .onSuccess { saved -> runCatching { openGrowing(view, saved.uri, node.name, bounds[node.id]) } }
-                        .onFailure { e -> if (e !is kotlinx.coroutines.CancellationException) toast.show(e.message?.let(::told) ?: tr("Couldn't download {}.", node.name), error = true) }
-                }
-            }, kind = ButtonKind.Primary)
-        }) {
-            QeftoText(node.name, style = Qefto.type.headline, maxLines = 2)
-            if (here != null) Note(tr("{} · already in {} / Cloud, so it opens from there.", num(Formatter.formatShortFileSize(context, node.size)), prefs.destination.label))
-            else Note(tr("{}. Qefto can't show this kind of file itself, so it's saved in {} / Cloud and opens in another app when it's here. Its progress shows on Backup.", num(Formatter.formatShortFileSize(context, node.size)), prefs.destination.label))
-        }
-    }
+    CloudAskDialog(opener, prefs)
     external?.let { node ->
         GlassDialog({ external = null }, tr("Open in another app?"), actions = {
             GlassButton(tr("Cancel"), { external = null }, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
-            GlassButton(tr("Open"), { external = null; openExternally(node) }, kind = ButtonKind.Primary)
+            GlassButton(tr("Open"), { external = null; opener.elsewhere(cloud, node, space) }, kind = ButtonKind.Primary)
         }) { Note(tr("Qefto can't show this kind of file itself. Opening it gives the other app a decrypted copy, which stays on this phone until the Safe locks.")) }
     }
 }

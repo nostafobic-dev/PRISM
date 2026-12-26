@@ -107,6 +107,7 @@ import dev.nostafobic.qefto.ui.shell.Destination
 import dev.nostafobic.qefto.ui.shell.LocalTitleCollapse
 import dev.nostafobic.qefto.ui.shell.QeftoScaffold
 import dev.nostafobic.qefto.ui.shell.Side
+import dev.nostafobic.qefto.ui.shell.noticePlace
 import dev.nostafobic.qefto.ui.shell.TitleCollapse
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -378,6 +379,7 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
                 // beta55 (owner): files sent to this phone are put to you here, wherever you are. rc4: on the frame's
                 // frosted glass, above the toasts.
                 notices = { if (!viewer.open) IncomingFiles(framed = false) },
+                covered = viewer.open,
                 // Hold the logo for all sides; a tap only reminds you to hold (beta23.1, owner's decision).
                 // rc8: a red dot on the sides button while a tab on another side has one.
                 topStart = {
@@ -448,7 +450,7 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
             JobsLayer(marked, jobsUi, page, ::go)
             HubWindow(hubUi, jobs, ::go)
             SidesMenu(sides, side) { quiet.set(true); turn(it) }
-            ImageViewer(viewer)
+            androidx.compose.runtime.CompositionLocalProvider(dev.nostafobic.qefto.design.LocalToast provides toast) { ImageViewer(viewer) }
             dev.nostafobic.qefto.design.FlyFxHost(fly)
             // 2.0.1 part 5b: the tips that point at a spot, over the frame.
             HoldBack(tips)
@@ -464,8 +466,10 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
         // The theme grow's window over everything, then the theme's icon offered over the page (You stays closed).
         ThemeGrowHost(themeGrow)
         if (tour) WelcomeTour { tour = false }
-        // Over the picture viewer, the notice comes above it instead.
-        if (viewer.open) androidx.compose.runtime.CompositionLocalProvider(dev.nostafobic.qefto.design.LocalToast provides toast) { IncomingFiles() }
+        // Over the picture viewer, notices come above it instead. 2.2.1: messages too; "Saved" and the like stood behind the picture.
+        if (viewer.open) androidx.compose.runtime.CompositionLocalProvider(dev.nostafobic.qefto.design.LocalToast provides toast) {
+            Column(Modifier.fillMaxWidth().noticePlace()) { IncomingFiles(framed = false); dev.nostafobic.qefto.design.GlassToastHost(toast) }
+        }
         }
     }
 }
@@ -993,7 +997,7 @@ internal fun BetaLogPanel() {
                 val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { QeftoLog.export(context) }.getOrNull() }
                 busy = false
                 size = QeftoLog.size()
-                if (file == null) { toast.show(tr("The log couldn't be prepared.")); return@launch }
+                if (file == null) { toast.show(tr("The log couldn't be prepared."), error = true); return@launch }
                 val uri = GrabFiles.uriFor(context, file)
                 val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                     type = "text/plain"; putExtra(android.content.Intent.EXTRA_STREAM, uri)
